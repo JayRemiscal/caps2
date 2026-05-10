@@ -372,8 +372,30 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-  <!-- Single global Toaster — must be ONE instance only to avoid duplicate/misplaced popups -->
-  <Toaster position="top-right" richColors />
+  <!-- Single global Toaster — premium styled, top-right only -->
+  <Toaster
+    position="top-right"
+    richColors
+    closeButton
+    :expand="false"
+    :duration="4000"
+    :offset="20"
+    :toastOptions="{
+      style: {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        borderRadius: '14px',
+        padding: '14px 18px',
+        fontSize: '14px',
+        fontWeight: '500',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)',
+        border: '1.5px solid rgba(255,255,255,0.18)',
+        backdropFilter: 'blur(8px)',
+        minWidth: '320px',
+        maxWidth: '420px',
+        gap: '10px',
+      }
+    }"
+  />
 
   <div v-if="!isLoggedIn">
     <LoginPage @login="handleLogin" />

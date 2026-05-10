@@ -4757,10 +4757,151 @@ html {
 }
 
 /* Force sonner toast to top-right */
+/* =============================================
+   PREMIUM TOAST NOTIFICATION STYLES
+   Locked to top-right, rich glassmorphism look
+   ============================================= */
+
+/* Container — always top-right, never bottom-left */
 [data-sonner-toaster] {
-  top: 1rem !important;
-  right: 1rem !important;
+  top: 1.25rem !important;
+  right: 1.25rem !important;
   bottom: auto !important;
   left: auto !important;
+  z-index: 99999 !important;
+}
+
+/* Base toast card */
+[data-sonner-toast] {
+  --toast-bg: #ffffff;
+  --toast-border: rgba(0, 51, 153, 0.12);
+  --toast-shadow: 0 10px 40px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--toast-bg) !important;
+  border: 1.5px solid var(--toast-border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--toast-shadow) !important;
+  padding: 14px 16px 14px 18px !important;
+  min-width: 320px !important;
+  max-width: 420px !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.5 !important;
+  color: #1e293b !important;
+  backdrop-filter: blur(12px) !important;
+  position: relative !important;
+  overflow: hidden !important;
+  animation: toast-slide-in 0.3s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
+}
+
+/* Slide-in animation from right */
+@keyframes toast-slide-in {
+  0% {
+    opacity: 0;
+    transform: translateX(calc(100% + 1.5rem));
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Colored left border accent per type */
+[data-sonner-toast]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 16px 0 0 16px;
+  background: #94a3b8;
+}
+
+[data-sonner-toast][data-type="success"]::before { background: linear-gradient(180deg, #22c55e, #16a34a); }
+[data-sonner-toast][data-type="error"]::before   { background: linear-gradient(180deg, #ef4444, #dc2626); }
+[data-sonner-toast][data-type="warning"]::before { background: linear-gradient(180deg, #f59e0b, #d97706); }
+[data-sonner-toast][data-type="info"]::before    { background: linear-gradient(180deg, #3b82f6, #2563eb); }
+
+/* Success toast */
+[data-sonner-toast][data-type="success"] {
+  --toast-bg: #f0fdf4;
+  --toast-border: rgba(34, 197, 94, 0.25);
+  color: #15803d !important;
+}
+
+/* Error toast */
+[data-sonner-toast][data-type="error"] {
+  --toast-bg: #fef2f2;
+  --toast-border: rgba(239, 68, 68, 0.25);
+  color: #b91c1c !important;
+}
+
+/* Warning toast */
+[data-sonner-toast][data-type="warning"] {
+  --toast-bg: #fffbeb;
+  --toast-border: rgba(245, 158, 11, 0.25);
+  color: #b45309 !important;
+}
+
+/* Info toast */
+[data-sonner-toast][data-type="info"] {
+  --toast-bg: #eff6ff;
+  --toast-border: rgba(59, 130, 246, 0.25);
+  color: #1d4ed8 !important;
+}
+
+/* Toast title */
+[data-sonner-toast] [data-title] {
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  line-height: 1.4 !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* Toast description */
+[data-sonner-toast] [data-description] {
+  font-size: 13px !important;
+  opacity: 0.8 !important;
+  margin-top: 2px !important;
+}
+
+/* Icon sizing */
+[data-sonner-toast] [data-icon] {
+  width: 20px !important;
+  height: 20px !important;
+  flex-shrink: 0 !important;
+}
+
+/* Close button */
+[data-sonner-toast] [data-close-button] {
+  position: absolute !important;
+  top: 10px !important;
+  right: 10px !important;
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50% !important;
+  background: rgba(0,0,0,0.06) !important;
+  border: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  opacity: 0.5 !important;
+  transition: opacity 0.15s, background 0.15s !important;
+  color: currentColor !important;
+}
+
+[data-sonner-toast] [data-close-button]:hover {
+  opacity: 1 !important;
+  background: rgba(0,0,0,0.12) !important;
+}
+
+/* Progress bar at bottom */
+[data-sonner-toast] [data-sonner-toast-progress] {
+  height: 3px !important;
+  border-radius: 0 0 16px 16px !important;
+  bottom: 0 !important;
+  left: 4px !important;
 }
 
