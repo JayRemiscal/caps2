@@ -372,14 +372,13 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-  <!-- Single global Toaster — centered, premium styled -->
+  <!-- Single global Toaster — top-right, below logout button -->
   <Toaster
     position="top-right"
     richColors
     closeButton
     :expand="false"
     :duration="4000"
-    :offset="90"
     :toastOptions="{
       style: {
         fontFamily: 'Inter, system-ui, sans-serif',
@@ -390,8 +389,8 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
         boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)',
         border: '1.5px solid rgba(255,255,255,0.18)',
         backdropFilter: 'blur(8px)',
-        minWidth: '320px',
-        maxWidth: '420px',
+        minWidth: '300px',
+        maxWidth: '400px',
       }
     }"
   />
