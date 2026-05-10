@@ -369,6 +369,27 @@ const isMainAdmin = () => userRole.value === 'admin';
 const isPrincipal = () => userRole.value === 'principal';
 const isRegistrar = () => userRole.value === 'registrar';
 const isStudentAffair = () => userRole.value === 'studentaffair';
+
+// Force sonner toaster position via JavaScript — CSS !important cannot override
+// sonner's own JS-applied inline styles, only JS can beat JS.
+const forceToastPosition = () => {
+  const toaster = document.querySelector('[data-sonner-toaster]') as HTMLElement | null;
+  if (toaster) {
+    toaster.style.setProperty('top', '90px', 'important');
+    toaster.style.setProperty('right', '32px', 'important');
+    toaster.style.setProperty('left', 'auto', 'important');
+    toaster.style.setProperty('bottom', 'auto', 'important');
+    toaster.style.setProperty('transform', 'none', 'important');
+  }
+};
+
+onMounted(() => {
+  // Run once immediately in case toaster already rendered
+  forceToastPosition();
+  // Keep watching — sonner may re-apply its own styles when toasts appear/disappear
+  const observer = new MutationObserver(forceToastPosition);
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+});
 </script>
 
 <template>
