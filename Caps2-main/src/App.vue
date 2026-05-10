@@ -374,7 +374,7 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 <template>
   <!-- Single global Toaster — centered, premium styled -->
   <Toaster
-    position="top-center"
+    position="top-right"
     richColors
     closeButton
     :expand="false"

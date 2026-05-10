@@ -4762,13 +4762,13 @@ html {
    Locked to top-right, rich glassmorphism look
    ============================================= */
 
-/* Container — centered at the top */
+/* Container — just below the logout button (header = 80px) */
 [data-sonner-toaster] {
-  top: 1.5rem !important;
-  left: 50% !important;
-  right: auto !important;
+  top: 90px !important;
+  right: 1.5rem !important;
+  left: auto !important;
   bottom: auto !important;
-  transform: translateX(-50%) !important;
+  transform: none !important;
   z-index: 99999 !important;
 }
 
@@ -4782,8 +4782,8 @@ html {
   border-radius: 16px !important;
   box-shadow: var(--toast-shadow) !important;
   padding: 14px 18px !important;
-  min-width: 340px !important;
-  max-width: 460px !important;
+  min-width: 300px !important;
+  max-width: 400px !important;
   font-family: 'Inter', system-ui, sans-serif !important;
   font-size: 14px !important;
   font-weight: 500 !important;
@@ -4792,18 +4792,18 @@ html {
   backdrop-filter: blur(12px) !important;
   position: relative !important;
   overflow: hidden !important;
-  animation: toast-drop-down 0.32s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
+  animation: toast-slide-in-right 0.3s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
 }
 
-/* Drop-down animation from top-center */
-@keyframes toast-drop-down {
+/* Slide in from right side */
+@keyframes toast-slide-in-right {
   0% {
     opacity: 0;
-    transform: translateY(-1rem) scale(0.95);
+    transform: translateX(calc(100% + 2rem));
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateX(0);
   }
 }
 
