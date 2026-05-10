@@ -372,9 +372,9 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-  <!-- Single global Toaster — premium styled, top-right only -->
+  <!-- Single global Toaster — premium styled, bottom-right (standard enterprise UX) -->
   <Toaster
-    position="top-right"
+    position="bottom-right"
     richColors
     closeButton
     :expand="false"
@@ -392,7 +392,6 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
         backdropFilter: 'blur(8px)',
         minWidth: '320px',
         maxWidth: '420px',
-        gap: '10px',
       }
     }"
   />

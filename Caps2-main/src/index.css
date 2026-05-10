@@ -4762,13 +4762,20 @@ html {
    Locked to top-right, rich glassmorphism look
    ============================================= */
 
-/* Container — always top-right, never bottom-left */
+/* Container — always bottom-right, clear of sidebar */
 [data-sonner-toaster] {
-  top: 1.25rem !important;
-  right: 1.25rem !important;
-  bottom: auto !important;
+  bottom: 1.5rem !important;
+  right: 1.5rem !important;
+  top: auto !important;
   left: auto !important;
   z-index: 99999 !important;
+}
+
+/* On desktop, offset from sidebar width so toasts are in the content area */
+@media (min-width: 1024px) {
+  [data-sonner-toaster] {
+    right: 1.5rem !important;
+  }
 }
 
 /* Base toast card */
@@ -4791,18 +4798,18 @@ html {
   backdrop-filter: blur(12px) !important;
   position: relative !important;
   overflow: hidden !important;
-  animation: toast-slide-in 0.3s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
+  animation: toast-slide-up 0.32s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
 }
 
-/* Slide-in animation from right */
-@keyframes toast-slide-in {
+/* Slide-UP animation from bottom-right */
+@keyframes toast-slide-up {
   0% {
     opacity: 0;
-    transform: translateX(calc(100% + 1.5rem));
+    transform: translateY(1rem) scale(0.96);
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateY(0) scale(1);
   }
 }
 
