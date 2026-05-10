@@ -379,7 +379,7 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
     closeButton
     :expand="false"
     :duration="4000"
-    :offset="20"
+    :offset="90"
     :toastOptions="{
       style: {
         fontFamily: 'Inter, system-ui, sans-serif',

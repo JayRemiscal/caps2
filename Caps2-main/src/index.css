@@ -4762,7 +4762,7 @@ html {
    Locked to top-right, rich glassmorphism look
    ============================================= */
 
-/* Container — just below the logout button (header = 80px) */
+/* Container — just below the logout button (header = 80px, offset = 90px) */
 [data-sonner-toaster] {
   top: 90px !important;
   right: 1.5rem !important;
