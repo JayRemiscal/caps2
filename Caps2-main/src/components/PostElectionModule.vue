@@ -642,12 +642,6 @@ const maxChartVotes = computed(() => {
                 The election results have been calculated but have not been published yet. 
                 Please wait for the CeSA Admin to officially publish the results.
               </p>
-              <div class="p-3 bg-white/60 rounded-lg border border-amber-200">
-                <p class="text-sm text-amber-900">
-                  <strong>Note:</strong> Only CeSA Admin can publish results. Once published, 
-                  all students, teachers, registrars, and student affairs staff will be able to view them.
-                </p>
-              </div>
             </div>
           </div>
         </div>
@@ -679,12 +673,6 @@ const maxChartVotes = computed(() => {
                     Results are only visible to you (CeSA Admin) and the Principal. Publish to make them visible to everyone.
                   </template>
                 </p>
-                <div v-if="!isResultsPublished" class="p-3 bg-white/60 rounded-lg border border-blue-200">
-                  <p class="text-sm text-blue-900">
-                    <strong>Ready to publish?</strong> Once you publish the results, students, teachers, 
-                    registrars, and student affairs staff will be able to view the official election outcomes.
-                  </p>
-                </div>
               </div>
             </div>
             <div class="flex flex-col gap-2">
@@ -715,16 +703,10 @@ const maxChartVotes = computed(() => {
             </div>
             <div class="flex-1">
               <h3 class="text-purple-900 font-bold text-lg mb-2">Principal Preview Access</h3>
-              <p class="text-purple-800 mb-3">
+              <p class="text-purple-800">
                 You have special access to view unpublished results. However, only the CeSA Admin 
                 can publish results to make them visible to students, teachers, and staff.
               </p>
-              <div class="p-3 bg-white/60 rounded-lg border border-purple-200">
-                <p class="text-sm text-purple-900">
-                  <strong>Note:</strong> Results shown below are for preview purposes only and are not yet 
-                  visible to the general student body and staff.
-                </p>
-              </div>
             </div>
           </div>
         </div>
