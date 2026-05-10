@@ -369,52 +369,35 @@ const isMainAdmin = () => userRole.value === 'admin';
 const isPrincipal = () => userRole.value === 'principal';
 const isRegistrar = () => userRole.value === 'registrar';
 const isStudentAffair = () => userRole.value === 'studentaffair';
-
-// Force sonner toaster position via JavaScript — CSS !important cannot override
-// sonner's own JS-applied inline styles, only JS can beat JS.
-const forceToastPosition = () => {
-  const toaster = document.querySelector('[data-sonner-toaster]') as HTMLElement | null;
-  if (toaster) {
-    toaster.style.setProperty('top', '90px', 'important');
-    toaster.style.setProperty('right', '32px', 'important');
-    toaster.style.setProperty('left', 'auto', 'important');
-    toaster.style.setProperty('bottom', 'auto', 'important');
-    toaster.style.setProperty('transform', 'none', 'important');
-  }
-};
-
-onMounted(() => {
-  // Run once immediately in case toaster already rendered
-  forceToastPosition();
-  // Keep watching — sonner may re-apply its own styles when toasts appear/disappear
-  const observer = new MutationObserver(forceToastPosition);
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
-});
 </script>
 
 <template>
-  <!-- Single global Toaster — top-right, below logout button -->
-  <Toaster
-    position="top-right"
-    richColors
-    closeButton
-    :expand="false"
-    :duration="4000"
-    :toastOptions="{
-      style: {
-        fontFamily: 'Inter, system-ui, sans-serif',
-        borderRadius: '14px',
-        padding: '14px 18px',
-        fontSize: '14px',
-        fontWeight: '500',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)',
-        border: '1.5px solid rgba(255,255,255,0.18)',
-        backdropFilter: 'blur(8px)',
-        minWidth: '300px',
-        maxWidth: '400px',
-      }
-    }"
-  />
+  <!-- Toast wrapper: transform:translateZ(0) makes position:fixed children
+       relative to THIS element instead of the viewport — guaranteed positioning -->
+  <div style="position:fixed;top:90px;right:32px;z-index:99999;transform:translateZ(0);width:0;height:0;">
+    <Toaster
+      position="top-right"
+      richColors
+      closeButton
+      :expand="false"
+      :duration="4000"
+      :offset="0"
+      :toastOptions="{
+        style: {
+          fontFamily: 'Inter, system-ui, sans-serif',
+          borderRadius: '14px',
+          padding: '14px 18px',
+          fontSize: '14px',
+          fontWeight: '500',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)',
+          border: '1.5px solid rgba(255,255,255,0.18)',
+          backdropFilter: 'blur(8px)',
+          minWidth: '300px',
+          maxWidth: '400px',
+        }
+      }"
+    />
+  </div>
 
   <div v-if="!isLoggedIn">
     <LoginPage @login="handleLogin" />
