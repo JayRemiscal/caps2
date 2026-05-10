@@ -1,0 +1,260 @@
+<script setup lang="ts">
+import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { AlertTriangle, Users, Activity, CheckCircle2, BarChart3 } from 'lucide-vue-next';
+import PageContainer from './ui/page-container.vue';
+import PageHeader from './ui/page-header.vue';
+import StatsCard from './ui/stats-card.vue';
+import SectionHeader from './ui/section-header.vue';
+import InfoCard from './ui/info-card.vue';
+import { voteService } from '../services/voteService';
+import { studentService } from '../services/studentService';
+
+interface Vote {
+  voterId: string;
+  votes: Record<string, string>;
+  timestamp: string;
+}
+
+const participationData = ref([
+  { name: 'Voted', value: 0, color: '#003399' },
+  { name: 'Not Voted', value: 0, color: '#E0F0FF' },
+]);
+const hourlyData = ref<{ hour: string; votes: number }[]>([]);
+const alerts = ref<{ id: string; type: string; message: string; time: string }[]>([]);
+const totalVoters = ref(0);
+const votedCount = ref(0);
+const participationRate = ref('0.0');
+const activeVotersNow = ref(0);
+
+const maxHourlyVotes = computed(() => {
+  let max = 0;
+  hourlyData.value.forEach(d => {
+    if(d.votes > max) max = d.votes;
+  });
+  return max > 0 ? max : 1;
+});
+
+const loadDashboardData = async () => {
+  try {
+    // Load all students
+    const allStudents = await studentService.getAll();
+    const activeStudents = allStudents.filter(s => !s.status || s.status === 'active');
+    totalVoters.value = activeStudents.length;
+
+    // Derive voted count directly from students.hasVoted (always readable, RLS-safe)
+    const votedStudents = activeStudents.filter(s => s.hasVoted);
+    votedCount.value = votedStudents.length;
+
+    const rate = activeStudents.length > 0
+      ? (votedStudents.length / activeStudents.length * 100).toFixed(1)
+      : '0.0';
+    participationRate.value = rate;
+
+    participationData.value = [
+      { name: 'Voted', value: votedStudents.length, color: '#003399' },
+      { name: 'Not Voted', value: activeStudents.length - votedStudents.length, color: '#E0F0FF' },
+    ];
+
+    // Try to load hourly chart from votes table (may be empty if RLS blocks it — that's OK)
+    try {
+      const votes = await voteService.getAll();
+      const hourlyVotes = new Map<string, number>();
+      const now = new Date();
+      for (let i = 0; i < 24; i++) {
+        hourlyVotes.set(i.toString().padStart(2, '0') + ':00', 0);
+      }
+      votes.forEach(vote => {
+        const voteDate = new Date(vote.timestamp);
+        if (voteDate.toDateString() === now.toDateString()) {
+          const hour = voteDate.getHours().toString().padStart(2, '0') + ':00';
+          hourlyVotes.set(hour, (hourlyVotes.get(hour) || 0) + 1);
+        }
+      });
+      hourlyData.value = Array.from(hourlyVotes.entries())
+        .map(([hour, v]) => ({ hour, votes: v }))
+        .filter(item => parseInt(item.hour.split(':')[0]) <= now.getHours());
+
+      // Active voters in last 5 min
+      const fiveMinutesAgo = new Date().getTime() - 5 * 60 * 1000;
+      activeVotersNow.value = votes.filter(v => new Date(v.timestamp).getTime() >= fiveMinutesAgo).length;
+    } catch {
+      // votes table not accessible — chart stays empty, active voters shows 0
+      hourlyData.value = [];
+      activeVotersNow.value = 0;
+    }
+
+    // Build alerts
+    const newAlerts: { id: string; type: string; message: string; time: string }[] = [];
+    const currentRate = parseFloat(rate);
+    const now = new Date();
+    if (votedStudents.length > 0) {
+      newAlerts.push({
+        id: '1', type: 'success',
+        message: `${votedStudents.length} student${votedStudents.length !== 1 ? 's have' : ' has'} cast their vote`,
+        time: now.toLocaleTimeString()
+      });
+    }
+    if (currentRate < 30 && votedStudents.length > 0) {
+      newAlerts.push({ id: '2', type: 'warning', message: 'Low participation rate detected. Consider extending voting hours.', time: now.toLocaleTimeString() });
+    } else if (currentRate >= 50) {
+      newAlerts.push({ id: '3', type: 'info', message: 'Good voter turnout! More than half of students have voted.', time: now.toLocaleTimeString() });
+    }
+    if (votedStudents.length === 0) {
+      newAlerts.push({ id: '4', type: 'info', message: 'No votes recorded yet. Waiting for students to cast their votes.', time: now.toLocaleTimeString() });
+    }
+    alerts.value = newAlerts;
+
+  } catch (error) {
+    console.error('Failed to load dashboard data:', error);
+  }
+};
+
+onMounted(() => {
+  loadDashboardData();
+
+  window.addEventListener('voteSubmitted', loadDashboardData);
+  window.addEventListener('studentsUpdated', loadDashboardData);
+  window.addEventListener('votesUpdated', loadDashboardData);
+
+  const interval = setInterval(loadDashboardData, 5000);
+
+  onUnmounted(() => {
+    window.removeEventListener('voteSubmitted', loadDashboardData);
+    window.removeEventListener('studentsUpdated', loadDashboardData);
+    window.removeEventListener('votesUpdated', loadDashboardData);
+    clearInterval(interval);
+  });
+});
+</script>
+
+<template>
+  <PageContainer>
+    <PageHeader
+      title="Live Monitoring Dashboard"
+      description="Real-time election monitoring and analytics"
+      :icon="BarChart3"
+    />
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <StatsCard
+        title="Total Votes Cast"
+        :value="votedCount"
+        :icon="CheckCircle2"
+        color="blue"
+        :description="`out of ${totalVoters} voters`"
+      />
+      <StatsCard
+        title="Participation Rate"
+        :value="`${participationRate}%`"
+        :icon="Users"
+        color="green"
+        description="Voter turnout"
+      />
+      <StatsCard
+        title="Active Voters"
+        :value="activeVotersNow"
+        :icon="Activity"
+        color="sky"
+        description="Voted in last 5 min"
+      />
+      <StatsCard
+        title="Total Voters"
+        :value="totalVoters"
+        :icon="Users"
+        color="purple"
+        description="Registered voters"
+      />
+    </div>
+
+    <!-- Alerts -->
+    <div v-if="alerts.length > 0" class="mb-8 space-y-4">
+      <InfoCard
+        v-for="alert in alerts"
+        :key="alert.id"
+        :variant="alert.type === 'warning' ? 'warning' : alert.type === 'info' ? 'info' : 'success'"
+        :icon="AlertTriangle"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <p>{{ alert.message }}</p>
+          <span class="text-xs whitespace-nowrap opacity-75">{{ alert.time }}</span>
+        </div>
+      </InfoCard>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+      <!-- Voting Activity by Hour (Custom HTML Bar Chart) -->
+      <div class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-8 flex flex-col">
+        <SectionHeader
+          title="Voting Activity by Hour"
+          :icon="Activity"
+          variant="compact"
+        />
+        <div class="flex-1 mt-4 relative h-64 flex items-end justify-between border-b-2 border-l-2 border-[#E0F0FF] p-2">
+            <template v-for="item in hourlyData" :key="item.hour">
+                <div class="flex flex-col items-center group w-full px-1">
+                    <div class="relative w-full h-full flex items-end justify-center">
+                        <!-- Tooltip on hover -->
+                        <div class="opacity-0 group-hover:opacity-100 absolute -top-12 bg-white text-xs border-2 border-[#003399] rounded-lg p-2 z-10 transition-opacity whitespace-nowrap shadow-lg">
+                            <span class="font-bold text-[#003399]">{{ item.hour }}</span>
+                            <br/>
+                            <span class="text-gray-600">{{ item.votes }} votes</span>
+                        </div>
+                        
+                        <!-- Bar -->
+                        <div 
+                          class="w-full max-w-[40px] bg-gradient-to-t from-[#003399] to-[#66CCFF] rounded-t-md transition-all duration-500 min-h-[4px]"
+                          :style="{ height: `${(item.votes / maxHourlyVotes) * 100}%` }"
+                        ></div>
+                    </div>
+                    <span class="text-xs text-[#003399] mt-2 rotate-45 origin-top-left -ml-2">{{ item.hour }}</span>
+                </div>
+            </template>
+        </div>
+      </div>
+
+      <!-- Voter Participation (Custom Progress Ring representation) -->
+      <div class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-8 flex flex-col items-center">
+        <SectionHeader
+          title="Voter Participation"
+          :icon="Users"
+          variant="compact"
+          class="self-start w-full"
+        />
+        
+        <div class="relative w-64 h-64 mt-4 flex items-center justify-center">
+            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                <!-- Background Circle (Not Voted) -->
+                <circle 
+                  cx="50" cy="50" r="40" 
+                  fill="none" stroke="#E0F0FF" stroke-width="20" 
+                />
+                <!-- Foreground Circle (Voted) -->
+                <circle 
+                  cx="50" cy="50" r="40" 
+                  fill="none" stroke="#003399" stroke-width="20"
+                  :stroke-dasharray="2 * Math.PI * 40"
+                  :stroke-dashoffset="2 * Math.PI * 40 * (1 - (totalVoters > 0 ? votedCount / totalVoters : 0))"
+                  class="transition-all duration-1000 ease-out"
+                />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-3xl font-bold text-[#003399]">{{ participationRate }}%</span>
+                <span class="text-sm text-gray-500">Voted</span>
+            </div>
+        </div>
+
+        <div class="mt-8 flex justify-center gap-6 w-full">
+          <div class="flex items-center gap-2">
+            <div class="w-4 h-4 rounded-full bg-[#003399]"></div>
+            <span class="text-sm text-gray-600">Voted ({{ participationData[0]?.value || 0 }})</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="w-4 h-4 rounded-full bg-[#E0F0FF]"></div>
+            <span class="text-sm text-gray-600">Not Voted ({{ participationData[1]?.value || 0 }})</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </PageContainer>
+</template>

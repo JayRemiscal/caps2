@@ -1,0 +1,167 @@
+import { supabase } from '../lib/supabase';
+
+export interface Candidate {
+  id: string;
+  studentId: string;
+  fullName: string;
+  email?: string;
+  gradeLevel: string;
+  position: string;
+  platform?: string;
+  photoUrl?: string;
+  partyAffiliation?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  applicationDate: string;
+  voteCount?: number;
+}
+
+export interface CandidacyApplication {
+  id: string;
+  studentId: string;
+  fullName: string;
+  email?: string;
+  gradeLevel: string;
+  positionApplying: string;
+  platformStatement?: string;
+  partyAffiliation?: string;
+  photoUrl?: string;
+  reasonForJoining?: string;
+  status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'pending';
+  submittedDate?: string;
+  reviewedBy?: string;
+  reviewedDate?: string;
+  reviewerNote?: string;
+  isDraft?: boolean;
+}
+
+function toCandidate(row: any): Candidate {
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    fullName: row.full_name,
+    email: row.email ?? undefined,
+    gradeLevel: row.grade_level,
+    position: row.position,
+    platform: row.platform ?? undefined,
+    photoUrl: row.photo_url ?? undefined,
+    partyAffiliation: row.party_affiliation ?? undefined,
+    status: row.status,
+    applicationDate: row.application_date,
+    voteCount: row.vote_count ?? 0,
+  };
+}
+
+function toApplication(row: any): CandidacyApplication {
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    fullName: row.full_name,
+    email: row.email ?? undefined,
+    gradeLevel: row.grade_level,
+    positionApplying: row.position_applying,
+    platformStatement: row.platform_statement ?? undefined,
+    partyAffiliation: row.party_affiliation ?? undefined,
+    photoUrl: row.photo_url ?? undefined,
+    reasonForJoining: row.reason_for_joining ?? undefined,
+    status: row.status,
+    submittedDate: row.submitted_date ?? undefined,
+    reviewedBy: row.reviewed_by ?? undefined,
+    reviewedDate: row.reviewed_date ?? undefined,
+    reviewerNote: row.reviewer_note ?? undefined,
+    isDraft: row.is_draft ?? true,
+  };
+}
+
+export const candidateService = {
+  // ── Candidacy Applications ──────────────────────────────────────
+  async getAllApplications(): Promise<CandidacyApplication[]> {
+    const { data, error } = await supabase
+      .from('candidacy_applications').select('*').order('submitted_date', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map(toApplication);
+  },
+
+  async getApplicationByStudent(studentId: string): Promise<CandidacyApplication | null> {
+    const { data, error } = await supabase
+      .from('candidacy_applications').select('*')
+      .eq('student_id', studentId)
+      .neq('status', 'rejected')
+      .maybeSingle();
+    if (error) return null;
+    return data ? toApplication(data) : null;
+  },
+
+  async upsertApplication(app: CandidacyApplication): Promise<void> {
+    const { error } = await supabase.from('candidacy_applications').upsert({
+      id: app.id,
+      student_id: app.studentId,
+      full_name: app.fullName,
+      email: app.email ?? null,
+      grade_level: app.gradeLevel,
+      position_applying: app.positionApplying,
+      platform_statement: app.platformStatement ?? null,
+      party_affiliation: app.partyAffiliation ?? null,
+      photo_url: app.photoUrl ?? null,
+      reason_for_joining: app.reasonForJoining ?? null,
+      status: app.status,
+      submitted_date: app.submittedDate ?? null,
+      reviewed_by: app.reviewedBy ?? null,
+      reviewed_date: app.reviewedDate ?? null,
+      reviewer_note: app.reviewerNote ?? null,
+      is_draft: app.isDraft ?? true,
+    }, { onConflict: 'id' });
+    if (error) throw error;
+  },
+
+  async updateApplicationStatus(
+    id: string,
+    status: 'approved' | 'rejected',
+    reviewedBy: string,
+    reviewerNote?: string,
+  ): Promise<void> {
+    const { error } = await supabase.from('candidacy_applications').update({
+      status,
+      reviewed_by: reviewedBy,
+      reviewed_date: new Date().toISOString(),
+      reviewer_note: reviewerNote ?? null,
+      is_draft: false,
+    }).eq('id', id);
+    if (error) throw error;
+  },
+
+  // ── Candidates (ballot) ─────────────────────────────────────────
+  async getAllCandidates(): Promise<Candidate[]> {
+    const { data, error } = await supabase
+      .from('candidates').select('*').order('position');
+    if (error) throw error;
+    return (data ?? []).map(toCandidate);
+  },
+
+  async upsertCandidate(candidate: Candidate): Promise<void> {
+    const { error } = await supabase.from('candidates').upsert({
+      id: candidate.id,
+      student_id: candidate.studentId,
+      full_name: candidate.fullName,
+      email: candidate.email ?? null,
+      grade_level: candidate.gradeLevel,
+      position: candidate.position,
+      platform: candidate.platform ?? null,
+      photo_url: candidate.photoUrl ?? null,
+      party_affiliation: candidate.partyAffiliation ?? null,
+      status: candidate.status,
+      application_date: candidate.applicationDate,
+      vote_count: candidate.voteCount ?? 0,
+    }, { onConflict: 'id' });
+    if (error) throw error;
+  },
+
+  async updateCandidateStatus(id: string, status: 'approved' | 'rejected'): Promise<void> {
+    const { error } = await supabase.from('candidates').update({ status }).eq('id', id);
+    if (error) throw error;
+  },
+
+  async deleteCandidate(id: string): Promise<void> {
+    const { error } = await supabase.from('candidates').delete().eq('id', id);
+    if (error) throw error;
+  },
+};

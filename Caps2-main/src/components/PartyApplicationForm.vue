@@ -1,0 +1,254 @@
+﻿<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import { X, Users, Send, AlertTriangle, CheckCircle2 } from 'lucide-vue-next';
+import { toast } from 'vue-sonner';
+import { candidateService } from '../services/candidateService';
+import { partyService } from '../services/partyService';
+
+interface Student {
+  studentId: string;
+  fullName: string;
+  email: string;
+  gradeLevel: string;
+  section: string;
+}
+
+const props = defineProps<{
+  currentStudent: Student;
+}>();
+
+const emit = defineEmits<{
+  (e: 'close'): void;
+}>();
+
+interface Party {
+  name: string;
+  presidentId: string;
+  presidentName: string;
+  partyId: string;
+}
+
+const availableParties = ref<Party[]>([]);
+const selectedParty = ref('');
+const reasonForJoining = ref('');
+const isSubmitting = ref(false);
+
+onMounted(() => {
+  loadAvailableParties();
+});
+
+const loadAvailableParties = async () => {
+  try {
+    const candidates = await candidateService.getAllCandidates();
+    const presidents = candidates.filter(c => c.position === 'President' && c.status === 'approved');
+
+    const partiesRaw = await partyService.getAllParties();
+    availableParties.value = presidents
+      .map(p => {
+        const party = partiesRaw.find(pt => pt.creatorStudentId === p.studentId && pt.status === 'approved');
+        return party ? { name: party.partyName, presidentId: p.studentId, presidentName: p.fullName, partyId: party.id } : null;
+      })
+      .filter(Boolean) as Party[];
+  } catch (error) {
+    console.error('Failed to load parties:', error);
+    availableParties.value = [];
+  }
+};
+
+const handleSubmit = async () => {
+  if (!selectedParty.value) { toast.error('Please select a party'); return; }
+  if (!reasonForJoining.value.trim() || reasonForJoining.value.trim().length < 30) {
+    toast.error('Please provide a reason for joining (minimum 30 characters)'); return;
+  }
+
+  isSubmitting.value = true;
+  try {
+    // Check if student is a presidential candidate
+    const candidacyApp = await candidateService.getApplicationByStudent(props.currentStudent.studentId);
+    if (candidacyApp?.positionApplying === 'President' && candidacyApp.status === 'approved') {
+      toast.error('âŒ Presidential candidates cannot join parties. You can only create and lead your own party.', { duration: 6000 });
+      return;
+    }
+
+    // Check for existing party membership
+    const existingMembership = await partyService.getPartyByMember(props.currentStudent.studentId);
+    if (existingMembership) {
+      toast.error(existingMembership.status === 'approved'
+        ? 'You are already a member of a party.'
+        : 'You already have a pending party application.');
+      return;
+    }
+
+    const selectedPartyInfo = availableParties.value.find(p => p.name === selectedParty.value);
+    if (!selectedPartyInfo) { toast.error('Party not found'); return; }
+
+    // Add student as a pending member
+    await partyService.addMember(selectedPartyInfo.partyId, props.currentStudent.studentId);
+    window.dispatchEvent(new Event('partyApplicationsUpdated'));
+
+    toast.success(`âœ“ Application submitted to join ${selectedParty.value}!`);
+    emit('close');
+  } catch (error) {
+    console.error('Failed to submit application:', error);
+    toast.error('Failed to submit application. Please try again.');
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+
+<template>
+  <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <!-- Header -->
+      <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-8 py-6 rounded-t-3xl flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+            <Users class="w-7 h-7" />
+          </div>
+          <div>
+            <h2 class="text-2xl font-bold">Apply to Join a Party</h2>
+            <p class="text-blue-100 text-sm">Step 1: Join a party before running for office</p>
+          </div>
+        </div>
+        <button
+          @click="$emit('close')"
+          class="p-2 hover:bg-white/20 rounded-lg transition-colors"
+        >
+          <X class="w-6 h-6" />
+        </button>
+      </div>
+
+      <div class="p-8">
+        <!-- Info Banner -->
+        <div class="mb-6 bg-[#FFCC33]/10 border-2 border-[#FFCC33] rounded-2xl p-4">
+          <div class="flex items-start gap-3">
+            <AlertTriangle class="w-6 h-6 text-[#FFCC33] flex-shrink-0 mt-0.5" />
+            <div>
+              <p class="text-gray-800 font-semibold mb-1">Party Membership Required</p>
+              <p class="text-gray-700 text-sm">
+                You must be approved by a party president before you can run for student council positions. 
+                Choose a party that aligns with your values and vision for the student body.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Information -->
+        <div class="mb-6 bg-gradient-to-br from-[#F0F8FF] to-white border-2 border-[#66CCFF] rounded-2xl p-5">
+          <p class="text-[#003399] font-bold mb-3">Your Information</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div>
+              <span class="text-gray-600">Student ID:</span>
+              <p class="font-semibold text-[#003399]">{{ currentStudent.studentId }}</p>
+            </div>
+            <div>
+              <span class="text-gray-600">Name:</span>
+              <p class="font-semibold text-[#003399]">{{ currentStudent.fullName }}</p>
+            </div>
+            <div>
+              <span class="text-gray-600">Grade Level:</span>
+              <p class="font-semibold text-[#003399]">{{ currentStudent.gradeLevel }}</p>
+            </div>
+            <div>
+              <span class="text-gray-600">Section:</span>
+              <p class="font-semibold text-[#003399]">{{ currentStudent.section }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Party Selection -->
+        <div class="mb-6">
+          <label class="block text-[#003399] font-bold mb-2">
+            Select Party to Join *
+          </label>
+          <div v-if="availableParties.length === 0" class="bg-gray-50 border-2 border-gray-200 rounded-xl p-6 text-center">
+            <Users class="w-12 h-12 text-gray-300 mx-auto mb-3" />
+            <p class="text-gray-600 font-semibold mb-1">No Parties Available Yet</p>
+            <p class="text-gray-500 text-sm">
+              Parties will be available once presidential candidates are approved. 
+              Please check back later.
+            </p>
+          </div>
+          <div v-else class="space-y-3">
+            <label
+              v-for="party in availableParties"
+              :key="party.name"
+              :class="[
+                'block border-2 rounded-xl p-4 cursor-pointer transition-all',
+                selectedParty === party.name
+                  ? 'border-[#003399] bg-[#F0F8FF]'
+                  : 'border-[#66CCFF]/50 hover:border-[#66CCFF] bg-white'
+              ]"
+            >
+              <div class="flex items-center gap-3">
+                <input
+                  type="radio"
+                  name="party"
+                  :value="party.name"
+                  v-model="selectedParty"
+                  class="w-5 h-5 text-[#003399]"
+                />
+                <div class="flex-1">
+                  <p class="font-bold text-[#003399] text-lg">{{ party.name }}</p>
+                  <p class="text-sm text-gray-600">
+                    Led by: <span class="font-semibold">{{ party.presidentName }}</span>
+                  </p>
+                </div>
+                <CheckCircle2 v-if="selectedParty === party.name" class="w-6 h-6 text-[#003399]" />
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Reason for Joining -->
+        <div v-if="selectedParty" class="mb-6">
+          <label class="block text-[#003399] font-bold mb-2">
+            Why do you want to join {{ selectedParty }}? * (Minimum 30 characters)
+          </label>
+          <textarea
+            v-model="reasonForJoining"
+            placeholder="Explain why you want to join this party and how you align with their values and vision..."
+            rows="5"
+            class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors resize-none"
+          />
+          <p class="text-gray-500 text-sm mt-1">
+            {{ reasonForJoining.length }} / 30 characters minimum
+          </p>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-3">
+          <button
+            @click="$emit('close')"
+            class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-4 px-6 rounded-xl transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            @click="handleSubmit"
+            :disabled="!selectedParty || reasonForJoining.length < 30 || isSubmitting || availableParties.length === 0"
+            class="flex-1 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            <Send class="w-5 h-5" />
+            Submit Application
+          </button>
+        </div>
+
+        <!-- Additional Info -->
+        <div class="mt-6 bg-blue-50 border-2 border-blue-200 rounded-2xl p-4">
+          <div class="flex items-start gap-3">
+            <AlertTriangle class="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p class="text-gray-800 font-semibold mb-1">Application Review Process</p>
+              <p class="text-gray-700 text-sm">
+                Your application will be reviewed by the party president. Once approved, you can proceed to apply for a student council position. 
+                You will receive a notification about your application status.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+

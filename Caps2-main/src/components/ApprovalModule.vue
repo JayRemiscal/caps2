@@ -1,0 +1,574 @@
+<script setup lang="ts">
+import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { CheckCircle2, XCircle, Calendar, Clock, Users } from 'lucide-vue-next';
+import ImageWithFallback from './common/ImageWithFallback.vue';
+import PartyListDisplay from './PartyListDisplay.vue';
+import type { Candidate } from '../App.vue';
+import { candidateService } from '../services/candidateService';
+import { electionService } from '../services/electionService';
+import { supabase } from '../lib/supabase';
+
+const candidates = ref<Candidate[]>([]);
+const selectedPosition = ref<string>('all');
+const ballotPublished = ref(false);
+const electionConfigId = ref<number | undefined>(undefined);
+
+const ballotSetup = ref({
+  electionName: 'Student Council Elections 2024',
+  preElectionStartDate: '2025-02-01',
+  preElectionEndDate: '2025-03-01',
+  votingStartDate: '2025-03-11',
+  votingEndDate: '2025-03-15',
+  votingStartTime: '08:00',
+  votingEndTime: '17:00',
+  postElectionStartDate: '2025-03-16',
+  postElectionEndDate: '',
+  positions: ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs', 'Vice President for Records', 'Vice President for Business and Finance', 'Executive Director for Sports', 'Executive Director for Literature, Music and Arts', 'Executive Director of Publication'],
+});
+
+const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
+let intervalId: ReturnType<typeof setInterval>;
+
+// Archive Election — clears all election data from Supabase
+const archiveElection = async () => {
+  try {
+    console.log('Auto-archiving election...');
+    await supabase.from('vote_choices').delete().neq('id', 0);
+    await supabase.from('votes').delete().neq('id', 0);
+    await supabase.from('candidates').delete().neq('id', '');
+    await supabase.from('candidacy_applications').delete().neq('id', '');
+    await supabase.from('election_config').delete().neq('id', 0);
+    await supabase.from('students').update({ has_voted: false, is_candidate: false }).eq('status', 'active');
+    console.log('Election archived successfully');
+    window.dispatchEvent(new Event('ballotSetupChanged'));
+  } catch (error) {
+    console.error('Failed to archive election:', error);
+  }
+};
+
+const getCurrentPhase = (): 'pre-election' | 'voting' | 'post-election' | 'none' => {
+  const now = new Date();
+  const preStart = ballotSetup.value.preElectionStartDate;
+  const preEnd = ballotSetup.value.preElectionEndDate;
+  const votingStart = ballotSetup.value.votingStartDate;
+  const votingEnd = ballotSetup.value.votingEndDate;
+  const postStart = ballotSetup.value.postElectionStartDate;
+  const postEnd = ballotSetup.value.postElectionEndDate;
+
+  if (postEnd) {
+    const postEndDate = new Date(postEnd);
+    if (now >= postEndDate) {
+      archiveElection(); // async but fire-and-forget
+      return 'none';
+    }
+  }
+
+  // Check if in pre-election phase
+  if (preStart && preEnd) {
+    const preStartDate = new Date(preStart);
+    const preEndDate = new Date(preEnd);
+    if (now >= preStartDate && now <= preEndDate) {
+      return 'pre-election';
+    }
+  }
+
+  // Check if in voting phase
+  if (votingStart && votingEnd) {
+    const votingStartDate = new Date(votingStart);
+    const votingEndDate = new Date(votingEnd);
+    if (now >= votingStartDate && now <= votingEndDate) {
+      return 'voting';
+    }
+  }
+
+  // Check if in post-election phase
+  if (postStart) {
+    const postStartDate = new Date(postStart);
+    if (now >= postStartDate) {
+      // Only return post-election if we haven't passed the end date
+      if (!postEnd || now < new Date(postEnd)) {
+        return 'post-election';
+      }
+    }
+  }
+
+  return 'none';
+};
+
+const loadPublishStatus = async () => {
+  try {
+    const config = await electionService.getConfig();
+    if (config) {
+      electionConfigId.value = config.id;
+      ballotPublished.value = config.ballotPublished ?? false;
+    }
+  } catch (error) {
+    console.error('Failed to load publish status:', error);
+  }
+};
+
+const updateCurrentPhase = () => {
+  currentPhase.value = getCurrentPhase();
+};
+
+onMounted(async () => {
+  try {
+    // Load candidates from Supabase
+    const dbCandidates = await candidateService.getAllCandidates();
+    candidates.value = dbCandidates as any[];
+  } catch (error) {
+    console.error('Failed to load candidates:', error);
+  }
+
+  // Load publish status + ballot setup from Supabase
+  await loadPublishStatus();
+
+  try {
+    const config = await electionService.getConfig();
+    if (config) {
+      ballotSetup.value = {
+        electionName: config.electionName || 'Student Council Elections 2024',
+        preElectionStartDate: config.preElectionStart?.split('T')[0] || '2025-02-01',
+        preElectionEndDate: config.preElectionEnd?.split('T')[0] || '2025-03-01',
+        votingStartDate: config.votingStart?.split('T')[0] || '2025-03-11',
+        votingEndDate: config.votingEnd?.split('T')[0] || '2025-03-15',
+        votingStartTime: config.votingStart?.split('T')[1]?.slice(0, 5) || '08:00',
+        votingEndTime: config.votingEnd?.split('T')[1]?.slice(0, 5) || '17:00',
+        postElectionStartDate: config.postElectionStart?.split('T')[0] || '2025-03-16',
+        postElectionEndDate: config.postElectionEnd?.split('T')[0] || '',
+        positions: ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs',
+          'Vice President for Records', 'Vice President for Business and Finance',
+          'Executive Director for Sports', 'Executive Director for Literature, Music and Arts',
+          'Executive Director of Publication'],
+      };
+    }
+  } catch (error) {
+    console.error('Failed to load ballot setup:', error);
+  }
+
+  updateCurrentPhase();
+  intervalId = setInterval(updateCurrentPhase, 60000);
+  window.addEventListener('ballotPublished', loadPublishStatus);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('ballotPublished', loadPublishStatus);
+  clearInterval(intervalId);
+});
+
+// Removed: saveCandidates (data goes to Supabase on each action)
+// Removed: saveBallotSetup (handled by ElectionSetup.vue via electionService)
+
+const handlePublishBallot = async () => {
+  if (electionConfigId.value === undefined) {
+    alert('No active election found. Please set up the election first.');
+    return;
+  }
+  try {
+    await electionService.setPublished(electionConfigId.value, true);
+    ballotPublished.value = true;
+    alert('Ballot has been published! Students can now view candidates during the voting phase.');
+  } catch (error) {
+    console.error('Failed to publish ballot:', error);
+    alert('Failed to publish ballot. Please try again.');
+  }
+};
+
+const handleUnpublishBallot = async () => {
+  if (electionConfigId.value === undefined) return;
+  try {
+    await electionService.setPublished(electionConfigId.value, false);
+    ballotPublished.value = false;
+    alert('Ballot has been unpublished. Students will not see candidates until it is published again.');
+  } catch (error) {
+    console.error('Failed to unpublish ballot:', error);
+  }
+};
+
+const handleApprove = async (id: string) => {
+  try {
+    await candidateService.updateCandidateStatus(id, 'approved');
+    candidates.value = candidates.value.map(c => c.id === id ? { ...c, status: 'approved' } : c);
+    setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
+  } catch (error) {
+    console.error('Failed to approve candidate:', error);
+  }
+};
+
+const handleReject = async (id: string) => {
+  try {
+    await candidateService.updateCandidateStatus(id, 'rejected');
+    candidates.value = candidates.value.map(c => c.id === id ? { ...c, status: 'rejected' } : c);
+    setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
+  } catch (error) {
+    console.error('Failed to reject candidate:', error);
+  }
+};
+
+const updateBallotSetupDate = (field: keyof typeof ballotSetup.value, value: string) => {
+  (ballotSetup.value as any)[field] = value;
+  // Note: date changes here are display-only; full save is done via ElectionSetup.vue
+  updateCurrentPhase();
+};
+
+const groupedCandidates = computed(() => {
+  return candidates.value.reduce((acc, candidate) => {
+    if (!acc[candidate.position]) {
+      acc[candidate.position] = [];
+    }
+    acc[candidate.position].push(candidate);
+    return acc;
+  }, {} as Record<string, Candidate[]>);
+});
+
+const approvedCount = computed(() => candidates.value.filter(c => c.status === 'approved').length);
+const pendingCount = computed(() => candidates.value.filter(c => c.status === 'pending').length);
+</script>
+
+<template>
+  <div class="space-y-6">
+    <!-- Statistics Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm text-slate-600">Total Candidates</p>
+            <p class="text-slate-900 mt-1">{{ candidates.length }}</p>
+          </div>
+          <div class="w-12 h-12 bg-indigo-50 rounded-lg flex items-center justify-center">
+            <Users class="w-6 h-6 text-indigo-500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm text-slate-600">Approved</p>
+            <p class="text-slate-900 mt-1">{{ approvedCount }}</p>
+          </div>
+          <div class="w-12 h-12 bg-green-50 rounded-lg flex items-center justify-center">
+            <CheckCircle2 class="w-6 h-6 text-green-500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm text-slate-600">Pending Review</p>
+            <p class="text-slate-900 mt-1">{{ pendingCount }}</p>
+          </div>
+          <div class="w-12 h-12 bg-amber-50 rounded-lg flex items-center justify-center">
+            <Clock class="w-6 h-6 text-amber-500" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ballot Setup -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-slate-900">Election Schedule & Ballot Setup</h2>
+        
+        <!-- Current Phase Indicator -->
+        <div class="flex items-center gap-2">
+          <span class="text-sm text-slate-600">Current Phase:</span>
+          <span v-if="currentPhase === 'pre-election'" class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm flex items-center gap-1">
+            <div class="w-2 h-2 bg-indigo-500 rounded-full animate-pulse"></div>
+            Filing of Candidacy
+          </span>
+          <span v-else-if="currentPhase === 'voting'" class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm flex items-center gap-1">
+            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+            Voting Active
+          </span>
+          <span v-else-if="currentPhase === 'post-election'" class="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm flex items-center gap-1">
+            <div class="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></div>
+            Result
+          </span>
+          <span v-else class="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-sm">
+            Not Started
+          </span>
+        </div>
+      </div>
+      
+      <div class="space-y-6">
+        <!-- Pre-Election Phase -->
+        <div class="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+          <h3 class="text-slate-900 mb-4 flex items-center gap-2">
+            <div class="w-2 h-2 bg-indigo-500 rounded-full"></div>
+            Filing of Candidacy (Candidacy Application Period)
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                <Calendar class="w-4 h-4 inline mr-1" />
+                Start Date
+              </label>
+              <input
+                type="date"
+                :value="ballotSetup.preElectionStartDate"
+                @input="e => updateBallotSetupDate('preElectionStartDate', (e.target as HTMLInputElement).value)"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                <Calendar class="w-4 h-4 inline mr-1" />
+                End Date
+              </label>
+              <input
+                type="date"
+                :value="ballotSetup.preElectionEndDate"
+                @input="e => updateBallotSetupDate('preElectionEndDate', (e.target as HTMLInputElement).value)"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+          <p class="text-xs text-indigo-700 mt-2">
+            Students can apply for candidacy during this period
+          </p>
+        </div>
+
+        <!-- Voting Phase -->
+        <div class="p-4 bg-green-50 border border-green-200 rounded-lg">
+          <h3 class="text-slate-900 mb-4 flex items-center gap-2">
+            <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+            Voting (Active Voting Process)
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                <Calendar class="w-4 h-4 inline mr-1" />
+                Start Date
+              </label>
+              <input
+                type="date"
+                :value="ballotSetup.votingStartDate"
+                @input="e => updateBallotSetupDate('votingStartDate', (e.target as HTMLInputElement).value)"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                <Calendar class="w-4 h-4 inline mr-1" />
+                End Date
+              </label>
+              <input
+                type="date"
+                :value="ballotSetup.votingEndDate"
+                @input="e => updateBallotSetupDate('votingEndDate', (e.target as HTMLInputElement).value)"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                <Clock class="w-4 h-4 inline mr-1" />
+                Start Time
+              </label>
+              <input
+                type="time"
+                :value="ballotSetup.votingStartTime"
+                @input="e => updateBallotSetupDate('votingStartTime', (e.target as HTMLInputElement).value)"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                <Clock class="w-4 h-4 inline mr-1" />
+                End Time
+              </label>
+              <input
+                type="time"
+                :value="ballotSetup.votingEndTime"
+                @input="e => updateBallotSetupDate('votingEndTime', (e.target as HTMLInputElement).value)"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+          <p class="text-xs text-green-700 mt-2">
+            Students can cast their votes during this time window
+          </p>
+        </div>
+
+        <!-- Post-Election Phase -->
+        <div class="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+          <h3 class="text-slate-900 mb-4 flex items-center gap-2">
+            <div class="w-2 h-2 bg-purple-500 rounded-full"></div>
+            Result (Results Publication)
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                <Calendar class="w-4 h-4 inline mr-1" />
+                Results Publication Date
+              </label>
+              <input
+                type="date"
+                :value="ballotSetup.postElectionStartDate"
+                @input="e => updateBallotSetupDate('postElectionStartDate', (e.target as HTMLInputElement).value)"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              />
+            </div>
+            <div class="flex items-end">
+              <div class="text-sm text-slate-600">
+                Results will be automatically published and accessible to all students
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-purple-700 mt-2">
+            Official results will be published and winners announced on this date
+          </p>
+        </div>
+      </div>
+
+      <!-- Timeline Summary -->
+      <div v-if="ballotSetup" class="mt-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+        <h4 class="text-sm text-slate-700 mb-3">Election Timeline Summary</h4>
+        <div class="space-y-2 text-sm">
+          <div class="flex items-start gap-3">
+            <div class="w-5 h-5 bg-indigo-100 rounded flex items-center justify-center flex-shrink-0 mt-0.5">
+              <div class="w-2 h-2 bg-indigo-500 rounded-full"></div>
+            </div>
+            <div v-if="ballotSetup.preElectionStartDate && ballotSetup.preElectionEndDate">
+              <span class="text-slate-900">Pre-Election:</span>
+              <span class="text-slate-600">
+                {{ new Date(ballotSetup.preElectionStartDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }} - {{ new Date(ballotSetup.preElectionEndDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
+              </span>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <div class="w-5 h-5 bg-green-100 rounded flex items-center justify-center flex-shrink-0 mt-0.5">
+              <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+            </div>
+            <div v-if="ballotSetup.votingStartDate && ballotSetup.votingEndDate">
+              <span class="text-slate-900">Voting:</span>
+              <span class="text-slate-600">
+                {{ new Date(ballotSetup.votingStartDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) }} to {{ new Date(ballotSetup.votingEndDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) }} from {{ ballotSetup.votingStartTime }} to {{ ballotSetup.votingEndTime }}
+              </span>
+            </div>
+          </div>
+          <div class="flex items-start gap-3">
+            <div class="w-5 h-5 bg-purple-100 rounded flex items-center justify-center flex-shrink-0 mt-0.5">
+              <div class="w-2 h-2 bg-purple-500 rounded-full"></div>
+            </div>
+            <div v-if="ballotSetup.postElectionStartDate">
+              <span class="text-slate-900">Results:</span>
+              <span class="text-slate-600">
+                {{ new Date(ballotSetup.postElectionStartDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Party List Display -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <h2 class="text-slate-900 mb-6">Party Lists & Members</h2>
+      <PartyListDisplay :showOnlyApproved="false" />
+    </div>
+
+    <!-- Candidates by Position -->
+    <div
+      v-for="(positionCandidates, position) in groupedCandidates"
+      :key="position"
+      class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6"
+    >
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-slate-900">{{ position }}</h2>
+        <span class="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-sm">
+          {{ positionCandidates.length }} candidate{{ positionCandidates.length !== 1 ? 's' : '' }}
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div
+          v-for="candidate in positionCandidates"
+          :key="candidate.id"
+          :class="[
+            'rounded-xl border-2 p-4 transition-all',
+            candidate.status === 'approved'
+              ? 'border-green-200 bg-green-50'
+              : candidate.status === 'rejected'
+              ? 'border-red-200 bg-red-50'
+              : 'border-slate-200 bg-white'
+          ]"
+        >
+          <div class="flex gap-4">
+            <ImageWithFallback v-if="candidate.photo"
+              :src="candidate.photo"
+              :alt="candidate.fullName"
+              class="w-20 h-20 rounded-lg object-cover flex-shrink-0"
+            />
+            
+            <div class="flex-1 min-w-0">
+              <h3 class="text-slate-900">{{ candidate.fullName }}</h3>
+              <p class="text-sm text-slate-600">{{ candidate.studentId }}</p>
+              <div class="flex items-center gap-3 mt-2">
+                <span class="text-xs text-slate-600">{{ candidate.gradeLevel }}</span>
+                <span v-if="candidate.partyAffiliation" class="text-xs text-slate-600 flex items-center gap-1">
+                  <Users class="w-3 h-3" />
+                  {{ candidate.partyAffiliation }}
+                </span>
+              </div>
+            </div>
+
+            <div v-if="candidate.status === 'approved'" class="flex-shrink-0">
+              <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
+                <CheckCircle2 class="w-5 h-5 text-white" />
+              </div>
+            </div>
+            <div v-if="candidate.status === 'rejected'" class="flex-shrink-0">
+              <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center">
+                <XCircle class="w-5 h-5 text-white" />
+              </div>
+            </div>
+          </div>
+
+          <p class="text-sm text-slate-600 mt-3 line-clamp-2">{{ candidate.platform }}</p>
+
+          <div v-if="candidate.status === 'pending'" class="flex gap-2 mt-4">
+            <button
+              @click="handleApprove(candidate.id)"
+              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold rounded-lg transition-all shadow-lg"
+            >
+              <CheckCircle2 class="w-4 h-4" />
+              Approve
+            </button>
+            <button
+              @click="handleReject(candidate.id)"
+              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+            >
+              <XCircle class="w-4 h-4" />
+              Reject
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Finalize Ballot -->
+    <div class="flex justify-end">
+      <div v-if="ballotPublished" class="flex items-center gap-3">
+        <span class="text-sm text-green-600 flex items-center gap-2">
+          <CheckCircle2 class="w-4 h-4" />
+          {{ currentPhase === 'voting' ? 'Ballot Auto-Published (Voting Phase Active)' : 'Ballot Published' }}
+        </span>
+        <button
+          @click="handleUnpublishBallot"
+          class="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+        >
+          Unpublish Ballot
+        </button>
+      </div>
+      <button
+        v-else
+        @click="handlePublishBallot"
+        class="px-6 py-3 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition-colors"
+      >
+        Finalize Ballot & Publish
+      </button>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,892 @@
+<script setup lang="ts">
+import { ref, onMounted, computed } from 'vue';
+import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet } from 'lucide-vue-next';
+import { toast } from 'vue-sonner';
+import * as XLSX from 'xlsx';
+import { authService } from '../services/authService';
+import { recommendationService } from '../services/recommendationService';
+
+export type SubAdminRole = 'principal' | 'teacher' | 'registrar' | 'studentaffair';
+
+export type SubAdmin = {
+  id: string;
+  fullName: string;
+  email: string;
+  password: string;
+  role: SubAdminRole;
+  teacherType?: 'adviser' | 'subject'; // For teachers only - Adviser has grade/section, Subject does not
+  gradeLevel?: string; // For adviser teachers only
+  section?: string; // For adviser teachers only
+  subjectField?: string; // For subject teachers only (e.g., Math, Science, English)
+  createdAt: string;
+  createdBy: string;
+};
+
+const props = withDefaults(defineProps<{
+  adminEmail: string;
+  userRole?: 'admin' | 'teacher' | 'principal' | 'registrar' | 'counselor';
+}>(), {
+  userRole: 'admin',
+});
+
+const isPrincipal = computed(() => props.userRole === 'principal');
+const subAdmins = ref<SubAdmin[]>([]);
+const showAddModal = ref(false);
+const showImportModal = ref(false);
+const showPassword = ref(false);
+const searchQuery = ref('');
+const filterRole = ref<'all' | SubAdminRole>('all');
+const selectedAdmin = ref<SubAdmin | null>(null);
+const showDetailsModal = ref(false);
+const formData = ref({
+  fullName: '',
+  email: '',
+  password: '',
+  role: 'teacher' as SubAdminRole,
+  teacherType: 'adviser' as 'adviser' | 'subject',
+  gradeLevel: '',
+  section: '',
+  subjectField: ''
+});
+
+// Load sub-admins from Supabase
+onMounted(async () => {
+  try {
+    subAdmins.value = await authService.getAllSubAdmins();
+  } catch (error) {
+    console.error('Failed to load sub-admins:', error);
+    toast.error('Failed to load sub-admin accounts');
+  }
+});
+
+const handleAddSubAdmin = async () => {
+  if (!formData.value.fullName || !formData.value.email || !formData.value.password) {
+    toast.error('Please fill in all fields');
+    return;
+  }
+
+  if (subAdmins.value.some(admin => admin.email === formData.value.email)) {
+    toast.error('Email already exists');
+    return;
+  }
+
+  if (formData.value.role === 'teacher') {
+    if (formData.value.teacherType === 'adviser') {
+      if (!formData.value.gradeLevel || !formData.value.section) {
+        toast.error('Grade Level and Section are required for Adviser teachers');
+        return;
+      }
+    } else if (formData.value.teacherType === 'subject') {
+      if (!formData.value.subjectField) {
+        toast.error('Subject Field is required for Subject teachers');
+        return;
+      }
+    }
+  }
+
+  const newSubAdmin: SubAdmin = {
+    id: Date.now().toString(),
+    fullName: formData.value.fullName,
+    email: formData.value.email,
+    password: formData.value.password,
+    role: formData.value.role,
+    teacherType: formData.value.role === 'teacher' ? formData.value.teacherType : undefined,
+    gradeLevel: formData.value.role === 'teacher' && formData.value.teacherType === 'adviser' ? formData.value.gradeLevel : undefined,
+    section: formData.value.role === 'teacher' && formData.value.teacherType === 'adviser' ? formData.value.section : undefined,
+    subjectField: formData.value.role === 'teacher' && formData.value.teacherType === 'subject' ? formData.value.subjectField : undefined,
+    createdAt: new Date().toISOString(),
+    createdBy: props.adminEmail,
+  };
+
+  try {
+    await authService.createSubAdmin(newSubAdmin);
+    subAdmins.value.push(newSubAdmin);
+    toast.success(`Sub-admin account created for ${formData.value.fullName}`);
+    formData.value = { fullName: '', email: '', password: '', role: 'teacher', teacherType: 'adviser', gradeLevel: '', section: '', subjectField: '' };
+    showAddModal.value = false;
+  } catch (error) {
+    console.error('Failed to create sub-admin:', error);
+    toast.error('Failed to create sub-admin account. Please try again.');
+  }
+};
+
+const handleDeleteSubAdmin = async (id: string) => {
+  const admin = subAdmins.value.find(a => a.id === id);
+  if (!confirm(`Are you sure you want to delete ${admin?.fullName}'s account?`)) return;
+
+  try {
+    // Cascade-delete teacher data first
+    if (admin?.role === 'teacher') {
+      await recommendationService.deleteByTeacher(admin.email);
+      await recommendationService.deleteConnectionsByTeacher(admin.email);
+    }
+    await authService.deleteSubAdmin(id);
+    subAdmins.value = subAdmins.value.filter(a => a.id !== id);
+    toast.success('Sub-admin account deleted');
+  } catch (error) {
+    console.error('Failed to delete sub-admin:', error);
+    toast.error('Failed to delete account. Please try again.');
+  }
+};
+
+const getRoleLabel = (role: SubAdminRole) => {
+  switch (role) {
+    case 'teacher': return 'Teacher';
+    case 'principal': return 'Principal';
+    case 'registrar': return 'Registrar';
+    case 'studentaffair': return 'Student Affairs';
+  }
+};
+
+const getRoleBadgeColor = (role: SubAdminRole) => {
+  switch (role) {
+    case 'teacher': return 'bg-blue-100 text-blue-700 border-blue-300';
+    case 'principal': return 'bg-amber-100 text-amber-700 border-amber-300';
+    case 'registrar': return 'bg-green-100 text-green-700 border-green-300';
+    case 'studentaffair': return 'bg-pink-100 text-pink-700 border-pink-300';
+  }
+};
+
+const filteredSubAdmins = computed(() => {
+  return subAdmins.value.filter(admin => {
+    const matchesSearch = 
+      admin.fullName.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
+      admin.email.toLowerCase().includes(searchQuery.value.toLowerCase());
+    const matchesRole = filterRole.value === 'all' || admin.role === filterRole.value;
+    return matchesSearch && matchesRole;
+  });
+});
+
+const handleExport = () => {
+  if (subAdmins.value.length === 0) {
+    toast.error('No sub-admins to export');
+    return;
+  }
+  
+  const exportData = subAdmins.value.map(admin => ({
+    'Full Name': admin.fullName,
+    'Email': admin.email,
+    'Password': admin.password,
+    'Role': admin.role,
+    'Teacher Type': admin.teacherType,
+    'Grade Level': admin.gradeLevel,
+    'Section': admin.section,
+    'Subject Field': admin.subjectField,
+    'Created At': new Date(admin.createdAt).toLocaleString(),
+    'Created By': admin.createdBy
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Sub-Admins');
+  XLSX.writeFile(workbook, `sub_admins_${new Date().toISOString().split('T')[0]}.xlsx`);
+  toast.success('Sub-admins exported successfully');
+};
+
+const handleDownloadTemplate = () => {
+  const templateData = [
+    {
+      'Full Name': 'John Doe',
+      'Email': 'john.doe@school.edu',
+      'Password': 'password123',
+      'Role': 'teacher',
+      'Teacher Type': 'adviser',
+      'Grade Level': '10',
+      'Section': 'A'
+    },
+    {
+      'Full Name': 'Jane Smith',
+      'Email': 'jane.smith@school.edu',
+      'Password': 'password456',
+      'Role': 'principal'
+    },
+    {
+      'Full Name': 'Alice Johnson',
+      'Email': 'alice.johnson@school.edu',
+      'Password': 'password789',
+      'Role': 'registrar'
+    },
+    {
+      'Full Name': 'Bob Brown',
+      'Email': 'bob.brown@school.edu',
+      'Password': 'password101',
+      'Role': 'studentaffair'
+    }
+  ];
+
+  const worksheet = XLSX.utils.json_to_sheet(templateData);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
+  XLSX.writeFile(workbook, 'sub_admin_template.xlsx');
+  toast.success('Template downloaded successfully');
+};
+
+const handleImport = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = new Uint8Array(e.target?.result as ArrayBuffer);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[firstSheetName];
+      const jsonData = XLSX.utils.sheet_to_json<any>(worksheet);
+
+      // Validate and transform data
+      const validSubAdmins: SubAdmin[] = [];
+      const errors: string[] = [];
+
+      jsonData.forEach((row, index) => {
+        const rowNum = index + 2; // Excel row number (accounting for header)
+
+        // Validate required fields
+        if (!row['Full Name'] || !row['Email'] || !row['Password'] || !row['Role']) {
+          errors.push(`Row ${rowNum}: Missing required fields`);
+          return;
+        }
+
+        // Validate role
+        if (row['Role'] !== 'teacher' && row['Role'] !== 'principal' && row['Role'] !== 'registrar' && row['Role'] !== 'studentaffair') {
+          errors.push(`Row ${rowNum}: Invalid role "${row['Role']}". Must be "teacher", "principal", "registrar", or "studentaffair"`);
+          return;
+        }
+
+        // Validate email format
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(row['Email'])) {
+          errors.push(`Row ${rowNum}: Invalid email format`);
+          return;
+        }
+
+        // Check for duplicate emails
+        if (subAdmins.value.some(admin => admin.email === row['Email'])) {
+          errors.push(`Row ${rowNum}: Email "${row['Email']}" already exists`);
+          return;
+        }
+
+        validSubAdmins.push({
+          id: `imported-${Date.now()}-${index}`,
+          fullName: row['Full Name'],
+          email: row['Email'],
+          password: row['Password'],
+          role: row['Role'] as SubAdminRole,
+          teacherType: row['Role'] === 'teacher' ? row['Teacher Type'] as 'adviser' | 'subject' : undefined,
+          gradeLevel: row['Role'] === 'teacher' && row['Teacher Type'] === 'adviser' ? row['Grade Level'] : undefined,
+          section: row['Role'] === 'teacher' && row['Teacher Type'] === 'adviser' ? row['Section'] : undefined,
+          subjectField: row['Role'] === 'teacher' && row['Teacher Type'] === 'subject' ? row['Subject Field'] : undefined,
+          createdAt: new Date().toISOString(),
+          createdBy: props.adminEmail
+        });
+      });
+
+      if (errors.length > 0) {
+        toast.error(`Import failed with ${errors.length} error(s):\n${errors.join('\n')}`);
+        return;
+      }
+
+      if (validSubAdmins.length === 0) {
+        toast.error('No valid data to import');
+        return;
+      }
+
+      subAdmins.value = [...subAdmins.value, ...validSubAdmins];
+      toast.success(`Successfully imported ${validSubAdmins.length} sub-admin(s)`);
+      showImportModal.value = false;
+    } catch (error) {
+      console.error('Import error:', error);
+      toast.error('Failed to import file. Please check the file format.');
+    }
+  };
+
+  reader.readAsArrayBuffer(file);
+  
+  // Reset file input
+  target.value = '';
+};
+
+const teacherCount = computed(() => subAdmins.value.filter(a => a.role === 'teacher').length);
+const principalCount = computed(() => subAdmins.value.filter(a => a.role === 'principal').length);
+const registrarCount = computed(() => subAdmins.value.filter(a => a.role === 'registrar').length);
+const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role === 'studentaffair').length);
+</script>
+
+<template>
+  <div class="space-y-6">
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-6 text-white">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-3 mb-2">
+            <Shield class="w-8 h-8" />
+            <h2 class="text-2xl font-bold">Sub-Admin Management</h2>
+          </div>
+          <p class="text-[#99DDFF]">Create and manage sub-administrator accounts</p>
+        </div>
+        <button
+          v-if="!isPrincipal"
+          @click="showAddModal = true"
+          class="flex items-center gap-2 px-4 py-3 bg-white text-[#003399] rounded-xl hover:bg-[#F0F8FF] transition-all font-bold shadow-lg"
+        >
+          <UserPlus class="w-5 h-5" />
+          Add Sub-Admin
+        </button>
+      </div>
+    </div>
+
+    <!-- View-Only Banner for Principal -->
+    <div v-if="isPrincipal" class="p-4 bg-gradient-to-r from-orange-50 to-yellow-50 border-2 border-orange-300 rounded-xl">
+      <div class="flex items-center gap-3">
+        <Info class="w-5 h-5 text-orange-600 flex-shrink-0" />
+        <div>
+          <p class="text-orange-900 font-semibold">View-Only Access</p>
+          <p class="text-orange-700 text-sm">You can view sub-admin accounts but cannot add or delete them. Contact CeSA Admin to modify sub-admin accounts.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-white rounded-xl shadow-lg border-2 border-[#003399]/20 p-6">
+        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Total Sub-Admins</p>
+        <p class="text-3xl font-bold text-[#003399] mt-2">{{ subAdmins.length }}</p>
+      </div>
+      <div class="bg-white rounded-xl shadow-lg border-2 border-[#66CCFF]/30 p-6">
+        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Teachers</p>
+        <p class="text-3xl font-bold text-blue-600 mt-2">{{ teacherCount }}</p>
+      </div>
+      <div class="bg-white rounded-xl shadow-lg border-2 border-[#FFCC33]/30 p-6">
+        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Principals</p>
+        <p class="text-3xl font-bold text-amber-600 mt-2">{{ principalCount }}</p>
+      </div>
+      <div class="bg-white rounded-xl shadow-lg border-2 border-[#33AA33]/30 p-6">
+        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Registrars</p>
+        <p class="text-3xl font-bold text-green-600 mt-2">{{ registrarCount }}</p>
+      </div>
+      <div class="bg-white rounded-xl shadow-lg border-2 border-[#FF69B4]/30 p-6">
+        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Student Affairs</p>
+        <p class="text-3xl font-bold text-pink-600 mt-2">{{ studentAffairCount }}</p>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="relative">
+          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search by name or email..."
+            v-model="searchQuery"
+            class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#003399]"
+          />
+        </div>
+        <select
+          v-model="filterRole"
+          class="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#003399]"
+        >
+          <option value="all">All Roles</option>
+          <option value="teacher">Teacher</option>
+          <option value="principal">Principal</option>
+          <option value="registrar">Registrar</option>
+          <option value="studentaffair">Student Affairs</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Sub-Admin List -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div v-if="filteredSubAdmins.length === 0" class="p-12 text-center">
+        <Shield class="w-16 h-16 text-slate-300 mx-auto mb-4" />
+        <h3 class="text-slate-900 mb-2">No Sub-Admins Yet</h3>
+        <p class="text-sm text-slate-500">Create sub-admin accounts to delegate approval workflow</p>
+      </div>
+      <div v-else class="overflow-x-auto">
+        <table class="w-full">
+          <thead class="bg-gradient-to-r from-[#003399] to-[#0044CC]">
+            <tr>
+              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Name</th>
+              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Email</th>
+              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Role</th>
+              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Created</th>
+              <th class="text-center py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr 
+              v-for="admin in filteredSubAdmins" 
+              :key="admin.id" 
+              @click="selectedAdmin = admin; showDetailsModal = true"
+              class="border-b border-slate-200 hover:bg-[#F0F8FF] transition-colors cursor-pointer"
+            >
+              <td class="py-4 px-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-full flex items-center justify-center">
+                    <User class="w-5 h-5 text-white" />
+                  </div>
+                  <span class="text-[#003399] font-semibold">{{ admin.fullName }}</span>
+                </div>
+              </td>
+              <td class="py-4 px-4 text-gray-700">{{ admin.email }}</td>
+              <td class="py-4 px-4">
+                <span :class="`inline-flex px-3 py-1 rounded-lg text-sm font-bold border ${getRoleBadgeColor(admin.role)}`">
+                  {{ getRoleLabel(admin.role) }}
+                </span>
+              </td>
+              <td class="py-4 px-4 text-gray-600 text-sm">
+                {{ new Date(admin.createdAt).toLocaleDateString() }}
+              </td>
+              <td class="py-4 px-4">
+                <div class="flex items-center justify-center gap-2">
+                  <button
+                    v-if="!isPrincipal"
+                    @click.stop="handleDeleteSubAdmin(admin.id)"
+                    class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                    title="Delete"
+                  >
+                    <Trash2 class="w-4 h-4" />
+                  </button>
+                  <span v-if="isPrincipal" class="text-gray-400 text-sm">-</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Add Sub-Admin Modal -->
+    <div v-if="showAddModal" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">
+      <div class="bg-white rounded-2xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+          <h2 class="text-slate-900">Add New Sub-Admin</h2>
+          <button
+            @click="showAddModal = false"
+            class="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+          >
+            <X class="w-5 h-5 text-slate-600" />
+          </button>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <div>
+            <label class="block text-sm text-slate-700 mb-2">
+              Full Name
+            </label>
+            <input
+              type="text"
+              v-model="formData.fullName"
+              class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder="Enter full name"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm text-slate-700 mb-2">
+              Email
+            </label>
+            <input
+              type="email"
+              v-model="formData.email"
+              class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              placeholder="name@school.edu"
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm text-slate-700 mb-2">
+              Password
+            </label>
+            <div class="relative">
+              <input
+                :type="showPassword ? 'text' : 'password'"
+                v-model="formData.password"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent pr-12"
+                placeholder="Enter password"
+              />
+              <button
+                type="button"
+                @click="showPassword = !showPassword"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <EyeOff v-if="showPassword" class="w-5 h-5" />
+                <Eye v-else class="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm text-slate-700 mb-2">
+              Role
+            </label>
+            <select
+              v-model="formData.role"
+              class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            >
+              <option value="teacher">Teacher</option>
+              <option value="principal">Principal</option>
+              <option value="registrar">Registrar</option>
+              <option value="studentaffair">Student Affairs</option>
+            </select>
+          </div>
+
+          <template v-if="formData.role === 'teacher'">
+            <div>
+              <label class="block text-sm text-slate-700 mb-2">
+                Teacher Type
+              </label>
+              <select
+                v-model="formData.teacherType"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              >
+                <option value="adviser">Adviser</option>
+                <option value="subject">Subject</option>
+              </select>
+            </div>
+
+            <template v-if="formData.teacherType === 'adviser'">
+              <div>
+                <label class="block text-sm text-slate-700 mb-2">
+                  Grade Level
+                </label>
+                <select
+                  v-model="formData.gradeLevel"
+                  class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
+                >
+                  <option value="">Select grade level</option>
+                  <option value="7">Grade 7</option>
+                  <option value="8">Grade 8</option>
+                  <option value="9">Grade 9</option>
+                  <option value="10">Grade 10</option>
+                  <option value="11">Grade 11</option>
+                  <option value="12">Grade 12</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-sm text-slate-700 mb-2">
+                  Section
+                </label>
+                <input
+                  type="text"
+                  v-model="formData.section"
+                  class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="Enter section"
+                />
+              </div>
+            </template>
+
+            <div v-if="formData.teacherType === 'subject'">
+              <label class="block text-sm text-slate-700 mb-2">
+                Subject Field
+              </label>
+              <input
+                type="text"
+                v-model="formData.subjectField"
+                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                placeholder="Enter subject field (e.g., Math, Science, English)"
+              />
+            </div>
+          </template>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+            <p class="text-sm text-slate-700">
+              <strong class="text-slate-900">Note:</strong> Sub-admins can only view and recommend students. 
+              They cannot edit election settings or manage student accounts.
+            </p>
+          </div>
+        </div>
+
+        <div class="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-4 flex gap-3">
+          <button
+            @click="showAddModal = false"
+            class="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            @click="handleAddSubAdmin"
+            class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+          >
+            Create Account
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Import/Export Section -->
+    <div v-if="!isPrincipal" class="bg-gradient-to-br from-white to-[#F0F8FF] rounded-xl shadow-lg border-2 border-[#66CCFF]/30 p-6">
+      <div class="flex items-center gap-3 mb-4">
+        <FileSpreadsheet class="w-6 h-6 text-[#003399]" />
+        <h3 class="text-[#003399] font-bold">Import / Export Sub-Admins</h3>
+      </div>
+      <p class="text-sm text-gray-600 mb-4">
+        Bulk import sub-admin accounts using Excel spreadsheet or export current data for backup.
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          @click="handleDownloadTemplate"
+          class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-xl hover:shadow-lg transition-all font-semibold"
+        >
+          <FileSpreadsheet class="w-5 h-5" />
+          Download Template
+        </button>
+        <label
+          html="import-file"
+          class="flex items-center gap-2 px-4 py-2.5 bg-[#33AA33] text-white rounded-xl hover:bg-[#2a8f2a] transition-all cursor-pointer font-semibold shadow-md hover:shadow-lg"
+        >
+          <Upload class="w-5 h-5" />
+          Import Excel
+          <input
+            type="file"
+            id="import-file"
+            accept=".xlsx, .xls"
+            @change="handleImport"
+            class="hidden"
+          />
+        </label>
+        <button
+          @click="handleExport"
+          class="flex items-center gap-2 px-4 py-2.5 bg-[#FFCC33] text-[#003399] rounded-xl hover:bg-[#FFD966] transition-all font-semibold shadow-md hover:shadow-lg"
+        >
+          <Download class="w-5 h-5" />
+          Export to Excel
+        </button>
+      </div>
+      <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+        <p class="text-xs text-blue-900">
+          <strong>Template Format:</strong> The Excel file should have columns: Full Name, Email, Password, Role (teacher/principal/registrar/studentaffair)
+        </p>
+      </div>
+    </div>
+
+    <!-- Account Details Modal -->
+    <div v-if="showDetailsModal && selectedAdmin" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <!-- Header -->
+        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 bg-white/20 backdrop-blur rounded-full flex items-center justify-center">
+              <User class="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h2 class="text-white text-xl font-bold">Account Details</h2>
+              <p class="text-[#99DDFF] text-sm">{{ selectedAdmin.fullName }}</p>
+            </div>
+          </div>
+          <button
+            @click="showDetailsModal = false; selectedAdmin = null;"
+            class="p-2 hover:bg-white/10 rounded-lg transition-colors"
+          >
+            <X class="w-5 h-5 text-white" />
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div class="p-6 space-y-6">
+          <!-- Profile Section -->
+          <div class="flex items-center gap-4 p-4 bg-gradient-to-br from-[#F0F8FF] to-white rounded-xl border-2 border-[#66CCFF]">
+            <div class="w-20 h-20 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-full flex items-center justify-center shadow-lg">
+              <User class="w-10 h-10 text-white" />
+            </div>
+            <div class="flex-1">
+              <h3 class="text-[#003399] text-2xl font-bold mb-1">{{ selectedAdmin.fullName }}</h3>
+              <span :class="`inline-flex px-3 py-1 rounded-lg text-sm font-bold border ${getRoleBadgeColor(selectedAdmin.role)}`">
+                {{ getRoleLabel(selectedAdmin.role) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Account Information -->
+          <div class="space-y-4">
+            <h3 class="text-[#003399] font-bold text-lg border-b-2 border-[#66CCFF] pb-2">Account Information</h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <div class="flex items-center gap-2 mb-2">
+                  <Mail class="w-4 h-4 text-[#003399]"/>
+                  <label class="text-sm text-gray-600 font-semibold">Email Address</label>
+                </div>
+                <p class="text-gray-900 font-medium">{{ selectedAdmin.email }}</p>
+              </div>
+
+              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <div class="flex items-center gap-2 mb-2">
+                  <Lock class="w-4 h-4 text-[#003399]"/>
+                  <label class="text-sm text-gray-600 font-semibold">Password</label>
+                </div>
+                <p class="text-gray-900 font-mono font-medium">••••••••</p>
+              </div>
+
+              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <div class="flex items-center gap-2 mb-2">
+                  <Shield class="w-4 h-4 text-[#003399]"/>
+                  <label class="text-sm text-gray-600 font-semibold">Role</label>
+                </div>
+                <p class="text-gray-900 font-medium">{{ getRoleLabel(selectedAdmin.role) }}</p>
+              </div>
+
+              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <div class="flex items-center gap-2 mb-2">
+                  <User class="w-4 h-4 text-[#003399]"/>
+                  <label class="text-sm text-gray-600 font-semibold">Account ID</label>
+                </div>
+                <p class="text-gray-900 font-mono text-sm">{{ selectedAdmin.id }}</p>
+              </div>
+            </div>
+
+            <!-- Teacher-specific fields -->
+            <div v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || selectedAdmin.subjectField)" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              <div v-if="selectedAdmin.gradeLevel" class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <label class="text-sm text-blue-700 font-semibold">Grade Level</label>
+                <p class="text-blue-900 font-bold text-lg">{{ selectedAdmin.gradeLevel }}</p>
+              </div>
+              <div v-if="selectedAdmin.section" class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <label class="text-sm text-blue-700 font-semibold">Section</label>
+                <p class="text-blue-900 font-bold text-lg">{{ selectedAdmin.section }}</p>
+              </div>
+              <div v-if="selectedAdmin.subjectField" class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <label class="text-sm text-blue-700 font-semibold">Subject Field</label>
+                <p class="text-blue-900 font-bold text-lg">{{ selectedAdmin.subjectField }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- System Information -->
+          <div class="space-y-4">
+            <h3 class="text-[#003399] font-bold text-lg border-b-2 border-[#66CCFF] pb-2">System Information</h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <label class="text-sm text-gray-600 font-semibold">Created At</label>
+                <p class="text-gray-900 font-medium">
+                  {{ new Date(selectedAdmin.createdAt).toLocaleString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                  }) }}
+                </p>
+              </div>
+
+              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <label class="text-sm text-gray-600 font-semibold">Created By</label>
+                <p class="text-gray-900 font-medium">{{ selectedAdmin.createdBy }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Role Permissions -->
+          <div class="space-y-4">
+            <h3 class="text-[#003399] font-bold text-lg border-b-2 border-[#66CCFF] pb-2">Role Permissions</h3>
+            
+            <div class="p-4 bg-gradient-to-br from-purple-50 to-blue-50 rounded-lg border border-purple-200">
+              <ul v-if="selectedAdmin.role === 'teacher'" class="space-y-2 text-sm text-gray-700">
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>View student Previous General Percentage (set by Registrar only)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>Make recommendations for students in Grade {{ selectedAdmin.gradeLevel }} - Section {{ selectedAdmin.section }}</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>View candidacy applications</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot approve/reject applications</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot manage student accounts</span>
+                </li>
+              </ul>
+              <ul v-else-if="selectedAdmin.role === 'principal'" class="space-y-2 text-sm text-gray-700">
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>View all candidacy applications</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>View monitoring dashboard</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>View election results and archives</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot approve/reject applications</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot modify election settings</span>
+                </li>
+              </ul>
+              <ul v-else-if="selectedAdmin.role === 'registrar'" class="space-y-2 text-sm text-gray-700">
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>Add and manage student records</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>Import/export student data via Excel</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>Send notifications to teachers</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot approve candidacy applications</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot modify election settings</span>
+                </li>
+              </ul>
+              <ul v-else-if="selectedAdmin.role === 'studentaffair'" class="space-y-2 text-sm text-gray-700">
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>Record student behavior</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>View student behavior reports</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-green-600 mt-0.5">✓</span>
+                  <span>Monitor disciplinary records</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot manage student accounts</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-red-600 mt-0.5">✗</span>
+                  <span>Cannot modify system settings</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-4 flex justify-end gap-3 rounded-b-2xl">
+          <button
+            @click="showDetailsModal = false; selectedAdmin = null;"
+            class="px-6 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#002266] transition-colors font-semibold"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

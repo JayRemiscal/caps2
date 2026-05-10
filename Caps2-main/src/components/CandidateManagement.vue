@@ -1,0 +1,831 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import { Search, Trash2, X, Award, CheckCircle2, XCircle, AlertCircle, FileText, Clock, CheckCheck, Filter, Eye, ChevronRight, User, Mail, Phone, GraduationCap, TrendingUp, Users, ChevronDown, ChevronUp } from 'lucide-vue-next';
+import ImageWithFallback from './common/ImageWithFallback.vue';
+import type { Candidate } from '../App.vue';
+import { candidateService } from '../services/candidateService';
+import { supabase } from '../lib/supabase';
+
+interface ApprovalHistoryEntry {
+  role: string;
+  approver: string;
+  action: 'approved' | 'rejected';
+  timestamp: string;
+  comments?: string;
+}
+
+type ApprovalStage = 'pending-admin' | 'approved' | 'rejected';
+
+interface Props {
+  candidates: Candidate[];
+  userRole?: 'admin' | 'teacher' | 'principal';
+  userName?: string;
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  userRole: 'admin',
+  userName: ''
+});
+
+const emit = defineEmits<{
+  (e: 'update:candidates', candidates: Candidate[]): void;
+}>();
+
+const searchQuery = ref('');
+const filterPosition = ref('all');
+const filterStage = ref('all');
+const viewingCandidate = ref<Candidate | null>(null);
+const rejectComment = ref('');
+const showRejectModal = ref<string | null>(null);
+const viewMode = ref<'cards' | 'table'>('cards');
+const showSuccess = ref(false);
+const successMessage = ref('');
+const expandedCandidate = ref<string | null>(null);
+
+const positions = ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs', 'Vice President for Records', 'Vice President for Business and Finance', 'Executive Director for Sports', 'Executive Director for Literature, Music and Arts', 'Executive Director of Publication'];
+
+const isMainAdmin = computed(() => props.userRole === 'admin');
+const isPrincipal = computed(() => props.userRole === 'principal');
+const isTeacher = computed(() => props.userRole === 'teacher');
+
+// Get approval stage from candidate status
+const getApprovalStage = (candidate: Candidate): ApprovalStage => {
+  if (candidate.status === 'approved') return 'approved';
+  if (candidate.status === 'rejected') return 'rejected';
+  
+  const history = candidate.approvalHistory || [];
+  
+  // If teacher approved, it's pending admin approval
+  if (history.some(h => h.role === 'Teacher' && h.action === 'approved')) {
+    return 'pending-admin';
+  }
+  
+  // Otherwise, it's pending teacher approval
+  return 'pending-admin';
+};
+
+// Get stage display info with "YOUR TURN" indicator
+const getStageInfo = (stage: ApprovalStage) => {
+  const isYourTurn = (stageRole: string) => {
+    if (stage === 'approved' || stage === 'rejected') return false;
+    switch (props.userRole) {
+      case 'teacher': return stageRole === 'teacher';
+      case 'admin': return stageRole === 'admin';
+      default: return false;
+    }
+  };
+
+  switch (stage) {
+    case 'pending-admin':
+      return { 
+        label: 'Awaiting CeSA Admin Final Approval', 
+        shortLabel: "Pending",
+        color: isYourTurn('admin') ? 'bg-amber-100 text-amber-800 border-amber-400' : 'bg-amber-50 text-amber-700 border-amber-200', 
+        bgGradient: 'from-amber-500 to-amber-600', 
+        icon: Clock,
+        yourTurn: isYourTurn('admin')
+      };
+    case 'approved':
+      return { 
+        label: 'Fully Approved - Ready for Ballot', 
+        shortLabel: "Approved",
+        color: 'bg-green-100 text-green-800 border-green-400', 
+        bgGradient: 'from-green-500 to-green-600', 
+        icon: CheckCircle2,
+        yourTurn: false
+      };
+    case 'rejected':
+      return { 
+        label: 'Application Rejected', 
+        shortLabel: "Rejected",
+        color: 'bg-red-100 text-red-800 border-red-400', 
+        bgGradient: 'from-red-500 to-red-600', 
+        icon: XCircle,
+        yourTurn: false
+      };
+  }
+};
+
+// Check if current user can approve this candidate
+const canApprove = (candidate: Candidate): boolean => {
+  const stage = getApprovalStage(candidate);
+  
+  if (stage === 'approved' || stage === 'rejected') return false;
+  
+  // Teacher can approve candidates pending teacher approval
+  if (props.userRole === 'teacher') {
+    return stage === 'pending-admin';
+  }
+  
+  // Admin can approve candidates pending admin approval
+  if (props.userRole === 'admin') {
+    return stage === 'pending-admin';
+  }
+  
+  // Principal cannot approve (read-only)
+  return false;
+};
+
+// Get role display name
+const getRoleDisplayName = (role?: string) => {
+  switch (role) {
+    case 'admin': return 'CeSA Admin';
+    case 'teacher': return 'Teacher';
+    case 'principal': return 'Principal';
+    default: return role || '';
+  }
+};
+
+// Show success notification
+const showSuccessNotification = (message: string) => {
+  successMessage.value = message;
+  showSuccess.value = true;
+  setTimeout(() => showSuccess.value = false, 3000);
+};
+
+// Handle approve
+const handleApprove = async (candidate: Candidate) => {
+  const history = candidate.approvalHistory || [];
+  const newHistoryEntry: ApprovalHistoryEntry = {
+    role: getRoleDisplayName(props.userRole),
+    approver: props.userName,
+    action: 'approved',
+    timestamp: new Date().toISOString(),
+  };
+
+  let newStatus: 'pending' | 'approved' | 'rejected' = 'pending';
+  if (props.userRole === 'admin') newStatus = 'approved';
+
+  const updatedCandidates = props.candidates.map(c =>
+    c.id === candidate.id
+      ? { ...c, approvalHistory: [...history, newHistoryEntry], status: newStatus }
+      : c
+  );
+
+  try {
+    await candidateService.updateCandidateStatus(candidate.id, newStatus);
+    emit('update:candidates', updatedCandidates);
+    window.dispatchEvent(new Event('candidatesUpdated'));
+    showSuccessNotification(`Application approved successfully! ${newStatus === 'approved' ? 'Candidate is now on the ballot.' : 'Forwarded to next stage.'}`);
+  } catch (error) {
+    console.error('Failed to approve candidate:', error);
+    showSuccessNotification('Failed to approve candidate. Please try again.');
+  }
+};
+
+// Handle reject
+const handleReject = async (candidate: Candidate) => {
+  const history = candidate.approvalHistory || [];
+  const newHistoryEntry: ApprovalHistoryEntry = {
+    role: getRoleDisplayName(props.userRole),
+    approver: props.userName,
+    action: 'rejected',
+    timestamp: new Date().toISOString(),
+    comments: rejectComment.value,
+  };
+
+  const updatedCandidates = props.candidates.map(c =>
+    c.id === candidate.id
+      ? { ...c, approvalHistory: [...history, newHistoryEntry], status: 'rejected' as const }
+      : c
+  );
+
+  try {
+    await candidateService.updateCandidateStatus(candidate.id, 'rejected');
+    emit('update:candidates', updatedCandidates);
+    window.dispatchEvent(new Event('candidatesUpdated'));
+    showRejectModal.value = null;
+    rejectComment.value = '';
+    showSuccessNotification('Application rejected');
+  } catch (error) {
+    console.error('Failed to reject candidate:', error);
+  }
+};
+
+// Handle delete candidate (admin only)
+const handleDeleteCandidate = async (id: string) => {
+  if (!confirm('Are you sure you want to delete this candidate? This action cannot be undone.')) return;
+
+  const candidateToDelete = props.candidates.find(c => c.id === id);
+  let updatedCandidates = props.candidates.filter(c => c.id !== id);
+
+  try {
+    if (candidateToDelete?.position === 'President') {
+      const deletedParty = candidateToDelete.partyAffiliation;
+      if (deletedParty) {
+        // Remove all party members' candidates
+        updatedCandidates = updatedCandidates.filter(c => c.partyAffiliation !== deletedParty);
+        // Cascade: delete party, members, applications from Supabase
+        await supabase.from('party_members').delete().eq('party_name', deletedParty);
+        await supabase.from('candidacy_applications').delete().eq('party_affiliation', deletedParty);
+        await supabase.from('parties').delete().eq('name', deletedParty);
+        await supabase.from('candidates').delete().eq('party_affiliation', deletedParty);
+        window.dispatchEvent(new Event('partyApplicationsUpdated'));
+      }
+    } else if (candidateToDelete) {
+      // Non-presidential: remove their candidacy application and party membership
+      await supabase.from('candidacy_applications').delete().eq('student_id', candidateToDelete.studentId);
+      await supabase.from('party_members').delete().eq('student_id', candidateToDelete.studentId);
+    }
+
+    await candidateService.deleteCandidate(id);
+    emit('update:candidates', updatedCandidates);
+    window.dispatchEvent(new Event('candidatesUpdated'));
+    showSuccessNotification(
+      candidateToDelete?.position === 'President'
+        ? 'Presidential candidate and their entire party have been deleted.'
+        : 'Candidate deleted successfully. Student can now reapply.'
+    );
+  } catch (error) {
+    console.error('Failed to delete candidate:', error);
+    showSuccessNotification('Failed to delete candidate. Please try again.');
+  }
+};
+
+// Filter candidates
+const filteredCandidates = computed(() => {
+  return props.candidates.filter(candidate => {
+    const matchesSearch = 
+      candidate.fullName.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
+      candidate.studentId.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
+      candidate.position.toLowerCase().includes(searchQuery.value.toLowerCase());
+    
+    const matchesPosition = filterPosition.value === 'all' || candidate.position === filterPosition.value;
+    const matchesStage = filterStage.value === 'all' || getApprovalStage(candidate) === filterStage.value;
+    
+    return matchesSearch && matchesPosition && matchesStage;
+  });
+});
+
+// Count candidates by stage
+const stageCounts = computed(() => ({
+  'pending-admin': props.candidates.filter(c => getApprovalStage(c) === 'pending-admin').length,
+  'approved': props.candidates.filter(c => getApprovalStage(c) === 'approved').length,
+  'rejected': props.candidates.filter(c => getApprovalStage(c) === 'rejected').length,
+}));
+
+const pendingCount = computed(() => {
+  switch (props.userRole) {
+    case 'teacher':
+      return stageCounts.value['pending-admin'];
+    case 'admin':
+      return stageCounts.value['pending-admin'];
+    case 'principal':
+      return 0; // Principal is read-only
+    default:
+      return 0;
+  }
+});
+</script>
+
+<template>
+  <div class="p-8">
+    <!-- Success Notification -->
+    <div v-if="showSuccess" class="fixed top-4 right-4 z-50 animate-in slide-in-from-top-5">
+      <div class="bg-green-600 text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3">
+        <CheckCircle2 class="w-6 h-6" />
+        <span class="font-semibold">{{ successMessage }}</span>
+      </div>
+    </div>
+
+    <div class="space-y-8 max-w-[1600px] mx-auto">
+      <!-- Enhanced Header -->
+      <div class="relative overflow-hidden bg-gradient-to-br from-[#003399] via-[#0044CC] to-[#0055DD] rounded-3xl shadow-2xl">
+        <div class="absolute inset-0 bg-grid-white/[0.05] bg-[size:20px_20px]"></div>
+        <div class="relative p-8">
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <div class="flex items-center gap-4 mb-4">
+                <div class="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg">
+                  <Award class="w-9 h-9 text-white" />
+                </div>
+                <div>
+                  <h1 class="text-4xl text-white font-bold">
+                    {{ isMainAdmin ? 'Candidate Management System' : isPrincipal ? 'Candidate Overview' : 'Approval Dashboard' }}
+                  </h1>
+                  <p class="text-blue-100 mt-2 text-lg">
+                    {{ isMainAdmin 
+                      ? 'Manage all candidate applications and approval workflow' 
+                      : isPrincipal
+                      ? 'View-only access to all candidate applications'
+                      : `Review and approve applications as ${getRoleDisplayName(userRole)}` }}
+                  </p>
+                </div>
+              </div>
+              
+              <!-- Role Status Bar -->
+              <div v-if="!isMainAdmin" class="mt-6 flex items-center gap-4">
+                <div class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border-2 border-white/20">
+                  <span class="text-blue-100 text-sm">Your Role</span>
+                  <p class="text-white font-bold text-lg">{{ getRoleDisplayName(userRole) }}</p>
+                </div>
+                <div v-if="isPrincipal" class="bg-amber-500/20 border-2 border-amber-400/50 px-6 py-3 rounded-xl">
+                  <span class="text-amber-100 font-semibold">
+                    👁️ View-Only Access - No approval rights
+                  </span>
+                </div>
+                <div v-if="isTeacher" class="bg-blue-500/20 border-2 border-blue-400/50 px-6 py-3 rounded-xl">
+                  <span class="text-blue-100 font-semibold">
+                    📋 View-Only Access - You provide recommendations, not approvals
+                  </span>
+                </div>
+                <div v-if="isTeacher && pendingCount === 0" class="bg-green-500/20 border-2 border-green-400/50 px-6 py-3 rounded-xl">
+                  <span class="text-green-100 font-semibold">
+                    ✓ All candidates visible for your reference
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters & Search -->
+      <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 p-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="md:col-span-2">
+            <div class="relative">
+              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search by name, ID, or position..."
+                v-model="searchQuery"
+                class="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all"
+              />
+            </div>
+          </div>
+          <div>
+            <select
+              v-model="filterPosition"
+              class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all"
+            >
+              <option value="all">All Positions</option>
+              <option v-for="position in positions" :key="position" :value="position">
+                {{ position }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <select
+              v-model="filterStage"
+              class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all"
+            >
+              <option value="all">All Stages</option>
+              <option value="pending-admin">Pending CeSA Admin</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Candidates List -->
+      <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 overflow-hidden">
+        <div v-if="filteredCandidates.length === 0" class="p-16 text-center">
+          <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <Award class="w-10 h-10 text-gray-400" />
+          </div>
+          <h3 class="text-2xl font-bold text-gray-900 mb-2">No Candidates Found</h3>
+          <p class="text-gray-500 mb-6">
+            {{ searchQuery || filterPosition !== 'all' || filterStage !== 'all'
+              ? 'Try adjusting your filters or search query'
+              : 'Candidate applications will appear here once students apply' }}
+          </p>
+        </div>
+        <div v-else class="divide-y divide-gray-100">
+          <div
+            v-for="candidate in filteredCandidates"
+            :key="candidate.id"
+            :class="[
+              'transition-all',
+              expandedCandidate === candidate.id 
+                ? 'bg-gradient-to-r from-blue-50 to-indigo-50' 
+                : 'hover:bg-gradient-to-r hover:from-blue-50/30 hover:to-transparent'
+            ]"
+          >
+            <!-- Collapsed View - Click to Expand -->
+            <div
+              @click="expandedCandidate = expandedCandidate === candidate.id ? null : candidate.id"
+              class="p-6 cursor-pointer"
+            >
+              <div class="flex items-center gap-6">
+                <!-- Candidate Photo -->
+                <div class="flex-shrink-0">
+                  <ImageWithFallback v-if="candidate.photo"
+                    :src="candidate.photo"
+                    :alt="candidate.fullName"
+                    class="w-20 h-20 rounded-2xl object-cover shadow-lg border-2 border-white"
+                  />
+                  <div v-else class="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center shadow-lg">
+                    <User class="w-10 h-10 text-white" />
+                  </div>
+                </div>
+
+                <!-- Candidate Summary -->
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
+                    <div class="flex-1">
+                      <h3 class="text-xl font-bold text-slate-900 mb-1">{{ candidate.fullName }}</h3>
+                      <div class="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                        <span class="flex items-center gap-1.5">
+                          <User class="w-4 h-4" />
+                          {{ candidate.studentId }}
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                          <Award class="w-4 h-4" />
+                          {{ candidate.position }}
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                          <GraduationCap class="w-4 h-4" />
+                          {{ candidate.gradeLevel }}
+                        </span>
+                        <span v-if="candidate.partyAffiliation" class="flex items-center gap-1.5">
+                          <Users class="w-4 h-4" />
+                          {{ candidate.partyAffiliation }}
+                        </span>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <div :class="['px-4 py-2 rounded-xl border-2 font-bold text-sm whitespace-nowrap', getStageInfo(getApprovalStage(candidate)).color]">
+                        <span v-if="getStageInfo(getApprovalStage(candidate)).yourTurn">⭐ </span>
+                        <span v-if="candidate.autoApproved && getApprovalStage(candidate) === 'approved'">🤖 </span>
+                        {{ getStageInfo(getApprovalStage(candidate)).shortLabel }}
+                      </div>
+                      <div class="w-10 h-10 bg-[#003399] rounded-lg flex items-center justify-center transition-transform">
+                        <ChevronUp v-if="expandedCandidate === candidate.id" class="w-5 h-5 text-white" />
+                        <ChevronDown v-else class="w-5 h-5 text-white" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Expanded View - Full Details -->
+            <div v-if="expandedCandidate === candidate.id" class="px-6 pb-6 space-y-4" @click.stop>
+              <!-- Contact Information -->
+              <div class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
+                <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide">Contact Information</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                  <div class="flex items-center gap-2">
+                    <Mail class="w-4 h-4 text-gray-500" />
+                    <div>
+                      <p class="text-xs text-gray-500">Email</p>
+                      <p class="font-semibold text-gray-900">{{ candidate.email }}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <Phone class="w-4 h-4 text-gray-500" />
+                    <div>
+                      <p class="text-xs text-gray-500">Phone</p>
+                      <p class="font-semibold text-gray-900">{{ candidate.phone }}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Approval History -->
+              <div v-if="candidate.approvalHistory && candidate.approvalHistory.length > 0" class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
+                <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide flex items-center gap-2">
+                  Approval History
+                  <span v-if="candidate.autoApproved" class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-xs px-3 py-1 rounded-full font-bold">
+                    🤖 Auto-Approved
+                  </span>
+                </h4>
+                <div class="space-y-2">
+                  <div
+                    v-for="(entry, index) in candidate.approvalHistory"
+                    :key="index"
+                    :class="['flex items-center gap-3 p-3 rounded-lg border-2', 
+                      entry.action === 'approved'
+                        ? entry.role === 'System' 
+                          ? 'bg-gradient-to-r from-purple-50 to-indigo-50 border-purple-200'
+                          : 'bg-green-50 border-green-200'
+                        : 'bg-red-50 border-red-200'
+                    ]"
+                  >
+                    <template v-if="entry.action === 'approved'">
+                      <div v-if="entry.role === 'System'" class="w-5 h-5 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-full flex items-center justify-center">
+                        <CheckCircle2 class="w-3 h-3 text-white" />
+                      </div>
+                      <CheckCircle2 v-else class="w-5 h-5 text-green-600" />
+                    </template>
+                    <XCircle v-else class="w-5 h-5 text-red-600" />
+
+                    <div class="flex-1">
+                      <p class="text-sm font-semibold text-slate-900">
+                        {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }} by {{ entry.role }} ({{ entry.approver }})
+                      </p>
+                      <p class="text-xs text-slate-600">
+                        {{ new Date(entry.timestamp).toLocaleString() }}
+                      </p>
+                      <p v-if="entry.comments" class="text-sm text-slate-700 mt-1 italic">"{{ entry.comments }}"</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Actions -->
+              <div class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
+                <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide">Actions</h4>
+                <div class="flex items-center gap-3 flex-wrap">
+                  <button
+                    @click="viewingCandidate = candidate"
+                    class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#0044CC] transition-all shadow-lg"
+                  >
+                    <Eye class="w-4 h-4" />
+                    View Full Details
+                  </button>
+
+                  <template v-if="canApprove(candidate) && !isPrincipal">
+                    <button
+                      @click="handleApprove(candidate)"
+                      class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold rounded-lg transition-all shadow-lg"
+                    >
+                      <CheckCircle2 class="w-4 h-4" />
+                      Approve
+                    </button>
+                    <button
+                      @click="showRejectModal = candidate.id"
+                      class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-lg"
+                    >
+                      <XCircle class="w-4 h-4" />
+                      Reject
+                    </button>
+                  </template>
+
+                  <button
+                    v-if="isMainAdmin"
+                    @click="handleDeleteCandidate(candidate.id)"
+                    class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-lg ml-auto"
+                  >
+                    <Trash2 class="w-4 h-4" />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- View Candidate Modal -->
+    <div v-if="viewingCandidate" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
+          <h2 class="text-2xl font-bold">Candidate Details</h2>
+          <button
+            @click="viewingCandidate = null"
+            class="p-2 hover:bg-white/20 rounded-lg transition-colors"
+          >
+            <X class="w-6 h-6" />
+          </button>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- Photo and Basic Info -->
+          <div class="flex flex-col md:flex-row items-start gap-6">
+            <ImageWithFallback v-if="viewingCandidate.photo"
+              :src="viewingCandidate.photo"
+              :alt="viewingCandidate.fullName"
+              class="w-32 h-32 rounded-2xl object-cover shadow-lg mx-auto md:mx-0"
+            />
+            <div v-else class="w-32 h-32 rounded-2xl bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center shadow-lg mx-auto md:mx-0">
+              <User class="w-16 h-16 text-white" />
+            </div>
+            <div class="flex-1 w-full">
+              <h3 class="text-2xl font-bold text-[#003399] mb-4 text-center md:text-left">{{ viewingCandidate.fullName }}</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div>
+                  <span class="text-gray-600">Student ID:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.studentId }}</p>
+                </div>
+                <div v-if="viewingCandidate.lrn">
+                  <span class="text-gray-600">LRN:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.lrn }}</p>
+                </div>
+                <div>
+                  <span class="text-gray-600">Position:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.position }}</p>
+                </div>
+                <div>
+                  <span class="text-gray-600">Grade Level:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.gradeLevel }}</p>
+                </div>
+                <div v-if="viewingCandidate.age">
+                  <span class="text-gray-600">Age:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.age }}</p>
+                </div>
+                <div>
+                  <span class="text-gray-600">Party Affiliation:</span>
+                  <p class="font-semibold text-[#003399] flex items-center gap-2">
+                    <Users class="w-4 h-4" />
+                    {{ viewingCandidate.partyAffiliation || 'Independent' }}
+                  </p>
+                </div>
+                <div>
+                  <span class="text-gray-600">Email:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.email }}</p>
+                </div>
+                <div>
+                  <span class="text-gray-600">Phone:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.phone }}</p>
+                </div>
+                <div v-if="viewingCandidate.homeAddress" class="col-span-2">
+                  <span class="text-gray-600">Home Address:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.homeAddress }}</p>
+                </div>
+                <div v-if="viewingCandidate.religion">
+                  <span class="text-gray-600">Religion:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.religion }}</p>
+                </div>
+                <div v-if="viewingCandidate.isTransferee !== undefined">
+                  <span class="text-gray-600">Transferee Status:</span>
+                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.isTransferee ? 'Transferee' : 'Not Transferee' }}</p>
+                </div>
+                <div>
+                  <span class="text-gray-600">Applied:</span>
+                  <p class="font-semibold text-[#003399]">
+                    {{ new Date(viewingCandidate.applicationDate).toLocaleDateString() }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reason for Applying -->
+          <div v-if="viewingCandidate.reasonForApplying">
+            <h4 class="text-lg font-bold text-[#003399] mb-3">Reason for Applying</h4>
+            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4">
+              <p class="text-gray-700 whitespace-pre-wrap">{{ viewingCandidate.reasonForApplying }}</p>
+            </div>
+          </div>
+
+          <!-- Campaign Platform / Contribution Statement -->
+          <div>
+            <h4 class="text-lg font-bold text-[#003399] mb-3">
+              {{ viewingCandidate.contributionStatement ? 'Contribution Statement' : 'Campaign Platform' }}
+            </h4>
+            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4">
+              <p class="text-gray-700 whitespace-pre-wrap">
+                {{ viewingCandidate.contributionStatement || viewingCandidate.platform }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Teacher Recommendations -->
+          <div v-if="viewingCandidate.teacherRecommendations && viewingCandidate.teacherRecommendations.length > 0">
+            <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
+              <FileText class="w-5 h-5" />
+              Teacher Recommendations ({{ viewingCandidate.teacherRecommendations.length }})
+            </h4>
+            <div class="space-y-3">
+              <div
+                v-for="rec in viewingCandidate.teacherRecommendations"
+                :key="rec.id"
+                class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-lg p-4"
+              >
+                <div class="flex items-start gap-3 mb-3">
+                  <div class="w-10 h-10 bg-[#003399] rounded-full flex items-center justify-center flex-shrink-0">
+                    <User class="w-5 h-5 text-white" />
+                  </div>
+                  <div class="flex-1">
+                    <p class="font-bold text-[#003399] text-lg">{{ rec.teacherName }}</p>
+                    <p class="text-sm text-gray-600 flex items-center gap-1.5 mb-1">
+                      <Mail class="w-3.5 h-3.5" />
+                      {{ rec.teacherEmail }}
+                    </p>
+                    <p class="text-xs text-gray-500">
+                      Submitted: {{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', { 
+                        year: 'numeric', 
+                        month: 'long', 
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      }) }}
+                    </p>
+                  </div>
+                </div>
+                <div class="bg-white rounded-lg p-4 border-2 border-blue-100">
+                  <p class="text-sm font-semibold text-gray-700 mb-2">Recommendation Letter:</p>
+                  <p class="text-gray-800 whitespace-pre-wrap leading-relaxed italic">
+                    "{{ rec.remarks }}"
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Eligibility Documents -->
+          <div v-if="viewingCandidate.eligibilityDocuments && viewingCandidate.eligibilityDocuments.length > 0">
+            <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
+              <FileText class="w-5 h-5" />
+              Eligibility Documents ({{ viewingCandidate.eligibilityDocuments.length }})
+            </h4>
+            <div class="space-y-3">
+              <div
+                v-for="(doc, index) in viewingCandidate.eligibilityDocuments"
+                :key="index"
+                class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/50 rounded-lg p-4 flex items-center justify-between"
+              >
+                <div class="flex items-center gap-3 flex-1">
+                  <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                    <CheckCircle2 class="w-6 h-6 text-green-600" />
+                  </div>
+                  <div>
+                    <p class="font-bold text-[#003399]">{{ doc.requirementLabel }}</p>
+                    <p class="text-xs text-gray-500">
+                      Submitted: {{ new Date(doc.submittedAt).toLocaleDateString('en-US', { 
+                        year: 'numeric', 
+                        month: 'short', 
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      }) }}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  :href="doc.fileUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#0044CC] transition-all text-sm flex items-center gap-2"
+                >
+                  <Eye class="w-4 h-4" />
+                  View Document
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Approval History -->
+          <div v-if="viewingCandidate.approvalHistory && viewingCandidate.approvalHistory.length > 0">
+            <h4 class="text-lg font-bold text-[#003399] mb-3">Approval History</h4>
+            <div class="space-y-3">
+              <div
+                v-for="(entry, index) in viewingCandidate.approvalHistory"
+                :key="index"
+                :class="['p-4 rounded-lg border-2', 
+                  entry.action === 'approved'
+                    ? 'bg-green-50 border-green-200'
+                    : 'bg-red-50 border-red-200'
+                ]"
+              >
+                <div class="flex items-center gap-3 mb-2">
+                  <CheckCircle2 v-if="entry.action === 'approved'" class="w-6 h-6 text-green-600" />
+                  <XCircle v-else class="w-6 h-6 text-red-600" />
+                  <div>
+                    <p class="font-bold text-gray-900">
+                      {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}
+                    </p>
+                    <p class="text-sm text-gray-600">
+                      by {{ entry.role }} ({{ entry.approver }}) on {{ new Date(entry.timestamp).toLocaleString() }}
+                    </p>
+                  </div>
+                </div>
+                <p v-if="entry.comments" class="text-sm text-gray-700 ml-9 italic">"{{ entry.comments }}"</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reject Modal -->
+    <div v-if="showRejectModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+        <div class="bg-red-600 text-white px-6 py-4 rounded-t-2xl">
+          <h3 class="text-xl font-bold">Reject Application</h3>
+        </div>
+        <div class="p-6 space-y-4">
+          <p class="text-gray-700">
+            Please provide a reason for rejecting this application:
+          </p>
+          <textarea
+            v-model="rejectComment"
+            placeholder="Enter rejection reason..."
+            class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-red-500 focus:ring-2 focus:ring-red-500/20 min-h-[120px]"
+          />
+          <div class="flex gap-3">
+            <button
+              @click="showRejectModal = null; rejectComment = ''"
+              class="flex-1 px-4 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              @click="() => {
+                const candidate = candidates.find(c => c.id === showRejectModal);
+                if (candidate) handleReject(candidate);
+              }"
+              class="flex-1 px-4 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors"
+            >
+              Reject Application
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

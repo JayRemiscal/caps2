@@ -1,0 +1,609 @@
+<script setup lang="ts">
+import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { 
+  Vote, 
+  User, 
+  Settings, 
+  X, 
+  LogOut,
+  Home,
+  FileCheck,
+  Trophy,
+  LayoutDashboard,
+  UserCog,
+  Award,
+  Users,
+  BarChart3,
+  Menu
+} from 'lucide-vue-next';
+import { Toaster, toast } from 'vue-sonner';
+import { candidateService } from './services/candidateService';
+import { studentService } from './services/studentService';
+import { electionService } from './services/electionService';
+
+import MonitoringDashboard from './components/MonitoringDashboard.vue';
+import CandidateManagement from './components/CandidateManagement.vue';
+import AdminLayout from './components/AdminLayout.vue';
+import LoginPage from './components/LoginPage.vue';
+import SubAdminManagement from './components/SubAdminManagement.vue';
+import StudentProfile from './components/StudentProfile.vue';
+import DashboardModule from './components/DashboardModule.vue';
+import ElectionSetup from './components/ElectionSetup.vue';
+import VotersManagement from './components/VotersManagement.vue';
+import PositionManagement from './components/PositionManagement.vue';
+import ApprovalModule from './components/ApprovalModule.vue';
+import PostElectionModule from './components/PostElectionModule.vue';
+import StudentHome from './components/StudentHome.vue';
+import PreElectionModule from './components/PreElectionModule.vue';
+import VotingModule from './components/VotingModule.vue';
+import TeacherDashboard from './components/TeacherDashboard.vue';
+import RegistrarDashboard from './components/RegistrarDashboard.vue';
+import StudentAffairDashboard from './components/StudentAffairDashboard.vue';
+
+type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'studentaffair-dashboard';
+type UserRole = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair' | null;
+
+export type ApprovalHistoryEntry = {
+  role: string;
+  approver: string;
+  action: 'approved' | 'rejected';
+  timestamp: string;
+  comments?: string;
+};
+
+export type ApprovalStage = {
+  role: 'teacher' | 'cesa-admin';
+  status: 'pending' | 'approved' | 'rejected';
+  approvedBy?: string;
+  approvedAt?: string;
+  comments?: string;
+};
+
+export type Candidate = {
+  id: string;
+  studentId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  gradeLevel: string;
+  position: string;
+  platform: string;
+  status: 'pending' | 'approved' | 'rejected';
+  applicationDate: string;
+  photo?: string;
+  religion?: string;
+  partyAffiliation?: string;
+  approvalStages?: ApprovalStage[];
+  currentApprovalStage?: 'teacher' | 'cesa-admin' | 'completed';
+  approvalHistory?: ApprovalHistoryEntry[];
+  eligibilityDocuments?: { requirementLabel: string; fileUrl: string; submittedAt: string }[];
+  teacherRecommendations?: { id: string; teacherName: string; teacherEmail: string; remarks: string; dateSubmitted: string }[];
+  age?: number;
+  lrn?: string;
+  homeAddress?: string;
+  reasonForApplying?: string;
+  contributionStatement?: string;
+  isTransferee?: boolean;
+  autoApproved?: boolean;
+};
+
+const isLoggedIn = ref(false);
+const userRole = ref<UserRole>(null);
+const activeModule = ref<Module>('pre-election');
+const userName = ref('');
+const currentStudentId = ref('');
+const currentStudentEmail = ref('');
+const currentUserId = ref(''); // sub-admin UUID
+const userGradeLevel = ref('');
+const userSection = ref('');
+const userSubject = ref('');
+const candidates = ref<Candidate[]>([]);
+const studentDataVersion = ref(0);
+const showAccountSettings = ref(false);
+const isMobileMenuOpen = ref(false);
+const electionPhase = ref('No Active Election');
+
+// Legacy data migration is no longer needed — Supabase is the source of truth.
+
+onMounted(() => {
+  const handleStudentsUpdated = async () => {
+    if (currentStudentId.value && userRole.value === 'voter') {
+      try {
+        const allStudents = await studentService.getAll();
+        const currentStudent = allStudents.find(s => String(s.studentId).trim() === String(currentStudentId.value).trim());
+        if (currentStudent && currentStudent.fullName !== userName.value) {
+          userName.value = currentStudent.fullName;
+          userGradeLevel.value = currentStudent.gradeLevel;
+          userSection.value = currentStudent.section;
+        }
+      } catch (error) {
+        console.error('Failed to refresh student data:', error);
+      }
+    }
+  };
+
+  window.addEventListener('studentsUpdated', handleStudentsUpdated);
+  onUnmounted(() => window.removeEventListener('studentsUpdated', handleStudentsUpdated));
+});
+
+const calculateElectionPhase = async (): Promise<string> => {
+  try {
+    const config = await electionService.getConfig();
+    if (!config) return 'No Active Election';
+    const now = new Date();
+    const preStart = new Date(config.preElectionStart);
+    const preEnd = new Date(config.preElectionEnd);
+    const votingStart = new Date(config.votingStart);
+    const votingEnd = new Date(config.votingEnd);
+    const postStart = new Date(config.postElectionStart);
+    const postEnd = config.postElectionEnd ? new Date(config.postElectionEnd) : null;
+    if (postEnd && now > postEnd) return 'Result (Ended - Ready to Archive)';
+    if (now < preStart) return 'Election Not Started';
+    if (now >= preStart && now <= preEnd) return 'Filing of Candidacy';
+    if (now > preEnd && now < votingStart) return 'Between Phases';
+    if (now >= votingStart && now <= votingEnd) return 'Voting';
+    if (now > votingEnd && now < postStart) return 'Between Phases';
+    if (now >= postStart) return (!postEnd || now <= postEnd) ? 'Result' : 'No Active Election';
+    return 'Between Phases';
+  } catch {
+    return 'No Active Election';
+  }
+};
+
+onMounted(() => {
+  const updatePhase = async () => {
+    const newPhase = await calculateElectionPhase();
+    electionPhase.value = newPhase;
+  };
+
+  updatePhase();
+  const interval = setInterval(updatePhase, 30000);
+
+  window.addEventListener('ballotSetupChanged', updatePhase);
+
+  onUnmounted(() => {
+    clearInterval(interval);
+    window.removeEventListener('ballotSetupChanged', updatePhase);
+  });
+});
+
+onMounted(() => {
+  const checkElectionEnd = () => {
+    const ballotSetupStr = localStorage.getItem('ballot_setup');
+    if (!ballotSetupStr) return;
+
+    try {
+      const ballotSetup = JSON.parse(ballotSetupStr);
+      const now = new Date();
+      
+      const postStart = ballotSetup.postElectionStartDate;
+      if (!postStart) return;
+
+      const postStartDate = new Date(postStart + 'T00:00:00');
+      
+      const clearDate = new Date(postStartDate);
+      clearDate.setDate(clearDate.getDate() + 7);
+      
+      if (now >= clearDate) {
+        const lastClearDate = localStorage.getItem('election_last_clear');
+        const electionId = `${ballotSetup.preElectionStartDate}_${ballotSetup.votingEndDate}`;
+        
+        if (lastClearDate !== electionId) {
+          localStorage.removeItem('election_config');
+          localStorage.removeItem('ballot_setup');
+          localStorage.removeItem('election_candidates');
+          localStorage.removeItem('election_votes');
+          localStorage.removeItem('candidacy_applications');
+          localStorage.removeItem('ballot_published');
+          
+          localStorage.setItem('election_last_clear', electionId);
+          window.dispatchEvent(new Event('ballotSetupChanged'));
+        }
+      }
+    } catch (error) {
+      console.error('Failed to check election end:', error);
+    }
+  };
+
+  checkElectionEnd();
+  const interval = setInterval(checkElectionEnd, 60 * 60 * 1000);
+
+  onUnmounted(() => {
+    clearInterval(interval);
+  });
+});
+
+onMounted(() => {
+  const loadCandidates = async () => {
+    try {
+      candidates.value = (await candidateService.getAllCandidates()) as any[];
+    } catch (error) {
+      console.error('Failed to load candidates from Supabase:', error);
+      candidates.value = [];
+    }
+  };
+
+  loadCandidates();
+
+  const handleCandidatesUpdate = () => loadCandidates();
+
+  window.addEventListener('candidatesUpdated', handleCandidatesUpdate);
+  window.addEventListener('ballotSetupChanged', handleCandidatesUpdate);
+
+  onUnmounted(() => {
+    window.removeEventListener('candidatesUpdated', handleCandidatesUpdate);
+    window.removeEventListener('ballotSetupChanged', handleCandidatesUpdate);
+  });
+});
+
+watch(candidates, (newVal) => {
+  localStorage.setItem('election_candidates', JSON.stringify(newVal));
+  
+  const savedStudents = localStorage.getItem('election_students');
+  if (savedStudents) {
+    try {
+      const students = JSON.parse(savedStudents);
+      let studentsUpdated = false;
+      
+      const updatedStudents = students.map((student: any) => {
+        const candidate = newVal.find(c => c.email === student.email);
+        
+        if (candidate) {
+          if (!student.isCandidate || 
+              student.candidatePosition !== candidate.position || 
+              student.candidateStatus !== candidate.status) {
+            studentsUpdated = true;
+            return {
+              ...student,
+              isCandidate: true,
+              candidatePosition: candidate.position,
+              candidateStatus: candidate.status,
+            };
+          }
+        } else if (student.isCandidate) {
+          studentsUpdated = true;
+          return {
+            ...student,
+            isCandidate: false,
+            candidatePosition: undefined,
+            candidateStatus: undefined,
+          };
+        }
+        return student;
+      });
+      
+      if (studentsUpdated) {
+        localStorage.setItem('election_students', JSON.stringify(updatedStudents));
+        studentDataVersion.value++;
+      }
+    } catch (error) {
+      console.error('Failed to sync candidates with students:', error);
+    }
+  }
+}, { deep: true });
+
+const handleAddCandidate = (candidate: Candidate) => {
+  candidates.value.push(candidate);
+};
+
+const handleLogin = (role: 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair', name: string, email?: string, studentId?: string, gradeLevel?: string, section?: string, userId?: string) => {
+  userRole.value = role;
+  userName.value = name;
+  currentStudentEmail.value = email || '';
+  currentStudentId.value = studentId || '';
+  currentUserId.value = userId || '';
+  userGradeLevel.value = gradeLevel || '';
+  userSection.value = section || '';
+  isLoggedIn.value = true;
+  
+  if (role === 'admin') {
+    activeModule.value = 'dashboard';
+  } else if (role === 'teacher') {
+    activeModule.value = 'teacher-dashboard';
+  } else if (role === 'principal') {
+    activeModule.value = 'dashboard';
+  } else if (role === 'registrar') {
+    activeModule.value = 'registrar-dashboard';
+  } else if (role === 'studentaffair') {
+    activeModule.value = 'studentaffair-dashboard';
+  } else {
+    activeModule.value = 'home';
+  }
+};
+
+const handleNameUpdated = (newName: string) => {
+  userName.value = newName;
+};
+
+const handleLogout = () => {
+  isLoggedIn.value = false;
+  userRole.value = null;
+  userName.value = '';
+  activeModule.value = 'home';
+};
+
+const getNavigationItems = () => {
+  if (userRole.value === 'admin') {
+    return [
+      { id: 'dashboard' as Module, label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'candidate-management' as Module, label: 'Candidate Management', icon: Award },
+      { id: 'approval' as Module, label: 'Ballot Setup', icon: Users },
+      { id: 'monitoring' as Module, label: 'Live Dashboard', icon: BarChart3 },
+      { id: 'post-election' as Module, label: 'Results', icon: Trophy },
+    ];
+  } else {
+    const baseItems = [
+      { id: 'home' as Module, label: 'Home', icon: Home },
+      { id: 'pre-election' as Module, label: 'Apply as Candidate', icon: FileCheck },
+      { id: 'voting' as Module, label: 'Cast Vote', icon: Vote },
+    ];
+    
+    if (electionPhase.value === 'Result') {
+      baseItems.push({ id: 'post-election' as Module, label: 'View Results', icon: Trophy });
+    }
+    
+    return baseItems;
+  }
+};
+
+const getStudentPhaseColor = () => {
+  switch (electionPhase.value) {
+    case 'Filing of Candidacy': return 'bg-blue-500 text-white';
+    case 'Voting': return 'bg-green-500 text-white';
+    case 'Result': return 'bg-purple-500 text-white';
+    case 'Election Not Started': return 'bg-gray-400 text-white';
+    case 'Between Phases': return 'bg-amber-500 text-white';
+    default: return 'bg-red-400 text-white';
+  }
+};
+
+const setActiveModule = (module: Module | string) => {
+  activeModule.value = module as Module;
+};
+
+const setCandidates = (newCandidates: Candidate[]) => {
+  candidates.value = newCandidates;
+};
+
+const isMainAdmin = () => userRole.value === 'admin';
+const isPrincipal = () => userRole.value === 'principal';
+const isRegistrar = () => userRole.value === 'registrar';
+const isStudentAffair = () => userRole.value === 'studentaffair';
+</script>
+
+<template>
+  <div v-if="!isLoggedIn">
+    <LoginPage @login="handleLogin" />
+    <Toaster position="top-right" richColors />
+  </div>
+
+  <div v-else-if="userRole === 'admin' || userRole === 'teacher' || userRole === 'principal' || userRole === 'registrar' || userRole === 'studentaffair'">
+    <AdminLayout 
+      :activeModule="activeModule" 
+      @moduleChange="setActiveModule"
+      :userName="userName"
+      :userEmail="currentStudentEmail"
+      :userRole="userRole"
+      :userId="currentUserId"
+      @logout="handleLogout"
+      @nameUpdated="handleNameUpdated"
+      :electionPhase="electionPhase"
+    >
+      <DashboardModule v-if="activeModule === 'dashboard' && (isMainAdmin() || isPrincipal())" />
+      
+      <ElectionSetup v-if="activeModule === 'election' && (isMainAdmin() || isPrincipal())" :userRole="userRole" />
+      
+      <VotersManagement 
+        v-if="activeModule === 'student-management' && (isMainAdmin() || isPrincipal() || userRole === 'registrar')"
+        :key="studentDataVersion" 
+        :userRole="userRole"
+        :currentUserEmail="currentStudentEmail"
+        :currentUserName="userName"
+      />
+      
+      <PositionManagement v-if="activeModule === 'positions' && (isMainAdmin() || isPrincipal())" :userRole="userRole" />
+      
+      <ApprovalModule v-if="activeModule === 'approval' && isMainAdmin()" />
+      
+      <CandidateManagement 
+        v-if="activeModule === 'candidate-management' && (isMainAdmin() || isPrincipal())"
+        :candidates="candidates" 
+        @update:candidates="setCandidates"
+        :userRole="userRole"
+        :userName="userName"
+      />
+      
+      <MonitoringDashboard v-if="activeModule === 'monitoring' && (isMainAdmin() || isPrincipal())" />
+      
+      <PostElectionModule v-if="activeModule === 'post-election'" :userRole="userRole" />
+      
+      <SubAdminManagement 
+        v-if="activeModule === 'sub-admin-management' && (isMainAdmin() || isPrincipal())"
+        :adminEmail="currentStudentEmail" 
+        :userRole="userRole" 
+      />
+      
+      <TeacherDashboard 
+        v-if="activeModule === 'teacher-dashboard' && userRole === 'teacher'"
+        :teacherName="userName"
+        :teacherEmail="currentStudentEmail"
+        :teacherGradeLevel="userGradeLevel"
+        :teacherSection="userSection"
+      />
+      
+      <RegistrarDashboard 
+        v-if="activeModule === 'registrar-dashboard' && isRegistrar()"
+        :registrarName="userName"
+        :registrarEmail="currentStudentEmail"
+      />
+      
+      <StudentAffairDashboard 
+        v-if="activeModule === 'studentaffair-dashboard' && isStudentAffair()"
+        :studentAffairName="userName"
+        :studentAffairEmail="currentStudentEmail"
+      />
+    </AdminLayout>
+    <Toaster position="top-right" richColors />
+  </div>
+
+  <template v-else>
+    <div class="flex min-h-screen bg-gradient-to-br from-white to-[#F0F8FF]">
+      
+      <!-- Mobile Overlay -->
+      <div 
+        v-if="isMobileMenuOpen" 
+        @click="isMobileMenuOpen = false"
+        @touchstart="isMobileMenuOpen = false" 
+        class="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm cursor-pointer"
+      ></div>
+
+      <!-- Sidebar -->
+      <aside :class="[
+        'fixed lg:static inset-y-0 left-0 z-50 h-screen w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-y-auto transition-transform duration-300 ease-in-out',
+        isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide lg:translate-x-0'
+      ]">
+        <div class="h-20 flex items-center justify-between lg:justify-center border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-2">
+          <h1 class="text-white text-center font-bold text-lg flex-1">Student Portal</h1>
+          <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="lg:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
+            <X class="w-7 h-7 pointer-events-none" />
+          </button>
+        </div>
+
+        <nav class="flex-1 p-4">
+          <ul class="space-y-1">
+            <li v-for="item in getNavigationItems()" :key="item.id">
+              <button
+                @click="setActiveModule(item.id); isMobileMenuOpen = false"
+                :class="`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all font-semibold ${
+                  activeModule === item.id 
+                    ? 'bg-white text-[#003399] shadow-lg' 
+                    : 'text-white hover:text-[#FFCC33] hover:bg-white/10'
+                }`"
+              >
+                <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+                <span>{{ item.label }}</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        <div class="p-4 border-t-2 border-white/20">
+          <button
+            @click="setActiveModule('profile'); isMobileMenuOpen = false"
+            :class="`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+              activeModule === 'profile'
+                ? 'bg-white text-[#003399] shadow-lg'
+                : 'text-white hover:bg-white/10'
+            }`"
+          >
+            <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
+              <User class="w-5 h-5" />
+            </div>
+            <div class="flex-1 text-left">
+              <p class="text-sm font-semibold">{{ userName }}</p>
+              <p class="text-xs text-white/70">Student</p>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <div class="flex-1 flex flex-col min-w-0 desktop-content-margin overflow-x-hidden">
+        <!-- Top Bar -->
+        <header class="sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8">
+          <div class="flex items-center gap-3">
+            <button 
+              @click="isMobileMenuOpen = true" 
+              class="lg:hidden p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors"
+            >
+              <Menu class="w-6 h-6" />
+            </button>
+            <div>
+              <h2 class="text-[#003399] text-lg md:text-2xl font-bold line-clamp-1">Mindanao Mission Academy</h2>
+              <div class="flex items-center gap-2 mt-1">
+                <span :class="`px-3 py-1 rounded-full text-xs font-semibold ${getStudentPhaseColor()}`">
+                  {{ electionPhase }}
+                </span>
+              </div>
+            </div>
+          </div>
+          
+          <button
+            @click="handleLogout"
+            class="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
+          >
+            <LogOut class="w-4 h-4" />
+            <span>Logout</span>
+          </button>
+        </header>
+
+        <!-- Content Area -->
+        <main class="flex-1 overflow-auto">
+          <div class="p-8">
+            <StudentHome 
+              v-if="activeModule === 'home'" 
+              @logout="handleLogout" 
+              :userName="userName" 
+              :userEmail="currentStudentEmail" 
+            />
+            
+            <StudentProfile 
+              v-if="activeModule === 'profile'" 
+              :studentId="currentStudentId" 
+              :studentEmail="currentStudentEmail" 
+            />
+            
+            <PreElectionModule 
+              v-if="activeModule === 'pre-election'" 
+              :studentEmail="currentStudentEmail" 
+              :studentId="currentStudentId" 
+            />
+            
+            <VotingModule 
+              v-if="activeModule === 'voting'" 
+              :currentStudentId="currentStudentId" 
+              :currentStudentEmail="currentStudentEmail" 
+            />
+            
+            <PostElectionModule 
+              v-if="activeModule === 'post-election' && electionPhase === 'Result'" 
+              :userRole="userRole" 
+            />
+            
+            <div v-if="activeModule === 'post-election' && electionPhase !== 'Result'" class="max-w-2xl mx-auto">
+              <div class="bg-white rounded-2xl shadow-lg p-12 text-center border-2 border-[#FFCC33]">
+                <div class="w-20 h-20 bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+                  <Trophy class="w-10 h-10 text-white" />
+                </div>
+                <h2 class="text-[#003399] mb-3">Results Not Available Yet</h2>
+                <p class="text-gray-600 mb-6">
+                  Election results will be available after the voting process ends and the Post-Election phase begins.
+                </p>
+                <button
+                  @click="setActiveModule('home')"
+                  class="px-6 py-3 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-lg hover:shadow-xl transition-all"
+                >
+                  Return to Home
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+    <Toaster position="top-right" richColors />
+  </template>
+</template>
+
+<style scoped>
+@media (max-width: 1023px) {
+  .mobile-sidebar-hide {
+    transform: translateX(-100%) !important;
+  }
+}
+@media (min-width: 1024px) {
+  .desktop-content-margin {
+    margin-left: 240px !important;
+  }
+}
+</style>
