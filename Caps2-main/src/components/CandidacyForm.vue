@@ -3,7 +3,22 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { X, CheckCircle2, XCircle, AlertTriangle, Shield, Users, Award, Info, Clock, AlertCircle, Send, User, Download, FileText } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 import mmaLogo from '../assets/logo.png';
-import type { Student } from '../App.vue';
+interface Student {
+  studentId: string;
+  fullName: string;
+  email: string;
+  gradeLevel: string;
+  gwa?: number;
+  behaviorGrade?: 'A' | 'B' | 'C' | 'D';
+  religion?: string;
+  isBaptized?: boolean;
+  isTransferee?: boolean;
+  transferDate?: string;
+  section?: string;
+  currentSection?: string;
+  age?: string | number;
+  gender?: string;
+}
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
 import { recommendationService } from '../services/recommendationService';

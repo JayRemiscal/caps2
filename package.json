@@ -1,0 +1,13 @@
+{
+  "name": "caps2-root",
+  "version": "1.0.0",
+  "description": "Root project for Caps2 frontend and server",
+  "scripts": {
+    "dev:frontend": "cd Caps2Tsx-main && npm run dev",
+    "dev:server": "cd server && npm run dev",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

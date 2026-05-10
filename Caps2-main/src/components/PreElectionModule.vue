@@ -33,7 +33,7 @@ const showCandidacyForm = ref(false);
 const currentStudent = ref<any>(null);
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
 const existingApplication = ref<CandidacyApplication | null>(null);
-const candidateApprovalStatus = ref<'pending' | 'APPROVED' | 'REJECTED' | null>(null);
+const candidateApprovalStatus = ref<'pending' | 'approved' | 'rejected' | null>(null);
 const hasDraft = ref(false);
 const isPresidentialCandidate = ref(false);
 const receivedRecommendations = ref<any[]>([]);
@@ -58,13 +58,13 @@ const loadApplicationData = async () => {
       existingApplication.value = app as any;
       const appStatus = app.status as string;
       candidateApprovalStatus.value = (appStatus === 'approved' || appStatus === 'rejected')
-        ? appStatus as 'APPROVED' | 'REJECTED'
+        ? (appStatus as 'approved' | 'rejected')
         : null;
       const allCandidates = await candidateService.getAllCandidates();
       const candidateRecord = allCandidates.find(c => c.studentId === currentStudent.value.studentId);
       if (candidateRecord) {
         if (candidateRecord.status === 'approved' || candidateRecord.status === 'rejected') {
-          candidateApprovalStatus.value = candidateRecord.status;
+          candidateApprovalStatus.value = candidateRecord.status as 'approved' | 'rejected';
         }
         isPresidentialCandidate.value = (
           candidateRecord.position === 'President' &&

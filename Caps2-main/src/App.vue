@@ -391,17 +391,17 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
     >
       <DashboardModule v-if="activeModule === 'dashboard' && (isMainAdmin() || isPrincipal())" />
       
-      <ElectionSetup v-if="activeModule === 'election' && (isMainAdmin() || isPrincipal())" :userRole="userRole" />
+      <ElectionSetup v-if="activeModule === 'election' && (isMainAdmin() || isPrincipal())" :userRole="(userRole as any)" />
       
       <VotersManagement 
         v-if="activeModule === 'student-management' && (isMainAdmin() || isPrincipal() || userRole === 'registrar')"
         :key="studentDataVersion" 
-        :userRole="userRole"
+        :userRole="(userRole as any)"
         :currentUserEmail="currentStudentEmail"
         :currentUserName="userName"
       />
       
-      <PositionManagement v-if="activeModule === 'positions' && (isMainAdmin() || isPrincipal())" :userRole="userRole" />
+      <PositionManagement v-if="activeModule === 'positions' && (isMainAdmin() || isPrincipal())" :userRole="(userRole as any)" />
       
       <ApprovalModule v-if="activeModule === 'approval' && isMainAdmin()" />
       
@@ -409,7 +409,7 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
         v-if="activeModule === 'candidate-management' && (isMainAdmin() || isPrincipal())"
         :candidates="candidates" 
         @update:candidates="setCandidates"
-        :userRole="userRole"
+        :userRole="(userRole as any)"
         :userName="userName"
       />
       
@@ -420,7 +420,7 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
       <SubAdminManagement 
         v-if="activeModule === 'sub-admin-management' && (isMainAdmin() || isPrincipal())"
         :adminEmail="currentStudentEmail" 
-        :userRole="userRole" 
+        :userRole="(userRole as any)" 
       />
       
       <TeacherDashboard 

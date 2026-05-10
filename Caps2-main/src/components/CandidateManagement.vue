@@ -163,7 +163,7 @@ const handleApprove = async (candidate: Candidate) => {
   );
 
   try {
-    await candidateService.updateCandidateStatus(candidate.id, newStatus);
+    await candidateService.updateCandidateStatus(candidate.id, newStatus as 'approved' | 'rejected');
     emit('update:candidates', updatedCandidates);
     window.dispatchEvent(new Event('candidatesUpdated'));
     showSuccessNotification(`Application approved successfully! ${newStatus === 'approved' ? 'Candidate is now on the ballot.' : 'Forwarded to next stage.'}`);

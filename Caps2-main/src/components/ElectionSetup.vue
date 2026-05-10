@@ -205,6 +205,7 @@ const handleSave = async () => {
     postElectionStart: toLocalISOString(config.value.postElectionStart),
     postElectionEnd: toLocalISOString(config.value.postElectionEnd),
     ballotPublished: false,
+    resultsPublished: false,
   };
 
   try {

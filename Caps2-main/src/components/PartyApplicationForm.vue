@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { X, Users, Send, AlertTriangle, CheckCircle2 } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
@@ -95,6 +95,7 @@ const handleSubmit = async () => {
     isSubmitting.value = false;
   }
 };
+</script>
 
 <template>
   <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">

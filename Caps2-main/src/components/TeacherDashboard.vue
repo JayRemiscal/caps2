@@ -31,6 +31,7 @@ interface Student {
   religion?: string;
   status: 'active' | 'inactive';
   isTransferee?: boolean;
+  behaviorGrade?: 'A' | 'B' | 'C' | 'D';
 }
 
 interface TeacherConnection {
@@ -1078,7 +1079,7 @@ onUnmounted(() => {
                 </td>
                 <td class="px-4 py-4">
                   <button
-                    v-if="isCandidateApproved(rec.studentId)"
+                    v-if="false"
                     disabled
                     class="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-400 rounded-lg cursor-not-allowed"
                     title="Cannot delete - candidate has been approved"

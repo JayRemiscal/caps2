@@ -19,8 +19,8 @@ interface Student {
   studentId: string;
   fullName: string;
   email: string;
-  age: string;
-  gender: string;
+  age?: string | number;
+  gender?: string;
   gradeLevel: string;
   section: string;
   previousSection: string;
@@ -181,7 +181,7 @@ const loadData = async () => {
   try {
     // Load students from Supabase (active only)
     const allStudents = await studentService.getAll();
-    students.value = allStudents.filter(s => s.status === 'active');
+    students.value = allStudents.filter(s => s.status === 'active') as any[];
 
     // Load teachers (sub-admins with role=teacher)
     const allSubAdmins = await authService.getAllSubAdmins();
@@ -218,7 +218,7 @@ onUnmounted(() => {
 
 const handleClickOutside = (event: MouseEvent) => {
   if (religionDropdownRef.value && !religionDropdownRef.value.contains(event.target as Node)) {
-    setShowReligionDropdown(false);
+    showReligionDropdown.value = false;
   }
 };
 
@@ -238,7 +238,7 @@ const handleAddStudent = async () => {
     return;
   }
 
-  if (newStudent.value.gwa !== undefined && newStudent.value.gwa !== null && newStudent.value.gwa !== '') {
+  if (newStudent.value.gwa !== undefined && newStudent.value.gwa !== null) {
     const gwaVal = Number(newStudent.value.gwa);
     if (isNaN(gwaVal) || gwaVal < 0 || gwaVal > 100) {
       toast.error('GWA must be a number between 0 and 100');
@@ -271,7 +271,7 @@ const handleAddStudent = async () => {
       lrn: '', homeAddress: '', status: 'active', isTransferee: false,
       transferDate: '', behaviorGrade: undefined, gwa: undefined
     };
-    setShowAddForm(false);
+    showAddForm.value = false;
     window.dispatchEvent(new Event('studentsUpdated'));
     handleSyncConnections();
   } catch (error) {
@@ -317,7 +317,7 @@ const handleImportCSV = (event: Event) => {
     const text = e.target?.result as string;
     const lines = text.split('\n');
     const importedStudents: Student[] = [];
-    const newBehaviorRecords: BehaviorRecord[] = [];
+    const newBehaviorRecords: any[] = [];
     // Compute the starting ID from scratch using all students (active + inactive)
     // so that batch imports never collide with previously used IDs.
     const allExistingForImport: Student[] = students.value;
