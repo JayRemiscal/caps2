@@ -4762,34 +4762,28 @@ html {
    Locked to top-right, rich glassmorphism look
    ============================================= */
 
-/* Container — always bottom-right, clear of sidebar */
+/* Container — centered at the top */
 [data-sonner-toaster] {
-  bottom: 1.5rem !important;
-  right: 1.5rem !important;
-  top: auto !important;
-  left: auto !important;
+  top: 1.5rem !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
   z-index: 99999 !important;
-}
-
-/* On desktop, offset from sidebar width so toasts are in the content area */
-@media (min-width: 1024px) {
-  [data-sonner-toaster] {
-    right: 1.5rem !important;
-  }
 }
 
 /* Base toast card */
 [data-sonner-toast] {
   --toast-bg: #ffffff;
   --toast-border: rgba(0, 51, 153, 0.12);
-  --toast-shadow: 0 10px 40px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.08);
+  --toast-shadow: 0 12px 40px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.10);
   background: var(--toast-bg) !important;
   border: 1.5px solid var(--toast-border) !important;
   border-radius: 16px !important;
   box-shadow: var(--toast-shadow) !important;
-  padding: 14px 16px 14px 18px !important;
-  min-width: 320px !important;
-  max-width: 420px !important;
+  padding: 14px 18px !important;
+  min-width: 340px !important;
+  max-width: 460px !important;
   font-family: 'Inter', system-ui, sans-serif !important;
   font-size: 14px !important;
   font-weight: 500 !important;
@@ -4798,14 +4792,14 @@ html {
   backdrop-filter: blur(12px) !important;
   position: relative !important;
   overflow: hidden !important;
-  animation: toast-slide-up 0.32s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
+  animation: toast-drop-down 0.32s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
 }
 
-/* Slide-UP animation from bottom-right */
-@keyframes toast-slide-up {
+/* Drop-down animation from top-center */
+@keyframes toast-drop-down {
   0% {
     opacity: 0;
-    transform: translateY(1rem) scale(0.96);
+    transform: translateY(-1rem) scale(0.95);
   }
   100% {
     opacity: 1;
