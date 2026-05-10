@@ -372,9 +372,11 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
+  <!-- Single global Toaster — must be ONE instance only to avoid duplicate/misplaced popups -->
+  <Toaster position="top-right" richColors />
+
   <div v-if="!isLoggedIn">
     <LoginPage @login="handleLogin" />
-    <Toaster position="top-right" richColors />
   </div>
 
   <div v-else-if="userRole === 'admin' || userRole === 'teacher' || userRole === 'principal' || userRole === 'registrar' || userRole === 'studentaffair'">
@@ -443,7 +445,6 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
         :studentAffairEmail="currentStudentEmail"
       />
     </AdminLayout>
-    <Toaster position="top-right" richColors />
   </div>
 
   <template v-else>
@@ -591,7 +592,6 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
         </main>
       </div>
     </div>
-    <Toaster position="top-right" richColors />
   </template>
 </template>
 
