@@ -1,0 +1,39 @@
+{
+  "name": "caps2",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@supabase/supabase-js": "^2.105.1",
+    "@vee-validate/zod": "^4.15.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "*",
+    "cmdk": "^1.1.1",
+    "embla-carousel-vue": "^8.6.0",
+    "input-otp": "^1.4.2",
+    "lucide-vue-next": "^0.577.0",
+    "next-themes": "^0.4.6",
+    "radix-vue": "^1.9.17",
+    "sonner": "^2.0.3",
+    "tailwind-merge": "*",
+    "vaul": "^1.1.2",
+    "vaul-vue": "^0.4.1",
+    "vee-validate": "^4.15.1",
+    "vue": "^3.5.30",
+    "vue-router": "^5.0.3",
+    "vue-sonner": "^2.0.9",
+    "xlsx": "*",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@vitejs/plugin-vue": "^6.0.5",
+    "tailwindcss-animate": "^1.0.7",
+    "typescript": "^5.9.3",
+    "vite": "6.3.5",
+    "vue-tsc": "^3.2.5"
+  },
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build"
+  }
+}
