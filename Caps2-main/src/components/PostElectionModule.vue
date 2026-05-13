@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Trophy, Download, Users, TrendingUp, Award, Archive, Calendar, Eye, X, Save } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
@@ -318,7 +318,7 @@ const handleArchiveElection = async () => {
   isArchiving.value = true;
 
   try {
-    // Save archive to Supabase — omit `id` so the DB auto-generates a UUID
+    // 1. Save archive to Supabase — omit `id` so the DB auto-generates a UUID
     const { error: archiveError } = await supabase.from('election_archives').insert({
       title: archiveTitle.value.trim(),
       date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
@@ -329,24 +329,47 @@ const handleArchiveElection = async () => {
       turnout_rate: turnoutRate.value,
       results: results.value,
     });
-    if (archiveError) throw archiveError;
+    if (archiveError) {
+      console.error('Archive insert error:', archiveError);
+      throw archiveError;
+    }
 
-    // Clear Supabase election data
-    await supabase.from('vote_choices').delete().neq('id', 0);
-    await supabase.from('votes').delete().neq('id', 0);
-    await supabase.from('candidates').delete().neq('id', '');
-    await supabase.from('candidacy_applications').delete().neq('id', '');
-    await supabase.from('election_config').delete().neq('id', 0);
+    // 2. Clear vote choices first (FK child of votes)
+    const { error: e1 } = await supabase.from('vote_choices').delete().not('id', 'is', null);
+    if (e1) console.error('vote_choices delete error:', e1);
+
+    // 3. Clear votes
+    const { error: e2 } = await supabase.from('votes').delete().not('id', 'is', null);
+    if (e2) console.error('votes delete error:', e2);
+
+    // 4. Clear candidates
+    const { error: e3 } = await supabase.from('candidates').delete().not('id', 'is', null);
+    if (e3) console.error('candidates delete error:', e3);
+
+    // 5. Clear candidacy applications
+    const { error: e4 } = await supabase.from('candidacy_applications').delete().not('id', 'is', null);
+    if (e4) console.error('candidacy_applications delete error:', e4);
+
+    // 6. Clear teacher recommendations
+    const { error: e5 } = await supabase.from('teacher_recommendations').delete().not('id', 'is', null);
+    if (e5) console.error('teacher_recommendations delete error:', e5);
+
+    // 7. Clear party members and parties
+    const { error: e6 } = await supabase.from('party_members').delete().not('party_id', 'is', null);
+    if (e6) console.error('party_members delete error:', e6);
+
+    const { error: e7 } = await supabase.from('parties').delete().not('id', 'is', null);
+    if (e7) console.error('parties delete error:', e7);
+
+    // 8. Reset student flags
     await supabase.from('students').update({ has_voted: false, is_candidate: false }).eq('status', 'active');
-    // Reset all teacher recommendations for the next election cycle
-    await supabase.from('teacher_recommendations').delete().neq('id', '');
-    // Clear parties so past presidents can create new ones in the next election
-    await supabase.from('party_members').delete().neq('party_id', '');
-    await supabase.from('parties').delete().neq('id', '');
 
-    // Reload archives from DB
+    // 9. Clear election config last (after all FK dependents are gone)
+    const { error: e8 } = await supabase.from('election_config').delete().not('id', 'is', null);
+    if (e8) console.error('election_config delete error:', e8);
+
+    // 10. Reload archives and reset UI
     await loadArchivedElections();
-
     showArchiveModal.value = false;
     archiveTitle.value = '';
 
@@ -361,9 +384,11 @@ const handleArchiveElection = async () => {
     validVotes.value = 0;
     invalidVotes.value = 0;
     turnoutRate.value = '0.0%';
-  } catch (error) {
+
+    alert('Election archived successfully! The system is ready for a new election cycle.');
+  } catch (error: any) {
     console.error('Failed to archive election:', error);
-    alert('Failed to archive election. Please try again.');
+    alert('Failed to archive election: ' + (error?.message ?? String(error)));
   } finally {
     isArchiving.value = false;
   }
