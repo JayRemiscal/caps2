@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { User, Phone, Mail, Calendar, Award, Save, Eye, EyeOff, Lock, CheckCircle2, FileText, Clock, Home, BookOpen, Cross, Bell, X } from 'lucide-vue-next';
+import { User, Phone, Mail, Calendar, Award, Save, Eye, EyeOff, Lock, CheckCircle2, FileText, Clock, Home, BookOpen, Cross, Bell, X, Upload, Camera } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -69,6 +69,17 @@ const showNewPassword = ref(false);
 const showConfirmPassword = ref(false);
 const isChangingPassword = ref(false);
 const recommendations = ref<TeacherRecommendation[]>([]);
+const profilePhoto = ref('');
+const photoInput = ref<HTMLInputElement | null>(null);
+
+const handlePhotoChange = (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { toast.error('Photo must be under 2 MB'); return; }
+  const reader = new FileReader();
+  reader.onload = (ev) => { profilePhoto.value = ev.target?.result as string ?? ''; };
+  reader.readAsDataURL(file);
+};
 
 const notifications = ref<any[]>([]);
 const showNotifications = ref(false);
@@ -111,7 +122,10 @@ const handleDismissNotification = async (notificationId: string) => {
 const handleUpdateProfile = async () => {
   if (!student.value) return;
   try {
-    await studentService.update(student.value.id!, { contactNumber: formData.value.contactNumber });
+    await studentService.update(student.value.id!, {
+      contactNumber: formData.value.contactNumber,
+      ...(profilePhoto.value ? { profilePhoto: profilePhoto.value } : {}),
+    });
     student.value = { ...student.value, contactNumber: formData.value.contactNumber };
     window.dispatchEvent(new Event('studentsUpdated'));
     toast.success('Profile updated successfully!');
@@ -154,6 +168,7 @@ onMounted(async () => {
     if (currentStudent) {
       student.value = currentStudent as any;
       formData.value.contactNumber = currentStudent.contactNumber || '';
+      profilePhoto.value = (currentStudent as any).profilePhoto || '';
     }
   } catch (e) {
     console.error('Failed to load student data:', e);
@@ -295,6 +310,31 @@ onUnmounted(() => {
             <User class="w-5 h-5 text-white" />
           </div>
           <h3 class="text-[#003399]">Profile Information</h3>
+        </div>
+
+        <!-- Photo Upload -->
+        <div class="flex flex-col items-center gap-3 mb-8 pb-8 border-b-2 border-[#66CCFF]/30">
+          <div class="relative w-28 h-28 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
+            <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
+            <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
+              <User class="w-14 h-14 text-white" />
+            </div>
+            <button
+              @click="photoInput?.click()"
+              class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity rounded-full cursor-pointer"
+            >
+              <Camera class="w-8 h-8 text-white" />
+            </button>
+          </div>
+          <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
+          <button
+            @click="photoInput?.click()"
+            class="flex items-center gap-2 px-5 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold"
+          >
+            <Upload class="w-4 h-4" />
+            {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
+          </button>
+          <p class="text-xs text-gray-400">Max 2 MB &middot; JPG, PNG, or WEBP &middot; Click "Update Profile" below to save</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
