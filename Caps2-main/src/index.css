@@ -4737,44 +4737,58 @@ html {
 }
 
 /* ============================================================
-   Sonner toast — always visible, highest z-index, bottom-right
+   Sonner toast — pop-up style, bottom-left, clears sidebar
    ============================================================ */
 [data-sonner-toaster] {
   z-index: 2147483647 !important;
+  /* On desktop: push right of the sidebar (240px wide) + some gap */
+  left: 260px !important;
+  bottom: 24px !important;
+}
+
+/* On mobile, reset to normal left edge */
+@media (max-width: 1023px) {
+  [data-sonner-toaster] {
+    left: 16px !important;
+    bottom: 16px !important;
+  }
 }
 
 /* Base toast card */
 [data-sonner-toast] {
   --toast-bg: #ffffff;
-  --toast-border: rgba(0, 51, 153, 0.12);
-  --toast-shadow: 0 12px 40px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.10);
+  --toast-border: rgba(0, 51, 153, 0.15);
+  --toast-shadow: 0 20px 60px rgba(0, 0, 0, 0.22), 0 6px 20px rgba(0, 0, 0, 0.12);
   background: var(--toast-bg) !important;
   border: 1.5px solid var(--toast-border) !important;
   border-radius: 16px !important;
   box-shadow: var(--toast-shadow) !important;
-  padding: 14px 18px !important;
-  min-width: 300px !important;
-  max-width: 400px !important;
+  padding: 16px 20px !important;
+  min-width: 320px !important;
+  max-width: 420px !important;
   font-family: 'Inter', system-ui, sans-serif !important;
   font-size: 14px !important;
   font-weight: 500 !important;
   line-height: 1.5 !important;
   color: #1e293b !important;
-  backdrop-filter: blur(12px) !important;
   position: relative !important;
   overflow: hidden !important;
-  animation: toast-slide-in-right 0.3s cubic-bezier(0.21, 1.02, 0.73, 1) forwards !important;
+  animation: toast-pop-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
 }
 
-/* Slide in from right side */
-@keyframes toast-slide-in-right {
+/* Pop-in from bottom-left with bounce */
+@keyframes toast-pop-in {
   0% {
     opacity: 0;
-    transform: translateX(calc(100% + 2rem));
+    transform: translateY(20px) scale(0.88);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.02);
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateY(0) scale(1);
   }
 }
 
