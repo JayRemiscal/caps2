@@ -65,6 +65,7 @@ const gradeSearchTerms = ref<Record<string, string>>({});
 const showExportFilter = ref(false);
 const exportGrade = ref('');
 const exportSection = ref('');
+const showDeleteAllConfirm = ref(false);
 
 // Grade Level → Section grouping
 const GRADE_ORDER = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
@@ -339,10 +340,13 @@ const handleDeleteStudent = async (student: Student) => {
   }
 };
 
-const handleDeleteAll = async () => {
-  if (!window.confirm('WARNING: Are you sure you want to delete ALL students? This action cannot be undone.')) return;
+const handleDeleteAll = () => {
+  showDeleteAllConfirm.value = true;
+};
+
+const confirmDeleteAll = async () => {
+  showDeleteAllConfirm.value = false;
   try {
-    // Mark all current active students inactive
     await Promise.all(students.value.map(s => studentService.update(s.id, { status: 'inactive' })));
     students.value = [];
     toast.success('All students have been removed');
@@ -1260,6 +1264,29 @@ const handleSyncConnections = async () => {
             <Edit class="w-4 h-4" /> Save Changes
           </button>
           <button @click="editingStudent = null" class="px-5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Delete All Confirmation Modal ─────────────── -->
+  <div v-if="showDeleteAllConfirm" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showDeleteAllConfirm = false">
+    <div class="bg-white rounded-xl shadow-2xl w-72">
+      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 rounded-t-xl flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-1.5"><Trash2 class="w-4 h-4" /> Delete All Records</h3>
+        <button @click="showDeleteAllConfirm = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="bg-red-50 border border-red-200 rounded-lg p-3">
+          <p class="text-red-800 text-xs font-semibold">⚠️ This will permanently remove all <strong>{{ students.length }} student(s)</strong> from the system.</p>
+          <p class="text-red-600 text-xs mt-1">This action cannot be undone.</p>
+        </div>
+        <p class="text-xs text-gray-600">Are you sure you want to continue?</p>
+        <div class="flex gap-2">
+          <button @click="confirmDeleteAll" class="flex-1 flex items-center justify-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg transition-all text-sm">
+            <Trash2 class="w-3.5 h-3.5" /> Delete All
+          </button>
+          <button @click="showDeleteAllConfirm = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
         </div>
       </div>
     </div>
