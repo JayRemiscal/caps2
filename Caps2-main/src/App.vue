@@ -382,32 +382,29 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-  <!-- Toast wrapper: transform:translateZ(0) makes position:fixed children
-       relative to THIS element instead of the viewport — guaranteed positioning -->
-  <div style="position:fixed;top:90px;right:32px;z-index:99999;transform:translateZ(0);width:0;height:0;">
-    <Toaster
-      position="top-right"
-      richColors
-      closeButton
-      :expand="false"
-      :duration="4000"
-      :offset="0"
-      :toastOptions="{
-        style: {
-          fontFamily: 'Inter, system-ui, sans-serif',
-          borderRadius: '14px',
-          padding: '14px 18px',
-          fontSize: '14px',
-          fontWeight: '500',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)',
-          border: '1.5px solid rgba(255,255,255,0.18)',
-          backdropFilter: 'blur(8px)',
-          minWidth: '300px',
-          maxWidth: '400px',
-        }
-      }"
-    />
-  </div>
+  <!-- Toaster: offset keeps toasts below the fixed header -->
+  <Toaster
+    position="top-right"
+    richColors
+    closeButton
+    :expand="false"
+    :duration="4000"
+    :offset="88"
+    :toastOptions="{
+      style: {
+        fontFamily: 'Inter, system-ui, sans-serif',
+        borderRadius: '14px',
+        padding: '14px 18px',
+        fontSize: '14px',
+        fontWeight: '500',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)',
+        border: '1.5px solid rgba(255,255,255,0.18)',
+        backdropFilter: 'blur(8px)',
+        minWidth: '300px',
+        maxWidth: '400px',
+      }
+    }"
+  />
 
   <div v-if="!isLoggedIn">
     <LoginPage @login="handleLogin" />
