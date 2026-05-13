@@ -382,9 +382,9 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-  <!-- Toaster: bottom-right is always visible even when modals are open -->
+  <!-- Toaster: bottom-left is always visible even when modals are open -->
   <Toaster
-    position="bottom-right"
+    position="bottom-left"
     richColors
     closeButton
     :expand="false"
