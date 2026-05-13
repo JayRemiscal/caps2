@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown } from 'lucide-vue-next';
 import { studentService } from '../services/studentService';
@@ -123,8 +123,8 @@ const loadTeachers = async () => {
 const getAdviser = (student: Student): SubAdmin | null =>
   teachers.value.find(t =>
     t.role === 'teacher' &&
-    (t.gradeLevel || '') === (student.gradeLevel || '') &&
-    (t.section || '') === (student.section || '')
+    (t.gradeLevel || '').replace(/^Grade\s*/i, '').trim() === (student.gradeLevel || '').replace(/^Grade\s*/i, '').trim() &&
+    (t.section || '') === (student.currentSection || student.section || '')
   ) ?? null;
 
 onMounted(async () => {
@@ -806,7 +806,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
             <template v-if="getAdviser(viewingStudent)">
               <p class="font-bold text-gray-900">{{ getAdviser(viewingStudent)!.fullName }}</p>
               <p class="text-sm text-gray-500">{{ getAdviser(viewingStudent)!.email }}</p>
-              <p class="text-xs text-gray-400 mt-1">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.section }}</p>
+              <p class="text-xs text-gray-400 mt-1">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.currentSection || viewingStudent.section }}</p>
             </template>
             <p v-else class="text-gray-500 text-sm italic">No adviser assigned for this grade/section yet.</p>
           </div>
