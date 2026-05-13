@@ -8,6 +8,7 @@ import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { electionService } from '../services/electionService';
 import { supabase } from '../lib/supabase';
+import { generateReportHTML, openReportBlob } from '../utils/reportGenerator';
 
 interface ElectionResult {
   position: string;
@@ -212,6 +213,11 @@ const loadResults = async () => {
     const totalRegisteredVoters = activeStudents.length;
     const totalVotesCast = await voteService.getTotalVoters();
 
+    // Fetch candidate photos so they display correctly in results and are stored in archives
+    const allCandidates = await candidateService.getAllCandidates();
+    const photoMap: Record<string, string> = {};
+    allCandidates.forEach(c => { photoMap[c.id] = c.photoUrl ?? ''; });
+
     totalVotes.value = totalVotesCast;
     validVotes.value = totalVotesCast;
     invalidVotes.value = 0;
@@ -243,7 +249,7 @@ const loadResults = async () => {
         return {
           id: item.candidateId,
           name: item.candidateName,
-          photo: '',
+          photo: photoMap[item.candidateId] ?? '',
           votes: item.totalVotes,
           percentage: pct,
           isWinner,
@@ -276,117 +282,6 @@ const loadResults = async () => {
   }
 };
 
-const generateReportHTML = (
-  title: string,
-  date: string,
-  academicYear: string,
-  totalV: number,
-  validV: number,
-  invalidV: number,
-  turnout: string,
-  electionResults: typeof results.value
-) => {
-  const winners = electionResults.flatMap(r =>
-    r.candidates.filter(c => c.isWinner).map(c => ({ ...c, position: r.position }))
-  );
-
-  const positionRows = electionResults.map(r => {
-    const sorted = [...r.candidates].sort((a, b) => b.votes - a.votes);
-    const rows = sorted.map((c, i) => `
-      <tr style="background:${c.isWinner ? '#e8f5e8' : i % 2 === 0 ? '#f9f9f9' : '#fff'}">
-        <td style="padding:8px 12px;border-bottom:1px solid #ddd;text-align:center;font-weight:bold">${i + 1}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #ddd;font-weight:${c.isWinner ? 'bold' : 'normal'}">${c.name}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #ddd;text-align:center">${c.votes}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #ddd;text-align:center">${c.percentage}%</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #ddd;text-align:center;font-weight:bold;color:${c.isWinner ? '#1a7a1a' : '#666'}">${c.isWinner ? '✓ Winner' : 'Lost'}</td>
-      </tr>`).join('');
-    return `
-      <div style="margin-bottom:28px">
-        <h3 style="color:#003399;border-left:4px solid #FFCC33;padding-left:12px;margin-bottom:12px">${r.position}</h3>
-        <table style="width:100%;border-collapse:collapse;font-size:13px">
-          <thead>
-            <tr style="background:#003399;color:#fff">
-              <th style="padding:10px 12px;text-align:center">Rank</th>
-              <th style="padding:10px 12px;text-align:left">Candidate</th>
-              <th style="padding:10px 12px;text-align:center">Votes</th>
-              <th style="padding:10px 12px;text-align:center">Percentage</th>
-              <th style="padding:10px 12px;text-align:center">Result</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>`;
-  }).join('');
-
-  const winnerCards = winners.map(w => `
-    <div style="display:inline-block;width:180px;margin:8px;padding:16px;background:#f0f8ff;border:2px solid #66ccff;border-radius:12px;text-align:center;vertical-align:top">
-      <div style="width:48px;height:48px;background:#003399;border-radius:50%;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;color:#FFCC33;font-size:20px">★</div>
-      <p style="font-weight:bold;color:#003399;margin:0 0 4px;font-size:14px">${w.name}</p>
-      <p style="color:#555;font-size:12px;margin:0 0 4px">${w.position}</p>
-      <p style="color:#1a7a1a;font-weight:bold;font-size:13px;margin:0">${w.votes} votes (${w.percentage}%)</p>
-    </div>`).join('');
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>${title}</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', Arial, sans-serif; color: #222; background: #fff; }
-    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-  </style>
-</head>
-<body style="padding:32px;max-width:900px;margin:0 auto">
-  <!-- Header -->
-  <div style="background:linear-gradient(135deg,#003399,#0044cc);color:#fff;padding:32px;border-radius:12px;margin-bottom:28px;border-bottom:4px solid #FFCC33">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
-      <span style="font-size:28px">🏆</span>
-      <div>
-        <h1 style="font-size:24px;font-weight:900;letter-spacing:-0.5px">${title}</h1>
-        <p style="color:#99ddff;font-size:14px;margin-top:4px">Mindanao Mission Academy — CeSA Official Election Report</p>
-      </div>
-    </div>
-    <p style="color:#cce5ff;font-size:13px;margin-top:8px">${academicYear} · ${date}</p>
-  </div>
-
-  <!-- Stats -->
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px">
-    ${[
-      ['Total Votes', totalV],
-      ['Valid Votes', validV],
-      ['Invalid Votes', invalidV],
-      ['Turnout', turnout]
-    ].map(([label, val]) => `
-      <div style="background:#f0f8ff;border:1px solid #c5e0ff;border-radius:10px;padding:16px;text-align:center">
-        <p style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:1px;font-weight:600">${label}</p>
-        <p style="font-size:24px;font-weight:900;color:#003399;margin-top:4px">${val}</p>
-      </div>`).join('')}
-  </div>
-
-  <!-- Winners -->
-  <div style="margin-bottom:28px">
-    <h2 style="color:#003399;font-size:18px;font-weight:800;margin-bottom:16px;padding-bottom:8px;border-bottom:2px solid #FFCC33">🎖 Elected Student Council Members</h2>
-    <div style="text-align:center">${winnerCards || '<p style="color:#666">No winners determined yet.</p>'}</div>
-  </div>
-
-  <!-- Per-position breakdown -->
-  <div>
-    <h2 style="color:#003399;font-size:18px;font-weight:800;margin-bottom:20px;padding-bottom:8px;border-bottom:2px solid #FFCC33">📊 Detailed Results by Position</h2>
-    ${positionRows}
-  </div>
-
-  <!-- Footer -->
-  <div style="margin-top:40px;padding-top:16px;border-top:1px solid #ddd;text-align:center;font-size:11px;color:#999">
-    <p>Official Election Report — Mindanao Mission Academy CeSA Election System</p>
-    <p style="margin-top:4px">Generated on ${new Date().toLocaleString()}</p>
-  </div>
-
-  <script>window.onload = () => { window.print(); }</script>
-</body>
-</html>`;
-};
-
 const handleDownloadReport = () => {
   const html = generateReportHTML(
     'CeSA Election Results',
@@ -398,8 +293,7 @@ const handleDownloadReport = () => {
     turnoutRate.value,
     results.value
   );
-  const win = window.open('', '_blank');
-  if (win) { win.document.write(html); win.document.close(); }
+  openReportBlob(html, 'CeSA_Election_Results.html');
 };
 
 const handleDownloadArchiveReport = (archive: typeof viewingArchive.value) => {
@@ -414,37 +308,29 @@ const handleDownloadArchiveReport = (archive: typeof viewingArchive.value) => {
     archive.turnoutRate,
     archive.results
   );
-  const win = window.open('', '_blank');
-  if (win) { win.document.write(html); win.document.close(); }
+  const safeName = archive.title.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+  openReportBlob(html, `CeSA_${safeName}.html`);
 };
 
 const handleArchiveElection = async () => {
   if (isArchiving.value) return; // prevent double-submit
+  if (!archiveTitle.value.trim()) {
+    toast.error('Please enter an archive title before saving.');
+    return;
+  }
   isArchiving.value = true;
-  const newArchive: ArchivedElection = {
-    id: Date.now().toString(),
-    title: archiveTitle.value,
-    date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-    academicYear: '2024-2025',
-    totalVotes: totalVotes.value,
-    validVotes: validVotes.value,
-    invalidVotes: invalidVotes.value,
-    turnoutRate: turnoutRate.value,
-    results: results.value,
-  };
 
   try {
-    // Save archive to Supabase first
+    // Save archive to Supabase — omit `id` so the DB auto-generates a UUID
     const { error: archiveError } = await supabase.from('election_archives').insert({
-      id: newArchive.id,
-      title: newArchive.title,
-      date: newArchive.date,
-      academic_year: newArchive.academicYear,
-      total_votes: newArchive.totalVotes,
-      valid_votes: newArchive.validVotes,
-      invalid_votes: newArchive.invalidVotes,
-      turnout_rate: newArchive.turnoutRate,
-      results: newArchive.results,
+      title: archiveTitle.value.trim(),
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      academic_year: '2024-2025',
+      total_votes: totalVotes.value,
+      valid_votes: validVotes.value,
+      invalid_votes: invalidVotes.value,
+      turnout_rate: turnoutRate.value,
+      results: results.value,
     });
     if (archiveError) throw archiveError;
 
@@ -926,7 +812,7 @@ const maxChartVotes = computed(() => {
             <div class="flex items-center justify-between mb-6">
               <h2 class="text-[#003399] text-2xl font-bold">Elected Student Council Members</h2>
               <button
-                v-if="props.userRole === 'admin'"
+                v-if="props.userRole === 'admin' || props.userRole === 'principal'"
                 @click="handleDownloadReport"
                 class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-lg hover:from-[#002266] hover:to-[#003399] transition-all font-bold shadow-lg"
               >
