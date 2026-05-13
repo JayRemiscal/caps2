@@ -28,6 +28,7 @@ interface Props {
   userName?: string;
   userEmail?: string;
   studentId?: string;
+  userPhoto?: string;
 }
 
 const props = defineProps<Props>();
@@ -48,7 +49,7 @@ const newPassword = ref('');
 const confirmPassword = ref('');
 const showCurrentPw = ref(false);
 const showNewPw = ref(false);
-const profilePhoto = ref('');
+const profilePhoto = ref(props.userPhoto || '');
 const isSavingPhoto = ref(false);
 const photoInput = ref<HTMLInputElement | null>(null);
 
@@ -77,6 +78,7 @@ const handleSaveProfile = async () => {
       profilePhoto: profilePhoto.value || undefined,
     });
     toast.success('Profile saved!');
+    window.dispatchEvent(new Event('studentsUpdated'));
     goBack();
   } catch (err) {
     console.error(err);
@@ -147,8 +149,8 @@ onMounted(async () => {
   window.addEventListener('ballotSetupChanged', loadData);
   window.addEventListener('candidatesUpdated', loadData);
 
-  // Load saved profile photo
-  if (props.studentId) {
+  // Load saved profile photo — only if not already provided via prop
+  if (props.studentId && !profilePhoto.value) {
     try {
       const student = await studentService.getById(props.studentId);
       if (student?.profilePhoto) profilePhoto.value = student.profilePhoto;

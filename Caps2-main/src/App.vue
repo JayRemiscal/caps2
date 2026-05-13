@@ -102,6 +102,7 @@ const studentDataVersion = ref(0);
 const showAccountSettings = ref(false);
 const isMobileMenuOpen = ref(false);
 const electionPhase = ref('No Active Election');
+const currentStudentPhoto = ref(''); // profile photo for logged-in student
 
 // Legacy data migration is no longer needed — Supabase is the source of truth.
 
@@ -111,10 +112,11 @@ onMounted(() => {
       try {
         const allStudents = await studentService.getAll();
         const currentStudent = allStudents.find(s => String(s.studentId).trim() === String(currentStudentId.value).trim());
-        if (currentStudent && currentStudent.fullName !== userName.value) {
-          userName.value = currentStudent.fullName;
+        if (currentStudent) {
+          if (currentStudent.fullName !== userName.value) userName.value = currentStudent.fullName;
           userGradeLevel.value = currentStudent.gradeLevel;
           userSection.value = currentStudent.section;
+          currentStudentPhoto.value = (currentStudent as any).profilePhoto || '';
         }
       } catch (error) {
         console.error('Failed to refresh student data:', error);
@@ -294,7 +296,15 @@ const handleLogin = (role: 'voter' | 'admin' | 'teacher' | 'principal' | 'regist
   currentUserId.value = userId || '';
   userGradeLevel.value = gradeLevel || '';
   userSection.value = section || '';
+  currentStudentPhoto.value = '';
   isLoggedIn.value = true;
+
+  // Load student photo after login
+  if (role === 'voter' && studentId) {
+    studentService.getById(studentId).then(s => {
+      if (s) currentStudentPhoto.value = (s as any).profilePhoto || '';
+    }).catch(() => {});
+  }
   
   if (role === 'admin') {
     activeModule.value = 'dashboard';
@@ -521,8 +531,11 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
                 : 'text-white hover:bg-white/10'
             }`"
           >
-            <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
-              <User class="w-5 h-5" />
+                      <div class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border border-white/30">
+              <img v-if="currentStudentPhoto" :src="currentStudentPhoto" alt="Photo" class="w-full h-full object-cover" />
+              <div v-else class="w-full h-full bg-white/20 flex items-center justify-center">
+                <User class="w-5 h-5" />
+              </div>
             </div>
             <div class="flex-1 text-left">
               <p class="text-sm font-semibold">{{ userName }}</p>
@@ -571,6 +584,7 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
               :userName="userName" 
               :userEmail="currentStudentEmail"
               :studentId="currentStudentId"
+              :userPhoto="currentStudentPhoto"
             />
             
             <StudentProfile 
