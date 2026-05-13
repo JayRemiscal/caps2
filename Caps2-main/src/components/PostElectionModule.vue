@@ -318,8 +318,9 @@ const handleArchiveElection = async () => {
   isArchiving.value = true;
 
   try {
-    // 1. Save archive to Supabase — omit `id` so the DB auto-generates a UUID
+    // 1. Save archive to Supabase — generate UUID client-side (DB column has no default)
     const { error: archiveError } = await supabase.from('election_archives').insert({
+      id: crypto.randomUUID(),
       title: archiveTitle.value.trim(),
       date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
       academic_year: '2024-2025',
