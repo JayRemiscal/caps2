@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, CheckCircle2, XCircle, Clock, GraduationCap, AlertTriangle, Eye, Trash2, Award } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
@@ -28,6 +28,7 @@ interface PartyApplication {
   reviewedDate?: string;
   reviewerNote?: string;
   candidacyApplicationId?: string;
+  photoUrl?: string;
 }
 
 const props = defineProps<{ currentStudent: Student }>();
@@ -72,6 +73,7 @@ const loadApplications = async () => {
         reviewedDate: a.reviewedDate,
         reviewerNote: a.reviewerNote,
         candidacyApplicationId: a.id,
+        photoUrl: a.photoUrl ?? undefined,
       }));
 
     applications.value = partyApps;
@@ -116,6 +118,7 @@ const handleApprove = async (application: PartyApplication) => {
       status: 'approved',
       partyAffiliation: application.partyName,
       applicationDate: new Date().toISOString(),
+      photoUrl: application.photoUrl || undefined,
     });
     // Ensure party membership
     if (myPartyId) await partyService.addMember(myPartyId, application.studentId);

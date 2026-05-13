@@ -24,6 +24,7 @@ import { candidateService } from '../services/candidateService';
 import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
 import { incidentService } from '../services/incidentService';
+import { studentService } from '../services/studentService';
 
 interface Position {
   id: string;
@@ -94,6 +95,7 @@ const rejectionReason = ref('');
 const partyMembershipStatus = ref<'approved' | 'pending' | 'rejected' | 'none'>('none');
 const approvedPartyName = ref<string>('');
 const affairIncidentStudentIds = ref<string[]>([]);
+const studentProfilePhoto = ref(''); // profile photo loaded from students table
 
 const MINIMUM_RECOMMENDATIONS = 3;
 
@@ -442,6 +444,14 @@ onMounted(async () => {
   } catch (e) { console.error('Failed to load incident records:', e); }
 
   window.addEventListener('recommendationsUpdated', loadTeacherRecommendations);
+
+  // Load profile photo for the candidate photo
+  if (props.currentStudent?.studentId) {
+    try {
+      const s = await studentService.getById(props.currentStudent.studentId);
+      if (s) studentProfilePhoto.value = (s as any).profilePhoto || '';
+    } catch { /* ignore */ }
+  }
 });
 
 onUnmounted(() => {
@@ -502,6 +512,7 @@ const handleSubmit = async () => {
         partyAffiliation: formData.value.partyAffiliation,
         status: 'approved',
         applicationDate: new Date().toISOString(),
+        photoUrl: studentProfilePhoto.value || undefined,
       });
       const myParty = await partyService.getPartyByCreator(props.currentStudent.studentId);
       if (myParty) {
