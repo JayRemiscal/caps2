@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Trophy, Download, Users, TrendingUp, Award, Archive, Calendar, Eye, X, Save } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import { voteService } from '../services/voteService';
 import { candidateService } from '../services/candidateService';
@@ -135,27 +134,26 @@ onMounted(async () => {
 
 const handlePublishResults = async () => {
   if (!canPublishResults.value) {
-    toast.error('Only CeSA Admin can publish results');
+    alert('Only CeSA Admin can publish results');
     return;
   }
   if (electionConfigId.value === undefined) {
-    toast.error('No active election config found.');
+    alert('No active election config found.');
     return;
   }
   try {
     await electionService.setResultsPublished(electionConfigId.value, true);
     isResultsPublished.value = true;
     window.dispatchEvent(new Event('resultsPublicationChanged'));
-    toast.success('Election results have been published and are now visible to all users!');
   } catch (error) {
     console.error('Failed to publish results:', error);
-    toast.error('Failed to publish results. Please try again.');
+    alert('Failed to publish results. Please try again.');
   }
 };
 
 const handleUnpublishResults = async () => {
   if (!canPublishResults.value) {
-    toast.error('Only CeSA Admin can unpublish results');
+    alert('Only CeSA Admin can unpublish results');
     return;
   }
   if (electionConfigId.value === undefined) return;
@@ -163,7 +161,6 @@ const handleUnpublishResults = async () => {
     await electionService.setResultsPublished(electionConfigId.value, false);
     isResultsPublished.value = false;
     window.dispatchEvent(new Event('resultsPublicationChanged'));
-    toast.warning('Election results have been unpublished');
   } catch (error) {
     console.error('Failed to unpublish results:', error);
   }
@@ -315,7 +312,7 @@ const handleDownloadArchiveReport = (archive: typeof viewingArchive.value) => {
 const handleArchiveElection = async () => {
   if (isArchiving.value) return; // prevent double-submit
   if (!archiveTitle.value.trim()) {
-    toast.error('Please enter an archive title before saving.');
+    alert('Please enter an archive title before saving.');
     return;
   }
   isArchiving.value = true;
@@ -359,8 +356,6 @@ const handleArchiveElection = async () => {
     window.dispatchEvent(new Event('recommendationsUpdated'));
     window.dispatchEvent(new Event('partiesUpdated'));
 
-    toast.success('Election archived successfully! The system is now ready for a new election cycle.');
-
     results.value = [];
     totalVotes.value = 0;
     validVotes.value = 0;
@@ -368,7 +363,7 @@ const handleArchiveElection = async () => {
     turnoutRate.value = '0.0%';
   } catch (error) {
     console.error('Failed to archive election:', error);
-    toast.error('Failed to archive election. Please try again.');
+    alert('Failed to archive election. Please try again.');
   } finally {
     isArchiving.value = false;
   }
