@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
-  Trash2, Search, GraduationCap, ChevronDown
+  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown
 } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 import { studentService } from '../services/studentService';
@@ -60,6 +60,11 @@ const showAddForm = ref(false);
 const religionSearch = ref('');
 const showReligionDropdown = ref(false);
 const religionDropdownRef = ref<HTMLElement | null>(null);
+const viewingStudent = ref<Student | null>(null);
+const gradeSearchTerms = ref<Record<string, string>>({});
+const showExportFilter = ref(false);
+const exportGrade = ref('');
+const exportSection = ref('');
 
 // Grade Level → Section grouping
 const GRADE_ORDER = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
@@ -78,11 +83,29 @@ const groupedStudents = computed(() => {
     if (ia === -1) return 1; if (ib === -1) return -1;
     return ia - ib;
   });
-  return grades.map(grade => ({
-    grade,
-    sections: Object.keys(map[grade]).sort().map(sec => ({ name: sec, students: map[grade][sec] }))
-  }));
+  return grades.map(grade => {
+    const gs = (gradeSearchTerms.value[grade] || '').toLowerCase();
+    return {
+      grade,
+      sections: Object.keys(map[grade]).sort().map(sec => ({
+        name: sec,
+        students: gs
+          ? map[grade][sec].filter(s =>
+              s.fullName.toLowerCase().includes(gs) ||
+              s.studentId.toLowerCase().includes(gs)
+            )
+          : map[grade][sec]
+      })).filter(sg => sg.students.length > 0)
+    };
+  });
 });
+
+const getAdviser = (student: Student) =>
+  teachers.value.find(t =>
+    t.teacherType === 'adviser' &&
+    (t.gradeLevel || '').replace(/^Grade\s*/i,'').trim() === (student.gradeLevel || '').replace(/^Grade\s*/i,'').trim() &&
+    t.section === (student.currentSection || student.section)
+  ) ?? null;
 const expandedRGrades = ref<Set<string>>(new Set());
 const expandedRSections = ref<Set<string>>(new Set());
 const toggleRGrade = (g: string) => {
@@ -466,52 +489,41 @@ const handleDownloadSampleCSV = () => {
     window.URL.revokeObjectURL(url);
 };
 
-const handleExportAll = () => {
-  if (students.value.length === 0) {
-    toast.error('No records to export');
-    return;
-  }
+const exportSections = computed(() => {
+  if (!exportGrade.value) return [];
+  return [...new Set(students.value.filter(s => s.gradeLevel === exportGrade.value).map(s => s.currentSection || s.section || ''))].filter(Boolean).sort();
+});
 
+const handleExportAll = () => {
+  showExportFilter.value = false;
+  let toExport = students.value;
+  if (exportGrade.value) toExport = toExport.filter(s => s.gradeLevel === exportGrade.value);
+  if (exportSection.value) toExport = toExport.filter(s => (s.currentSection || s.section) === exportSection.value);
+  if (toExport.length === 0) { toast.error('No records to export'); return; }
+  const label = exportGrade.value
+    ? `${exportGrade.value.replace(' ', '_')}${exportSection.value ? '_Sec' + exportSection.value : ''}`
+    : 'all';
   const headers = [
     "Student ID", "Full Name", "Email", "Age", "Gender", "Grade Level", "Previous Section",
     "Current Section", "Contact Number", "Religion", "Baptized", "LRN", "Home Address",
     "Transferee", "Transfer Date", "Behavior Grade", "General Percentage"
   ].join(",");
-
-  const csvContent = students.value.map(s => {
-    const bGrade = s.behaviorGrade || '';
-    
-    return [
-      `"${s.studentId}"`,
-      `"${s.fullName}"`,
-      `"${s.email}"`,
-      `"${s.age || ''}"`,
-      `"${s.gender || ''}"`,
-      `"${s.gradeLevel}"`,
-      `"${s.previousSection || ''}"`,
-      `"${s.currentSection || s.section || ''}"`,
-      `"${s.contactNumber || ''}"`,
-      `"${s.religion || ''}"`,
-      `"${s.isBaptized ? 'Yes' : 'No'}"`,
-      `"${s.lrn || ''}"`,
-      `"${s.homeAddress || ''}"`,
-      `"${s.isTransferee ? 'Yes' : 'No'}"`,
-      `"${s.transferDate || ''}"`,
-      `"${bGrade}"`,
-      `"${s.gwa !== undefined ? s.gwa : ''}"`
-    ].join(",");
-  }).join("\n");
-
-  const fullCSV = `${headers}\n${csvContent}`;
-  const blob = new Blob([fullCSV], { type: 'text/csv' });
+  const csvContent = toExport.map(s => [
+    `"${s.studentId}"`, `"${s.fullName}"`, `"${s.email}"`, `"${s.age || ''}"`, `"${s.gender || ''}"`,
+    `"${s.gradeLevel}"`, `"${s.previousSection || ''}"`, `"${s.currentSection || s.section || ''}"`,
+    `"${s.contactNumber || ''}"`, `"${s.religion || ''}"`, `"${s.isBaptized ? 'Yes' : 'No'}"`,
+    `"${s.lrn || ''}"`, `"${s.homeAddress || ''}"`, `"${s.isTransferee ? 'Yes' : 'No'}"`,
+    `"${s.transferDate || ''}"`, `"${s.behaviorGrade || ''}"`, `"${s.gwa !== undefined ? s.gwa : ''}"`
+  ].join(",")).join("\n");
+  const blob = new Blob([`${headers}\n${csvContent}`], { type: 'text/csv' });
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `student_records_${new Date().toISOString().split('T')[0]}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  a.download = `student_records_${label}_${new Date().toISOString().split('T')[0]}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
   window.URL.revokeObjectURL(url);
+  toast.success(`Exported ${toExport.length} student(s)`);
+  exportGrade.value = ''; exportSection.value = '';
 };
 
 const handleSyncConnections = async () => {
@@ -906,11 +918,11 @@ const handleSyncConnections = async () => {
           </button>
 
           <button
-            @click="handleExportAll"
+            @click="showExportFilter = true"
             class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#002266] transition-colors shadow-md"
           >
             <FileSpreadsheet class="w-4 h-4" />
-            Export All Records
+            Export Records
           </button>
 
           <button
@@ -956,8 +968,20 @@ const handleSyncConnections = async () => {
               <ChevronDown :class="['w-5 h-5 transition-transform duration-200', expandedRGrades.has(gradeGroup.grade) ? 'rotate-180' : '']" />
             </button>
 
-            <!-- Sections -->
-            <div v-if="expandedRGrades.has(gradeGroup.grade)" class="divide-y divide-gray-100">
+          <!-- Per-grade search -->
+          <div v-if="expandedRGrades.has(gradeGroup.grade)" class="px-5 py-3 bg-white border-b border-[#66CCFF]/30">
+            <div class="relative max-w-sm">
+              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                v-model="gradeSearchTerms[gradeGroup.grade]"
+                :placeholder="`Search in ${gradeGroup.grade}...`"
+                class="w-full pl-9 pr-3 py-1.5 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+              />
+            </div>
+          </div>
+
+          <!-- Sections -->
+          <div v-if="expandedRGrades.has(gradeGroup.grade)" class="divide-y divide-gray-100">
               <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
 
                 <!-- Section Header -->
@@ -1053,9 +1077,14 @@ const handleSyncConnections = async () => {
                           {{ student.gwa !== undefined ? Number(student.gwa).toFixed(2) : '-' }}
                         </td>
                         <td class="py-3 px-4 text-center">
-                          <button @click="handleDeleteStudent(student)" class="text-red-600 hover:text-red-800 transition-colors p-1">
-                            <Trash2 class="w-4 h-4" />
-                          </button>
+                          <div class="flex gap-1.5 justify-center">
+                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
+                              <Eye class="w-4 h-4" />
+                            </button>
+                            <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
+                              <Trash2 class="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     </tbody>
@@ -1069,4 +1098,97 @@ const handleSyncConnections = async () => {
       </Card>
     </div>
   </PageContainer>
+
+  <!-- ── View Student Modal ─────────────────────────── -->
+  <div v-if="viewingStudent" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="viewingStudent = null">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><User class="w-5 h-5" /></div>
+          <div>
+            <h2 class="text-lg font-bold">{{ viewingStudent.fullName }}</h2>
+            <p class="text-blue-200 text-xs">Student ID: {{ viewingStudent.studentId }}</p>
+          </div>
+        </div>
+        <button @click="viewingStudent = null" class="p-2 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
+      </div>
+      <div class="p-6 space-y-5">
+        <div class="bg-gradient-to-r from-[#003399]/5 to-[#66CCFF]/10 border-2 border-[#66CCFF]/40 rounded-xl p-4">
+          <p class="text-xs font-bold text-[#003399] uppercase tracking-wide mb-2 flex items-center gap-1.5">
+            <Users class="w-3.5 h-3.5" /> Class Adviser / Teacher
+          </p>
+          <template v-if="getAdviser(viewingStudent)">
+            <p class="font-bold text-gray-900">{{ getAdviser(viewingStudent)!.fullName }}</p>
+            <p class="text-sm text-gray-500">{{ getAdviser(viewingStudent)!.email }}</p>
+            <p class="text-xs text-gray-400 mt-1">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.currentSection || viewingStudent.section }}</p>
+          </template>
+          <p v-else class="text-gray-500 text-sm italic">No adviser assigned for this grade/section yet.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div v-for="(item, i) in [
+            { label: 'Grade Level', value: viewingStudent.gradeLevel },
+            { label: 'Current Section', value: viewingStudent.currentSection || viewingStudent.section },
+            { label: 'Previous Section', value: viewingStudent.previousSection },
+            { label: 'Age', value: String(viewingStudent.age || '') },
+            { label: 'Gender', value: viewingStudent.gender },
+            { label: 'Email', value: viewingStudent.email },
+            { label: 'Contact No.', value: viewingStudent.contactNumber },
+            { label: 'Religion', value: viewingStudent.religion },
+            { label: 'Baptized', value: viewingStudent.isBaptized ? 'Yes' : 'No' },
+            { label: 'LRN', value: viewingStudent.lrn },
+            { label: 'Home Address', value: viewingStudent.homeAddress },
+            { label: 'Transferee', value: viewingStudent.isTransferee ? 'Yes' : 'No' },
+            { label: 'Transfer Date', value: viewingStudent.transferDate },
+            { label: 'Behavior Grade', value: viewingStudent.behaviorGrade },
+            { label: 'Prev. General %', value: viewingStudent.gwa !== undefined ? String(viewingStudent.gwa) : '' },
+          ]" :key="i" class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+            <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">{{ item.label }}</p>
+            <p class="font-semibold text-gray-900 text-sm break-words">{{ item.value || '—' }}</p>
+          </div>
+        </div>
+        <div class="flex gap-3 pt-2">
+          <button @click="viewingStudent = null" class="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition-all">
+            <X class="w-4 h-4" /> Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Export Filter Modal ────────────────────────── -->
+  <div v-if="showExportFilter" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showExportFilter = false">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
+        <h3 class="font-bold text-lg">Export Options</h3>
+        <button @click="showExportFilter = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-1.5">Grade Level</label>
+          <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399]">
+            <option value="">All Grades</option>
+            <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-1.5">Section</label>
+          <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399] disabled:opacity-50">
+            <option value="">All Sections</option>
+            <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
+          </select>
+        </div>
+        <p class="text-xs text-gray-500">
+          Will export <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : `all sections of ${exportGrade}`) : 'all students' }}</strong>
+          ({{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || (s.currentSection || s.section) === exportSection)) : students).length }} records)
+        </p>
+        <div class="flex gap-3 pt-1">
+          <button @click="handleExportAll" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
+            <FileDown class="w-4 h-4" /> Export CSV
+          </button>
+          <button @click="showExportFilter = false" class="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </template>
