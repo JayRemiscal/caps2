@@ -1,6 +1,5 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { toast } from 'vue-sonner';
 import { authService } from '../services/authService';
 import { compressImage } from '../utils/imageUtils';
 import { 
@@ -86,11 +85,11 @@ const loadPhoto = () => {
 const handlePhotoChange = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { toast.error('Photo must be under 5 MB'); return; }
+  if (file.size > 5 * 1024 * 1024) { alert('Photo must be under 5 MB'); return; }
   try {
     profilePhoto.value = await compressImage(file, 200, 0.75);
   } catch {
-    toast.error('Failed to process image');
+    alert('Failed to process image');
   }
 };
 
@@ -194,7 +193,7 @@ const menuItems = computed(() => {
 const saveProfile = async () => {
   const trimmed = editName.value.trim();
   if (!trimmed) {
-    toast.error('Name cannot be empty.');
+    alert('Name cannot be empty.');
     return;
   }
   isSavingName.value = true;
@@ -213,11 +212,11 @@ const saveProfile = async () => {
     if (profilePhoto.value && props.userEmail) {
       localStorage.setItem(`profile_photo_${props.userEmail}`, profilePhoto.value);
     }
-    toast.success('Profile updated successfully!');
+    alert('Profile updated successfully!');
     activeSettingsView.value = 'menu';
   } catch (err: any) {
     console.error('[Account Settings] saveProfile error:', err);
-    toast.error(err?.message ?? 'Failed to update profile name.');
+    alert(err?.message ?? 'Failed to update profile name.');
   } finally {
     isSavingName.value = false;
   }
@@ -226,15 +225,15 @@ const saveProfile = async () => {
 // ── Change password ────────────────────────────────────────────────
 const changePassword = async () => {
   if (!currentPassword.value) {
-    toast.error('Please enter your current password.');
+    alert('Please enter your current password.');
     return;
   }
   if (newPassword.value.length < 6) {
-    toast.error('New password must be at least 6 characters.');
+    alert('New password must be at least 6 characters.');
     return;
   }
   if (newPassword.value !== confirmPassword.value) {
-    toast.error('New passwords do not match.');
+    alert('New passwords do not match.');
     return;
   }
   isSavingPassword.value = true;
@@ -249,11 +248,11 @@ const changePassword = async () => {
     currentPassword.value = '';
     newPassword.value = '';
     confirmPassword.value = '';
-    toast.success('Password changed successfully!');
+    alert('Password changed successfully!');
     activeSettingsView.value = 'menu';
   } catch (err: any) {
     console.error('[Account Settings] changePassword error:', err);
-    toast.error(err?.message ?? 'Failed to change password.');
+    alert(err?.message ?? 'Failed to change password.');
   } finally {
     isSavingPassword.value = false;
   }

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { 
   Vote, 
@@ -16,7 +16,6 @@ import {
   BarChart3,
   Menu
 } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import { candidateService } from './services/candidateService';
 import { studentService } from './services/studentService';
 import { electionService } from './services/electionService';

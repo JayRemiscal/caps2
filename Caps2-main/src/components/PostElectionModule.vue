@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Trophy, Download, Users, TrendingUp, Award, Archive, Calendar, Eye, X, Save } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import {
   AlertTriangle,
@@ -10,7 +10,6 @@ import {
   X,
   Calendar
 } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import { studentService } from '../services/studentService';
 import { incidentService } from '../services/incidentService';
 
@@ -81,13 +80,13 @@ const studentsWithRecords = computed(() => {
 
 const handleAddRecord = async () => {
   if (!newRecord.value.studentId || !newRecord.value.reason.trim()) {
-    toast.error('Please select a student and enter reason/details');
+    alert('Please select a student and enter reason/details');
     return;
   }
 
   const student = students.value.find(s => s.studentId === newRecord.value.studentId);
   if (!student) {
-    toast.error('Student not found');
+    alert('Student not found');
     return;
   }
 
@@ -103,12 +102,12 @@ const handleAddRecord = async () => {
   try {
     await incidentService.create({ ...record, recordType: 'incident' });
     behaviorRecords.value = [...behaviorRecords.value, record];
-    toast.success('Behavior record added successfully!');
+    alert('Behavior record added successfully!');
     showAddModal.value = false;
     newRecord.value = { studentId: '', reason: '' };
   } catch (error) {
     console.error('Failed to add record:', error);
-    toast.error('Failed to add record. Please try again.');
+    alert('Failed to add record. Please try again.');
   }
 };
 
@@ -117,10 +116,10 @@ const handleDeleteRecord = async (id: string) => {
   try {
     await incidentService.delete(id);
     behaviorRecords.value = behaviorRecords.value.filter(r => r.id !== id);
-    toast.success('Behavior record deleted');
+    alert('Behavior record deleted');
   } catch (error) {
     console.error('Failed to delete record:', error);
-    toast.error('Failed to delete record. Please try again.');
+    alert('Failed to delete record. Please try again.');
   }
 };
 
@@ -178,13 +177,13 @@ const handleImportCSV = (event: Event) => {
       try {
         await incidentService.bulkInsert(importedRecords.map(r => ({ ...r, recordType: 'incident' as const })));
         behaviorRecords.value = [...behaviorRecords.value, ...importedRecords];
-        toast.success(`${importedRecords.length} behavior records imported successfully!`);
+        alert(`${importedRecords.length} behavior records imported successfully!`);
       } catch (error) {
         console.error('Import failed:', error);
-        toast.error('Failed to save imported records to database.');
+        alert('Failed to save imported records to database.');
       }
     } else {
-      toast.error('No valid records found in CSV file');
+      alert('No valid records found in CSV file');
     }
   };
 
@@ -211,7 +210,7 @@ const handleDownloadSampleCSV = () => {
 
 const handleExportAllRecords = () => {
   if (behaviorRecords.value.length === 0) {
-    toast.error('No behavior records to export');
+    alert('No behavior records to export');
     return;
   }
 
@@ -230,7 +229,7 @@ const handleExportAllRecords = () => {
   document.body.removeChild(a);
   window.URL.revokeObjectURL(url);
 
-  toast.success('Behavior records exported successfully!');
+  alert('Behavior records exported successfully!');
 };
 
 const handleDeleteAllRecords = async () => {
@@ -238,9 +237,9 @@ const handleDeleteAllRecords = async () => {
   try {
     await incidentService.deleteAllByType('incident');
     behaviorRecords.value = [];
-    toast.success('All behavior records deleted');
+    alert('All behavior records deleted');
   } catch (e) {
-    toast.error('Failed to delete all records');
+    alert('Failed to delete all records');
   }
 };
 </script>

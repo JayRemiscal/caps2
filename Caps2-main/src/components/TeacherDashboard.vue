@@ -1,11 +1,10 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import {
   Users, Send, CheckCircle2, Clock, Award, Search, UserPlus,
   FileText, X, CheckSquare, Square, Trash2, Bell, Upload,
   Download, User, Mail, GraduationCap, BookOpen, XCircle
 } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -217,24 +216,24 @@ const handleDismissNotification = async (notificationId: string) => {
   try {
     await notificationService.delete(notificationId);
     await loadNotifications();
-    toast.success('Notification dismissed');
+    alert('Notification dismissed');
   } catch (e) {
-    toast.error('Failed to dismiss notification');
+    alert('Failed to dismiss notification');
   }
 };
 
 const handleSubmitRecommendation = async () => {
   if (selectedStudents.value.length === 0) {
-    toast.error('Please select at least one student'); return;
+    alert('Please select at least one student'); return;
   }
   if (!remarks.value.trim()) {
-    toast.error('Please provide remarks for your recommendation'); return;
+    alert('Please provide remarks for your recommendation'); return;
   }
   const alreadyRecommended = selectedStudents.value.filter(student =>
     recommendations.value.some(r => r.studentId === student.studentId)
   );
   if (alreadyRecommended.length > 0) {
-    toast.error(`You have already recommended: ${alreadyRecommended.map(s => s.fullName).join(', ')}`);
+    alert(`You have already recommended: ${alreadyRecommended.map(s => s.fullName).join(', ')}`);
     return;
   }
   const newRecs: TeacherRecommendation[] = selectedStudents.value.map((student, i) => ({
@@ -257,10 +256,10 @@ const handleSubmitRecommendation = async () => {
     remarks.value = '';
     searchTerm.value = '';
     showStudentList.value = false;
-    toast.success(`${newRecs.length} recommendation(s) submitted successfully`);
+    alert(`${newRecs.length} recommendation(s) submitted successfully`);
   } catch (error) {
     console.error('Failed to submit recommendation:', error);
-    toast.error('Failed to submit recommendations. Please try again.');
+    alert('Failed to submit recommendations. Please try again.');
   }
 };
 
@@ -269,7 +268,7 @@ const handleToggleStudent = (student: Student) => {
   const hasRecommended = recommendations.value.some(r => r.studentId === student.studentId);
 
   if (hasRecommended) {
-    toast.error('You have already recommended this student');
+    alert('You have already recommended this student');
     return;
   }
 
@@ -305,17 +304,17 @@ const isCandidateApproved = async (studentId: string): Promise<boolean> => {
 
 const handleDeleteRecommendation = async (recommendation: TeacherRecommendation) => {
   if (await isCandidateApproved(recommendation.studentId)) {
-    toast.error('Cannot delete recommendation - candidate has been approved');
+    alert('Cannot delete recommendation - candidate has been approved');
     return;
   }
   try {
     await recommendationService.delete(recommendation.id);
     recommendations.value = recommendations.value.filter(r => r.id !== recommendation.id);
     window.dispatchEvent(new Event('recommendationsUpdated'));
-    toast.success('Recommendation deleted successfully');
+    alert('Recommendation deleted successfully');
   } catch (error) {
     console.error('Failed to delete recommendation:', error);
-    toast.error('Failed to delete recommendation');
+    alert('Failed to delete recommendation');
   }
 };
 

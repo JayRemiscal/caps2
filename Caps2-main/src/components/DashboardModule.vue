@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, UserCheck, UserX, GraduationCap, Award, CheckCircle2, Clock, XCircle, Vote, Vote as VoteIcon, TrendingUp, Calendar } from 'lucide-vue-next';
 import PageHeader from './ui/page-header.vue';

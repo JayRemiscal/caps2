@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from 'vue';
 import { Vote, Lock, User, Shield, Mail, AlertCircle } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';

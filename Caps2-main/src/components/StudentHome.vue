@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Vote, Calendar, Trophy, Users, LogOut, X, User, AlertCircle, UserCheck, Eye, Edit2, Lock, Activity, Bell, ChevronRight, ArrowLeft, Save, Upload, Camera } from 'lucide-vue-next';
 import { Card } from './ui/card';
@@ -11,7 +11,6 @@ import PartyListDisplay from './PartyListDisplay.vue';
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
-import { toast } from 'vue-sonner';
 
 interface ElectionConfig {
   status: 'pre-election' | 'voting' | 'post-election';
@@ -60,14 +59,14 @@ const goBack = () => { activeSettingsView.value = 'menu'; };
 const handlePhotoChange = (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) { toast.error('Photo must be under 2 MB'); return; }
+  if (file.size > 2 * 1024 * 1024) { alert('Photo must be under 2 MB'); return; }
   const reader = new FileReader();
   reader.onload = (ev) => { profilePhoto.value = ev.target?.result as string ?? ''; };
   reader.readAsDataURL(file);
 };
 
 const handleSaveProfile = async () => {
-  if (!props.studentId) { toast.error('Student ID not found'); return; }
+  if (!props.studentId) { alert('Student ID not found'); return; }
   if (isSavingPhoto.value) return;
   isSavingPhoto.value = true;
   try {
@@ -77,12 +76,12 @@ const handleSaveProfile = async () => {
       ...(editName.value.trim() ? { fullName: editName.value.trim() } : {}),
       profilePhoto: profilePhoto.value || undefined,
     });
-    toast.success('Profile saved!');
+    alert('Profile saved!');
     window.dispatchEvent(new Event('studentsUpdated'));
     goBack();
   } catch (err) {
     console.error(err);
-    toast.error('Failed to save profile.');
+    alert('Failed to save profile.');
   } finally {
     isSavingPhoto.value = false;
   }

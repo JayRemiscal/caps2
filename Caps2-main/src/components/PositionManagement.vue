@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { Plus, Edit, Trash2, Users, Info } from 'lucide-vue-next';
 import {
@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/dialog';
-import { toast } from 'vue-sonner';
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
 
@@ -68,7 +67,7 @@ onMounted(async () => {
     }));
   } catch (error) {
     console.error('Failed to load positions:', error);
-    toast.error('Failed to load positions from database');
+    alert('Failed to load positions from database');
   }
 });
 
@@ -82,7 +81,7 @@ const savePositions = async (updatedPositions: Position[]) => {
 // Handle add position
 const handleAddPosition = async () => {
   if (!formData.value.title.trim() || !formData.value.description.trim()) {
-    toast.error('Please fill in all fields');
+    alert('Please fill in all fields');
     return;
   }
 
@@ -98,16 +97,16 @@ const handleAddPosition = async () => {
     window.dispatchEvent(new Event('positionsUpdated'));
     formData.value = { title: '', description: '' };
     showAddDialog.value = false;
-    toast.success('Position added successfully');
+    alert('Position added successfully');
   } catch (err) {
-    toast.error('Failed to add position');
+    alert('Failed to add position');
   }
 };
 
 // Handle edit position
 const handleEditPosition = async () => {
   if (!editingPosition.value || !formData.value.title.trim() || !formData.value.description.trim()) {
-    toast.error('Please fill in all fields');
+    alert('Please fill in all fields');
     return;
   }
 
@@ -122,9 +121,9 @@ const handleEditPosition = async () => {
     window.dispatchEvent(new Event('positionsUpdated'));
     formData.value = { title: '', description: '' };
     editingPosition.value = null;
-    toast.success('Position updated successfully');
+    alert('Position updated successfully');
   } catch (err) {
-    toast.error('Failed to update position');
+    alert('Failed to update position');
   }
 };
 
@@ -132,7 +131,7 @@ const handleEditPosition = async () => {
 const handleDeletePosition = async (id: string) => {
   const position = positions.value.find(p => p.id === id);
   if (position && position.candidateCount > 0) {
-    toast.error('Cannot delete position with existing candidates');
+    alert('Cannot delete position with existing candidates');
     return;
   }
 
@@ -140,9 +139,9 @@ const handleDeletePosition = async (id: string) => {
   try {
     await savePositions(updatedPositions);
     window.dispatchEvent(new Event('positionsUpdated'));
-    toast.success('Position deleted successfully');
+    alert('Position deleted successfully');
   } catch (err) {
-    toast.error('Failed to delete position');
+    alert('Failed to delete position');
   }
 };
 

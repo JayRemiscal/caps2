@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { AlertTriangle, Users, Activity, CheckCircle2, BarChart3 } from 'lucide-vue-next';
 import PageContainer from './ui/page-container.vue';

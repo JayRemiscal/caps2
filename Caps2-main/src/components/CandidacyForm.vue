@@ -1,7 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { X, CheckCircle2, XCircle, AlertTriangle, Shield, Users, Award, Info, Clock, AlertCircle, Send, User, Download, FileText } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import mmaLogo from '../assets/logo.png';
 interface Student {
   studentId: string;
@@ -168,16 +167,16 @@ const checkPartyMembershipStatus = async () => {
 // Create party (President only) — saves to Supabase
 const handleCreateParty = async () => {
   if (!newPartyName.value.trim() || !props.currentStudent) {
-    toast.error('Please enter a party name'); return;
+    alert('Please enter a party name'); return;
   }
   if (availableParties.value.includes(newPartyName.value.trim())) {
-    toast.error('This party name already exists'); return;
+    alert('This party name already exists'); return;
   }
   try {
     // Check if student already created a party
     const existing = await partyService.getPartyByCreator(props.currentStudent.studentId);
     if (existing) {
-      toast.error(`You already created "${existing.partyName}". Each President can only create ONE party.`); return;
+      alert(`You already created "${existing.partyName}". Each President can only create ONE party.`); return;
     }
     await partyService.upsertParty({
       id: `party_${Date.now()}`,
@@ -189,8 +188,8 @@ const handleCreateParty = async () => {
     newPartyName.value = '';
     showCreateParty.value = false;
     await loadPartyList();
-    toast.success(`Party "${formData.value.partyAffiliation}" created! It will become official once your application is approved.`);
-  } catch (e) { toast.error('Failed to create party'); }
+    alert(`Party "${formData.value.partyAffiliation}" created! It will become official once your application is approved.`);
+  } catch (e) { alert('Failed to create party'); }
 };
 
 // Cancel/remove the created party
@@ -459,11 +458,11 @@ onUnmounted(() => {
 });
 
 const handleSubmit = async () => {
-  if (!props.currentStudent) { toast.error('Student data not found'); return; }
-  if (!formData.value.positionApplying) { toast.error('Please select a position you are applying for'); return; }
-  if (!formData.value.partyAffiliation) { toast.error('Please select or create a party affiliation'); return; }
+  if (!props.currentStudent) { alert('Student data not found'); return; }
+  if (!formData.value.positionApplying) { alert('Please select a position you are applying for'); return; }
+  if (!formData.value.partyAffiliation) { alert('Please select or create a party affiliation'); return; }
   if (!formData.value.platformStatement || formData.value.platformStatement.trim().length < 50) {
-    toast.error('Platform statement must be at least 50 characters'); return;
+    alert('Platform statement must be at least 50 characters'); return;
   }
 
   const eligibilityResult = checkEligibility();
@@ -495,7 +494,7 @@ const handleSubmit = async () => {
   try {
     await candidateService.upsertApplication(application);
   } catch (e) {
-    toast.error('Failed to save application. Please try again.'); return;
+    alert('Failed to save application. Please try again.'); return;
   }
 
   if (autoStatus === 'approved' && isPresident) {
@@ -523,10 +522,10 @@ const handleSubmit = async () => {
       approvedPartyName.value = formData.value.partyAffiliation;
       window.dispatchEvent(new Event('candidatesUpdated'));
       window.dispatchEvent(new Event('partiesUpdated'));
-      toast.success('🎉 Congratulations! Your Presidential application has been approved!');
+      alert('🎉 Congratulations! Your Presidential application has been approved!');
     } catch (e) {
       console.error('Failed to add presidential candidate:', e);
-      toast.error('Application saved but failed to register as candidate.');
+      alert('Application saved but failed to register as candidate.');
     }
 
   } else if (autoStatus === 'submitted') {
@@ -544,7 +543,7 @@ const handleSubmit = async () => {
     } catch (e) { console.error('Failed to link party membership:', e); }
 
     partyMembershipStatus.value = 'pending';
-    toast.success('📋 Application submitted! Your eligibility has been verified. Waiting for the party president to approve your membership.', { duration: 7000 });
+    alert('📋 Application submitted! Your eligibility has been verified. Waiting for the party president to approve your membership.', { duration: 7000 });
 
   } else {
     // Ineligible — auto-rejected
@@ -555,7 +554,7 @@ const handleSubmit = async () => {
       } catch (e) { /* ignore */ }
       partyMembershipStatus.value = 'rejected';
     }
-    toast.error(`❌ Application Rejected: ${autoReason}`);
+    alert(`❌ Application Rejected: ${autoReason}`);
   }
 
   emit('close');

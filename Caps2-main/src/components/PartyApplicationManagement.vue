@@ -1,7 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, CheckCircle2, XCircle, Clock, GraduationCap, AlertTriangle, Eye, Trash2, Award } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 
@@ -99,7 +98,7 @@ const handleApprove = async (application: PartyApplication) => {
     a => a.position === application.position && a.status === 'approved'
   );
   if (alreadyApproved) {
-    toast.error(`âŒ Position "${application.position}" already has an approved candidate: ${alreadyApproved.studentName}.`);
+    alert(`âŒ Position "${application.position}" already has an approved candidate: ${alreadyApproved.studentName}.`);
     return;
   }
 
@@ -125,17 +124,17 @@ const handleApprove = async (application: PartyApplication) => {
 
     window.dispatchEvent(new Event('candidatesUpdated'));
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
-    toast.success(`âœ“ Approved ${application.studentName} for ${application.position} in ${application.partyName}!`);
+    alert(`âœ“ Approved ${application.studentName} for ${application.position} in ${application.partyName}!`);
     viewingApplication.value = null;
     await loadApplications();
   } catch (error) {
     console.error('Failed to approve application:', error);
-    toast.error('Failed to approve application');
+    alert('Failed to approve application');
   }
 };
 
 const handleReject = async (application: PartyApplication) => {
-  if (!rejectNote.value.trim()) { toast.error('Please provide a reason for rejection'); return; }
+  if (!rejectNote.value.trim()) { alert('Please provide a reason for rejection'); return; }
 
   try {
     await candidateService.updateApplicationStatus(
@@ -145,13 +144,13 @@ const handleReject = async (application: PartyApplication) => {
 
     window.dispatchEvent(new Event('candidatesUpdated'));
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
-    toast.success(`Rejected ${application.studentName}'s application`);
+    alert(`Rejected ${application.studentName}'s application`);
     viewingApplication.value = null;
     rejectNote.value = '';
     await loadApplications();
   } catch (error) {
     console.error('Failed to reject application:', error);
-    toast.error('Failed to reject application');
+    alert('Failed to reject application');
   }
 };
 
@@ -167,12 +166,12 @@ const handleRemoveMember = async (application: PartyApplication) => {
 
     window.dispatchEvent(new Event('candidatesUpdated'));
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
-    toast.success(`âœ“ Removed ${application.studentName} from ${application.partyName}`);
+    alert(`âœ“ Removed ${application.studentName} from ${application.partyName}`);
     viewingApplication.value = null;
     await loadApplications();
   } catch (error) {
     console.error('Failed to remove member:', error);
-    toast.error('Failed to remove member');
+    alert('Failed to remove member');
   }
 };
 

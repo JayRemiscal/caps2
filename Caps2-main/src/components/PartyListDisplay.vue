@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Users, ChevronDown, ChevronUp, Award } from 'lucide-vue-next';
 import { candidateService } from '../services/candidateService';

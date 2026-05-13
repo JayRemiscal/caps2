@@ -1,7 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { User, Phone, Mail, Calendar, Award, Save, Eye, EyeOff, Lock, CheckCircle2, FileText, Clock, Home, BookOpen, Cross, Bell, X, Upload, Camera } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
 import FormInput from './ui/form-input.vue';
@@ -77,11 +76,11 @@ const profileMode = ref<'view' | 'edit'>('view');
 const handlePhotoChange = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { toast.error('Photo must be under 5 MB'); return; }
+  if (file.size > 5 * 1024 * 1024) { alert('Photo must be under 5 MB'); return; }
   try {
     profilePhoto.value = await compressImage(file, 200, 0.75);
   } catch {
-    toast.error('Failed to process image');
+    alert('Failed to process image');
   }
 };
 
@@ -117,9 +116,9 @@ const handleDismissNotification = async (notificationId: string) => {
   try {
     await notificationService.delete(notificationId);
     await loadNotifications();
-    toast.success('Notification dismissed');
+    alert('Notification dismissed');
   } catch (e) {
-    toast.error('Failed to dismiss notification');
+    alert('Failed to dismiss notification');
   }
 };
 
@@ -132,36 +131,36 @@ const handleUpdateProfile = async () => {
     });
     student.value = { ...student.value, contactNumber: formData.value.contactNumber };
     window.dispatchEvent(new Event('studentsUpdated'));
-    toast.success('Profile updated successfully!');
+    alert('Profile updated successfully!');
   } catch (e) {
     console.error('Failed to update profile:', e);
-    toast.error('Failed to update profile');
+    alert('Failed to update profile');
   }
 };
 
 const handlePasswordChange = async () => {
   if (!student.value) return;
   if (formData.value.currentPassword !== student.value.password) {
-    toast.error('Current password is incorrect'); return;
+    alert('Current password is incorrect'); return;
   }
   if (formData.value.newPassword !== formData.value.confirmPassword) {
-    toast.error('New password and confirm password do not match'); return;
+    alert('New password and confirm password do not match'); return;
   }
   if (formData.value.newPassword.length < 6) {
-    toast.error('New password must be at least 6 characters long'); return;
+    alert('New password must be at least 6 characters long'); return;
   }
   try {
     await studentService.update(student.value.id!, { password: formData.value.newPassword });
     student.value = { ...student.value, password: formData.value.newPassword };
     window.dispatchEvent(new Event('studentsUpdated'));
-    toast.success('Password updated successfully!');
+    alert('Password updated successfully!');
     isChangingPassword.value = false;
     formData.value.currentPassword = '';
     formData.value.newPassword = '';
     formData.value.confirmPassword = '';
   } catch (e) {
     console.error('Failed to update password:', e);
-    toast.error('Failed to update password');
+    alert('Failed to update password');
   }
 };
 

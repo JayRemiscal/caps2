@@ -1,10 +1,9 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
   Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown
 } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
@@ -123,11 +122,11 @@ const handleUpdateStudent = async () => {
     students.value = students.value.map(s =>
       s.id === editingStudent.value!.id ? { ...s, ...editForm.value } : s
     );
-    toast.success('Student updated successfully');
+    alert('Student updated successfully');
     editingStudent.value = null;
     window.dispatchEvent(new Event('studentsUpdated'));
   } catch (error) {
-    toast.error('Failed to update student');
+    alert('Failed to update student');
   }
 };
 const expandedRGrades = ref<Set<string>>(new Set());
@@ -242,7 +241,7 @@ const loadData = async () => {
 
   } catch (error) {
     console.error('Failed to load registrar data:', error);
-    toast.error('Failed to load data from database');
+    alert('Failed to load data from database');
   }
 };
 
@@ -271,30 +270,30 @@ const handleClickOutside = (event: MouseEvent) => {
 
 const handleAddStudent = async () => {
   if (!newStudent.value.fullName || !newStudent.value.email || !newStudent.value.gradeLevel || !newStudent.value.currentSection) {
-    toast.error('Please fill in all required fields');
+    alert('Please fill in all required fields');
     return;
   }
 
   if (newStudent.value.gradeLevel !== 'Grade 7' && !newStudent.value.previousSection) {
-    toast.error('Previous section is required for Grade 8 and above');
+    alert('Previous section is required for Grade 8 and above');
     return;
   }
 
   if (newStudent.value.isTransferee && !newStudent.value.transferDate) {
-    toast.error('Transfer date is required for transferees');
+    alert('Transfer date is required for transferees');
     return;
   }
 
   if (newStudent.value.gwa !== undefined && newStudent.value.gwa !== null) {
     const gwaVal = Number(newStudent.value.gwa);
     if (isNaN(gwaVal) || gwaVal < 0 || gwaVal > 100) {
-      toast.error('GWA must be a number between 0 and 100');
+      alert('GWA must be a number between 0 and 100');
       return;
     }
   }
 
   if (!newStudent.value.behaviorGrade) {
-    toast.error('Previous Behavior Grade is required');
+    alert('Previous Behavior Grade is required');
     return;
   }
 
@@ -309,7 +308,7 @@ const handleAddStudent = async () => {
     await studentService.create(studentObj as any);
 
     students.value = [...students.value, studentObj];
-    toast.success('Student added successfully');
+    alert('Student added successfully');
 
     newStudent.value = {
       id: '', studentId: generateStudentId(), fullName: '', email: '',
@@ -323,7 +322,7 @@ const handleAddStudent = async () => {
     handleSyncConnections();
   } catch (error) {
     console.error('Failed to add student:', error);
-    toast.error('Failed to add student. Please try again.');
+    alert('Failed to add student. Please try again.');
   }
 };
 
@@ -332,11 +331,11 @@ const handleDeleteStudent = async (student: Student) => {
   try {
     await studentService.update(student.id, { status: 'inactive' });
     students.value = students.value.filter(s => s.studentId !== student.studentId);
-    toast.success('Student removed successfully');
+    alert('Student removed successfully');
     window.dispatchEvent(new Event('studentsUpdated'));
   } catch (error) {
     console.error('Failed to delete student:', error);
-    toast.error('Failed to remove student. Please try again.');
+    alert('Failed to remove student. Please try again.');
   }
 };
 
@@ -349,11 +348,11 @@ const confirmDeleteAll = async () => {
   try {
     await Promise.all(students.value.map(s => studentService.update(s.id, { status: 'inactive' })));
     students.value = [];
-    toast.success('All students have been removed');
+    alert('All students have been removed');
     window.dispatchEvent(new Event('studentsUpdated'));
   } catch (error) {
     console.error('Failed to delete all students:', error);
-    toast.error('Failed to remove students. Please try again.');
+    alert('Failed to remove students. Please try again.');
   }
 };
 
@@ -472,15 +471,15 @@ const handleImportCSV = (event: Event) => {
       try {
         await studentService.bulkUpsert(importedStudents as any);
         students.value = [...students.value, ...importedStudents];
-        toast.success(`${importedStudents.length} students imported successfully!`);
+        alert(`${importedStudents.length} students imported successfully!`);
         window.dispatchEvent(new Event('studentsUpdated'));
         setTimeout(() => handleSyncConnections(), 500);
       } catch (error) {
         console.error('Import failed:', error);
-        toast.error('Failed to save imported students to database.');
+        alert('Failed to save imported students to database.');
       }
     } else {
-      toast.error('No valid students found in CSV file');
+      alert('No valid students found in CSV file');
     }
   };
 
@@ -526,7 +525,7 @@ const handleExportAll = () => {
   let toExport = students.value;
   if (exportGrade.value) toExport = toExport.filter(s => s.gradeLevel === exportGrade.value);
   if (exportSection.value) toExport = toExport.filter(s => (s.currentSection || s.section) === exportSection.value);
-  if (toExport.length === 0) { toast.error('No records to export'); return; }
+  if (toExport.length === 0) { alert('No records to export'); return; }
   const label = exportGrade.value
     ? `${exportGrade.value.replace(' ', '_')}${exportSection.value ? '_Sec' + exportSection.value : ''}`
     : 'all';
@@ -549,14 +548,14 @@ const handleExportAll = () => {
   a.download = `student_records_${label}_${new Date().toISOString().split('T')[0]}.csv`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   window.URL.revokeObjectURL(url);
-  toast.success(`Exported ${toExport.length} student(s)`);
+  alert(`Exported ${toExport.length} student(s)`);
   exportGrade.value = ''; exportSection.value = '';
 };
 
 const handleSyncConnections = async () => {
   try {
     if (teachers.value.length === 0) {
-      toast.error('No teachers found in the system');
+      alert('No teachers found in the system');
       return;
     }
     const normalizeGrade = (g: string): string => g ? g.replace(/^Grade\s*/i, '').trim() : '';
@@ -586,14 +585,14 @@ const handleSyncConnections = async () => {
     await Promise.all(upsertPromises);
 
     if (newConnectionCount > 0) {
-      toast.success(`✅ Synced ${newConnectionCount} teacher-student connections!`);
+      alert(`✅ Synced ${newConnectionCount} teacher-student connections!`);
       window.dispatchEvent(new Event('connectionsUpdated'));
     } else {
-      toast.info('All students are already connected to their teachers');
+      alert('All students are already connected to their teachers');
     }
   } catch (error) {
     console.error('❌ Failed to sync students with teachers:', error);
-    toast.error('Failed to sync connections');
+    alert('Failed to sync connections');
   }
 };
 

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { User, Key, CheckCircle2, Lock, AlertCircle, Vote as VoteIcon, X, Shield, AlertTriangle } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';

@@ -1,7 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { X, Users, Send, AlertTriangle, CheckCircle2 } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 
@@ -56,9 +55,9 @@ const loadAvailableParties = async () => {
 };
 
 const handleSubmit = async () => {
-  if (!selectedParty.value) { toast.error('Please select a party'); return; }
+  if (!selectedParty.value) { alert('Please select a party'); return; }
   if (!reasonForJoining.value.trim() || reasonForJoining.value.trim().length < 30) {
-    toast.error('Please provide a reason for joining (minimum 30 characters)'); return;
+    alert('Please provide a reason for joining (minimum 30 characters)'); return;
   }
 
   isSubmitting.value = true;
@@ -66,31 +65,31 @@ const handleSubmit = async () => {
     // Check if student is a presidential candidate
     const candidacyApp = await candidateService.getApplicationByStudent(props.currentStudent.studentId);
     if (candidacyApp?.positionApplying === 'President' && candidacyApp.status === 'approved') {
-      toast.error('âŒ Presidential candidates cannot join parties. You can only create and lead your own party.', { duration: 6000 });
+      alert('âŒ Presidential candidates cannot join parties. You can only create and lead your own party.', { duration: 6000 });
       return;
     }
 
     // Check for existing party membership
     const existingMembership = await partyService.getPartyByMember(props.currentStudent.studentId);
     if (existingMembership) {
-      toast.error(existingMembership.status === 'approved'
+      alert(existingMembership.status === 'approved'
         ? 'You are already a member of a party.'
         : 'You already have a pending party application.');
       return;
     }
 
     const selectedPartyInfo = availableParties.value.find(p => p.name === selectedParty.value);
-    if (!selectedPartyInfo) { toast.error('Party not found'); return; }
+    if (!selectedPartyInfo) { alert('Party not found'); return; }
 
     // Add student as a pending member
     await partyService.addMember(selectedPartyInfo.partyId, props.currentStudent.studentId);
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
 
-    toast.success(`âœ“ Application submitted to join ${selectedParty.value}!`);
+    alert(`âœ“ Application submitted to join ${selectedParty.value}!`);
     emit('close');
   } catch (error) {
     console.error('Failed to submit application:', error);
-    toast.error('Failed to submit application. Please try again.');
+    alert('Failed to submit application. Please try again.');
   } finally {
     isSubmitting.value = false;
   }

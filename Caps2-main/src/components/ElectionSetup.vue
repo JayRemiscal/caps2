@@ -1,7 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import { electionService } from '../services/electionService';
 import { supabase } from '../lib/supabase';
 import {
@@ -149,7 +148,7 @@ const extractDate = (datetimeLocal: string): string => {
 
 const handleSave = async () => {
   if (!config.value.preElectionStart || !config.value.preElectionEnd || !config.value.votingStart || !config.value.votingEnd) {
-    toast.error('Please set all required dates and times before saving');
+    alert('Please set all required dates and times before saving');
     return;
   }
 
@@ -160,37 +159,37 @@ const handleSave = async () => {
   const votingEndDate = parseLocalDateTime(config.value.votingEnd);
   
   if (!preElectionStartDate || !preElectionEndDate || !votingStartDate || !votingEndDate) {
-    toast.error('Invalid date format. Please check your dates and try again.');
+    alert('Invalid date format. Please check your dates and try again.');
     return;
   }
 
   // if (preElectionStartDate < now && preElectionStartDate.toDateString() !== now.toDateString()) {
-  //   toast.error('Candidacy Start Date cannot be in the past');
+  //   alert('Candidacy Start Date cannot be in the past');
   //   return;
   // }
   // if (preElectionEndDate < now && preElectionEndDate.toDateString() !== now.toDateString()) {
-  //   toast.error('Candidacy End Date cannot be in the past');
+  //   alert('Candidacy End Date cannot be in the past');
   //   return;
   // }
   // if (votingStartDate < now && votingStartDate.toDateString() !== now.toDateString()) {
-  //   toast.error('Voting Start Date cannot be in the past');
+  //   alert('Voting Start Date cannot be in the past');
   //   return;
   // }
   // if (votingEndDate < now && votingEndDate.toDateString() !== now.toDateString()) {
-  //   toast.error('Voting End Date cannot be in the past');
+  //   alert('Voting End Date cannot be in the past');
   //   return;
   // }
 
   if (preElectionEndDate <= preElectionStartDate) {
-    toast.error('Candidacy End Date must be after Candidacy Start Date');
+    alert('Candidacy End Date must be after Candidacy Start Date');
     return;
   }
   if (votingStartDate <= preElectionEndDate) {
-    toast.error('Voting Start Date must be after Candidacy End Date');
+    alert('Voting Start Date must be after Candidacy End Date');
     return;
   }
   if (votingEndDate <= votingStartDate) {
-    toast.error('Voting End Date must be after Voting Start Date');
+    alert('Voting End Date must be after Voting Start Date');
     return;
   }
 
@@ -215,10 +214,10 @@ const handleSave = async () => {
     if (freshConfig?.id) electionConfigId.value = freshConfig.id;
 
     Promise.resolve().then(() => window.dispatchEvent(new CustomEvent('ballotSetupChanged')));
-    toast.success('Election settings saved successfully');
+    alert('Election settings saved successfully');
   } catch (error) {
     console.error('Failed to save election config:', error);
-    toast.error('Failed to save election settings. Please try again.');
+    alert('Failed to save election settings. Please try again.');
   }
 };
 
@@ -255,10 +254,10 @@ const handleForceCancel = async () => {
     window.dispatchEvent(new Event('voteSubmitted'));
     window.dispatchEvent(new Event('studentsUpdated'));
     window.dispatchEvent(new Event('candidatesUpdated'));
-    toast.success('Election has been cancelled and reset successfully');
+    alert('Election has been cancelled and reset successfully');
   } catch (error) {
     console.error('Failed to cancel election:', error);
-    toast.error('Failed to cancel election. Please try again.');
+    alert('Failed to cancel election. Please try again.');
   }
 };
 

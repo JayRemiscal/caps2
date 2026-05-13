@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { CheckCircle2, AlertCircle, FileText, UserCheck, Download } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';

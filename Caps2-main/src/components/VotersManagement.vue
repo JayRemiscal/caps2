@@ -1,7 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
@@ -160,16 +159,16 @@ const resetForm = () => {
 const handleAddStudent = async () => {
   const { studentId, name, email, gradeLevel, section, contactNumber, religion, lrn, homeAddress, age, gender } = formData.value;
   if (!studentId || !name || !email || !gradeLevel || !section || !contactNumber || !religion || !lrn || !homeAddress || !age || !gender) {
-    toast.error('Please fill in all required fields'); return;
+    alert('Please fill in all required fields'); return;
   }
   if (students.value.find(s => s.studentId === studentId)) {
-    toast.error(`Student ID "${studentId}" already exists.`); return;
+    alert(`Student ID "${studentId}" already exists.`); return;
   }
   if (students.value.find(s => s.email.toLowerCase() === email.toLowerCase())) {
-    toast.error(`Email "${email}" is already registered.`); return;
+    alert(`Email "${email}" is already registered.`); return;
   }
   if (students.value.find(s => s.lrn === lrn)) {
-    toast.error(`LRN "${lrn}" already exists.`); return;
+    alert(`LRN "${lrn}" already exists.`); return;
   }
   const newStudent = {
     id: Date.now().toString(),
@@ -186,27 +185,27 @@ const handleAddStudent = async () => {
     await studentService.create(newStudent as any);
     students.value.push(newStudent as any);
     window.dispatchEvent(new Event('studentsUpdated'));
-    toast.success('Student added successfully');
+    alert('Student added successfully');
     showAddDialog.value = false;
     resetForm();
   } catch (e) {
-    toast.error('Failed to add student');
+    alert('Failed to add student');
   }
 };
 
 const handleEditStudent = async () => {
   const { studentId, name, email, gradeLevel, section, contactNumber, religion, lrn, homeAddress, age, gender } = formData.value;
   if (!editingStudent.value || !studentId || !name || !email || !gradeLevel || !section || !contactNumber || !religion || !lrn || !homeAddress || !age || !gender) {
-    toast.error('Please fill in all required fields'); return;
+    alert('Please fill in all required fields'); return;
   }
   if (students.value.find(s => s.studentId === studentId && s.id !== editingStudent.value!.id)) {
-    toast.error(`Student ID "${studentId}" already exists.`); return;
+    alert(`Student ID "${studentId}" already exists.`); return;
   }
   if (students.value.find(s => s.email.toLowerCase() === email.toLowerCase() && s.id !== editingStudent.value!.id)) {
-    toast.error(`Email "${email}" is already registered.`); return;
+    alert(`Email "${email}" is already registered.`); return;
   }
   if (students.value.find(s => s.lrn === lrn && s.id !== editingStudent.value!.id)) {
-    toast.error(`LRN "${lrn}" already exists.`); return;
+    alert(`LRN "${lrn}" already exists.`); return;
   }
   const updates = {
     studentId, fullName: name, email,
@@ -220,11 +219,11 @@ const handleEditStudent = async () => {
     await studentService.update(editingStudent.value!.id, updates as any);
     students.value = students.value.map(s => s.id === editingStudent.value!.id ? { ...s, ...updates } : s);
     window.dispatchEvent(new Event('studentsUpdated'));
-    toast.success('Student updated successfully');
+    alert('Student updated successfully');
     showAddDialog.value = false;
     resetForm();
   } catch (e) {
-    toast.error('Failed to update student');
+    alert('Failed to update student');
   }
 };
 
@@ -280,10 +279,10 @@ const handleDeleteStudent = async (id: string) => {
 
     window.dispatchEvent(new Event('studentsUpdated'));
     window.dispatchEvent(new Event('candidatesUpdated'));
-    toast.success('Student and associated data deleted successfully');
+    alert('Student and associated data deleted successfully');
   } catch (e) {
     console.error('Failed to delete student:', e);
-    toast.error('Failed to delete student');
+    alert('Failed to delete student');
   }
 };
 
@@ -294,9 +293,9 @@ const handleDeleteAllStudents = async () => {
     window.dispatchEvent(new Event('studentsUpdated'));
     showDeleteAllDialog.value = false;
     showFinalDeleteConfirm.value = false;
-    toast.success('All students deleted successfully');
+    alert('All students deleted successfully');
   } catch (e) {
-    toast.error('Failed to delete all students');
+    alert('Failed to delete all students');
   }
 };
 
@@ -312,7 +311,7 @@ const handleImport = (e: Event) => {
       const lines = text.split('\n').filter(line => line.trim());
       
       if (lines.length < 2) {
-        toast.error('Invalid file format');
+        alert('Invalid file format');
         return;
       }
 
@@ -335,7 +334,7 @@ const handleImport = (e: Event) => {
       if (actualNameIdx === -1 || emailIdx === -1 || ageIdx === -1 || gradeLevelIdx === -1 || 
           sectionIdx === -1 || contactIdx === -1 || religionIdx === -1 || 
           lrnIdx === -1 || homeAddressIdx === -1 || transfereeIdx === -1) {
-        toast.error('CSV must have ALL required columns: Full Name, Email, Age, Grade Level, Section, Contact No., Religion, LRN, Home Address, Transferee');
+        alert('CSV must have ALL required columns: Full Name, Email, Age, Grade Level, Section, Contact No., Religion, LRN, Home Address, Transferee');
         return;
       }
 
@@ -376,7 +375,7 @@ const handleImport = (e: Event) => {
       }
 
       if (importedStudents.length === 0) {
-        toast.error('No valid student records found in the file. All fields are required.');
+        alert('No valid student records found in the file. All fields are required.');
         return;
       }
 
@@ -387,15 +386,15 @@ const handleImport = (e: Event) => {
         students.value = [...students.value, ...importedStudents as any[]];
         window.dispatchEvent(new Event('studentsUpdated'));
         if (skippedRows > 0) {
-          toast.success(`Imported ${importedStudents.length} students. Skipped ${skippedRows} incomplete rows.`);
+          alert(`Imported ${importedStudents.length} students. Skipped ${skippedRows} incomplete rows.`);
         } else {
-          toast.success(`Imported ${importedStudents.length} students with auto-generated IDs`);
+          alert(`Imported ${importedStudents.length} students with auto-generated IDs`);
         }
       } catch (e) {
-        toast.error('Failed to save imported students to database.');
+        alert('Failed to save imported students to database.');
       }
     } catch (error) {
-      toast.error('Failed to import file');
+      alert('Failed to import file');
       console.error(error);
     }
   };
@@ -429,7 +428,7 @@ const handleExport = () => {
   a.download = `students_${label}_${new Date().toISOString().split('T')[0]}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-  toast.success(`Exported ${toExport.length} student(s)`);
+  alert(`Exported ${toExport.length} student(s)`);
   exportGrade.value = ''; exportSection.value = '';
 };
 
@@ -442,7 +441,7 @@ const handleDownloadTemplate = () => {
   a.download = 'student_template.csv';
   a.click();
   URL.revokeObjectURL(url);
-  toast.success('Template downloaded');
+  alert('Template downloaded');
 };
 
 const filteredStudents = computed(() => {

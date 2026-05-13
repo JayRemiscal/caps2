@@ -1,7 +1,6 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet } from 'lucide-vue-next';
-import { toast } from 'vue-sonner';
 import * as XLSX from 'xlsx';
 import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
@@ -55,30 +54,30 @@ onMounted(async () => {
     subAdmins.value = await authService.getAllSubAdmins();
   } catch (error) {
     console.error('Failed to load sub-admins:', error);
-    toast.error('Failed to load sub-admin accounts');
+    alert('Failed to load sub-admin accounts');
   }
 });
 
 const handleAddSubAdmin = async () => {
   if (!formData.value.fullName || !formData.value.email || !formData.value.password) {
-    toast.error('Please fill in all fields');
+    alert('Please fill in all fields');
     return;
   }
 
   if (subAdmins.value.some(admin => admin.email === formData.value.email)) {
-    toast.error('Email already exists');
+    alert('Email already exists');
     return;
   }
 
   if (formData.value.role === 'teacher') {
     if (formData.value.teacherType === 'adviser') {
       if (!formData.value.gradeLevel || !formData.value.section) {
-        toast.error('Grade Level and Section are required for Adviser teachers');
+        alert('Grade Level and Section are required for Adviser teachers');
         return;
       }
     } else if (formData.value.teacherType === 'subject') {
       if (!formData.value.subjectField) {
-        toast.error('Subject Field is required for Subject teachers');
+        alert('Subject Field is required for Subject teachers');
         return;
       }
     }
@@ -101,12 +100,12 @@ const handleAddSubAdmin = async () => {
   try {
     await authService.createSubAdmin(newSubAdmin);
     subAdmins.value.push(newSubAdmin);
-    toast.success(`Sub-admin account created for ${formData.value.fullName}`);
+    alert(`Sub-admin account created for ${formData.value.fullName}`);
     formData.value = { fullName: '', email: '', password: '', role: 'teacher', teacherType: 'adviser', gradeLevel: '', section: '', subjectField: '' };
     showAddModal.value = false;
   } catch (error) {
     console.error('Failed to create sub-admin:', error);
-    toast.error('Failed to create sub-admin account. Please try again.');
+    alert('Failed to create sub-admin account. Please try again.');
   }
 };
 
@@ -122,10 +121,10 @@ const handleDeleteSubAdmin = async (id: string) => {
     }
     await authService.deleteSubAdmin(id);
     subAdmins.value = subAdmins.value.filter(a => a.id !== id);
-    toast.success('Sub-admin account deleted');
+    alert('Sub-admin account deleted');
   } catch (error) {
     console.error('Failed to delete sub-admin:', error);
-    toast.error('Failed to delete account. Please try again.');
+    alert('Failed to delete account. Please try again.');
   }
 };
 
@@ -159,7 +158,7 @@ const filteredSubAdmins = computed(() => {
 
 const handleExport = () => {
   if (subAdmins.value.length === 0) {
-    toast.error('No sub-admins to export');
+    alert('No sub-admins to export');
     return;
   }
   
@@ -180,7 +179,7 @@ const handleExport = () => {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Sub-Admins');
   XLSX.writeFile(workbook, `sub_admins_${new Date().toISOString().split('T')[0]}.xlsx`);
-  toast.success('Sub-admins exported successfully');
+  alert('Sub-admins exported successfully');
 };
 
 const handleDownloadTemplate = () => {
@@ -218,7 +217,7 @@ const handleDownloadTemplate = () => {
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Template');
   XLSX.writeFile(workbook, 'sub_admin_template.xlsx');
-  toast.success('Template downloaded successfully');
+  alert('Template downloaded successfully');
 };
 
 const handleImport = (event: Event) => {
@@ -283,21 +282,21 @@ const handleImport = (event: Event) => {
       });
 
       if (errors.length > 0) {
-        toast.error(`Import failed with ${errors.length} error(s):\n${errors.join('\n')}`);
+        alert(`Import failed with ${errors.length} error(s):\n${errors.join('\n')}`);
         return;
       }
 
       if (validSubAdmins.length === 0) {
-        toast.error('No valid data to import');
+        alert('No valid data to import');
         return;
       }
 
       subAdmins.value = [...subAdmins.value, ...validSubAdmins];
-      toast.success(`Successfully imported ${validSubAdmins.length} sub-admin(s)`);
+      alert(`Successfully imported ${validSubAdmins.length} sub-admin(s)`);
       showImportModal.value = false;
     } catch (error) {
       console.error('Import error:', error);
-      toast.error('Failed to import file. Please check the file format.');
+      alert('Failed to import file. Please check the file format.');
     }
   };
 

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { CheckCircle2, XCircle, Calendar, Clock, Users } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
