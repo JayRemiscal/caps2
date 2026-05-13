@@ -123,9 +123,9 @@ const loadTeachers = async () => {
 
 const getAdviser = (student: Student): SubAdmin | null =>
   teachers.value.find(t =>
-    t.teacherType === 'adviser' &&
-    t.gradeLevel === student.gradeLevel &&
-    t.section === student.section
+    t.role === 'teacher' &&
+    (t.gradeLevel || '') === (student.gradeLevel || '') &&
+    (t.section || '') === (student.section || '')
   ) ?? null;
 
 onMounted(async () => {
@@ -850,35 +850,35 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
     <!-- ── Export Filter Modal ────────────────────────── -->
     <div v-if="showExportFilter" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showExportFilter = false">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full">
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
-          <h3 class="font-bold text-lg">Export Options</h3>
-          <button @click="showExportFilter = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
+      <div class="bg-white rounded-xl shadow-2xl w-72">
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 rounded-t-xl flex items-center justify-between">
+          <h3 class="font-bold text-sm">Export Options</h3>
+          <button @click="showExportFilter = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
         </div>
-        <div class="p-6 space-y-4">
+        <div class="p-4 space-y-3">
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1.5">Grade Level</label>
-            <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399]">
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
+            <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
               <option value="">All Grades</option>
               <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1.5">Section</label>
-            <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399] disabled:opacity-50">
+            <label class="block text-xs font-semibold text-gray-600 mb-1">Section</label>
+            <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399] disabled:opacity-50">
               <option value="">All Sections</option>
               <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
             </select>
           </div>
           <p class="text-xs text-gray-500">
-            Will export <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : `all sections of ${exportGrade}`) : 'all students' }}</strong>
-            ({{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || s.section === exportSection)) : students).length }} records)
+            <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All' }}</strong>
+            · {{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || s.section === exportSection)) : students).length }} records
           </p>
-          <div class="flex gap-3 pt-1">
-            <button @click="handleExport" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
-              <FileDown class="w-4 h-4" /> Export CSV
+          <div class="flex gap-2">
+            <button @click="handleExport" class="flex-1 flex items-center justify-center gap-1.5 bg-[#003399] text-white font-bold py-2 rounded-lg hover:bg-[#002266] transition-all text-sm">
+              <FileDown class="w-3.5 h-3.5" /> Export CSV
             </button>
-            <button @click="showExportFilter = false" class="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
+            <button @click="showExportFilter = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
           </div>
         </div>
       </div>

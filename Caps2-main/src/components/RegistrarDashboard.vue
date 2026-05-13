@@ -102,10 +102,33 @@ const groupedStudents = computed(() => {
 
 const getAdviser = (student: Student) =>
   teachers.value.find(t =>
-    t.teacherType === 'adviser' &&
+    t.role === 'teacher' &&
     (t.gradeLevel || '').replace(/^Grade\s*/i,'').trim() === (student.gradeLevel || '').replace(/^Grade\s*/i,'').trim() &&
-    t.section === (student.currentSection || student.section)
+    (t.section || '') === (student.currentSection || student.section || '')
   ) ?? null;
+
+const editingStudent = ref<Student | null>(null);
+const editForm = ref<Partial<Student>>({});
+
+const openEditModal = (student: Student) => {
+  editingStudent.value = { ...student };
+  editForm.value = { ...student };
+};
+
+const handleUpdateStudent = async () => {
+  if (!editingStudent.value) return;
+  try {
+    await studentService.update(editingStudent.value.id, editForm.value as any);
+    students.value = students.value.map(s =>
+      s.id === editingStudent.value!.id ? { ...s, ...editForm.value } : s
+    );
+    toast.success('Student updated successfully');
+    editingStudent.value = null;
+    window.dispatchEvent(new Event('studentsUpdated'));
+  } catch (error) {
+    toast.error('Failed to update student');
+  }
+};
 const expandedRGrades = ref<Set<string>>(new Set());
 const expandedRSections = ref<Set<string>>(new Set());
 const toggleRGrade = (g: string) => {
@@ -1081,6 +1104,9 @@ const handleSyncConnections = async () => {
                             <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
                               <Eye class="w-4 h-4" />
                             </button>
+                            <button @click="openEditModal(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                              <Edit class="w-4 h-4" />
+                            </button>
                             <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
                               <Trash2 class="w-4 h-4" />
                             </button>
@@ -1155,37 +1181,121 @@ const handleSyncConnections = async () => {
     </div>
   </div>
 
+  <!-- ── Edit Student Modal ─────────────────────────── -->
+  <div v-if="editingStudent" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="editingStudent = null">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><Edit class="w-4 h-4" /></div>
+          <div>
+            <h2 class="font-bold">Edit Student</h2>
+            <p class="text-blue-200 text-xs">{{ editingStudent.fullName }} · ID: {{ editingStudent.studentId }}</p>
+          </div>
+        </div>
+        <button @click="editingStudent = null" class="p-2 hover:bg-white/20 rounded-lg"><X class="w-5 h-5" /></button>
+      </div>
+      <div class="p-5 grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Full Name</label>
+          <input v-model="editForm.fullName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Email</label>
+          <input v-model="editForm.email" type="email" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Age</label>
+          <input v-model="editForm.age" type="number" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Gender</label>
+          <select v-model="editForm.gender" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
+            <option value="">Select</option><option>Male</option><option>Female</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
+          <select v-model="editForm.gradeLevel" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
+            <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g">{{ g }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Current Section</label>
+          <input v-model="editForm.currentSection" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Previous Section</label>
+          <input v-model="editForm.previousSection" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Contact Number</label>
+          <input v-model="editForm.contactNumber" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">LRN</label>
+          <input v-model="editForm.lrn" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Behavior Grade</label>
+          <select v-model="editForm.behaviorGrade" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
+            <option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Prev. General %</label>
+          <input v-model="editForm.gwa" type="number" step="0.01" min="0" max="100" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div class="flex items-center gap-2 mt-2">
+          <input type="checkbox" v-model="editForm.isBaptized" id="editBaptized" class="w-4 h-4 border-2 border-[#66CCFF] rounded" />
+          <label for="editBaptized" class="text-xs font-semibold text-gray-600">Baptized</label>
+          <input type="checkbox" v-model="editForm.isTransferee" id="editTransferee" class="w-4 h-4 border-2 border-[#66CCFF] rounded ml-4" />
+          <label for="editTransferee" class="text-xs font-semibold text-gray-600">Transferee</label>
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Home Address</label>
+          <input v-model="editForm.homeAddress" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div class="col-span-2 flex gap-3 pt-1">
+          <button @click="handleUpdateStudent" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
+            <Edit class="w-4 h-4" /> Save Changes
+          </button>
+          <button @click="editingStudent = null" class="px-5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Export Filter Modal ────────────────────────── -->
   <div v-if="showExportFilter" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showExportFilter = false">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full">
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
-        <h3 class="font-bold text-lg">Export Options</h3>
-        <button @click="showExportFilter = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
+    <div class="bg-white rounded-xl shadow-2xl w-72">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 rounded-t-xl flex items-center justify-between">
+        <h3 class="font-bold text-sm">Export Options</h3>
+        <button @click="showExportFilter = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
       </div>
-      <div class="p-6 space-y-4">
+      <div class="p-4 space-y-3">
         <div>
-          <label class="block text-sm font-semibold text-gray-700 mb-1.5">Grade Level</label>
-          <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399]">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
+          <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
             <option value="">All Grades</option>
             <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
           </select>
         </div>
         <div>
-          <label class="block text-sm font-semibold text-gray-700 mb-1.5">Section</label>
-          <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399] disabled:opacity-50">
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Section</label>
+          <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399] disabled:opacity-50">
             <option value="">All Sections</option>
             <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
           </select>
         </div>
         <p class="text-xs text-gray-500">
-          Will export <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : `all sections of ${exportGrade}`) : 'all students' }}</strong>
-          ({{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || (s.currentSection || s.section) === exportSection)) : students).length }} records)
+          <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All' }}</strong>
+          · {{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || (s.currentSection || s.section) === exportSection)) : students).length }} records
         </p>
-        <div class="flex gap-3 pt-1">
-          <button @click="handleExportAll" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
-            <FileDown class="w-4 h-4" /> Export CSV
+        <div class="flex gap-2">
+          <button @click="handleExportAll" class="flex-1 flex items-center justify-center gap-1.5 bg-[#003399] text-white font-bold py-2 rounded-lg hover:bg-[#002266] transition-all text-sm">
+            <FileDown class="w-3.5 h-3.5" /> Export CSV
           </button>
-          <button @click="showExportFilter = false" class="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
+          <button @click="showExportFilter = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
         </div>
       </div>
     </div>
