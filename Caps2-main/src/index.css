@@ -4737,50 +4737,10 @@ html {
 }
 
 /* ============================================================
-   Force sonner toast notifications to always appear top-right
-   Targets the actual data attributes sonner sets for position
+   Sonner toast — always visible, highest z-index, bottom-right
    ============================================================ */
-[data-sonner-toaster][data-y-position='bottom'] {
-  bottom: auto !important;
-  top: 1rem !important;
-}
-[data-sonner-toaster][data-x-position='left'] {
-  left: auto !important;
-  right: 1rem !important;
-}
-[data-sonner-toaster][data-y-position='top'] {
-  top: 1rem !important;
-}
-[data-sonner-toaster][data-x-position='right'] {
-  right: 1rem !important;
-  left: auto !important;
-}
-
-/* Force sonner toast to top-right */
-/* =============================================
-   PREMIUM TOAST NOTIFICATION STYLES
-   Locked to top-right, rich glassmorphism look
-   ============================================= */
-
-/* === TOAST POSITION: below logout button (top-right of screen) === */
-/* Using max-specificity 3-attribute selector to beat all sonner internals */
-[data-sonner-toaster][data-y-position="top"][data-x-position="right"] {
-  top: 90px !important;
-  right: 32px !important;
-  bottom: auto !important;
-  left: auto !important;
-  transform: none !important;
-  z-index: 99999 !important;
-}
-
-/* Fallback generic selector */
 [data-sonner-toaster] {
-  top: 90px !important;
-  right: 32px !important;
-  bottom: auto !important;
-  left: auto !important;
-  transform: none !important;
-  z-index: 99999 !important;
+  z-index: 2147483647 !important;
 }
 
 /* Base toast card */

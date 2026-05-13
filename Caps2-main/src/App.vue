@@ -382,14 +382,14 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-  <!-- Toaster: offset keeps toasts below the fixed header -->
+  <!-- Toaster: bottom-right is always visible even when modals are open -->
   <Toaster
-    position="top-right"
+    position="bottom-right"
     richColors
     closeButton
     :expand="false"
     :duration="4000"
-    :offset="88"
+    :offset="24"
     :toastOptions="{
       style: {
         fontFamily: 'Inter, system-ui, sans-serif',
@@ -402,6 +402,7 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
         backdropFilter: 'blur(8px)',
         minWidth: '300px',
         maxWidth: '400px',
+        zIndex: '2147483647',
       }
     }"
   />
