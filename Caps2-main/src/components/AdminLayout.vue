@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { authService } from '../services/authService';
+import { compressImage } from '../utils/imageUtils';
 import { 
   LayoutDashboard, 
   Settings, 
@@ -82,13 +83,15 @@ const loadPhoto = () => {
     profilePhoto.value = localStorage.getItem(`profile_photo_${props.userEmail}`) ?? '';
   }
 };
-const handlePhotoChange = (e: Event) => {
+const handlePhotoChange = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) { toast.error('Photo must be under 2 MB'); return; }
-  const reader = new FileReader();
-  reader.onload = (ev) => { profilePhoto.value = ev.target?.result as string ?? ''; };
-  reader.readAsDataURL(file);
+  if (file.size > 5 * 1024 * 1024) { toast.error('Photo must be under 5 MB'); return; }
+  try {
+    profilePhoto.value = await compressImage(file, 200, 0.75);
+  } catch {
+    toast.error('Failed to process image');
+  }
 };
 
 // Notification toggles

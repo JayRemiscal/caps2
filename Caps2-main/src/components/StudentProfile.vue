@@ -11,6 +11,7 @@ import { Card } from './ui/card';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { notificationService } from '../services/notificationService';
+import { compressImage } from '../utils/imageUtils';
 
 interface Props {
   studentId: string;
@@ -71,14 +72,17 @@ const isChangingPassword = ref(false);
 const recommendations = ref<TeacherRecommendation[]>([]);
 const profilePhoto = ref('');
 const photoInput = ref<HTMLInputElement | null>(null);
+const profileMode = ref<'view' | 'edit'>('view');
 
-const handlePhotoChange = (e: Event) => {
+const handlePhotoChange = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) { toast.error('Photo must be under 2 MB'); return; }
-  const reader = new FileReader();
-  reader.onload = (ev) => { profilePhoto.value = ev.target?.result as string ?? ''; };
-  reader.readAsDataURL(file);
+  if (file.size > 5 * 1024 * 1024) { toast.error('Photo must be under 5 MB'); return; }
+  try {
+    profilePhoto.value = await compressImage(file, 200, 0.75);
+  } catch {
+    toast.error('Failed to process image');
+  }
 };
 
 const notifications = ref<any[]>([]);
@@ -303,142 +307,94 @@ onUnmounted(() => {
         </div>
       </div>
 
-      <!-- Profile Information Card -->
-      <Card class="bg-white border-2 border-[#003399]/20 p-8 rounded-2xl shadow-lg">
-        <div class="flex items-center gap-3 mb-6">
-          <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow-md">
-            <User class="w-5 h-5 text-white" />
-          </div>
-          <h3 class="text-[#003399]">Profile Information</h3>
-        </div>
+      <!-- Profile Card -->
+      <Card class="bg-white border-2 border-[#003399]/20 rounded-2xl shadow-lg overflow-hidden">
+        <!-- Blue banner background -->
+        <div class="h-24 bg-gradient-to-r from-[#003399] to-[#0044CC]"></div>
 
-        <!-- Photo Upload -->
-        <div class="flex flex-col items-center gap-3 mb-8 pb-8 border-b-2 border-[#66CCFF]/30">
-          <div class="relative w-28 h-28 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
+        <!-- Avatar + name -->
+        <div class="flex flex-col items-center -mt-14 pb-6 px-6">
+          <div class="relative w-28 h-28 rounded-full border-4 border-white shadow-xl overflow-hidden bg-[#003399]">
             <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-            <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
+            <div v-else class="w-full h-full flex items-center justify-center">
               <User class="w-14 h-14 text-white" />
             </div>
+            <!-- camera overlay in edit mode -->
             <button
+              v-if="profileMode === 'edit'"
               @click="photoInput?.click()"
-              class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity rounded-full cursor-pointer"
+              class="absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity"
             >
               <Camera class="w-8 h-8 text-white" />
             </button>
           </div>
           <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
-          <button
-            @click="photoInput?.click()"
-            class="flex items-center gap-2 px-5 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold"
-          >
-            <Upload class="w-4 h-4" />
-            {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
-          </button>
-          <p class="text-xs text-gray-400">Max 2 MB &middot; JPG, PNG, or WEBP &middot; Click "Update Profile" below to save</p>
+
+          <h2 class="mt-4 text-xl font-bold text-[#003399]">{{ student.fullName }}</h2>
+          <p class="text-gray-500 text-sm">Grade {{ student.gradeLevel }} &bull; {{ student.section }}</p>
+          <p class="text-gray-400 text-xs">{{ student.email }}</p>
+
+          <!-- View / Edit toggle -->
+          <div class="flex mt-4 rounded-xl overflow-hidden border-2 border-[#66CCFF]">
+            <button
+              @click="profileMode = 'view'"
+              :class="['px-6 py-2 text-sm font-semibold transition-colors flex items-center gap-1.5', profileMode === 'view' ? 'bg-[#003399] text-white' : 'bg-white text-[#003399] hover:bg-[#F0F8FF]']"
+            >
+              <Eye class="w-4 h-4" /> View
+            </button>
+            <button
+              @click="profileMode = 'edit'"
+              :class="['px-6 py-2 text-sm font-semibold transition-colors flex items-center gap-1.5', profileMode === 'edit' ? 'bg-[#003399] text-white' : 'bg-white text-[#003399] hover:bg-[#F0F8FF]']"
+            >
+              <Edit2 class="w-4 h-4" /> Edit
+            </button>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <!-- Full Name (Read-only) -->
-          <FormInput
-            label="Full Name"
-            type="text"
-            :icon="User"
-            v-model="student.fullName"
-            disabled
-            helpText="Full Name cannot be changed"
-          />
+        <!-- VIEW mode -->
+        <div v-if="profileMode === 'view'" class="px-8 pb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-[#F0F8FF] rounded-xl p-4">
+            <p class="text-xs text-gray-400 mb-1">Student ID</p>
+            <p class="font-semibold text-[#003399]">{{ student.studentId }}</p>
+          </div>
+          <div class="bg-[#F0F8FF] rounded-xl p-4">
+            <p class="text-xs text-gray-400 mb-1">LRN</p>
+            <p class="font-semibold text-[#003399]">{{ student.lrn || '—' }}</p>
+          </div>
+          <div class="bg-[#F0F8FF] rounded-xl p-4">
+            <p class="text-xs text-gray-400 mb-1">Contact Number</p>
+            <p class="font-semibold text-[#003399]">{{ student.contactNumber || '—' }}</p>
+          </div>
+          <div class="bg-[#F0F8FF] rounded-xl p-4">
+            <p class="text-xs text-gray-400 mb-1">Religion</p>
+            <p class="font-semibold text-[#003399]">{{ student.religion || '—' }}</p>
+          </div>
+          <div class="bg-[#F0F8FF] rounded-xl p-4">
+            <p class="text-xs text-gray-400 mb-1">Age</p>
+            <p class="font-semibold text-[#003399]">{{ student.age || '—' }}</p>
+          </div>
+          <div class="bg-[#F0F8FF] rounded-xl p-4">
+            <p class="text-xs text-gray-400 mb-1">Section</p>
+            <p class="font-semibold text-[#003399]">{{ student.currentSection || student.section || '—' }}</p>
+          </div>
+          <div class="md:col-span-2 bg-[#F0F8FF] rounded-xl p-4">
+            <p class="text-xs text-gray-400 mb-1">Home Address</p>
+            <p class="font-semibold text-[#003399]">{{ student.homeAddress || '—' }}</p>
+          </div>
+        </div>
 
-          <!-- Email -->
-          <FormInput
-            label="Email"
-            type="email"
-            :icon="Mail"
-            v-model="student.email"
-            disabled
-            helpText="Email cannot be changed"
-          />
-
-          <!-- Grade Level -->
-          <FormInput
-            label="Grade Level"
-            type="text"
-            :icon="Calendar"
-            v-model="student.gradeLevel"
-            disabled
-            helpText="Grade Level cannot be changed"
-          />
-
-          <!-- Student ID (Read-only) -->
-          <FormInput
-            label="Student ID"
-            type="text"
-            :icon="User"
-            v-model="student.studentId"
-            disabled
-            helpText="Student ID cannot be changed"
-          />
-
-          <!-- Age -->
-          <FormInput
-            label="Age"
-            type="text"
-            :icon="Calendar"
-            :modelValue="student.age ? student.age.toString() : 'Not specified'"
-            disabled
-            helpText="Age cannot be changed"
-          />
-
-          <!-- LRN -->
-          <FormInput
-            label="LRN (Learner Reference Number)"
-            type="text"
-            :icon="FileText"
-            :modelValue="student.lrn || ''"
-            disabled
-            helpText="LRN cannot be changed"
-          />
-
-          <!-- Previous Section -->
-          <FormInput
-            label="Previous Section"
-            type="text"
-            :icon="BookOpen"
-            :modelValue="student.previousSection || 'N/A'"
-            disabled
-            helpText="Previous section (if applicable)"
-          />
-
-          <!-- Current Section -->
-          <FormInput
-            label="Current Section"
-            type="text"
-            :icon="BookOpen"
-            :modelValue="student.currentSection || student.section || ''"
-            disabled
-            helpText="Current section cannot be changed"
-          />
-
-          <!-- Religion -->
-          <FormInput
-            label="Religion"
-            type="text"
-            :icon="Cross"
-            :modelValue="student.religion || ''"
-            disabled
-            helpText="Religion cannot be changed"
-          />
-
-          <!-- Transferee Status -->
-          <FormInput
-            label="Transferee Status"
-            type="text"
-            :icon="User"
-            :modelValue="student.isTransferee ? 'Transferee' : 'Not Transferee'"
-            disabled
-            helpText="Transferee status cannot be changed"
-          />
-
-          <!-- Contact Number -->
+        <!-- EDIT mode -->
+        <div v-else class="px-8 pb-8 space-y-4">
+          <div class="flex flex-col items-center gap-2 mb-2">
+            <button
+              @click="photoInput?.click()"
+              class="flex items-center gap-2 px-5 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold"
+            >
+              <Upload class="w-4 h-4" />
+              {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
+            </button>
+            <p class="text-xs text-gray-400">Compressed automatically &bull; Max 5 MB</p>
+          </div>
           <FormInput
             label="Contact Number"
             type="text"
@@ -446,29 +402,11 @@ onUnmounted(() => {
             v-model="formData.contactNumber"
             placeholder="Enter your contact number"
           />
-
-          <!-- Home Address - Full width -->
-          <div class="md:col-span-2">
-            <FormInput
-              label="Home Address"
-              type="text"
-              :icon="Home"
-              :modelValue="student.homeAddress || ''"
-              disabled
-              helpText="Home Address cannot be changed"
-            />
+          <div class="flex justify-end pt-2">
+            <ActionButton @click="handleUpdateProfile" variant="primary" :icon="Save">
+              Save Changes
+            </ActionButton>
           </div>
-        </div>
-
-        <!-- Update Profile Button -->
-        <div class="mt-6 flex justify-end">
-          <ActionButton
-            @click="handleUpdateProfile"
-            variant="primary"
-            :icon="Save"
-          >
-            Update Profile
-          </ActionButton>
         </div>
       </Card>
 
