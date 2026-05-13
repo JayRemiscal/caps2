@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { Plus, Upload, Download, FileDown, Trash2, Edit, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown } from 'lucide-vue-next';
+import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown } from 'lucide-vue-next';
 import { toast } from 'vue-sonner';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
 import { candidateService } from '../services/candidateService';
 import { incidentService } from '../services/incidentService';
+import { authService, type SubAdmin } from '../services/authService';
 import {
   Dialog,
   DialogContent,
@@ -61,6 +62,12 @@ const showAddDialog = ref(false);
 const editingStudent = ref<Student | null>(null);
 const showDeleteAllDialog = ref(false);
 const showFinalDeleteConfirm = ref(false);
+const viewingStudent = ref<Student | null>(null);
+const teachers = ref<SubAdmin[]>([]);
+const gradeSearchTerms = ref<Record<string, string>>({});
+const showExportFilter = ref(false);
+const exportGrade = ref('');
+const exportSection = ref('');
 
 const formData = ref({
   studentId: '',
@@ -107,8 +114,22 @@ const loadStudents = async () => {
   }
 };
 
+const loadTeachers = async () => {
+  try {
+    const all = await authService.getAllSubAdmins();
+    teachers.value = all.filter(a => a.role === 'teacher');
+  } catch { /* ignore */ }
+};
+
+const getAdviser = (student: Student): SubAdmin | null =>
+  teachers.value.find(t =>
+    t.teacherType === 'adviser' &&
+    t.gradeLevel === student.gradeLevel &&
+    t.section === student.section
+  ) ?? null;
+
 onMounted(async () => {
-  await loadStudents();
+  await Promise.all([loadStudents(), loadTeachers()]);
   window.addEventListener('studentsUpdated', loadStudents);
 });
 
@@ -382,22 +403,34 @@ const handleImport = (e: Event) => {
   target.value = '';
 };
 
+const exportSections = computed(() => {
+  if (!exportGrade.value) return [];
+  return [...new Set(students.value.filter(s => s.gradeLevel === exportGrade.value).map(s => s.section || ''))].filter(Boolean).sort();
+});
+
 const handleExport = () => {
+  showExportFilter.value = false;
+  let toExport = students.value;
+  if (exportGrade.value) toExport = toExport.filter(s => s.gradeLevel === exportGrade.value);
+  if (exportSection.value) toExport = toExport.filter(s => s.section === exportSection.value);
+  const label = exportGrade.value
+    ? `${exportGrade.value.replace(' ', '_')}${exportSection.value ? '_Sec' + exportSection.value : '_AllSections'}`
+    : 'all';
   const csv = [
     'Full Name,Email,Student ID,Age,Grade Level,Section,Contact No.,Religion,LRN,Home Address,Transferee,Has Voted',
-    ...students.value.map(s => 
+    ...toExport.map(s =>
       `"${s.fullName || ''}","${s.email || ''}","${s.studentId || ''}","${s.age || ''}","${s.gradeLevel || ''}","${s.section || ''}","${s.contactNumber || ''}","${s.religion || ''}","${s.lrn || ''}","${s.homeAddress || ''}","${s.isTransferee ? 'Yes' : 'No'}","${s.hasVoted ? 'Yes' : 'No'}"`
     )
   ].join('\n');
-
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `students_${new Date().toISOString().split('T')[0]}.csv`;
+  a.download = `students_${label}_${new Date().toISOString().split('T')[0]}.csv`;
   a.click();
   URL.revokeObjectURL(url);
-  toast.success('Students exported successfully');
+  toast.success(`Exported ${toExport.length} student(s)`);
+  exportGrade.value = ''; exportSection.value = '';
 };
 
 const handleDownloadTemplate = () => {
@@ -434,7 +467,6 @@ const groupedStudents = computed(() => {
     if (!map[g][sec]) map[g][sec] = [];
     map[g][sec].push(s);
   }
-  // Sort grades by known order, then sections alphabetically
   const sorted: { grade: string; sections: { name: string; students: typeof filteredStudents.value }[] }[] = [];
   const grades = Object.keys(map).sort((a, b) => {
     const ia = GRADE_ORDER.indexOf(a); const ib = GRADE_ORDER.indexOf(b);
@@ -443,7 +475,16 @@ const groupedStudents = computed(() => {
     return ia - ib;
   });
   for (const grade of grades) {
-    const sections = Object.keys(map[grade]).sort().map(sec => ({ name: sec, students: map[grade][sec] }));
+    const gs = (gradeSearchTerms.value[grade] || '').toLowerCase();
+    const sections = Object.keys(map[grade]).sort().map(sec => ({
+      name: sec,
+      students: gs
+        ? map[grade][sec].filter(s =>
+            s.fullName.toLowerCase().includes(gs) ||
+            s.studentId.toLowerCase().includes(gs)
+          )
+        : map[grade][sec]
+    })).filter(sg => sg.students.length > 0);
     sorted.push({ grade, sections });
   }
   return sorted;
@@ -543,7 +584,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
           </label>
           
           <button
-            @click="handleExport"
+            @click="showExportFilter = true"
             class="inline-flex items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-white hover:bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] font-bold"
           >
             <FileDown class="w-4 h-4 mr-2" />
@@ -606,6 +647,18 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
             <ChevronDown :class="['w-5 h-5 transition-transform duration-200', isGradeExpanded(gradeGroup.grade) ? 'rotate-180' : '']" />
           </button>
 
+          <!-- Per-grade search bar -->
+          <div v-if="isGradeExpanded(gradeGroup.grade)" class="px-6 py-3 bg-white border-b border-[#66CCFF]/30">
+            <div class="relative max-w-sm">
+              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                v-model="gradeSearchTerms[gradeGroup.grade]"
+                :placeholder="`Search in ${gradeGroup.grade}...`"
+                class="w-full pl-9 pr-3 py-1.5 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+              />
+            </div>
+          </div>
+
           <!-- Sections under this Grade -->
           <div v-if="isGradeExpanded(gradeGroup.grade)" class="divide-y divide-gray-100">
             <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
@@ -648,7 +701,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                       <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">LRN</th>
                       <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Transferee</th>
                       <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Voting Status</th>
-                      <th v-if="canEdit" class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Actions</th>
+                      <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -697,14 +750,19 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                         </div>
                         <span v-else class="text-gray-400 text-xs">Not Voted</span>
                       </td>
-                      <td v-if="canEdit" class="py-3 px-4">
-                        <div class="flex gap-2 justify-center">
-                          <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
-                            <Edit class="w-4 h-4" />
+                      <td class="py-3 px-4">
+                        <div class="flex gap-1.5 justify-center">
+                          <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
+                            <Eye class="w-4 h-4" />
                           </button>
-                          <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
-                            <Trash2 class="w-4 h-4" />
-                          </button>
+                          <template v-if="canEdit">
+                            <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                              <Edit class="w-4 h-4" />
+                            </button>
+                            <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
+                              <Trash2 class="w-4 h-4" />
+                            </button>
+                          </template>
                         </div>
                       </td>
                     </tr>
@@ -720,6 +778,112 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
     <!-- Add/Edit Student Dialog -->
     <Dialog :open="showAddDialog" @update:open="showAddDialog = $event">
+
+    <!-- ── View Student Modal ─────────────────────────── -->
+    <div v-if="viewingStudent" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="viewingStudent = null">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+              <User class="w-5 h-5" />
+            </div>
+            <div>
+              <h2 class="text-lg font-bold">{{ viewingStudent.fullName }}</h2>
+              <p class="text-blue-200 text-xs">Student ID: {{ viewingStudent.studentId }}</p>
+            </div>
+          </div>
+          <button @click="viewingStudent = null" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+
+        <div class="p-6 space-y-5">
+          <!-- Adviser info -->
+          <div class="bg-gradient-to-r from-[#003399]/5 to-[#66CCFF]/10 border-2 border-[#66CCFF]/40 rounded-xl p-4">
+            <p class="text-xs font-bold text-[#003399] uppercase tracking-wide mb-2 flex items-center gap-1.5">
+              <Users class="w-3.5 h-3.5" /> Class Adviser / Teacher
+            </p>
+            <template v-if="getAdviser(viewingStudent)">
+              <p class="font-bold text-gray-900">{{ getAdviser(viewingStudent)!.fullName }}</p>
+              <p class="text-sm text-gray-500">{{ getAdviser(viewingStudent)!.email }}</p>
+              <p class="text-xs text-gray-400 mt-1">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.section }}</p>
+            </template>
+            <p v-else class="text-gray-500 text-sm italic">No adviser assigned for this grade/section yet.</p>
+          </div>
+
+          <!-- Personal info -->
+          <div class="grid grid-cols-2 gap-4">
+            <div v-for="(item, i) in [
+              { label: 'Grade Level', value: viewingStudent.gradeLevel },
+              { label: 'Section', value: viewingStudent.section },
+              { label: 'Age', value: viewingStudent.age },
+              { label: 'Gender', value: viewingStudent.gender },
+              { label: 'Email', value: viewingStudent.email },
+              { label: 'Contact No.', value: viewingStudent.contactNumber },
+              { label: 'Religion', value: viewingStudent.religion },
+              { label: 'Baptized', value: viewingStudent.isBaptized ? 'Yes' : 'No' },
+              { label: 'LRN', value: viewingStudent.lrn },
+              { label: 'Home Address', value: viewingStudent.homeAddress },
+              { label: 'Transferee', value: viewingStudent.isTransferee ? 'Yes' : 'No' },
+              { label: 'Voting Status', value: viewingStudent.hasVoted ? '✓ Voted' : 'Not Voted' },
+            ]" :key="i" class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">{{ item.label }}</p>
+              <p class="font-semibold text-gray-900 text-sm break-words">{{ item.value || '—' }}</p>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="flex gap-3 pt-2">
+            <button v-if="canEdit" @click="() => { openEditDialog(viewingStudent!); viewingStudent = null; }"
+              class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-2.5 rounded-xl transition-all">
+              <Edit class="w-4 h-4" /> Edit Student
+            </button>
+            <button @click="viewingStudent = null"
+              class="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition-all">
+              <X class="w-4 h-4" /> Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Export Filter Modal ────────────────────────── -->
+    <div v-if="showExportFilter" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showExportFilter = false">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full">
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
+          <h3 class="font-bold text-lg">Export Options</h3>
+          <button @click="showExportFilter = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
+        </div>
+        <div class="p-6 space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">Grade Level</label>
+            <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399]">
+              <option value="">All Grades</option>
+              <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">Section</label>
+            <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2 focus:outline-none focus:border-[#003399] disabled:opacity-50">
+              <option value="">All Sections</option>
+              <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
+            </select>
+          </div>
+          <p class="text-xs text-gray-500">
+            Will export <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : `all sections of ${exportGrade}`) : 'all students' }}</strong>
+            ({{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || s.section === exportSection)) : students).length }} records)
+          </p>
+          <div class="flex gap-3 pt-1">
+            <button @click="handleExport" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
+              <FileDown class="w-4 h-4" /> Export CSV
+            </button>
+            <button @click="showExportFilter = false" class="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
       <DialogContent class="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle class="text-[#003399]">
