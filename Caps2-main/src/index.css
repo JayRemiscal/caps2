@@ -4736,8 +4736,5 @@ html {
   }
 }
 
-/* Sonner toast — z-index only */
-[data-sonner-toaster] {
-  z-index: 2147483647 !important;
-}
+
 

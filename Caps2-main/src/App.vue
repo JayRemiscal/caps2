@@ -16,7 +16,7 @@ import {
   BarChart3,
   Menu
 } from 'lucide-vue-next';
-import { Toaster, toast } from 'vue-sonner';
+import { toast } from 'vue-sonner';
 import { candidateService } from './services/candidateService';
 import { studentService } from './services/studentService';
 import { electionService } from './services/electionService';
@@ -382,12 +382,7 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-  <!-- Toaster -->
-  <Toaster
-    position="bottom-left"
-    richColors
-    :duration="4000"
-  />
+
 
   <div v-if="!isLoggedIn">
     <LoginPage @login="handleLogin" />
