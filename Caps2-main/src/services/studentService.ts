@@ -24,6 +24,7 @@ export interface Student {
   isBaptized?: boolean;
   password?: string;
   behaviorGrade?: 'A' | 'B' | 'C' | 'D';
+  profilePhoto?: string;  // base64 data URL
 }
 
 // Map Supabase snake_case → app camelCase
@@ -52,6 +53,7 @@ function toStudent(row: any): Student {
     isBaptized: row.is_baptized ?? undefined,
     password: row.password ?? undefined,
     behaviorGrade: row.behavior_grade ?? undefined,
+    profilePhoto: row.profile_photo ?? undefined,
   };
 }
 
@@ -132,6 +134,7 @@ export const studentService = {
     if (updates.isBaptized !== undefined) row.is_baptized = updates.isBaptized;
     if (updates.password !== undefined) row.password = updates.password;
     if (updates.behaviorGrade !== undefined) row.behavior_grade = updates.behaviorGrade;
+    if (updates.profilePhoto !== undefined) row.profile_photo = updates.profilePhoto;
     const { error } = await supabase.from('students').update(row).eq('id', id);
     if (error) throw error;
   },

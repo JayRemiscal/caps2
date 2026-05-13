@@ -29,6 +29,7 @@ ALTER TABLE students ADD COLUMN IF NOT EXISTS home_address   TEXT;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS is_baptized    BOOLEAN;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS password       TEXT;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS behavior_grade TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS profile_photo  TEXT;  -- base64 data URL for student profile picture
 
 -- ============================================================
 -- Add full_name column to admin_accounts (for editable display name)

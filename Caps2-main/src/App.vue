@@ -569,7 +569,8 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
               v-if="activeModule === 'home'" 
               @logout="handleLogout" 
               :userName="userName" 
-              :userEmail="currentStudentEmail" 
+              :userEmail="currentStudentEmail"
+              :studentId="currentStudentId"
             />
             
             <StudentProfile 
