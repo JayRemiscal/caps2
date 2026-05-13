@@ -872,22 +872,6 @@ const maxChartVotes = computed(() => {
             </div>
           </div>
 
-          <!-- Vote Distribution Chart Replacement (Custom HTML Bar Chart) -->
-          <div v-if="chartData.length > 0" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6 mt-6">
-              <h2 class="text-[#003399] text-2xl font-bold mb-6">Vote Distribution</h2>
-              <div class="flex flex-col gap-4">
-                  <div v-for="(item, idx) in chartData" :key="idx" class="flex flex-col">
-                      <div class="flex justify-between items-center mb-1 text-sm bg-gray-50 rounded-lg p-2 border border-gray-100">
-                          <span class="font-bold text-[#003399]">{{ item.name }}</span>
-                          <span class="text-gray-500 font-semibold text-xs">{{ item.position }} | {{ item.votes }} vote(s)</span>
-                      </div>
-                      <div class="w-full bg-gray-100 rounded-full h-4 overflow-hidden shadow-inner">
-                          <div class="h-4 bg-gradient-to-r from-[#003399] to-[#66CCFF] rounded-full transition-all duration-500 ease-out"
-                               :style="{ width: `${(item.votes / maxChartVotes) * 100}%` }"></div>
-                      </div>
-                  </div>
-              </div>
-          </div>
 
           <div v-for="result in results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6 mt-6">
             <div class="flex items-center justify-between mb-6">
