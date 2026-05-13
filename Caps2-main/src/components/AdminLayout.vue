@@ -24,7 +24,9 @@ import {
   ArrowLeft,
   Save,
   CheckCircle,
-  Loader2
+  Loader2,
+  Upload,
+  Camera
 } from 'lucide-vue-next';
 
 interface Props {
@@ -72,6 +74,23 @@ const showNewPw = ref(false);
 const showConfirmPw = ref(false);
 const isSavingPassword = ref(false);
 
+// Profile photo (stored in localStorage per email)
+const profilePhoto = ref('');
+const photoInput = ref<HTMLInputElement | null>(null);
+const loadPhoto = () => {
+  if (props.userEmail) {
+    profilePhoto.value = localStorage.getItem(`profile_photo_${props.userEmail}`) ?? '';
+  }
+};
+const handlePhotoChange = (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { toast.error('Photo must be under 2 MB'); return; }
+  const reader = new FileReader();
+  reader.onload = (ev) => { profilePhoto.value = ev.target?.result as string ?? ''; };
+  reader.readAsDataURL(file);
+};
+
 // Notification toggles
 const notifSystem = ref(true);
 const notifEmail = ref(false);
@@ -79,6 +98,7 @@ const notifCandidacy = ref(true);
 
 const openSettings = () => {
   activeSettingsView.value = 'menu';
+  loadPhoto();
   showUserMenu.value = true;
 };
 const closeSettings = () => {
@@ -185,9 +205,12 @@ const saveProfile = async () => {
       if (!props.userId) throw new Error('No user ID found for this account.');
       await authService.updateSubAdminName(props.userId, trimmed);
     }
-    localDisplayName.value = trimmed;  // update UI immediately
-    emit('nameUpdated', trimmed);        // sync parent state
-    toast.success('Profile name updated successfully!');
+    localDisplayName.value = trimmed;
+    emit('nameUpdated', trimmed);
+    if (profilePhoto.value && props.userEmail) {
+      localStorage.setItem(`profile_photo_${props.userEmail}`, profilePhoto.value);
+    }
+    toast.success('Profile updated successfully!');
     activeSettingsView.value = 'menu';
   } catch (err: any) {
     console.error('[Account Settings] saveProfile error:', err);
@@ -360,8 +383,11 @@ const changePassword = async () => {
         <div v-if="activeSettingsView === 'menu'" class="p-4">
           <!-- Profile summary -->
           <div class="flex items-center gap-4 px-3 py-4 mb-2">
-            <div class="w-14 h-14 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-full flex items-center justify-center flex-shrink-0">
-              <User class="w-7 h-7 text-white" />
+            <div class="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border-2 border-[#66CCFF] shadow">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
+              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
+                <User class="w-7 h-7 text-white" />
+              </div>
             </div>
             <div>
               <p class="text-[#003399] font-bold text-base">{{ displayName }}</p>
@@ -438,8 +464,11 @@ const changePassword = async () => {
         <!-- VIEW PROFILE -->
         <div v-else-if="activeSettingsView === 'profile'" class="p-6 space-y-4">
           <div class="flex justify-center">
-            <div class="w-20 h-20 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-full flex items-center justify-center">
-              <User class="w-10 h-10 text-white" />
+            <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
+              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
+                <User class="w-12 h-12 text-white" />
+              </div>
             </div>
           </div>
           <div class="space-y-3">
@@ -460,6 +489,31 @@ const changePassword = async () => {
 
         <!-- EDIT PROFILE -->
         <div v-else-if="activeSettingsView === 'edit-profile'" class="p-6 space-y-4">
+          <!-- Photo Upload -->
+          <div class="flex flex-col items-center gap-3">
+            <div class="relative w-24 h-24 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
+              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
+                <User class="w-12 h-12 text-white" />
+              </div>
+              <button
+                @click="photoInput?.click()"
+                class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity rounded-full"
+              >
+                <Camera class="w-7 h-7 text-white" />
+              </button>
+            </div>
+            <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
+            <button
+              @click="photoInput?.click()"
+              class="flex items-center gap-2 px-4 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold"
+            >
+              <Upload class="w-4 h-4" />
+              {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
+            </button>
+            <p class="text-xs text-gray-400">Max 2 MB · JPG, PNG, or WEBP</p>
+          </div>
+
           <div class="space-y-3">
             <div>
               <label class="text-sm font-medium text-gray-600 mb-1 block">Display Name</label>
