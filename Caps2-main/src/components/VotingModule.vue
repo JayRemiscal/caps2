@@ -221,7 +221,26 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
 
 <template>
   <PageContainer>
-    <div v-if="!ballotPublished" class="max-w-2xl mx-auto">
+    <!-- Post-election: voting has ended -->
+    <div v-if="currentPhase === 'post-election'" class="max-w-2xl mx-auto">
+      <InfoCard
+        title="Voting Has Ended"
+        variant="neutral"
+        :icon="Lock"
+      >
+        <p class="mb-4">
+          The voting period has concluded. Thank you for participating in the Student Council Election.
+        </p>
+        <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-xl p-4">
+          <p class="text-sm text-[#003399]">
+            Election results are now available. Please check the <strong>View Results</strong> section.
+          </p>
+        </div>
+      </InfoCard>
+    </div>
+
+    <!-- Ballot not yet published -->
+    <div v-else-if="!ballotPublished" class="max-w-2xl mx-auto">
       <InfoCard
         title="Voting Not Yet Started"
         variant="warning"
@@ -235,18 +254,18 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
     
     <div v-else-if="currentPhase !== 'voting'" class="max-w-2xl mx-auto">
       <InfoCard
-        :title="currentPhase === 'pre-election' ? 'Voting Not Yet Open' : 'Voting Process Ended'"
+        :title="currentPhase === 'pre-election' ? 'Voting Not Yet Open' : 'Voting Has Ended'"
         :variant="currentPhase === 'pre-election' ? 'warning' : 'neutral'"
         :icon="AlertCircle"
       >
         <p class="mb-4">
-          {{ currentPhase === 'pre-election' ? votingInfoText : 'The voting process has ended. Results will be announced soon.' }}
+          {{ currentPhase === 'pre-election' ? votingInfoText : 'The voting period has concluded. Thank you for participating in the Student Council Election.' }}
         </p>
         <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-xl p-4">
           <p class="text-sm text-[#003399]">
             {{ currentPhase === 'pre-election' 
               ? 'Please come back during the voting process to cast your vote.' 
-              : 'Thank you for your interest in the Student Council Election.' }}
+              : 'Election results are now available. Please check the View Results section.' }}
           </p>
         </div>
       </InfoCard>
