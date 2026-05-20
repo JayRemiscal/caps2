@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { AlertTriangle, Users, Activity, CheckCircle2, BarChart3 } from 'lucide-vue-next';
 import PageContainer from './ui/page-container.vue';
@@ -8,6 +8,7 @@ import SectionHeader from './ui/section-header.vue';
 import InfoCard from './ui/info-card.vue';
 import { voteService } from '../services/voteService';
 import { studentService } from '../services/studentService';
+import Skeleton from './ui/skeleton.vue';
 
 interface Vote {
   voterId: string;
@@ -25,6 +26,7 @@ const totalVoters = ref(0);
 const votedCount = ref(0);
 const participationRate = ref('0.0');
 const activeVotersNow = ref(0);
+const isLoading = ref(true);
 
 const maxHourlyVotes = computed(() => {
   let max = 0;
@@ -110,7 +112,7 @@ const loadDashboardData = async () => {
 };
 
 onMounted(() => {
-  loadDashboardData();
+  loadDashboardData().finally(() => { isLoading.value = false; });
 
   window.addEventListener('voteSubmitted', loadDashboardData);
   window.addEventListener('studentsUpdated', loadDashboardData);
@@ -129,6 +131,13 @@ onMounted(() => {
 
 <template>
   <PageContainer>
+    <!-- Skeleton -->
+    <div v-if="isLoading" class="space-y-6">
+      <div class="space-y-2"><Skeleton height="2rem" width="45%" /><Skeleton height="1rem" width="60%" /></div>
+      <div class="grid grid-cols-4 gap-6"><Skeleton v-for="i in 4" :key="i" height="7rem" /></div>
+      <div class="grid grid-cols-2 gap-8"><Skeleton height="18rem" /><Skeleton height="18rem" /></div>
+    </div>
+    <template v-else>
     <PageHeader
       title="Live Monitoring Dashboard"
       description="Real-time election monitoring and analytics"
@@ -256,5 +265,6 @@ onMounted(() => {
         </div>
       </div>
     </div>
+    </template>
   </PageContainer>
 </template>

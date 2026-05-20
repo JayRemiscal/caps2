@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, CheckCircle2, XCircle, Clock, GraduationCap, AlertTriangle, Eye, Trash2, Award } from 'lucide-vue-next';
 import { candidateService } from '../services/candidateService';
@@ -38,6 +38,8 @@ const rejectNote = ref('');
 const filterStatus = ref<'all' | 'pending' | 'approved' | 'rejected'>('all');
 const myPartyName = ref<string>('');
 let myPartyId = '';
+const isApproving = ref(false);
+const isRejecting = ref(false);
 
 const loadApplications = async () => {
   try {
@@ -94,6 +96,7 @@ onUnmounted(() => {
 });
 
 const handleApprove = async (application: PartyApplication) => {
+  if (isApproving.value) return;
   const alreadyApproved = applications.value.find(
     a => a.position === application.position && a.status === 'approved'
   );
@@ -102,6 +105,7 @@ const handleApprove = async (application: PartyApplication) => {
     return;
   }
 
+  isApproving.value = true;
   try {
     // Approve the candidacy application
     await candidateService.updateApplicationStatus(application.id, 'approved', props.currentStudent.fullName);
@@ -130,12 +134,16 @@ const handleApprove = async (application: PartyApplication) => {
   } catch (error) {
     console.error('Failed to approve application:', error);
     alert('Failed to approve application');
+  } finally {
+    isApproving.value = false;
   }
 };
 
 const handleReject = async (application: PartyApplication) => {
+  if (isRejecting.value) return;
   if (!rejectNote.value.trim()) { alert('Please provide a reason for rejection'); return; }
 
+  isRejecting.value = true;
   try {
     await candidateService.updateApplicationStatus(
       application.id, 'rejected', props.currentStudent.fullName, rejectNote.value.trim()
@@ -151,11 +159,13 @@ const handleReject = async (application: PartyApplication) => {
   } catch (error) {
     console.error('Failed to reject application:', error);
     alert('Failed to reject application');
+  } finally {
+    isRejecting.value = false;
   }
 };
 
 const handleRemoveMember = async (application: PartyApplication) => {
-  if (!confirm(`Remove ${application.studentName} from ${application.partyName}? This will remove them from the candidate list.`)) return;
+  if (!await (window as any).$confirm(`Remove ${application.studentName} from ${application.partyName}? This will remove them from the candidate list.`)) return;
 
   try {
     await candidateService.updateApplicationStatus(
@@ -434,12 +444,12 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
               </button>
               <button
                 @click="handleApprove(viewingApplication)"
-                :disabled="applications.filter(app => app.position === viewingApplication?.position && app.status === 'approved').length > 0"
+                :disabled="applications.filter(app => app.position === viewingApplication?.position && app.status === 'approved').length > 0 || isApproving"
                 class="flex-1 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
                 :title="applications.filter(app => app.position === viewingApplication?.position && app.status === 'approved').length > 0 ? 'Remove the current approved candidate first' : 'Approve this application'"
               >
                 <CheckCircle2 class="w-5 h-5" />
-                Approve {{ applications.filter(app => app.position === viewingApplication?.position && app.status === 'approved').length > 0 ? '(Position Filled)' : '' }}
+                {{ isApproving ? 'Approving…' : (applications.filter(app => app.position === viewingApplication?.position && app.status === 'approved').length > 0 ? 'Approve (Position Filled)' : 'Approve') }}
               </button>
             </div>
           </template>

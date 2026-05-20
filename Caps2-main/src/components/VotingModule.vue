@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { User, Key, CheckCircle2, Lock, AlertCircle, Vote as VoteIcon, X, Shield, AlertTriangle } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
@@ -12,6 +12,7 @@ import { voteService } from '../services/voteService';
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { electionService } from '../services/electionService';
+import Skeleton from './ui/skeleton.vue';
 
 interface Candidate {
   id: string;
@@ -42,6 +43,8 @@ const currentStudent = ref<any>(null);
 const showVerificationModal = ref(false);
 const verificationStudentId = ref('');
 const verificationError = ref('');
+const isLoading = ref(true);
+const isSubmittingVote = ref(false);
 
 const calculateElectionPhase = async (): Promise<'pre-election' | 'voting' | 'post-election' | 'none'> => {
   try {
@@ -63,27 +66,32 @@ const calculateElectionPhase = async (): Promise<'pre-election' | 'voting' | 'po
 };
 
 const loadData = async () => {
-  const phase = await calculateElectionPhase();
-  currentPhase.value = phase;
+  isLoading.value = true;
+  try {
+    const phase = await calculateElectionPhase();
+    currentPhase.value = phase;
 
-  const config = await electionService.getConfig();
-  ballotPublished.value = phase === 'voting' || (config?.ballotPublished ?? false);
+    const config = await electionService.getConfig();
+    ballotPublished.value = phase === 'voting' || (config?.ballotPublished ?? false);
 
-  if (ballotPublished.value) {
-    try {
-      const allCandidates = await candidateService.getAllCandidates();
-      candidates.value = allCandidates
-        .filter(c => c.status === 'approved')
-        .map(c => ({
-          id: c.id,
-          name: c.fullName,
-          position: c.position,
-          photo: c.photoUrl ?? '',
-          partyAffiliation: c.partyAffiliation ?? undefined,
-        }));
-    } catch (error) {
-      console.error('Failed to load candidates:', error);
+    if (ballotPublished.value) {
+      try {
+        const allCandidates = await candidateService.getAllCandidates();
+        candidates.value = allCandidates
+          .filter(c => c.status === 'approved')
+          .map(c => ({
+            id: c.id,
+            name: c.fullName,
+            position: c.position,
+            photo: c.photoUrl ?? '',
+            partyAffiliation: c.partyAffiliation ?? undefined,
+          }));
+      } catch (error) {
+        console.error('Failed to load candidates:', error);
+      }
     }
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -192,6 +200,7 @@ const handleSubmitVote = () => {
 };
 
 const handleVerifyAndSubmit = async () => {
+  if (isSubmittingVote.value) return;
   if (verificationStudentId.value.toUpperCase() !== 'CONFIRM') {
     verificationError.value = 'Please type "CONFIRM" exactly to proceed with vote submission.';
     return;
@@ -201,6 +210,7 @@ const handleVerifyAndSubmit = async () => {
     return;
   }
   if (Object.keys(selectedCandidates.value).length > 0) {
+    isSubmittingVote.value = true;
     try {
       await voteService.castVote(currentVoterId.value, selectedCandidates.value);
       await studentService.markVoted(currentVoterId.value);
@@ -212,6 +222,8 @@ const handleVerifyAndSubmit = async () => {
     } catch (error) {
       console.error('Failed to submit vote:', error);
       verificationError.value = 'Failed to submit vote. Please try again.';
+    } finally {
+      isSubmittingVote.value = false;
     }
   }
 };
@@ -221,7 +233,18 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
 
 <template>
   <PageContainer>
-    <!-- Post-election: voting has ended -->
+    <!-- Skeleton loading state -->
+    <div v-if="isLoading" class="space-y-6">
+      <div class="space-y-3">
+        <Skeleton height="2rem" width="35%" />
+        <Skeleton height="1rem" width="55%" />
+      </div>
+      <Skeleton height="8rem" />
+      <Skeleton height="8rem" />
+      <Skeleton height="8rem" />
+    </div>
+    <!-- Actual content (only shown when loaded) -->
+    <template v-else>
     <div v-if="currentPhase === 'post-election'" class="max-w-2xl mx-auto">
       <InfoCard
         title="Voting Has Ended"
@@ -486,5 +509,6 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
         </Card>
       </div>
     </div>
+    </template>
   </PageContainer>
 </template>

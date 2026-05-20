@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed } from 'vue';
 import { Search, Trash2, X, Award, CheckCircle2, XCircle, AlertCircle, FileText, Clock, CheckCheck, Filter, Eye, ChevronRight, User, Mail, Phone, GraduationCap, TrendingUp, Users, ChevronDown, ChevronUp } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
@@ -204,7 +204,7 @@ const handleReject = async (candidate: Candidate) => {
 
 // Handle delete candidate (admin only)
 const handleDeleteCandidate = async (id: string) => {
-  if (!confirm('Are you sure you want to delete this candidate? This action cannot be undone.')) return;
+  if (!await (window as any).$confirm('Are you sure you want to delete this candidate? This action cannot be undone.')) return;
 
   const candidateToDelete = props.candidates.find(c => c.id === id);
   let updatedCandidates = props.candidates.filter(c => c.id !== id);

@@ -1,9 +1,10 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet } from 'lucide-vue-next';
 import * as XLSX from 'xlsx';
 import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
+import Skeleton from './ui/skeleton.vue';
 
 export type SubAdminRole = 'principal' | 'teacher' | 'registrar' | 'studentaffair';
 
@@ -29,6 +30,7 @@ const props = withDefaults(defineProps<{
 });
 
 const isPrincipal = computed(() => props.userRole === 'principal');
+const isLoading = ref(true);
 const subAdmins = ref<SubAdmin[]>([]);
 const showAddModal = ref(false);
 const showImportModal = ref(false);
@@ -55,6 +57,8 @@ onMounted(async () => {
   } catch (error) {
     console.error('Failed to load sub-admins:', error);
     alert('Failed to load sub-admin accounts');
+  } finally {
+    isLoading.value = false;
   }
 });
 
@@ -111,7 +115,7 @@ const handleAddSubAdmin = async () => {
 
 const handleDeleteSubAdmin = async (id: string) => {
   const admin = subAdmins.value.find(a => a.id === id);
-  if (!confirm(`Are you sure you want to delete ${admin?.fullName}'s account?`)) return;
+  if (!await (window as any).$confirm(`Are you sure you want to delete ${admin?.fullName}'s account?`)) return;
 
   try {
     // Cascade-delete teacher data first
@@ -314,6 +318,15 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 
 <template>
   <div class="space-y-6">
+    <!-- Skeleton -->
+    <template v-if="isLoading">
+      <Skeleton height="6rem" />
+      <div class="grid grid-cols-5 gap-4"><Skeleton v-for="i in 5" :key="i" height="6rem" /></div>
+      <Skeleton height="3rem" />
+      <Skeleton height="4rem" :count="5" />
+    </template>
+    <!-- Main content -->
+    <template v-else>
     <!-- Header -->
     <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-6 text-white">
       <div class="flex items-center justify-between">
@@ -455,6 +468,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
         </table>
       </div>
     </div>
+    </template>
 
     <!-- Add Sub-Admin Modal -->
     <div v-if="showAddModal" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">

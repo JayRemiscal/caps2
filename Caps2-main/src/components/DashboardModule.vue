@@ -1,10 +1,11 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, UserCheck, UserX, GraduationCap, Award, CheckCircle2, Clock, XCircle, Vote, Vote as VoteIcon, TrendingUp, Calendar } from 'lucide-vue-next';
 import PageHeader from './ui/page-header.vue';
 import StatsCard from './ui/stats-card.vue';
 import SectionHeader from './ui/section-header.vue';
 import PartyListDisplay from './PartyListDisplay.vue';
+import Skeleton from './ui/skeleton.vue';
 import { studentService } from '../services/studentService';
 import { candidateService } from '../services/candidateService';
 import { electionService } from '../services/electionService';
@@ -14,6 +15,7 @@ const students = ref<any[]>([]);
 const candidates = ref<any[]>([]);
 const positions = ref<string[]>([]);
 const currentPhase = ref<'none' | 'pre-election' | 'voting' | 'post-election'>('none');
+const isLoading = ref(true);
 
 const loadData = async () => {
   try {
@@ -37,7 +39,7 @@ const loadData = async () => {
   try {
     // Determine current election phase
     const config = await electionService.getConfig();
-    if (!config) { currentPhase.value = 'none'; return; }
+    if (!config) { currentPhase.value = 'none'; isLoading.value = false; return; }
 
     const now = new Date();
     const preStart = new Date(config.preElectionStart);
@@ -57,6 +59,8 @@ const loadData = async () => {
   } catch (e) {
     console.error('Failed to determine election phase:', e);
     currentPhase.value = 'none';
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -99,6 +103,24 @@ const positionCounts = computed(() => {
 <template>
   <div class="p-8">
     <div class="max-w-7xl mx-auto space-y-8">
+
+      <!-- Skeleton loading state -->
+      <template v-if="isLoading">
+        <div class="space-y-3">
+          <Skeleton height="2.5rem" width="40%" />
+          <Skeleton height="1rem" width="60%" />
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <Skeleton v-for="i in 3" :key="i" height="7rem" />
+        </div>
+        <div class="space-y-3">
+          <Skeleton height="2rem" width="30%" />
+          <Skeleton height="4rem" :count="4" />
+        </div>
+      </template>
+
+      <!-- Actual content -->
+      <template v-else>
       <!-- Header -->
       <PageHeader
         title="Election Dashboard"
@@ -172,6 +194,7 @@ const positionCounts = computed(() => {
         />
         <PartyListDisplay :showOnlyApproved="false" />
       </div>
+      </template>
     </div>
   </div>
 </template>

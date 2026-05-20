@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import {
   AlertTriangle,
@@ -112,7 +112,7 @@ const handleAddRecord = async () => {
 };
 
 const handleDeleteRecord = async (id: string) => {
-  if (!confirm('Are you sure you want to delete this behavior record?')) return;
+  if (!await (window as any).$confirm('Are you sure you want to delete this behavior record?')) return;
   try {
     await incidentService.delete(id);
     behaviorRecords.value = behaviorRecords.value.filter(r => r.id !== id);
@@ -233,7 +233,7 @@ const handleExportAllRecords = () => {
 };
 
 const handleDeleteAllRecords = async () => {
-  if (!confirm('Are you sure you want to delete ALL behavior records? This action cannot be undone.')) return;
+  if (!await (window as any).$confirm('Are you sure you want to delete ALL behavior records? This action cannot be undone.')) return;
   try {
     await incidentService.deleteAllByType('incident');
     behaviorRecords.value = [];

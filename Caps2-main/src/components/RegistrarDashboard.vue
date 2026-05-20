@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
@@ -327,7 +327,7 @@ const handleAddStudent = async () => {
 };
 
 const handleDeleteStudent = async (student: Student) => {
-  if (!window.confirm(`Are you sure you want to remove ${student.fullName}?`)) return;
+  if (!await (window as any).$confirm(`Are you sure you want to remove ${student.fullName}?`)) return;
   try {
     await studentService.update(student.id, { status: 'inactive' });
     students.value = students.value.filter(s => s.studentId !== student.studentId);

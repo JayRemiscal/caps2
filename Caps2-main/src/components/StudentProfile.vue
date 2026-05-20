@@ -1,12 +1,13 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { User, Phone, Mail, Calendar, Award, Save, Eye, EyeOff, Lock, CheckCircle2, FileText, Clock, Home, BookOpen, Cross, Bell, X, Upload, Camera } from 'lucide-vue-next';
+import { User, Phone, Mail, Calendar, Award, Save, Eye, EyeOff, Edit2, Lock, CheckCircle2, FileText, Clock, Home, BookOpen, Cross, Bell, X, Upload, Camera } from 'lucide-vue-next';
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
 import FormInput from './ui/form-input.vue';
 import ActionButton from './ui/action-button.vue';
 import InfoCard from './ui/info-card.vue';
 import { Card } from './ui/card';
+import Skeleton from './ui/skeleton.vue';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { notificationService } from '../services/notificationService';
@@ -176,7 +177,6 @@ onMounted(async () => {
   } catch (e) {
     console.error('Failed to load student data:', e);
   }
-
   await loadRecommendations();
   await loadNotifications();
 
@@ -307,29 +307,32 @@ onUnmounted(() => {
       </div>
 
       <!-- Profile Card -->
-      <Card class="bg-white border-2 border-[#003399]/20 rounded-2xl shadow-lg overflow-hidden">
-        <!-- Blue banner background -->
-        <div class="h-24 bg-gradient-to-r from-[#003399] to-[#0044CC]"></div>
-
-        <!-- Avatar + name -->
-        <div class="flex flex-col items-center -mt-14 pb-6 px-6">
-          <div class="relative w-28 h-28 rounded-full border-4 border-white shadow-xl overflow-hidden bg-[#003399]">
-            <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-            <div v-else class="w-full h-full flex items-center justify-center">
-              <User class="w-14 h-14 text-white" />
+      <Card class="bg-white border-2 border-[#003399]/20 rounded-2xl shadow-lg">
+        <!-- Blue banner + avatar (no overflow-hidden so avatar is not clipped) -->
+        <div class="relative h-28 bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-2xl">
+          <!-- Avatar centred on the banner bottom edge -->
+          <div class="absolute left-1/2 -translate-x-1/2 -bottom-14">
+            <div class="relative w-28 h-28 rounded-full border-4 border-white shadow-xl overflow-hidden bg-[#003399]">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
+              <div v-else class="w-full h-full flex items-center justify-center">
+                <User class="w-14 h-14 text-white" />
+              </div>
+              <!-- camera overlay in edit mode -->
+              <button
+                v-if="profileMode === 'edit'"
+                @click="photoInput?.click()"
+                class="absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity"
+              >
+                <Camera class="w-8 h-8 text-white" />
+              </button>
             </div>
-            <!-- camera overlay in edit mode -->
-            <button
-              v-if="profileMode === 'edit'"
-              @click="photoInput?.click()"
-              class="absolute inset-0 bg-black/50 flex items-center justify-center transition-opacity"
-            >
-              <Camera class="w-8 h-8 text-white" />
-            </button>
           </div>
-          <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
+        </div>
+        <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
 
-          <h2 class="mt-4 text-xl font-bold text-[#003399]">{{ student.fullName }}</h2>
+        <!-- Avatar spacer + name -->
+        <div class="flex flex-col items-center pt-16 pb-6 px-6">
+          <h2 class="text-xl font-bold text-[#003399]">{{ student.fullName }}</h2>
           <p class="text-gray-500 text-sm">Grade {{ student.gradeLevel }} &bull; {{ student.section }}</p>
           <p class="text-gray-400 text-xs">{{ student.email }}</p>
 
@@ -631,7 +634,23 @@ onUnmounted(() => {
       </Card>
     </div>
   </PageContainer>
-  <div v-else class="flex items-center justify-center min-h-[400px]">
-    <p class="text-gray-600">Loading profile...</p>
+  <!-- Skeleton while profile loads -->
+  <div v-else class="space-y-6 max-w-7xl mx-auto">
+    <!-- Profile card skeleton -->
+    <div class="bg-white border-2 border-gray-100 rounded-2xl shadow-lg overflow-hidden">
+      <Skeleton height="7rem" class-name="rounded-none" />
+      <div class="flex flex-col items-center -mt-8 pb-8 px-6 space-y-3">
+        <Skeleton height="7rem" width="7rem" class-name="rounded-full" />
+        <Skeleton height="1.5rem" width="40%" />
+        <Skeleton height="1rem" width="30%" />
+        <Skeleton height="2.5rem" width="12rem" />
+      </div>
+      <div class="px-8 pb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Skeleton v-for="i in 6" :key="i" height="4rem" />
+      </div>
+    </div>
+    <!-- Additional cards skeleton -->
+    <Skeleton height="10rem" />
+    <Skeleton height="8rem" />
   </div>
 </template>

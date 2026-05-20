@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Vote, Calendar, Trophy, Users, LogOut, X, User, AlertCircle, UserCheck, Eye, Edit2, Lock, Activity, Bell, ChevronRight, ArrowLeft, Save, Upload, Camera } from 'lucide-vue-next';
 import { Card } from './ui/card';
@@ -11,6 +11,7 @@ import PartyListDisplay from './PartyListDisplay.vue';
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
+import Skeleton from './ui/skeleton.vue';
 
 interface ElectionConfig {
   status: 'pre-election' | 'voting' | 'post-election';
@@ -41,6 +42,7 @@ const activeSettingsView = ref<'menu' | 'profile' | 'edit-profile' | 'change-pas
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
 const ballotPublished = ref(false);
 const hasApprovedCandidates = ref(false);
+const isLoading = ref(true);
 
 const editName = ref('');
 const currentPassword = ref('');
@@ -140,6 +142,8 @@ const loadData = async () => {
   } catch (e) {
     console.error('Failed to load candidates:', e);
     hasApprovedCandidates.value = false;
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -208,7 +212,20 @@ const getPhaseInfo = () => {
 <template>
   <PageContainer>
     <div class="space-y-8">
-      <!-- Header -->
+
+      <!-- Skeleton loading -->
+      <template v-if="isLoading">
+        <div class="space-y-3">
+          <Skeleton height="2.5rem" width="40%" />
+          <Skeleton height="1rem" width="60%" />
+        </div>
+        <Skeleton height="6rem" />
+        <Skeleton height="12rem" />
+        <Skeleton height="10rem" />
+      </template>
+
+      <!-- Actual content -->
+      <template v-else>
       <PageHeader
         title="Student Portal"
         description="Welcome to the MMA Student Council Election System"
@@ -308,6 +325,7 @@ const getPhaseInfo = () => {
         />
         <PartyListDisplay :showOnlyApproved="true" />
       </div>
+      </template>
     </div>
 
     <!-- Account Settings Modal -->

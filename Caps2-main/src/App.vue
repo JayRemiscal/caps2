@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { 
   Vote, 
@@ -28,6 +28,7 @@ import SubAdminManagement from './components/SubAdminManagement.vue';
 import StudentProfile from './components/StudentProfile.vue';
 import DashboardModule from './components/DashboardModule.vue';
 import ElectionSetup from './components/ElectionSetup.vue';
+import GlobalAlert from './components/GlobalAlert.vue';
 import VotersManagement from './components/VotersManagement.vue';
 import PositionManagement from './components/PositionManagement.vue';
 import ApprovalModule from './components/ApprovalModule.vue';
@@ -86,6 +87,57 @@ export type Candidate = {
   autoApproved?: boolean;
 };
 
+// --- Session Persistence Helpers ---
+const SESSION_KEY = 'app_session';
+
+function saveSession() {
+  const session = {
+    isLoggedIn: isLoggedIn.value,
+    userRole: userRole.value,
+    activeModule: activeModule.value,
+    userName: userName.value,
+    currentStudentId: currentStudentId.value,
+    currentStudentEmail: currentStudentEmail.value,
+    currentUserId: currentUserId.value,
+    userGradeLevel: userGradeLevel.value,
+    userSection: userSection.value,
+    userSubject: userSubject.value,
+  };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+function clearSession() {
+  localStorage.removeItem(SESSION_KEY);
+}
+
+function restoreSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+    const session = JSON.parse(raw);
+    if (!session.isLoggedIn) return;
+    isLoggedIn.value = session.isLoggedIn;
+    userRole.value = session.userRole;
+    activeModule.value = session.activeModule || 'home';
+    userName.value = session.userName;
+    currentStudentId.value = session.currentStudentId || '';
+    currentStudentEmail.value = session.currentStudentEmail || '';
+    currentUserId.value = session.currentUserId || '';
+    userGradeLevel.value = session.userGradeLevel || '';
+    userSection.value = session.userSection || '';
+    userSubject.value = session.userSubject || '';
+    // Reload student photo if voter
+    if (session.userRole === 'voter' && session.currentStudentId) {
+      studentService.getById(session.currentStudentId).then(s => {
+        if (s) currentStudentPhoto.value = (s as any).profilePhoto || '';
+      }).catch(() => {});
+    }
+  } catch {
+    clearSession();
+  }
+}
+// -----------------------------------
+
 const isLoggedIn = ref(false);
 const userRole = ref<UserRole>(null);
 const activeModule = ref<Module>('pre-election');
@@ -99,13 +151,23 @@ const userSubject = ref('');
 const candidates = ref<Candidate[]>([]);
 const studentDataVersion = ref(0);
 const showAccountSettings = ref(false);
+const globalAlertRef = ref<InstanceType<typeof GlobalAlert>>();
 const isMobileMenuOpen = ref(false);
 const electionPhase = ref('No Active Election');
 const currentStudentPhoto = ref(''); // profile photo for logged-in student
 
+// Restore session immediately on app load
+restoreSession();
+
 // Legacy data migration is no longer needed — Supabase is the source of truth.
 
 onMounted(() => {
+  // Override native browser alert with styled popup
+  window.alert = (msg: string) => { globalAlertRef.value?.show(msg ?? ''); };
+  // Override native confirm with styled confirm popup
+  (window as any).$confirm = (msg: string): Promise<boolean> =>
+    globalAlertRef.value?.showConfirm(msg) ?? Promise.resolve(false);
+
   const handleStudentsUpdated = async () => {
     if (currentStudentId.value && userRole.value === 'voter') {
       try {
@@ -237,6 +299,14 @@ onMounted(() => {
   });
 });
 
+// Auto-save session whenever any auth state changes so refresh always works
+watch(
+  [isLoggedIn, userRole, activeModule, userName, currentStudentId, currentStudentEmail, currentUserId, userGradeLevel, userSection, userSubject],
+  () => {
+    if (isLoggedIn.value) saveSession();
+  }
+);
+
 watch(candidates, (newVal) => {
   localStorage.setItem('election_candidates', JSON.stringify(newVal));
   
@@ -318,6 +388,9 @@ const handleLogin = (role: 'voter' | 'admin' | 'teacher' | 'principal' | 'regist
   } else {
     activeModule.value = 'home';
   }
+
+  // Persist session so it survives page refresh
+  saveSession();
 };
 
 const handleNameUpdated = (newName: string) => {
@@ -329,6 +402,8 @@ const handleLogout = () => {
   userRole.value = null;
   userName.value = '';
   activeModule.value = 'home';
+  // Clear persisted session on logout
+  clearSession();
 };
 
 const getNavigationItems = () => {
@@ -381,7 +456,6 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
 </script>
 
 <template>
-
 
   <div v-if="!isLoggedIn">
     <LoginPage @login="handleLogin" />
@@ -606,6 +680,8 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
       </div>
     </div>
   </template>
+  <!-- Global styled alert — renders last in DOM to stack above everything -->
+  <GlobalAlert ref="globalAlertRef" />
 </template>
 
 <style scoped>

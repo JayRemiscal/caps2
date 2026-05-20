@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock } from 'lucide-vue-next';
 import { electionService } from '../services/electionService';
@@ -47,6 +47,9 @@ const props = withDefaults(defineProps<Props>(), {
 const isPrincipal = props.userRole === 'principal';
 const showCancelDialog = ref(false);
 const currentTab = ref('setup');
+const isLoading = ref(true);
+const isSaving = ref(false);
+const isCancelling = ref(false);
 
 const config = ref<ElectionConfig>({
   status: 'pre-election',
@@ -81,6 +84,8 @@ onMounted(async () => {
     }
   } catch (error) {
     console.error('Failed to load election config:', error);
+  } finally {
+    isLoading.value = false;
   }
 });
 
@@ -147,6 +152,7 @@ const extractDate = (datetimeLocal: string): string => {
 };
 
 const handleSave = async () => {
+  if (isSaving.value) return;
   if (!config.value.preElectionStart || !config.value.preElectionEnd || !config.value.votingStart || !config.value.votingEnd) {
     alert('Please set all required dates and times before saving');
     return;
@@ -208,6 +214,7 @@ const handleSave = async () => {
   };
 
   try {
+    isSaving.value = true;
     await electionService.saveConfig(electionConfigPayload);
     // Re-fetch to get the assigned ID if this was an insert
     const freshConfig = await electionService.getConfig();
@@ -218,10 +225,14 @@ const handleSave = async () => {
   } catch (error) {
     console.error('Failed to save election config:', error);
     alert('Failed to save election settings. Please try again.');
+  } finally {
+    isSaving.value = false;
   }
 };
 
 const handleForceCancel = async () => {
+  if (isCancelling.value) return;
+  isCancelling.value = true;
   try {
     // Clear Supabase tables related to the election
     await supabase.from('vote_choices').delete().neq('id', 0);
@@ -258,6 +269,8 @@ const handleForceCancel = async () => {
   } catch (error) {
     console.error('Failed to cancel election:', error);
     alert('Failed to cancel election. Please try again.');
+  } finally {
+    isCancelling.value = false;
   }
 };
 
@@ -495,9 +508,10 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                 <div v-if="!isPrincipal" class="pt-6">
                   <Button
                     @click="handleSave"
-                    class="w-full bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white h-12 rounded-lg font-bold shadow-lg"
+                    :disabled="isSaving"
+                    class="w-full bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white h-12 rounded-lg font-bold shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    Save Settings
+                    {{ isSaving ? 'Saving…' : 'Save Settings' }}
                   </Button>
                 </div>
               </div>
@@ -662,7 +676,8 @@ const getPhaseDescription = (phase: ElectionPhase) => {
 
                     <Button
                       @click="showCancelDialog = true"
-                      class="w-full bg-red-600 hover:bg-red-700 text-white h-12 border-2 border-red-700 rounded-lg font-bold shadow-lg"
+                      :disabled="isCancelling"
+                      class="w-full bg-red-600 hover:bg-red-700 text-white h-12 border-2 border-red-700 rounded-lg font-bold shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       <AlertTriangle class="w-5 h-5 mr-2" />
                       Force Cancel Election
@@ -731,9 +746,10 @@ const getPhaseDescription = (phase: ElectionPhase) => {
           </Button>
           <Button
             @click="handleForceCancel"
-            class="bg-red-600 hover:bg-red-700 text-white font-bold shadow-md"
+            :disabled="isCancelling"
+            class="bg-red-600 hover:bg-red-700 text-white font-bold shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            Yes, Force Cancel Election
+            {{ isCancelling ? 'Cancelling…' : 'Yes, Force Cancel Election' }}
           </Button>
         </DialogFooter>
       </DialogContent>

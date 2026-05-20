@@ -8,6 +8,7 @@ import { studentService } from '../services/studentService';
 import { electionService } from '../services/electionService';
 import { supabase } from '../lib/supabase';
 import { generateReportHTML, openReportBlob } from '../utils/reportGenerator';
+import Skeleton from './ui/skeleton.vue';
 
 interface ElectionResult {
   position: string;
@@ -56,6 +57,7 @@ const turnoutRate = ref('0.0%');
 const isVotingEnded = ref(false);
 const currentPhase = ref<string>('none');
 const isResultsPublished = ref(false);
+const isLoading = ref(true);
 
 const canPublishResults = computed(() => props.userRole === 'admin');
 const canViewUnpublishedResults = computed(() => props.userRole === 'admin' || props.userRole === 'principal');
@@ -107,11 +109,15 @@ const loadArchivedElections = async () => {
 };
 
 onMounted(async () => {
-  await checkPublicationStatus();
-  await checkPhase();
-  await checkVotingStatus();
-  await loadResults();
-  await loadArchivedElections();
+  try {
+    await checkPublicationStatus();
+    await checkPhase();
+    await checkVotingStatus();
+    await loadResults();
+    await loadArchivedElections();
+  } finally {
+    isLoading.value = false;
+  }
 
   window.addEventListener('storage', handleStorageChange);
   window.addEventListener('resultsPublicationChanged', checkPublicationStatus);
@@ -426,7 +432,15 @@ const maxChartVotes = computed(() => {
 
 <template>
   <div class="p-8">
-    <div class="space-y-6">
+    <!-- Skeleton loading -->
+    <div v-if="isLoading" class="space-y-6">
+      <div class="flex justify-between"><Skeleton height="2rem" width="35%" /><Skeleton height="2.5rem" width="12rem" /></div>
+      <Skeleton height="8rem" />
+      <Skeleton height="10rem" />
+      <Skeleton height="6rem" :count="4" />
+    </div>
+
+    <div v-else class="space-y-6">
       
       <!-- Toggle View -->
       <div class="flex items-center justify-between">

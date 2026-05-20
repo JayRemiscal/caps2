@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { Plus, Edit, Trash2, Users, Info } from 'lucide-vue-next';
 import {
@@ -10,6 +10,7 @@ import {
 } from './ui/dialog';
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
+import Skeleton from './ui/skeleton.vue';
 
 interface Position {
   id: string;
@@ -25,6 +26,7 @@ const props = withDefaults(defineProps<{
 });
 
 const isPrincipal = props.userRole === 'principal';
+const isLoading = ref(true);
 const positions = ref<Position[]>([]);
 const showAddDialog = ref(false);
 const editingPosition = ref<Position | null>(null);
@@ -68,6 +70,8 @@ onMounted(async () => {
   } catch (error) {
     console.error('Failed to load positions:', error);
     alert('Failed to load positions from database');
+  } finally {
+    isLoading.value = false;
   }
 });
 
@@ -157,7 +161,16 @@ const openEditDialog = (position: Position) => {
 
 <template>
   <div class="p-8">
-    <div class="bg-white border-2 border-[#003399]/20 p-8 shadow-xl rounded-2xl w-full">
+    <!-- Skeleton -->
+    <div v-if="isLoading" class="bg-white border-2 border-[#003399]/20 p-8 shadow-xl rounded-2xl space-y-4">
+      <div class="flex items-center gap-4">
+        <Skeleton height="4rem" width="4rem" />
+        <div class="flex-1 space-y-2"><Skeleton height="1.5rem" width="50%" /><Skeleton height="1rem" width="70%" /></div>
+      </div>
+      <Skeleton height="2.5rem" />
+      <Skeleton height="3rem" :count="8" />
+    </div>
+    <div v-else class="bg-white border-2 border-[#003399]/20 p-8 shadow-xl rounded-2xl w-full">
       <!-- Header -->
       <div class="flex items-center gap-4 mb-8">
         <div class="w-16 h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg">

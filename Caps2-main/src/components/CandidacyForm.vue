@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { X, CheckCircle2, XCircle, AlertTriangle, Shield, Users, Award, Info, Clock, AlertCircle, Send, User, Download, FileText } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
@@ -95,6 +95,7 @@ const partyMembershipStatus = ref<'approved' | 'pending' | 'rejected' | 'none'>(
 const approvedPartyName = ref<string>('');
 const affairIncidentStudentIds = ref<string[]>([]);
 const studentProfilePhoto = ref(''); // profile photo loaded from students table
+const isSubmitting = ref(false);
 
 const MINIMUM_RECOMMENDATIONS = 3;
 
@@ -458,6 +459,7 @@ onUnmounted(() => {
 });
 
 const handleSubmit = async () => {
+  if (isSubmitting.value) return;
   if (!props.currentStudent) { alert('Student data not found'); return; }
   if (!formData.value.positionApplying) { alert('Please select a position you are applying for'); return; }
   if (!formData.value.partyAffiliation) { alert('Please select or create a party affiliation'); return; }
@@ -486,15 +488,19 @@ const handleSubmit = async () => {
     positionApplying: formData.value.positionApplying,
     partyAffiliation: formData.value.partyAffiliation,
     platformStatement: formData.value.platformStatement,
+    photoUrl: studentProfilePhoto.value || undefined,
     status: autoStatus as any,
     submittedDate: new Date().toISOString(),
     isDraft: false,
   };
 
+  isSubmitting.value = true;
   try {
     await candidateService.upsertApplication(application);
   } catch (e) {
-    alert('Failed to save application. Please try again.'); return;
+    alert('Failed to save application. Please try again.');
+    isSubmitting.value = false;
+    return;
   }
 
   if (autoStatus === 'approved' && isPresident) {
@@ -558,6 +564,7 @@ const handleSubmit = async () => {
   }
 
   emit('close');
+  isSubmitting.value = false;
 };
 
 const hasBehaviorRecords = computed(() => {
@@ -1138,11 +1145,11 @@ const downloadApplication = () => {
         <div class="mt-8 bg-white border-t-2 border-gray-100 pt-6 pb-4">
           <button
             @click="handleSubmit"
-            :disabled="!formData.positionApplying || !formData.partyAffiliation || formData.platformStatement.length < 50"
+            :disabled="!formData.positionApplying || !formData.partyAffiliation || formData.platformStatement.length < 50 || isSubmitting"
             class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-4 px-8 rounded-xl transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-lg"
           >
             <Send class="w-5 h-5" />
-            Submit Application
+            {{ isSubmitting ? 'Submitting…' : 'Submit Application' }}
           </button>
         </div>
       </div>

@@ -6,6 +6,7 @@ import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
 import { candidateService } from '../services/candidateService';
 import { incidentService } from '../services/incidentService';
+import Skeleton from './ui/skeleton.vue';
 import { authService, type SubAdmin } from '../services/authService';
 import {
   Dialog,
@@ -55,6 +56,7 @@ const isPrincipal = computed(() => props.userRole === 'principal');
 const isRegistrar = computed(() => props.userRole === 'registrar');
 const canEdit = computed(() => isRegistrar.value);
 
+const isLoading = ref(true);
 const students = ref<Student[]>([]);
 const searchTerm = ref('');
 const showAddDialog = ref(false);
@@ -128,7 +130,7 @@ const getAdviser = (student: Student): SubAdmin | null =>
   ) ?? null;
 
 onMounted(async () => {
-  await Promise.all([loadStudents(), loadTeachers()]);
+  await Promise.all([loadStudents(), loadTeachers()]).finally(() => { isLoading.value = false; });
   window.addEventListener('studentsUpdated', loadStudents);
 });
 
@@ -250,7 +252,7 @@ const openEditDialog = (student: Student) => {
 };
 
 const handleDeleteStudent = async (id: string) => {
-  if (!confirm('Are you sure you want to delete this student?')) return;
+  if (!await (window as any).$confirm('Are you sure you want to delete this student?')) return;
   const studentToDelete = students.value.find(s => s.id === id);
   if (!studentToDelete) return;
   try {
@@ -521,6 +523,15 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
 <template>
   <div class="p-8">
+    <!-- Skeleton loading -->
+    <div v-if="isLoading" class="space-y-6">
+      <div class="space-y-2"><Skeleton height="2rem" width="40%" /><Skeleton height="1rem" width="55%" /></div>
+      <div class="grid grid-cols-3 gap-4"><Skeleton v-for="i in 3" :key="i" height="6rem" /></div>
+      <Skeleton height="3rem" />
+      <Skeleton height="4rem" :count="6" />
+    </div>
+    <!-- Main content -->
+    <template v-else>
     <!-- Header -->
     <div class="mb-8">
       <h1 class="text-[#003399] text-3xl font-bold mb-2">Voter Management</h1>
@@ -774,6 +785,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
         </div>
       </div>
     </div>
+    </template>
 
     <!-- Add/Edit Student Dialog -->
     <Dialog :open="showAddDialog" @update:open="showAddDialog = $event">
