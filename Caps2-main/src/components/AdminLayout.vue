@@ -1,7 +1,8 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { authService } from '../services/authService';
 import { compressImage } from '../utils/imageUtils';
+import { rbacService } from '../services/rbacService';
 import { 
   LayoutDashboard, 
   Settings, 
@@ -115,16 +116,7 @@ const isTeacher = computed(() => props.userRole === 'teacher');
 const isRegistrar = computed(() => props.userRole === 'registrar');
 const isStudentAffair = computed(() => props.userRole === 'studentaffair');
 
-const getRoleDisplayName = computed(() => {
-  switch (props.userRole) {
-    case 'admin': return 'CeSA Admin';
-    case 'teacher': return 'Teacher';
-    case 'principal': return 'Principal';
-    case 'registrar': return 'Registrar';
-    case 'studentaffair': return 'Student Affairs';
-    default: return 'Admin';
-  }
-});
+const getRoleDisplayName = computed(() => rbacService.getRoleLabel(props.userRole));
 
 const phaseColor = computed(() => {
   switch (props.electionPhase) {
@@ -143,50 +135,53 @@ const phaseColor = computed(() => {
   }
 });
 
+/** All possible admin sidebar items — filtered by RBAC at runtime. */
+const ALL_MENU_ITEMS = [
+  // Role-specific dashboards — appear first for their respective roles
+  { id: 'teacher-dashboard',        label: 'Teacher Dashboard',             icon: LayoutDashboard },
+  { id: 'registrar-dashboard',      label: 'Registrar Dashboard',           icon: LayoutDashboard },
+  { id: 'studentaffair-dashboard',  label: 'Student Affairs Dashboard',     icon: LayoutDashboard },
+  { id: 'core-header',              label: 'CORE',        isHeader: true },
+  { id: 'dashboard',                label: 'Dashboard',            icon: LayoutDashboard },
+  { id: 'election',                 label: 'Election Setup',        icon: Settings },
+  { id: 'positions',                label: 'Positions',             icon: List },
+  { id: 'candidate-management',     label: 'Candidates',            icon: Users },
+  { id: 'student-management',       label: 'Students',              icon: UserCheck },
+  { id: 'management-header',        label: 'MANAGEMENT', isHeader: true },
+  { id: 'sub-admin-management',     label: 'Sub-Admins',            icon: Shield },
+  { id: 'monitoring-header',        label: 'MONITORING', isHeader: true },
+  { id: 'monitoring',               label: 'Live Dashboard',        icon: BarChart3 },
+  { id: 'post-election',            label: 'Results',               icon: BarChart3 },
+];
+
 const menuItems = computed(() => {
-  if (isMainAdmin.value) {
-    return [
-      { id: 'core-header', label: 'CORE', isHeader: true },
-      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'election', label: 'Election Setup', icon: Settings },
-      { id: 'positions', label: 'Positions', icon: List },
-      { id: 'candidate-management', label: 'Candidates', icon: Users },
-      { id: 'student-management', label: 'Students', icon: UserCheck },
-      
-      { id: 'management-header', label: 'MANAGEMENT', isHeader: true },
-      { id: 'sub-admin-management', label: 'Sub-Admins', icon: Shield },
-      
-      { id: 'monitoring-header', label: 'MONITORING', isHeader: true },
-      { id: 'monitoring', label: 'Live Dashboard', icon: BarChart3 },
-      { id: 'post-election', label: 'Results', icon: BarChart3 },
-    ];
-  } else if (isPrincipal.value) {
-    return [
-      { id: 'core-header', label: 'CORE', isHeader: true },
-      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'candidate-management', label: 'Candidates', icon: Users },
-      
-      { id: 'monitoring-header', label: 'MONITORING', isHeader: true },
-      { id: 'monitoring', label: 'Live Dashboard', icon: BarChart3 },
-      { id: 'post-election', label: 'Results', icon: BarChart3 },
-    ];
-  } else if (isTeacher.value) {
-    return [
-      { id: 'teacher-dashboard', label: 'Teacher Dashboard', icon: LayoutDashboard },
-      { id: 'post-election', label: 'View Results', icon: BarChart3 },
-    ];
-  } else if (isRegistrar.value) {
-    return [
-      { id: 'registrar-dashboard', label: 'Registrar Dashboard', icon: LayoutDashboard },
-      { id: 'post-election', label: 'View Results', icon: BarChart3 },
-    ];
-  } else if (isStudentAffair.value) {
-    return [
-      { id: 'studentaffair-dashboard', label: 'Student Affairs Dashboard', icon: LayoutDashboard },
-      { id: 'post-election', label: 'View Results', icon: BarChart3 },
-    ];
+  const role = props.userRole;
+  const filtered: typeof ALL_MENU_ITEMS = [];
+  let lastWasHeader = false;
+
+  for (const item of ALL_MENU_ITEMS) {
+    if (item.isHeader) {
+      // Defer adding the header until we know there's at least one visible item after it
+      lastWasHeader = true;
+      filtered.push(item);
+      continue;
+    }
+    if (rbacService.canAccessModule(role, item.id)) {
+      lastWasHeader = false;
+      filtered.push(item);
+    }
   }
-  return [];
+
+  // Remove any trailing header with no items after it
+  while (filtered.length > 0 && filtered[filtered.length - 1].isHeader) {
+    filtered.pop();
+  }
+  // Remove consecutive headers (header immediately followed by another header)
+  return filtered.filter((item, i) => {
+    if (!item.isHeader) return true;
+    const next = filtered[i + 1];
+    return next && !next.isHeader;
+  });
 });
 
 // ── Save profile name ──────────────────────────────────────────────

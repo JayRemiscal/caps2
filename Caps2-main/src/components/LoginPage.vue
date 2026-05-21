@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Vote, Lock, User, Shield, Mail, AlertCircle } from 'lucide-vue-next';
+import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
-import FormInput from './ui/form-input.vue';
-import ActionButton from './ui/action-button.vue';
-import InfoCard from './ui/info-card.vue';
 import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
+import { rbacService } from '../services/rbacService';
 
-type Role = "voter" | "admin" | "teacher" | "principal" | "registrar" | "studentaffair";
+type Role = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair';
 
 interface Props {
   onLogin: (
@@ -24,308 +22,312 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const accountType = ref<"student" | "admin">("student");
-const formData = ref({
-  email: "",
-  password: "",
-  studentId: "",
-});
-const error = ref("");
-const isLoading = ref(false);
+const identifier = ref('');   // accepts email OR student ID
+const password   = ref('');
+const showPw     = ref(false);
+const error      = ref('');
+const isLoading  = ref(false);
+const detectedRole = ref<string | null>(null); // shown after successful auth attempt
 
 const handleSubmit = async (e: Event) => {
   e.preventDefault();
-  error.value = "";
+  error.value = '';
+  detectedRole.value = null;
   isLoading.value = true;
 
+  const id  = identifier.value.trim();
+  const pw  = password.value;
+
   try {
-    if (accountType.value === "admin") {
-      // 1. Try main admin account
-      const adminName = await authService.loginAdmin(formData.value.email, formData.value.password);
-      if (adminName !== null) {
-        props.onLogin("admin", adminName, formData.value.email);
-        return;
-      }
-
-      // 2. Try sub-admin account
-      const subAdmin = await authService.loginSubAdmin(formData.value.email, formData.value.password);
-      if (subAdmin) {
-        props.onLogin(
-          subAdmin.role as Role,
-          subAdmin.fullName,
-          subAdmin.email,
-          undefined,
-          subAdmin.gradeLevel,
-          subAdmin.section,
-          subAdmin.id
-        );
-        return;
-      }
-
-      error.value = "Invalid credentials. Please check your email and password.";
-
-    } else {
-      // Student login: look up student by ID, then verify password
-      const student = await studentService.getById(formData.value.studentId.trim());
-
-      if (!student) {
-        error.value = "Student ID not found. Please contact the administrator.";
-        return;
-      }
-
-      if (student.status !== 'active') {
-        error.value = "Your account is inactive. Please contact the administrator.";
-        return;
-      }
-
-      // Use authService so custom passwords (changed by student) are respected;
-      // falls back to student ID if no custom password is set
-      const passwordOk = await authService.loginStudent(
-        formData.value.studentId.trim(),
-        formData.value.password
-      );
-
-      if (!passwordOk) {
-        error.value = "Invalid password. Default password is your Student ID.";
-        return;
-      }
-
-      props.onLogin(
-        "voter",
-        student.fullName,
-        student.email,
-        student.studentId,
-        student.gradeLevel,
-        student.section
-      );
+    // ── 1. Try main admin ──────────────────────────────────────────
+    const adminName = await authService.loginAdmin(id, pw);
+    if (adminName !== null) {
+      detectedRole.value = rbacService.getRoleLabel('admin');
+      props.onLogin('admin', adminName, id);
+      return;
     }
+
+    // ── 2. Try sub-admin (teacher / principal / registrar / SA) ────
+    const subAdmin = await authService.loginSubAdmin(id, pw);
+    if (subAdmin) {
+      detectedRole.value = rbacService.getRoleLabel(subAdmin.role);
+      props.onLogin(
+        subAdmin.role as Role,
+        subAdmin.fullName,
+        subAdmin.email,
+        undefined,
+        subAdmin.gradeLevel,
+        subAdmin.section,
+        subAdmin.id
+      );
+      return;
+    }
+
+    // ── 3. Try student login ───────────────────────────────────────
+    const student = await studentService.getById(id);
+    if (student) {
+      if (student.status !== 'active') {
+        error.value = 'Your account is inactive. Please contact the administrator.';
+        return;
+      }
+      const passwordOk = await authService.loginStudent(id, pw);
+      if (!passwordOk) {
+        error.value = 'Incorrect password. Default password is your Student ID.';
+        return;
+      }
+      detectedRole.value = rbacService.getRoleLabel('voter');
+      props.onLogin('voter', student.fullName, student.email, student.studentId, student.gradeLevel, student.section);
+      return;
+    }
+
+    // ── Nothing matched ────────────────────────────────────────────
+    error.value = 'Account not found. Please check your credentials and try again.';
   } catch (err) {
-    console.error("Login error:", err);
-    error.value = "System error. Please try again or contact the administrator.";
+    console.error('Login error:', err);
+    error.value = 'System error. Please try again or contact the administrator.';
   } finally {
     isLoading.value = false;
   }
 };
 </script>
 
-
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-[#003399] via-[#0044CC] to-[#66CCFF] flex items-center justify-center p-4">
-    <div class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-      <!-- Left Side - Branding -->
-      <div class="text-white space-y-6 hidden lg:block">
-        <div class="flex items-center gap-4 mb-8">
-          <div class="w-24 h-24 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-full p-3 shadow-2xl">
-            <img
-              :src="mmaLogo"
-              alt="MMA Logo"
-              class="w-full h-full object-cover rounded-full"
-            />
-          </div>
-          <div>
-            <h1 class="text-white text-4xl font-bold">
-              CeSA Election System
-            </h1>
-            <p class="text-[#99DDFF] text-lg mt-1">
-              Central Student Assembly
-            </p>
-          </div>
+  <div class="login-root">
+    <div class="login-grid">
+
+      <!-- ── Left: Branding (desktop only) ── -->
+      <div class="login-brand">
+        <div class="brand-logo-wrap">
+          <img :src="mmaLogo" alt="MMA Logo" class="brand-logo" />
         </div>
+        <h1 class="brand-title">CeSA Election System</h1>
+        <p class="brand-sub">Central Student Assembly · Mindanao Mission Academy</p>
 
-        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-8 border-2 border-white/20">
-          <h2 class="text-white text-2xl font-bold mb-6">
-            Mindanao Mission Academy
-          </h2>
-          <div class="space-y-4">
-            <div class="flex items-start gap-3">
-              <div class="w-8 h-8 bg-[#FFCC33] rounded-lg flex items-center justify-center flex-shrink-0">
-                <Vote class="w-5 h-5 text-[#003399]" />
-              </div>
-              <div>
-                <h3 class="text-white font-semibold mb-1">
-                  Secure Voting
-                </h3>
-                <p class="text-[#99DDFF] text-sm">
-                  Your vote is anonymous and securely recorded
-                  in our system
-                </p>
-              </div>
+        <div class="brand-features">
+          <div class="brand-feature">
+            <div class="feat-icon"><Vote class="feat-svg" /></div>
+            <div>
+              <p class="feat-title">Secure Voting</p>
+              <p class="feat-desc">Your vote is anonymous and securely recorded</p>
             </div>
-
-            <div class="flex items-start gap-3">
-              <div class="w-8 h-8 bg-[#FFCC33] rounded-lg flex items-center justify-center flex-shrink-0">
-                <Shield class="w-5 h-5 text-[#003399]" />
-              </div>
-              <div>
-                <h3 class="text-white font-semibold mb-1">
-                  Fair & Transparent
-                </h3>
-                <p class="text-[#99DDFF] text-sm">
-                  Every vote counts equally in our democratic
-                  process
-                </p>
-              </div>
+          </div>
+          <div class="brand-feature">
+            <div class="feat-icon"><Shield class="feat-svg" /></div>
+            <div>
+              <p class="feat-title">Fair &amp; Transparent</p>
+              <p class="feat-desc">Every vote counts equally in our democratic process</p>
             </div>
-
-            <div class="flex items-start gap-3">
-              <div class="w-8 h-8 bg-[#FFCC33] rounded-lg flex items-center justify-center flex-shrink-0">
-                <User class="w-5 h-5 text-[#003399]" />
-              </div>
-              <div>
-                <h3 class="text-white font-semibold mb-1">
-                  Student Empowerment
-                </h3>
-                <p class="text-[#99DDFF] text-sm">
-                  Your voice shapes the future of our student
-                  community
-                </p>
-              </div>
+          </div>
+          <div class="brand-feature">
+            <div class="feat-icon"><User class="feat-svg" /></div>
+            <div>
+              <p class="feat-title">Role-Based Access</p>
+              <p class="feat-desc">Each user sees only what their role permits</p>
             </div>
           </div>
         </div>
 
-        <div class="text-center">
-          <p class="text-white/80 text-sm">
-            Academic Year 2024-2025
-          </p>
-        </div>
+        <p class="brand-year">Academic Year 2024–2025</p>
       </div>
 
-      <!-- Right Side - Login Form -->
-      <div class="w-full">
-        <div class="bg-white rounded-2xl shadow-2xl p-8 border-4 border-white">
-          <!-- Mobile Logo -->
-          <div class="lg:hidden flex flex-col items-center mb-6">
-            <div class="w-20 h-20 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-full p-2 shadow-lg mb-3">
-              <img
-                :src="mmaLogo"
-                alt="MMA Logo"
-                class="w-full h-full object-cover rounded-full"
-              />
+      <!-- ── Right: Login Form ── -->
+      <div class="login-form-col">
+        <!-- Mobile logo -->
+        <div class="mobile-logo">
+          <img :src="mmaLogo" alt="MMA Logo" class="mobile-logo-img" />
+          <div>
+            <h1 class="mobile-logo-title">CeSA Election System</h1>
+            <p class="mobile-logo-sub">Mindanao Mission Academy</p>
+          </div>
+        </div>
+
+        <div class="form-card">
+          <div class="form-header">
+            <h2 class="form-title">Welcome Back</h2>
+            <p class="form-sub">Sign in with your credentials to continue</p>
+          </div>
+
+          <!-- Error -->
+          <div v-if="error" class="form-error">
+            <AlertCircle class="error-icon" />
+            <span>{{ error }}</span>
+          </div>
+
+          <form @submit="handleSubmit" class="form-body">
+
+            <!-- Identifier -->
+            <div class="field">
+              <label class="field-label">Email or Student ID</label>
+              <div class="field-wrap">
+                <User class="field-icon" />
+                <input
+                  v-model="identifier"
+                  type="text"
+                  class="field-input"
+                  placeholder="Enter your email or username"
+                  required
+                  autocomplete="username"
+                />
+              </div>
             </div>
-            <h1 class="text-[#003399] text-2xl font-bold text-center">
-              CeSA Election
-            </h1>
-            <p class="text-gray-600 text-sm">
-              Mindanao Mission Academy
-            </p>
-          </div>
 
-          <div class="mb-8">
-            <h2 class="text-[#003399] text-2xl font-bold mb-2">
-              Welcome Back
-            </h2>
-            <p class="text-gray-600">
-              Sign in to access the election system
-            </p>
-          </div>
+            <!-- Password -->
+            <div class="field">
+              <label class="field-label">Password</label>
+              <div class="field-wrap">
+                <Lock class="field-icon" />
+                <input
+                  v-model="password"
+                  :type="showPw ? 'text' : 'password'"
+                  class="field-input field-input--pw"
+                  placeholder="Enter your password"
+                  required
+                  autocomplete="current-password"
+                />
+                <button type="button" class="pw-toggle" @click="showPw = !showPw" tabindex="-1">
+                  <EyeOff v-if="showPw" class="pw-toggle-icon" />
+                  <Eye v-else class="pw-toggle-icon" />
+                </button>
+              </div>
+              <p class="field-hint">💡 Students: default password is your Student ID</p>
+            </div>
 
-          <!-- Login Type Toggle -->
-          <div class="flex gap-2 mb-6 bg-[#F0F8FF] rounded-xl p-1">
-            <button
-              @click="accountType = 'student'; error = ''; formData = { email: '', password: '', studentId: '' }"
-              :class="['flex-1 py-3 rounded-lg font-semibold transition-all',
-                accountType === 'student'
-                  ? 'bg-gradient-to-r from-[#003399] to-[#0044CC] text-white shadow-lg'
-                  : 'text-gray-600 hover:text-[#003399]'
-              ]"
-            >
-              <User class="w-4 h-4 inline mr-2" />
-              Student Login
+            <!-- Submit -->
+            <button type="submit" class="submit-btn" :disabled="isLoading">
+              <Loader2 v-if="isLoading" class="submit-spinner" />
+              <span>{{ isLoading ? 'Signing in…' : 'Sign In' }}</span>
             </button>
-            <button
-              @click="accountType = 'admin'; error = ''; formData = { email: '', password: '', studentId: '' }"
-              :class="['flex-1 py-3 rounded-lg font-semibold transition-all',
-                accountType === 'admin'
-                  ? 'bg-gradient-to-r from-[#003399] to-[#0044CC] text-white shadow-lg'
-                  : 'text-gray-600 hover:text-[#003399]'
-              ]"
-            >
-              <Shield class="w-4 h-4 inline mr-2" />
-              Admin Login
-            </button>
-          </div>
-
-          <!-- Error Message -->
-          <InfoCard v-if="error" variant="error" class="mb-6">
-            {{ error }}
-          </InfoCard>
-
-          <!-- Login Form -->
-          <form @submit="handleSubmit" class="space-y-5">
-            <template v-if="accountType === 'student'">
-              <FormInput
-                label="Student ID"
-                type="text"
-                :icon="User"
-                v-model="formData.studentId"
-                placeholder="Enter your Student ID"
-                required
-              />
-
-              <FormInput
-                label="Password"
-                type="password"
-                :icon="Lock"
-                v-model="formData.password"
-                placeholder="Enter your password"
-                required
-              />
-              <p class="text-xs text-gray-500 -mt-3 ml-1">
-                💡 Default password is your Student ID
-              </p>
-            </template>
-            <template v-else>
-              <FormInput
-                label="Admin Email"
-                type="email"
-                :icon="Mail"
-                v-model="formData.email"
-                placeholder="Enter your email"
-                required
-              />
-
-              <FormInput
-                label="Password"
-                type="password"
-                :icon="Lock"
-                v-model="formData.password"
-                placeholder="Enter your password"
-                required
-              />
-            </template>
-
-            <ActionButton
-              type="submit"
-              variant="primary"
-              size="lg"
-              fullWidth
-              :disabled="isLoading"
-            >
-              {{ isLoading ? 'Signing in...' : 'Sign In' }}
-            </ActionButton>
           </form>
 
-          <!-- Information Box -->
-          <div class="mt-6">
-            <InfoCard variant="warning">
-              <template v-if="accountType === 'student'">
-                <strong class="text-[#003399]">Students:</strong> Use your Student ID and Password to login.
-              </template>
-              <template v-else>
-                <strong class="text-[#003399]">Administrators:</strong> Use your admin credentials.
-              </template>
-            </InfoCard>
-          </div>
-        </div>
-
-        <!-- Footer -->
-        <div class="text-center mt-6">
-          <p class="text-white text-sm">
-            © 2025-2026 Mindanao Mission Academy
-          </p>
+          <p class="form-footer">© 2026–2027 Mindanao Mission Academy</p>
         </div>
       </div>
+
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Root */
+.login-root {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #003399 0%, #0044cc 50%, #66ccff 100%);
+  display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+}
+.login-grid {
+  width: 100%; max-width: 68rem;
+  display: grid; grid-template-columns: 1fr;
+  gap: 2rem; align-items: center;
+}
+@media (min-width: 1024px) {
+  .login-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* ── Brand side ─────────────────────────────────────────── */
+.login-brand { display: none; color: white; }
+@media (min-width: 1024px) { .login-brand { display: flex; flex-direction: column; gap: 1.5rem; } }
+
+.brand-logo-wrap {
+  width: 6rem; height: 6rem;
+  background: rgba(255,255,255,0.15); border-radius: 50%; padding: 0.5rem;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+}
+.brand-logo { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+.brand-title { font-size: 2.25rem; font-weight: 800; margin: 0; }
+.brand-sub   { color: #99ddff; margin: -0.75rem 0 0; font-size: 0.95rem; }
+
+.brand-features {
+  background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+  backdrop-filter: blur(8px); border-radius: 1rem; padding: 1.5rem;
+  display: flex; flex-direction: column; gap: 1.25rem;
+}
+.brand-feature { display: flex; gap: 1rem; align-items: flex-start; }
+.feat-icon {
+  width: 2.25rem; height: 2.25rem; background: #ffcc33; border-radius: 0.5rem;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.feat-svg   { width: 1.1rem; height: 1.1rem; color: #003399; }
+.feat-title { font-weight: 700; font-size: 0.9rem; margin: 0 0 0.15rem; }
+.feat-desc  { font-size: 0.8rem; color: #99ddff; margin: 0; line-height: 1.4; }
+
+.brand-year { font-size: 0.8rem; color: rgba(255,255,255,0.6); text-align: center; }
+
+/* ── Mobile logo ────────────────────────────────────────── */
+.mobile-logo {
+  display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;
+}
+@media (min-width: 1024px) { .mobile-logo { display: none; } }
+.mobile-logo-img   { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; }
+.mobile-logo-title { font-size: 1.1rem; font-weight: 800; color: white; margin: 0; }
+.mobile-logo-sub   { font-size: 0.75rem; color: #99ddff; margin: 0; }
+
+/* ── Form card ──────────────────────────────────────────── */
+.login-form-col { width: 100%; }
+.form-card {
+  background: white; border-radius: 1.5rem;
+  box-shadow: 0 32px 64px -12px rgba(0,0,0,0.35);
+  padding: 2.25rem; border: 4px solid white;
+}
+
+.form-header { margin-bottom: 1.75rem; }
+.form-title  { font-size: 1.75rem; font-weight: 800; color: #003399; margin: 0 0 0.25rem; }
+.form-sub    { color: #6b7280; font-size: 0.9rem; margin: 0; }
+
+/* Error */
+.form-error {
+  display: flex; align-items: center; gap: 0.625rem;
+  background: #fef2f2; border: 1.5px solid #fecaca;
+  border-radius: 0.75rem; padding: 0.875rem 1rem;
+  margin-bottom: 1.25rem; color: #dc2626; font-size: 0.875rem;
+}
+.error-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
+
+/* Form body */
+.form-body { display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* Field */
+.field { display: flex; flex-direction: column; gap: 0.375rem; }
+.field-label { font-size: 0.875rem; font-weight: 600; color: #374151; }
+.field-wrap  { position: relative; }
+.field-icon  {
+  position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%);
+  width: 1rem; height: 1rem; color: #9ca3af; pointer-events: none;
+}
+.field-input {
+  width: 100%; padding: 0.75rem 1rem 0.75rem 2.625rem;
+  border: 2px solid #e0eaff; border-radius: 0.75rem;
+  font-size: 0.9rem; outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+  box-sizing: border-box;
+}
+.field-input:focus { border-color: #003399; box-shadow: 0 0 0 3px rgba(0,51,153,0.12); }
+.field-input--pw   { padding-right: 3rem; }
+.field-hint        { font-size: 0.75rem; color: #6b7280; margin: 0.15rem 0 0; }
+
+.pw-toggle {
+  position: absolute; right: 0.875rem; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer; padding: 0;
+  color: #9ca3af; transition: color 0.15s; display: flex; align-items: center;
+}
+.pw-toggle:hover { color: #374151; }
+.pw-toggle-icon   { width: 1rem; height: 1rem; }
+
+/* Submit */
+.submit-btn {
+  width: 100%; padding: 0.875rem;
+  background: linear-gradient(135deg, #003399, #0044cc);
+  color: white; font-weight: 800; font-size: 1rem;
+  border: none; border-radius: 0.875rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  box-shadow: 0 4px 16px rgba(0,51,153,0.35);
+  transition: opacity 0.15s, transform 0.15s;
+  margin-top: 0.5rem;
+}
+.submit-btn:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+.submit-btn:active:not(:disabled){ transform: translateY(0); }
+.submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.submit-spinner { width: 1.1rem; height: 1.1rem; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.form-footer { text-align: center; font-size: 0.75rem; color: #9ca3af; margin: 1.5rem 0 0; }
+</style>

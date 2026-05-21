@@ -19,6 +19,7 @@ import {
 import { candidateService } from './services/candidateService';
 import { studentService } from './services/studentService';
 import { electionService } from './services/electionService';
+import { rbacService } from './services/rbacService';
 
 import MonitoringDashboard from './components/MonitoringDashboard.vue';
 import CandidateManagement from './components/CandidateManagement.vue';
@@ -375,19 +376,7 @@ const handleLogin = (role: 'voter' | 'admin' | 'teacher' | 'principal' | 'regist
     }).catch(() => {});
   }
   
-  if (role === 'admin') {
-    activeModule.value = 'dashboard';
-  } else if (role === 'teacher') {
-    activeModule.value = 'teacher-dashboard';
-  } else if (role === 'principal') {
-    activeModule.value = 'dashboard';
-  } else if (role === 'registrar') {
-    activeModule.value = 'registrar-dashboard';
-  } else if (role === 'studentaffair') {
-    activeModule.value = 'studentaffair-dashboard';
-  } else {
-    activeModule.value = 'home';
-  }
+  activeModule.value = rbacService.getDefaultModule(role) as any;
 
   // Persist session so it survives page refresh
   saveSession();
@@ -443,9 +432,6 @@ const getStudentPhaseColor = () => {
   }
 };
 
-const setActiveModule = (module: Module | string) => {
-  activeModule.value = module as Module;
-};
 
 const setCandidates = (newCandidates: Candidate[]) => {
   candidates.value = newCandidates;
@@ -455,6 +441,15 @@ const isMainAdmin = () => userRole.value === 'admin';
 const isPrincipal = () => userRole.value === 'principal';
 const isRegistrar = () => userRole.value === 'registrar';
 const isStudentAffair = () => userRole.value === 'studentaffair';
+
+/** RBAC-guarded module switch — silently blocks unauthorized access */
+const setActiveModule = (module: Module | string) => {
+  if (!rbacService.canAccessModule(userRole.value, module as string)) {
+    console.warn(`[RBAC] Role '${userRole.value}' cannot access module '${module}'`);
+    return;
+  }
+  activeModule.value = module as Module;
+};
 </script>
 
 <template>
@@ -475,42 +470,42 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
       @nameUpdated="handleNameUpdated"
       :electionPhase="electionPhase"
     >
-      <DashboardModule v-if="activeModule === 'dashboard' && (isMainAdmin() || isPrincipal())" />
+      <DashboardModule v-if="activeModule === 'dashboard' && rbacService.canAccessModule(userRole, 'dashboard')" />
       
-      <ElectionSetup v-if="activeModule === 'election' && (isMainAdmin() || isPrincipal())" :userRole="(userRole as any)" />
+      <ElectionSetup v-if="activeModule === 'election' && rbacService.canAccessModule(userRole, 'election')" :userRole="(userRole as any)" />
       
       <VotersManagement 
-        v-if="activeModule === 'student-management' && (isMainAdmin() || isPrincipal() || userRole === 'registrar')"
+        v-if="activeModule === 'student-management' && rbacService.canAccessModule(userRole, 'student-management')"
         :key="studentDataVersion" 
         :userRole="(userRole as any)"
         :currentUserEmail="currentStudentEmail"
         :currentUserName="userName"
       />
       
-      <PositionManagement v-if="activeModule === 'positions' && (isMainAdmin() || isPrincipal())" :userRole="(userRole as any)" />
+      <PositionManagement v-if="activeModule === 'positions' && rbacService.canAccessModule(userRole, 'positions')" :userRole="(userRole as any)" />
       
-      <ApprovalModule v-if="activeModule === 'approval' && isMainAdmin()" />
+      <ApprovalModule v-if="activeModule === 'approval' && rbacService.canAccessModule(userRole, 'approval')" />
       
       <CandidateManagement 
-        v-if="activeModule === 'candidate-management' && (isMainAdmin() || isPrincipal())"
+        v-if="activeModule === 'candidate-management' && rbacService.canAccessModule(userRole, 'candidate-management')"
         :candidates="candidates" 
         @update:candidates="setCandidates"
         :userRole="(userRole as any)"
         :userName="userName"
       />
       
-      <MonitoringDashboard v-if="activeModule === 'monitoring' && (isMainAdmin() || isPrincipal())" />
+      <MonitoringDashboard v-if="activeModule === 'monitoring' && rbacService.canAccessModule(userRole, 'monitoring')" />
       
-      <PostElectionModule v-if="activeModule === 'post-election'" :userRole="userRole" />
+      <PostElectionModule v-if="activeModule === 'post-election' && rbacService.canAccessModule(userRole, 'post-election')" :userRole="userRole" />
       
       <SubAdminManagement 
-        v-if="activeModule === 'sub-admin-management' && (isMainAdmin() || isPrincipal())"
+        v-if="activeModule === 'sub-admin-management' && rbacService.canAccessModule(userRole, 'sub-admin-management')"
         :adminEmail="currentStudentEmail" 
         :userRole="(userRole as any)" 
       />
       
       <TeacherDashboard 
-        v-if="activeModule === 'teacher-dashboard' && userRole === 'teacher'"
+        v-if="activeModule === 'teacher-dashboard' && rbacService.canAccessModule(userRole, 'teacher-dashboard')"
         :teacherName="userName"
         :teacherEmail="currentStudentEmail"
         :teacherGradeLevel="userGradeLevel"
@@ -518,13 +513,13 @@ const isStudentAffair = () => userRole.value === 'studentaffair';
       />
       
       <RegistrarDashboard 
-        v-if="activeModule === 'registrar-dashboard' && isRegistrar()"
+        v-if="activeModule === 'registrar-dashboard' && rbacService.canAccessModule(userRole, 'registrar-dashboard')"
         :registrarName="userName"
         :registrarEmail="currentStudentEmail"
       />
       
       <StudentAffairDashboard 
-        v-if="activeModule === 'studentaffair-dashboard' && isStudentAffair()"
+        v-if="activeModule === 'studentaffair-dashboard' && rbacService.canAccessModule(userRole, 'studentaffair-dashboard')"
         :studentAffairName="userName"
         :studentAffairEmail="currentStudentEmail"
       />
