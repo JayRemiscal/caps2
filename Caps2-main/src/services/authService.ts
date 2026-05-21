@@ -175,18 +175,44 @@ export const authService = {
     return toSubAdmin(data);
   },
 
-  /** Login as student — password defaults to studentId */
+  /** Login as student — password defaults to studentId, respects custom password if set */
   async loginStudent(studentId: string, password: string): Promise<boolean> {
-    // Default password is the student ID itself
     const { data, error } = await supabase
       .from('students')
-      .select('student_id, status')
+      .select('student_id, password, status')
       .eq('student_id', studentId)
       .eq('status', 'active')
       .maybeSingle();
     if (error || !data) return false;
-    // Password must match studentId (default) or a custom password if you add one later
-    return password === studentId || password === data.student_id;
+    // If a custom password has been saved, require it; otherwise default is the student ID
+    const stored = data.password ?? null;
+    return stored ? password === stored : password === data.student_id;
+  },
+
+  /** Update student password — verifies current password first */
+  async updateStudentPassword(studentId: string, currentPassword: string, newPassword: string): Promise<void> {
+    const { data, error } = await supabase
+      .from('students')
+      .select('id, student_id, password')
+      .eq('student_id', studentId)
+      .eq('status', 'active')
+      .maybeSingle();
+    if (error || !data) throw new Error('Student not found.');
+
+    // Verify current password with trimming for safety.
+    // If a custom password is stored, require it — the student ID is only accepted
+    // when no custom password has been set yet (first-time default).
+    const stored = (data.password ?? '').trim();
+    const defaultPw = data.student_id.trim();
+    const entered = currentPassword.trim();
+    const valid = stored.length > 0 ? entered === stored : entered === defaultPw;
+    if (!valid) throw new Error('Current password is incorrect.');
+
+    const { error: updateError } = await supabase
+      .from('students')
+      .update({ password: newPassword })
+      .eq('id', data.id);
+    if (updateError) throw new Error(`Failed to update password: ${updateError.message}`);
   },
 
   /** Sub-admin management */

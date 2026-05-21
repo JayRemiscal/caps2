@@ -9,6 +9,8 @@ import InfoCard from './ui/info-card.vue';
 import { Card } from './ui/card';
 import Skeleton from './ui/skeleton.vue';
 import { studentService } from '../services/studentService';
+import { authService } from '../services/authService';
+import { candidateService } from '../services/candidateService';
 import { recommendationService } from '../services/recommendationService';
 import { notificationService } from '../services/notificationService';
 import { compressImage } from '../utils/imageUtils';
@@ -141,9 +143,6 @@ const handleUpdateProfile = async () => {
 
 const handlePasswordChange = async () => {
   if (!student.value) return;
-  if (formData.value.currentPassword !== student.value.password) {
-    alert('Current password is incorrect'); return;
-  }
   if (formData.value.newPassword !== formData.value.confirmPassword) {
     alert('New password and confirm password do not match'); return;
   }
@@ -151,7 +150,13 @@ const handlePasswordChange = async () => {
     alert('New password must be at least 6 characters long'); return;
   }
   try {
-    await studentService.update(student.value.id!, { password: formData.value.newPassword });
+    // Uses authService which: accepts student ID as default current password,
+    // trims whitespace, and handles null/undefined stored password correctly
+    await authService.updateStudentPassword(
+      student.value.studentId,
+      formData.value.currentPassword,
+      formData.value.newPassword
+    );
     student.value = { ...student.value, password: formData.value.newPassword };
     window.dispatchEvent(new Event('studentsUpdated'));
     alert('Password updated successfully!');
@@ -159,18 +164,29 @@ const handlePasswordChange = async () => {
     formData.value.currentPassword = '';
     formData.value.newPassword = '';
     formData.value.confirmPassword = '';
-  } catch (e) {
-    console.error('Failed to update password:', e);
-    alert('Failed to update password');
+  } catch (e: any) {
+    alert(e.message ?? 'Failed to update password');
   }
 };
 
 onMounted(async () => {
   try {
-    const all = await studentService.getAll();
+    const [all, allCandidates] = await Promise.all([
+      studentService.getAll(),
+      candidateService.getAllCandidates(),
+    ]);
     const currentStudent = all.find((s: any) => String(s.studentId).trim() === String(props.studentId).trim());
     if (currentStudent) {
-      student.value = currentStudent as any;
+      // Cross-reference candidates table for accurate real-time status
+      const candidateEntry = allCandidates.find(
+        c => String(c.studentId).trim() === String(props.studentId).trim()
+      );
+      student.value = {
+        ...currentStudent,
+        isCandidate: candidateEntry ? candidateEntry.status === 'approved' : (currentStudent as any).isCandidate ?? false,
+        candidatePosition: candidateEntry?.position ?? (currentStudent as any).candidatePosition,
+        candidateStatus: candidateEntry?.status ?? (currentStudent as any).candidateStatus,
+      } as any;
       formData.value.contactNumber = currentStudent.contactNumber || '';
       profilePhoto.value = (currentStudent as any).profilePhoto || '';
     }

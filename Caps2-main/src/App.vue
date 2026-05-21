@@ -397,7 +397,9 @@ const handleNameUpdated = (newName: string) => {
   userName.value = newName;
 };
 
-const handleLogout = () => {
+const handleLogout = async () => {
+  const confirmed = await (window as any).$confirm('Are you sure you want to sign out?');
+  if (!confirmed) return;
   isLoggedIn.value = false;
   userRole.value = null;
   userName.value = '';

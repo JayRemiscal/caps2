@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref } from 'vue';
 import { Vote, Lock, User, Shield, Mail, AlertCircle } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
@@ -78,9 +78,12 @@ const handleSubmit = async (e: Event) => {
         return;
       }
 
-      // Default password = studentId
-      const passwordOk =
-        formData.value.password.trim() === student.studentId;
+      // Use authService so custom passwords (changed by student) are respected;
+      // falls back to student ID if no custom password is set
+      const passwordOk = await authService.loginStudent(
+        formData.value.studentId.trim(),
+        formData.value.password
+      );
 
       if (!passwordOk) {
         error.value = "Invalid password. Default password is your Student ID.";

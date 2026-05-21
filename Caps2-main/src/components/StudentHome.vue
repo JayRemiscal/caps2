@@ -11,6 +11,7 @@ import PartyListDisplay from './PartyListDisplay.vue';
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
+import { authService } from '../services/authService';
 import Skeleton from './ui/skeleton.vue';
 
 interface ElectionConfig {
@@ -50,6 +51,7 @@ const newPassword = ref('');
 const confirmPassword = ref('');
 const showCurrentPw = ref(false);
 const showNewPw = ref(false);
+const isSavingPassword = ref(false);
 const profilePhoto = ref(props.userPhoto || '');
 const isSavingPhoto = ref(false);
 const photoInput = ref<HTMLInputElement | null>(null);
@@ -86,6 +88,27 @@ const handleSaveProfile = async () => {
     alert('Failed to save profile.');
   } finally {
     isSavingPhoto.value = false;
+  }
+};
+
+const handleChangePassword = async () => {
+  if (!props.studentId) { alert('Student ID not found'); return; }
+  if (!currentPassword.value.trim()) { alert('Please enter your current password.'); return; }
+  if (!newPassword.value.trim()) { alert('Please enter a new password.'); return; }
+  if (newPassword.value !== confirmPassword.value) { alert('New passwords do not match.'); return; }
+  if (isSavingPassword.value) return;
+  isSavingPassword.value = true;
+  try {
+    await authService.updateStudentPassword(props.studentId, currentPassword.value, newPassword.value);
+    alert('Password updated successfully!');
+    currentPassword.value = '';
+    newPassword.value = '';
+    confirmPassword.value = '';
+    goBack();
+  } catch (err: any) {
+    alert(err.message ?? 'Failed to update password.');
+  } finally {
+    isSavingPassword.value = false;
   }
 };
 
@@ -525,9 +548,13 @@ const getPhaseInfo = () => {
               <input v-model="confirmPassword" type="password" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Confirm new password" />
             </div>
           </div>
-          <button class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold">
+          <button
+            @click="handleChangePassword"
+            :disabled="isSavingPassword"
+            class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+          >
             <Lock class="w-4 h-4" />
-            Update Password
+            {{ isSavingPassword ? 'Updating...' : 'Update Password' }}
           </button>
         </div>
 
