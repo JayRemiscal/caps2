@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import {
   Users, Send, CheckCircle2, Clock, Award, Search, UserPlus,
@@ -86,9 +86,35 @@ const behaviorGrade = ref<'A' | 'B' | 'C' | 'D'>('C');
 const notifications = ref<any[]>([]);
 const showNotifications = ref(false);
 const showProfile = ref(false);
+const submitFormRef = ref<HTMLElement | null>(null);
+const showViewModal = ref(false);
+const activeViewRec = ref<TeacherRecommendation | null>(null);
+const showDeleteConfirm = ref(false);
+const pendingDeleteRec = ref<TeacherRecommendation | null>(null);
 
-const showCurrentStudents = ref(true);
-const showPreviousStudents = ref(true);
+const showCurrentStudents = ref(false);
+const showPreviousStudents = ref(false);
+const currentStudentSearch = ref('');
+const previousStudentSearch = ref('');
+
+const filteredCurrentStudents = computed(() => {
+  const q = currentStudentSearch.value.trim().toLowerCase();
+  if (!q) return currentStudents.value;
+  return currentStudents.value.filter(s =>
+    s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
+  );
+});
+
+const filteredPreviousStudents = computed(() => {
+  const q = previousStudentSearch.value.trim().toLowerCase();
+  if (!q) return previousStudents.value;
+  return previousStudents.value.filter(s =>
+    s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
+  );
+});
+
+type DashboardTab = 'students' | 'recommend' | 'history';
+const activeTab = ref<DashboardTab>('recommend');
 
 const showErrorModal = ref(false);
 const csvErrors = ref<string[]>([]);
@@ -267,27 +293,32 @@ const handleToggleStudent = (student: Student) => {
   const isAlreadySelected = selectedStudents.value.some(s => s.studentId === student.studentId);
   const hasRecommended = recommendations.value.some(r => r.studentId === student.studentId);
 
-  if (hasRecommended) {
-    alert('You have already recommended this student');
-    return;
-  }
+  if (hasRecommended) return;
+
+  if (!isEligibleForRecommendation(student)) return;
 
   if (isAlreadySelected) {
     selectedStudents.value = selectedStudents.value.filter(s => s.studentId !== student.studentId);
   } else {
     selectedStudents.value = [...selectedStudents.value, student];
+    // Auto-scroll to submit form
+    setTimeout(() => {
+      submitFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
   }
 };
 
 const handleSelectAll = () => {
-  const unrecommendedStudents = filteredRecommendableStudents.value.filter(
-    student => !recommendations.value.some(r => r.studentId === student.studentId)
+  const selectableStudents = filteredRecommendableStudents.value.filter(
+    student =>
+      !recommendations.value.some(r => r.studentId === student.studentId) &&
+      isEligibleForRecommendation(student)
   );
 
-  if (selectedStudents.value.length === unrecommendedStudents.length && unrecommendedStudents.length > 0) {
+  if (selectedStudents.value.length === selectableStudents.length && selectableStudents.length > 0) {
     selectedStudents.value = [];
   } else {
-    selectedStudents.value = unrecommendedStudents;
+    selectedStudents.value = selectableStudents;
   }
 };
 
@@ -307,37 +338,106 @@ const handleDeleteRecommendation = async (recommendation: TeacherRecommendation)
     alert('Cannot delete recommendation - candidate has been approved');
     return;
   }
+  // Show confirmation popup instead of deleting immediately
+  pendingDeleteRec.value = recommendation;
+  showDeleteConfirm.value = true;
+};
+
+const confirmDelete = async () => {
+  if (!pendingDeleteRec.value) return;
   try {
-    await recommendationService.delete(recommendation.id);
-    recommendations.value = recommendations.value.filter(r => r.id !== recommendation.id);
+    await recommendationService.delete(pendingDeleteRec.value.id);
+    recommendations.value = recommendations.value.filter(r => r.id !== pendingDeleteRec.value!.id);
     window.dispatchEvent(new Event('recommendationsUpdated'));
-    alert('Recommendation deleted successfully');
   } catch (error) {
     console.error('Failed to delete recommendation:', error);
     alert('Failed to delete recommendation');
+  } finally {
+    showDeleteConfirm.value = false;
+    pendingDeleteRec.value = null;
   }
 };
 
 const filteredRecommendableStudents = computed(() => {
-  return recommendableStudents.value.filter(student =>
+  const filtered = recommendableStudents.value.filter(student =>
     student.fullName.toLowerCase().includes(searchTerm.value.toLowerCase()) ||
     student.studentId.toLowerCase().includes(searchTerm.value.toLowerCase())
   );
+  // Sort: Highly Recommended → Recommended → Not Eligible/Not Set
+  const statusRank: Record<string, number> = {
+    'Highly Recommended': 1,
+    'Recommended': 2,
+    'Not Eligible': 3,
+    'Not Set': 4,
+  };
+  return [...filtered].sort((a, b) => {
+    const aStatus = statusRank[getStudentRecStatus(a)] ?? 5;
+    const bStatus = statusRank[getStudentRecStatus(b)] ?? 5;
+    if (aStatus !== bStatus) return aStatus - bStatus;
+    // Tiebreaker: higher GWA first
+    return (b.gwa ?? -1) - (a.gwa ?? -1);
+  });
 });
 
 const submittedCount = computed(() => {
   return recommendations.value.filter(r => r.status === 'submitted').length;
 });
 
+// GWA rating: ≥90 Highly Recommended, ≥80 Recommended, <80 Needs Improvement
+const getGwaRating = (gwa: number | undefined): 'Highly Recommended' | 'Recommended' | 'Needs Improvement' | 'Not Set' => {
+  if (gwa === undefined) return 'Not Set';
+  if (gwa >= 90) return 'Highly Recommended';
+  if (gwa >= 80) return 'Recommended';
+  return 'Needs Improvement';
+};
+
+// Behavior rating: A → Highly Recommended, B → Recommended, C/D → Needs Improvement
+const getBehaviorRating = (grade: string | undefined): 'Highly Recommended' | 'Recommended' | 'Needs Improvement' | 'Not Set' => {
+  if (!grade) return 'Not Set';
+  if (grade === 'A') return 'Highly Recommended';
+  if (grade === 'B') return 'Recommended';
+  return 'Needs Improvement'; // C or D
+};
+
+// Combined Rec Status:
+// Highly + Highly → Highly Recommended
+// Highly + Recommended (or vice versa) → Highly Recommended
+// Recommended + Recommended → Recommended
+// Any Needs Improvement → Not Eligible
+// Any Not Set → Not Set
+const getStudentRecStatus = (student: Student): 'Highly Recommended' | 'Recommended' | 'Not Eligible' | 'Not Set' => {
+  const gwaRating = getGwaRating(student.gwa);
+  const behaviorRating = getBehaviorRating(student.behaviorGrade);
+
+  if (gwaRating === 'Not Set' || behaviorRating === 'Not Set') return 'Not Set';
+  if (gwaRating === 'Needs Improvement' || behaviorRating === 'Needs Improvement') return 'Not Eligible';
+  if (gwaRating === 'Highly Recommended' && behaviorRating === 'Highly Recommended') return 'Highly Recommended';
+  if (gwaRating === 'Highly Recommended' || behaviorRating === 'Highly Recommended') return 'Highly Recommended';
+  return 'Recommended';
+};
+
 const getBehaviorBadge = (grade: string) => {
   const badges = {
-    'A': { color: 'bg-green-100 text-green-800 border-green-300', label: 'A - Outstanding' },
-    'B': { color: 'bg-blue-100 text-blue-800 border-blue-300', label: 'B - Above Average' },
-    'C': { color: 'bg-yellow-100 text-yellow-800 border-yellow-300', label: 'C - Average' },
+    'A': { color: 'bg-green-100 text-green-800 border-green-300', label: 'A - Highly Recommended' },
+    'B': { color: 'bg-blue-100 text-blue-800 border-blue-300', label: 'B - Recommended' },
+    'C': { color: 'bg-yellow-100 text-yellow-800 border-yellow-300', label: 'C - Needs Improvement' },
     'D': { color: 'bg-red-100 text-red-800 border-red-300', label: 'D - Needs Improvement' }
   };
   return badges[grade as keyof typeof badges] || badges['C'];
 };
+
+// A student is eligible only if their combined rec status is Recommended or Highly Recommended
+const isEligibleForRecommendation = (student: Student): boolean => {
+  const status = getStudentRecStatus(student);
+  return status === 'Recommended' || status === 'Highly Recommended';
+};
+
+// Sort recommendations newest-first
+const sortedRecommendations = computed(() =>
+  [...recommendations.value].sort(
+    (a, b) => new Date(b.dateSubmitted).getTime() - new Date(a.dateSubmitted).getTime()
+  )
+);
 
 const handleStudentsUpdated = () => loadStudents();
 const handleNotificationsUpdated = () => loadNotifications();
@@ -571,18 +671,142 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-if="teacherGradeLevel" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div v-if="teacherGradeLevel" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
       <StatsCard title="Previous Students" :value="previousStudents.length" subtitle="Can recommend" color="green" :icon="CheckCircle2" />
       <StatsCard title="Current Students" :value="currentStudents.length" subtitle="Cannot recommend" color="blue" :icon="Users" />
       <StatsCard title="Recommendations Made" :value="submittedCount" subtitle="Total submitted" color="purple" :icon="Send" />
     </div>
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
       <StatsCard title="Recommendable Students" :value="recommendableStudents.length" subtitle="All students available" color="green" :icon="Users" />
       <StatsCard title="Recommendations Made" :value="submittedCount" subtitle="Total submitted" color="purple" :icon="Send" />
     </div>
 
+    <!-- Recommendation Rules -->
+    <div class="mb-8 rounded-xl border-2 border-[#003399]/20 overflow-hidden shadow-sm">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-6 py-4 flex items-center gap-3">
+        <div class="bg-white/20 p-2 rounded-lg">
+          <Award class="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <h3 class="text-white font-bold">Recommendation Rules</h3>
+          <p class="text-white/80 text-xs">Criteria used to evaluate student eligibility and overall recommendation status</p>
+        </div>
+      </div>
+      <div class="bg-white p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- GWA Rules -->
+        <div>
+          <h4 class="text-[#003399] font-bold text-sm mb-3 flex items-center gap-2">
+            <span class="w-5 h-5 bg-[#003399] text-white rounded-full flex items-center justify-center text-xs font-bold">G</span>
+            GWA
+          </h4>
+          <div class="space-y-2">
+            <div class="flex items-center gap-2 p-2 bg-purple-50 border border-purple-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-xs font-semibold">≥ 90%</span>
+              <span class="text-sm font-medium text-gray-700">Highly Recommended</span>
+            </div>
+            <div class="flex items-center gap-2 p-2 bg-green-50 border border-green-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-800 rounded-full text-xs font-semibold">≥ 80%</span>
+              <span class="text-sm font-medium text-gray-700">Recommended</span>
+            </div>
+            <div class="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-semibold">< 80%</span>
+              <span class="text-sm font-medium text-gray-700">Needs Improvement</span>
+            </div>
+          </div>
+        </div>
+        <!-- Behavior Rules -->
+        <div>
+          <h4 class="text-[#003399] font-bold text-sm mb-3 flex items-center gap-2">
+            <span class="w-5 h-5 bg-[#003399] text-white rounded-full flex items-center justify-center text-xs font-bold">B</span>
+            Behavior Grade
+          </h4>
+          <div class="space-y-2">
+            <div class="flex items-center gap-2 p-2 bg-purple-50 border border-purple-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-xs font-semibold">A</span>
+              <span class="text-sm font-medium text-gray-700">Highly Recommended</span>
+            </div>
+            <div class="flex items-center gap-2 p-2 bg-green-50 border border-green-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-800 rounded-full text-xs font-semibold">B</span>
+              <span class="text-sm font-medium text-gray-700">Recommended</span>
+            </div>
+            <div class="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-semibold">C / D</span>
+              <span class="text-sm font-medium text-gray-700">Needs Improvement</span>
+            </div>
+          </div>
+        </div>
+        <!-- Combined Rec Status Rules -->
+        <div>
+          <h4 class="text-[#003399] font-bold text-sm mb-3 flex items-center gap-2">
+            <span class="w-5 h-5 bg-[#003399] text-white rounded-full flex items-center justify-center text-xs font-bold">R</span>
+            Overall Record Status
+          </h4>
+          <div class="space-y-2">
+            <div class="p-2 bg-purple-50 border border-purple-200 rounded-lg">
+              <p class="text-xs font-semibold text-purple-800 mb-0.5">Highly Recommended</p>
+              <p class="text-xs text-gray-600">Highly + Highly <strong>or</strong> Highly + Recommended</p>
+            </div>
+            <div class="p-2 bg-green-50 border border-green-200 rounded-lg">
+              <p class="text-xs font-semibold text-green-800 mb-0.5">Recommended</p>
+              <p class="text-xs text-gray-600">Recommended + Recommended</p>
+            </div>
+            <div class="p-2 bg-red-50 border border-red-200 rounded-lg">
+              <p class="text-xs font-semibold text-red-700 mb-0.5">Not Eligible</p>
+              <p class="text-xs text-gray-600">Any grade rated Needs Improvement</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="flex gap-2 mb-6 border-b-2 border-gray-200">
+      <button
+        @click="activeTab = 'students'"
+        :class="[
+          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all rounded-t-lg -mb-[2px] border-b-2',
+          activeTab === 'students'
+            ? 'text-[#003399] border-[#003399] bg-blue-50'
+            : 'text-gray-500 border-transparent hover:text-[#003399] hover:bg-gray-50'
+        ]"
+      >
+        <Users class="w-4 h-4" />
+        My Students
+      </button>
+      <button
+        @click="activeTab = 'recommend'"
+        :class="[
+          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all rounded-t-lg -mb-[2px] border-b-2',
+          activeTab === 'recommend'
+            ? 'text-[#FFAA00] border-[#FFAA00] bg-yellow-50'
+            : 'text-gray-500 border-transparent hover:text-[#FFAA00] hover:bg-gray-50'
+        ]"
+      >
+        <CheckSquare class="w-4 h-4" />
+        Recommend Students
+        <span v-if="selectedStudents.length > 0" class="ml-1 px-1.5 py-0.5 bg-[#FFAA00] text-white text-xs font-bold rounded-full">
+          {{ selectedStudents.length }}
+        </span>
+      </button>
+      <button
+        @click="activeTab = 'history'"
+        :class="[
+          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all rounded-t-lg -mb-[2px] border-b-2',
+          activeTab === 'history'
+            ? 'text-[#003399] border-[#003399] bg-blue-50'
+            : 'text-gray-500 border-transparent hover:text-[#003399] hover:bg-gray-50'
+        ]"
+      >
+        <FileText class="w-4 h-4" />
+        My Recommendations
+        <span v-if="recommendations.length > 0" class="ml-1 w-5 h-5 flex items-center justify-center bg-[#003399] text-white text-xs font-bold rounded-full">
+          {{ recommendations.length }}
+        </span>
+      </button>
+    </div>
+
     <!-- Student List Section - Only for Advisers -->
-    <Card class="mb-8">
+    <Card v-if="activeTab === 'students'" class="mb-8">
       <div class="bg-gradient-to-r from-[#66CCFF] to-[#003399] p-6 rounded-t-lg">
         <div class="flex items-center gap-3">
           <div class="bg-white/20 p-3 rounded-lg backdrop-blur-sm">
@@ -630,7 +854,19 @@ onUnmounted(() => {
                   <svg :class="['w-5 h-5 text-blue-600 transition-transform duration-300', showCurrentStudents ? 'rotate-180' : '']" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </button>
-              <div v-show="showCurrentStudents" class="overflow-x-auto">
+              <div v-show="showCurrentStudents">
+                <div class="p-3 border-b border-blue-100">
+                  <div class="relative">
+                    <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      type="text"
+                      v-model="currentStudentSearch"
+                      placeholder="            Search by name or ID..."
+                      class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+                <div class="overflow-x-auto">
                 <div v-if="currentStudents.length === 0" class="text-center py-8 text-gray-400">
                   <p class="text-sm">No current students found for your grade & section.</p>
                 </div>
@@ -647,7 +883,8 @@ onUnmounted(() => {
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-gray-200">
-                    <tr v-for="student in currentStudents" :key="student.studentId" class="hover:bg-blue-50/50 transition-colors">
+                    <tr v-if="filteredCurrentStudents.length === 0"><td colspan="7" class="px-4 py-6 text-center text-sm text-gray-400">No students match your search.</td></tr>
+                    <tr v-for="student in filteredCurrentStudents" :key="student.studentId" class="hover:bg-blue-50/50 transition-colors">
                       <td class="px-4 py-4 text-sm text-gray-900 font-medium">{{ student.studentId }}</td>
                       <td class="px-4 py-4 text-sm text-gray-900 font-semibold">{{ student.fullName }}</td>
                       <td class="px-4 py-4 text-sm text-gray-600">{{ student.gradeLevel }}</td>
@@ -672,6 +909,7 @@ onUnmounted(() => {
                     </tr>
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
 
@@ -695,7 +933,19 @@ onUnmounted(() => {
                   <svg :class="['w-5 h-5 text-green-600 transition-transform duration-300', showPreviousStudents ? 'rotate-180' : '']" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </button>
-              <div v-show="showPreviousStudents" class="overflow-x-auto">
+              <div v-show="showPreviousStudents">
+                <div class="p-3 border-b border-green-100">
+                  <div class="relative">
+                    <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                      type="text"
+                      v-model="previousStudentSearch"
+                      placeholder="            Search by name or ID..."
+                      class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+                <div class="overflow-x-auto">
                 <div v-if="previousStudents.length === 0" class="text-center py-8 text-gray-400">
                   <p class="text-sm">No previous students found for your grade & section.</p>
                 </div>
@@ -712,7 +962,8 @@ onUnmounted(() => {
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-gray-200">
-                    <tr v-for="student in previousStudents" :key="student.studentId" class="hover:bg-green-50/50 transition-colors">
+                    <tr v-if="filteredPreviousStudents.length === 0"><td colspan="7" class="px-4 py-6 text-center text-sm text-gray-400">No students match your search.</td></tr>
+                    <tr v-for="student in filteredPreviousStudents" :key="student.studentId" class="hover:bg-green-50/50 transition-colors">
                       <td class="px-4 py-4 text-sm text-gray-900 font-medium">{{ student.studentId }}</td>
                       <td class="px-4 py-4 text-sm text-gray-900 font-semibold">{{ student.fullName }}</td>
                       <td class="px-4 py-4 text-sm text-gray-600">{{ student.gradeLevel }}</td>
@@ -740,6 +991,7 @@ onUnmounted(() => {
                     </tr>
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
 
@@ -813,7 +1065,7 @@ onUnmounted(() => {
       </div>
     </Card>
 
-    <Card class="mb-8">
+    <Card v-if="activeTab === 'recommend'" class="mb-8">
       <div class="bg-gradient-to-r from-[#FFCC33] to-[#FFAA00] p-6 rounded-t-lg">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
@@ -822,7 +1074,7 @@ onUnmounted(() => {
             </div>
             <div>
               <h2 class="text-white text-xl font-bold">Students You Can Recommend</h2>
-              <p class="text-white/90 text-sm">Select multiple students to recommend at once</p>
+              <p class="text-white/90 text-sm">Click a student row to select them for recommendation</p>
             </div>
           </div>
           <div v-if="selectedStudents.length > 0" class="bg-white/20 backdrop-blur-sm px-4 py-2 rounded-lg">
@@ -844,36 +1096,17 @@ onUnmounted(() => {
           </p>
         </div>
         <template v-else>
-          <div class="flex items-center justify-between mb-4 p-4 bg-gray-50 rounded-lg">
-            <div class="flex items-center gap-4">
-              <button
-                @click="handleSelectAll"
-                class="flex items-center gap-2 px-4 py-2 bg-[#003399] hover:bg-[#002266] text-white rounded-lg transition-colors font-medium"
-              >
-                <template v-if="selectedStudents.length === filteredRecommendableStudents.filter(s => !recommendations.some(r => r.studentId === s.studentId)).length && filteredRecommendableStudents.length > 0">
-                  <Square class="w-4 h-4" />
-                  Deselect All
-                </template>
-                <template v-else>
-                  <CheckSquare class="w-4 h-4" />
-                  Select All
-                </template>
-              </button>
-              <p class="text-sm text-gray-600">
-                {{ recommendableStudents.filter(s => !recommendations.some(r => r.studentId === s.studentId)).length }} students available
-              </p>
-            </div>
-            <div v-if="selectedStudents.length > 0" class="flex items-center gap-2">
-              <span class="text-sm text-gray-600">
-                {{ selectedStudents.length }} student{{ selectedStudents.length > 1 ? 's' : '' }} selected
-              </span>
-              <button
-                @click="selectedStudents = []"
-                class="text-sm text-red-600 hover:text-red-800 font-medium"
-              >
-                Clear Selection
-              </button>
-            </div>
+          <div class="flex items-center justify-between mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <p class="text-sm text-blue-700 font-medium">
+              {{ recommendableStudents.filter(s => !recommendations.some(r => r.studentId === s.studentId) && isEligibleForRecommendation(s)).length }} eligible student(s) — click a row to select
+            </p>
+            <button
+              v-if="selectedStudents.length > 0"
+              @click="selectedStudents = []"
+              class="text-sm text-red-600 hover:text-red-800 font-medium flex items-center gap-1"
+            >
+              <X class="w-4 h-4" /> Clear ({{ selectedStudents.length }})
+            </button>
           </div>
 
           <div class="mb-4">
@@ -881,7 +1114,7 @@ onUnmounted(() => {
               <Search class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search by name or student ID..."
+                placeholder="            Search by name or student ID..."
                 v-model="searchTerm"
                 class="w-full pl-10 pr-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] focus:border-transparent"
               />
@@ -892,47 +1125,37 @@ onUnmounted(() => {
             <table class="w-full">
               <thead class="bg-gradient-to-r from-[#003399] to-[#0055CC]">
                 <tr>
-                  <th class="px-4 py-3 text-left">
-                    <input
-                      type="checkbox"
-                      :checked="selectedStudents.length === filteredRecommendableStudents.filter(s => !recommendations.some(r => r.studentId === s.studentId)).length && filteredRecommendableStudents.length > 0"
-                      @change="handleSelectAll"
-                      class="w-5 h-5 rounded border-2 border-white cursor-pointer"
-                    />
-                  </th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Student ID</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Full Name</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Grade Level</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Section</th>
-                  <th class="px-4 py-3 text-left text-sm font-semibold text-white">Previous General %</th>
+                  <th class="px-4 py-3 text-left text-sm font-semibold text-white">GWA</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Behavior Grade</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Connection</th>
-                  <th class="px-4 py-3 text-left text-sm font-semibold text-white">Status</th>
+                  <th class="px-4 py-3 text-left text-sm font-semibold text-white">Rec Status</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-200">
                 <tr v-if="filteredRecommendableStudents.length === 0">
-                  <td colspan="9" class="px-4 py-8 text-center text-gray-500">
+                  <td colspan="8" class="px-4 py-8 text-center text-gray-500">
                     No students found matching your search.
                   </td>
                 </tr>
                 <tr
                   v-for="student in filteredRecommendableStudents"
                   :key="student.studentId"
-                  :class="['hover:bg-yellow-50 transition-colors', selectedStudents.some(s => s.studentId === student.studentId) ? 'bg-yellow-100' : '', recommendations.some(r => r.studentId === student.studentId) ? 'opacity-50' : '']"
+                  @click="handleToggleStudent(student)"
+                  :class="[
+                    'transition-colors',
+                    recommendations.some(r => r.studentId === student.studentId)
+                      ? 'opacity-50 bg-gray-50'
+                      : !isEligibleForRecommendation(student)
+                        ? 'bg-red-50/60 cursor-not-allowed'
+                        : selectedStudents.some(s => s.studentId === student.studentId)
+                          ? 'bg-yellow-100 cursor-pointer ring-2 ring-inset ring-yellow-400'
+                          : 'hover:bg-yellow-50 cursor-pointer'
+                  ]"
                 >
-                  <td class="px-4 py-4">
-                    <div v-if="recommendations.some(r => r.studentId === student.studentId)" class="w-5 h-5 bg-gray-300 rounded flex items-center justify-center" title="Already recommended">
-                      <CheckCircle2 class="w-4 h-4 text-gray-500" />
-                    </div>
-                    <input
-                      v-else
-                      type="checkbox"
-                      :checked="selectedStudents.some(s => s.studentId === student.studentId)"
-                      @change="handleToggleStudent(student)"
-                      class="w-5 h-5 rounded border-2 border-gray-300 cursor-pointer checked:bg-[#003399] checked:border-[#003399]"
-                    />
-                  </td>
                   <td class="px-4 py-4 text-sm text-gray-900 font-medium">{{ student.studentId }}</td>
                   <td class="px-4 py-4 text-sm text-gray-900 font-semibold">{{ student.fullName }}</td>
                   <td class="px-4 py-4 text-sm text-gray-600">{{ student.gradeLevel }}</td>
@@ -941,14 +1164,34 @@ onUnmounted(() => {
                       {{ student.currentSection || student.section }}
                     </span>
                   </td>
+                  <!-- GWA — rating label + value -->
                   <td class="px-4 py-4 text-sm">
-                    <span v-if="student.gwa" class="inline-flex items-center gap-2 px-3 py-1 bg-green-100 text-green-800 rounded-full font-semibold">
-                      {{ student.gwa.toFixed(2) }}%
-                    </span>
+                    <template v-if="student.gwa !== undefined">
+                      <span
+                        :class="[
+                          'inline-flex flex-col items-start px-3 py-1 rounded-lg font-semibold text-xs',
+                          student.gwa >= 90 ? 'bg-purple-100 text-purple-800' :
+                          student.gwa >= 80 ? 'bg-green-100 text-green-800' :
+                          'bg-red-100 text-red-700'
+                        ]"
+                      >
+                        <span>{{ student.gwa >= 90 ? 'Highly Recommended' : student.gwa >= 80 ? 'Recommended' : 'Needs Improvement' }}</span>
+                        <span class="font-normal opacity-70">{{ student.gwa.toFixed(2) }}%</span>
+                      </span>
+                    </template>
                     <span v-else class="text-gray-400 italic">Not set</span>
                   </td>
+                  <!-- Behavior -- rating label -->
                   <td class="px-4 py-4 text-sm">
-                    <span v-if="student.behaviorGrade" :class="`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border ${getBehaviorBadge(student.behaviorGrade).color}`">
+                    <span
+                      v-if="student.behaviorGrade"
+                      :class="[
+                        'inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border',
+                        student.behaviorGrade === 'A' ? 'bg-purple-100 text-purple-800 border-purple-300' :
+                        student.behaviorGrade === 'B' ? 'bg-green-100 text-green-800 border-green-300' :
+                        'bg-red-100 text-red-700 border-red-300'
+                      ]"
+                    >
                       {{ getBehaviorBadge(student.behaviorGrade).label }}
                     </span>
                     <span v-else class="text-gray-400 italic">Not set</span>
@@ -958,67 +1201,96 @@ onUnmounted(() => {
                       {{ previousStudents.some(s => s.studentId === student.studentId) ? 'Previous' : currentStudents.some(s => s.studentId === student.studentId) ? 'Current' : 'Other' }}
                     </span>
                   </td>
-                  <td class="px-4 py-4">
-                    <span v-if="recommendations.some(r => r.studentId === student.studentId)" class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-200 text-gray-700">
-                      <CheckCircle2 class="w-3 h-3" /> Recommended
-                    </span>
-                    <span v-else class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                      <CheckCircle2 class="w-3 h-3" /> Available
-                    </span>
+                  <!-- Rec Status using combined rating -->
+                  <td class="px-4 py-4 text-sm">
+                    <template v-if="recommendations.some(r => r.studentId === student.studentId)">
+                      <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-200 text-gray-700">
+                        <CheckCircle2 class="w-3 h-3" /> Already Recommended
+                      </span>
+                    </template>
+                    <template v-else>
+                      <span
+                        :class="[
+                          'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium',
+                          getStudentRecStatus(student) === 'Highly Recommended' ? 'bg-purple-100 text-purple-800' :
+                          getStudentRecStatus(student) === 'Recommended'         ? 'bg-green-100 text-green-700' :
+                          'bg-red-100 text-red-700'
+                        ]"
+                      >
+                        <CheckCircle2 v-if="getStudentRecStatus(student) !== 'Not Eligible' && getStudentRecStatus(student) !== 'Not Set'" class="w-3 h-3" />
+                        <XCircle v-else class="w-3 h-3" />
+                        {{ getStudentRecStatus(student) }}
+                      </span>
+                    </template>
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          <div v-if="selectedStudents.length > 0" class="mt-6 p-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-xl">
-            <h3 class="text-[#003399] font-bold text-lg mb-4 flex items-center gap-2">
-              <Send class="w-5 h-5" />
-              Submit Recommendations for {{ selectedStudents.length }} Student{{ selectedStudents.length > 1 ? 's' : '' }}
-            </h3>
+          <div ref="submitFormRef" v-if="selectedStudents.length > 0" class="mt-6 border-2 border-blue-200 rounded-xl overflow-hidden">
+            <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-6 py-4 flex items-center justify-between">
+              <h3 class="text-white font-bold text-lg flex items-center gap-2">
+                <Send class="w-5 h-5" />
+                Submit Recommendation{{ selectedStudents.length > 1 ? 's' : '' }} for {{ selectedStudents.length }} Student{{ selectedStudents.length > 1 ? 's' : '' }}
+              </h3>
+              <button @click="selectedStudents = []; remarks = ''" class="text-white/80 hover:text-white">
+                <X class="w-5 h-5" />
+              </button>
+            </div>
 
-            <div class="mb-4">
-              <p class="text-sm text-gray-600 font-medium mb-2">Selected Students:</p>
-              <div class="flex flex-wrap gap-2">
-                <div v-for="student in selectedStudents" :key="student.studentId" class="flex items-center gap-2 px-3 py-1.5 bg-white border border-blue-200 rounded-lg">
-                  <span class="text-sm font-medium text-gray-900">{{ student.fullName }}</span>
-                  <button @click="handleRemoveStudent(student.studentId)" class="text-red-500 hover:text-red-700">
-                    <X class="w-4 h-4" />
-                  </button>
+            <div class="p-6 bg-white">
+              <!-- Qualification sentence per student -->
+              <div class="mb-5 space-y-2">
+                <div
+                  v-for="student in selectedStudents"
+                  :key="student.studentId"
+                  class="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-[#003399]"
+                >
+                  <CheckCircle2 class="w-4 h-4 mt-0.5 text-blue-500 flex-shrink-0" />
+                  <span>
+                    <strong>{{ student.fullName }}</strong> is qualified to be recommended because
+                    {{ student.fullName.split(' ')[0] }} has a GWA of
+                    <strong>{{ student.gwa !== undefined ? student.gwa.toFixed(2) + '%' : 'N/A' }}</strong>
+                    and a Behavior Grade of
+                    <strong>{{ student.behaviorGrade ? getBehaviorBadge(student.behaviorGrade).label : 'N/A' }}</strong>,
+                    which meets the recommendation criteria.
+                    <button @click.stop="handleRemoveStudent(student.studentId)" class="ml-2 text-red-500 hover:text-red-700 underline text-xs">Remove</button>
+                  </span>
                 </div>
               </div>
-            </div>
 
-            <div class="mb-4">
-              <label class="block text-sm font-medium text-gray-700 mb-2">Remarks (Optional)</label>
-              <textarea
-                v-model="remarks"
-                placeholder="Add your recommendation remarks here..."
-                rows="4"
-                class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] focus:border-transparent"
-              />
-            </div>
+              <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">Recommendation Remarks</label>
+                <textarea
+                  v-model="remarks"
+                  placeholder="Write your recommendation remarks for this student..."
+                  rows="4"
+                  class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] focus:border-transparent resize-none"
+                />
+              </div>
 
-            <div class="flex items-center gap-3">
-              <button
-                @click="handleSubmitRecommendation"
-                class="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-lg transition-colors"
-              >
-                <Send class="w-5 h-5" /> Submit {{ selectedStudents.length }} Recommendation{{ selectedStudents.length > 1 ? 's' : '' }}
-              </button>
-              <button
-                @click="selectedStudents = []; remarks = ''"
-                class="px-6 py-3 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
+              <div class="flex items-center gap-3">
+                <button
+                  @click="handleSubmitRecommendation"
+                  class="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-lg transition-colors"
+                >
+                  <Send class="w-5 h-5" /> Submit Recommendation
+                </button>
+                <button
+                  @click="selectedStudents = []; remarks = ''"
+                  class="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           </div>
         </template>
       </div>
     </Card>
 
-    <Card>
+    <Card v-if="activeTab === 'history'">
       <div class="bg-gradient-to-r from-[#003399] to-[#66CCFF] p-6 rounded-t-lg">
         <div class="flex items-center gap-3">
           <div class="bg-white/20 p-3 rounded-lg backdrop-blur-sm">
@@ -1044,23 +1316,19 @@ onUnmounted(() => {
             <thead class="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Student</th>
-                <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Remarks</th>
                 <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Date Submitted</th>
-                <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Status</th>
                 <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-200">
-              <tr v-for="rec in recommendations" :key="rec.id" class="hover:bg-gray-50">
+              <tr v-for="rec in sortedRecommendations" :key="rec.id" class="hover:bg-gray-50">
                 <td class="px-4 py-4">
                   <div>
                     <p class="font-medium text-gray-900">{{ rec.studentName }}</p>
                     <p class="text-sm text-gray-500">{{ rec.studentId }}</p>
                   </div>
                 </td>
-                <td class="px-4 py-4">
-                  <p class="text-sm text-gray-600 max-w-md truncate" :title="rec.remarks">{{ rec.remarks }}</p>
-                </td>
+
                 <td class="px-4 py-4">
                   <p class="text-sm text-gray-600">
                     {{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', {
@@ -1068,30 +1336,31 @@ onUnmounted(() => {
                     }) }}
                   </p>
                 </td>
+
                 <td class="px-4 py-4">
-                  <span v-if="rec.status === 'submitted'" class="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-[#003399] rounded-full text-sm">
-                    <Clock class="w-3 h-3" /> Submitted
-                  </span>
-                  <span v-else class="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-[#33AA33] rounded-full text-sm">
-                    <CheckCircle2 class="w-3 h-3" /> Counted
-                  </span>
-                </td>
-                <td class="px-4 py-4">
-                  <button
-                    v-if="false"
-                    disabled
-                    class="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-400 rounded-lg cursor-not-allowed"
-                    title="Cannot delete - candidate has been approved"
-                  >
-                    <Trash2 class="w-4 h-4" /> Delete
-                  </button>
-                  <button
-                    v-else
-                    @click="handleDeleteRecommendation(rec)"
-                    class="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg transition-colors"
-                  >
-                    <Trash2 class="w-4 h-4" /> Delete
-                  </button>
+                  <div class="flex items-center gap-2">
+                    <button
+                      @click="activeViewRec = rec; showViewModal = true"
+                      class="flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors"
+                    >
+                      <FileText class="w-4 h-4" /> View
+                    </button>
+                    <button
+                      v-if="false"
+                      disabled
+                      class="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-400 rounded-lg cursor-not-allowed"
+                      title="Cannot delete - candidate has been approved"
+                    >
+                      <Trash2 class="w-4 h-4" /> Delete
+                    </button>
+                    <button
+                      v-else
+                      @click="handleDeleteRecommendation(rec)"
+                      class="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg transition-colors"
+                    >
+                      <Trash2 class="w-4 h-4" /> Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -1099,5 +1368,70 @@ onUnmounted(() => {
         </div>
       </div>
     </Card>
+    <!-- View Recommendation Modal -->
+    <div v-if="showViewModal && activeViewRec" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/40" @click="showViewModal = false" />
+      <div class="relative bg-white rounded-xl shadow-xl w-[500px] h-[500px] overflow-y-auto flex flex-col">
+        <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-4 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <FileText class="w-4 h-4 text-white" />
+            <span class="text-white font-bold text-sm">Recommendation Details</span>
+          </div>
+          <button @click="showViewModal = false" class="text-white/80 hover:text-white transition-colors">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+        <div class="p-4 space-y-2.5">
+          <div class="bg-blue-50 border border-blue-100 rounded-lg p-2.5">
+            <p class="text-xs text-gray-400 mb-0.5">Student</p>
+            <p class="text-gray-900 font-semibold text-sm">{{ activeViewRec.studentName }}</p>
+            <p class="text-gray-500 text-xs">{{ activeViewRec.studentId }}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-blue-50 border border-blue-100 rounded-lg p-2.5">
+              <p class="text-xs text-gray-400 mb-0.5">Recommended By</p>
+              <p class="text-gray-900 font-semibold text-sm">{{ activeViewRec.teacherName }}</p>
+            </div>
+            <div class="bg-blue-50 border border-blue-100 rounded-lg p-2.5">
+              <p class="text-xs text-gray-400 mb-0.5">Date Submitted</p>
+              <p class="text-gray-900 font-semibold text-sm">{{ new Date(activeViewRec.dateSubmitted).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}</p>
+            </div>
+          </div>
+          <div class="bg-gray-50 border border-gray-200 rounded-lg p-2.5">
+            <p class="text-xs text-gray-400 mb-1">Remarks</p>
+            <p class="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap break-words w-full">{{ activeViewRec.remarks || '—' }}</p>
+          </div>
+          <div class="flex justify-end pt-1">
+            <button @click="showViewModal = false" class="px-4 py-1.5 bg-[#003399] hover:bg-[#002266] text-white text-sm font-bold rounded-lg transition-colors">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div v-if="showDeleteConfirm && pendingDeleteRec" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-black/40" @click="showDeleteConfirm = false; pendingDeleteRec = null" />
+      <div class="relative bg-white rounded-xl shadow-xl w-full max-w-xs overflow-hidden">
+        <div class="p-5 text-center">
+          <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">
+            <Trash2 class="w-6 h-6 text-red-600" />
+          </div>
+          <h3 class="text-gray-900 font-bold text-base mb-1">Delete Recommendation?</h3>
+          <p class="text-gray-500 text-sm">You are about to delete the recommendation for</p>
+          <p class="text-[#003399] font-semibold text-sm mt-1 mb-3">{{ pendingDeleteRec.studentName }}</p>
+          <p class="text-gray-400 text-xs mb-4">This action cannot be undone.</p>
+          <div class="flex gap-2">
+            <button
+              @click="showDeleteConfirm = false; pendingDeleteRec = null"
+              class="flex-1 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold text-sm rounded-lg transition-colors"
+            >Cancel</button>
+            <button
+              @click="confirmDelete"
+              class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold text-sm rounded-lg transition-colors"
+            >Delete</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </PageContainer>
 </template>
