@@ -47,8 +47,34 @@ const showAddModal = ref(false);
 
 const newRecord = ref({
   studentId: '',
+  studentName: '',
   reason: ''
 });
+
+const studentSearch = ref('');
+const showStudentDropdown = ref(false);
+
+const filteredStudents = computed(() => {
+  const q = studentSearch.value.toLowerCase().trim();
+  if (!q) return students.value;
+  return students.value.filter(
+    s => s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
+  );
+});
+
+const selectStudent = (student: Student) => {
+  newRecord.value.studentId = student.studentId;
+  newRecord.value.studentName = student.fullName;
+  studentSearch.value = `${student.studentId} - ${student.fullName}`;
+  showStudentDropdown.value = false;
+};
+
+const clearStudent = () => {
+  newRecord.value.studentId = '';
+  newRecord.value.studentName = '';
+  studentSearch.value = '';
+  showStudentDropdown.value = false;
+};
 
 const loadStudents = async () => {
   try {
@@ -104,7 +130,9 @@ const handleAddRecord = async () => {
     behaviorRecords.value = [...behaviorRecords.value, record];
     alert('Behavior record added successfully!');
     showAddModal.value = false;
-    newRecord.value = { studentId: '', reason: '' };
+    newRecord.value = { studentId: '', studentName: '', reason: '' };
+    studentSearch.value = '';
+    showStudentDropdown.value = false;
   } catch (error) {
     console.error('Failed to add record:', error);
     alert('Failed to add record. Please try again.');
@@ -377,7 +405,7 @@ const handleDeleteAllRecords = async () => {
           <div class="flex items-center justify-between p-6 border-b-2 border-[#66CCFF]">
             <h3 class="text-[#003399] text-xl font-bold">Add Behavior Record</h3>
             <button
-              @click="showAddModal = false; newRecord = { studentId: '', reason: '' }"
+              @click="showAddModal = false; newRecord = { studentId: '', studentName: '', reason: '' }; studentSearch = ''; showStudentDropdown = false"
               class="p-2 hover:bg-gray-100 rounded-lg transition-colors"
             >
               <X class="w-5 h-5 text-gray-600" />
@@ -385,19 +413,56 @@ const handleDeleteAllRecords = async () => {
           </div>
 
           <div class="p-6 space-y-4">
-            <div>
+            <div class="relative">
               <label class="block text-sm font-semibold text-[#003399] mb-2">
                 Select Student *
               </label>
-              <select
-                v-model="newRecord.studentId"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
+              <div class="relative">
+                <input
+                  v-model="studentSearch"
+                  type="text"
+                  placeholder="Search by name or ID..."
+                  class="w-full px-4 py-2 pr-10 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
+                  @focus="showStudentDropdown = true"
+                  @input="newRecord.studentId = ''; newRecord.studentName = ''; showStudentDropdown = true"
+                  autocomplete="off"
+                />
+                <button
+                  v-if="studentSearch"
+                  @click="clearStudent"
+                  type="button"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <X class="w-4 h-4" />
+                </button>
+              </div>
+              <div
+                v-if="showStudentDropdown && filteredStudents.length > 0"
+                class="absolute z-10 mt-1 w-full bg-white border-2 border-[#66CCFF] rounded-lg shadow-lg max-h-48 overflow-y-auto"
               >
-                <option value="">-- Select Student --</option>
-                <option v-for="student in students" :key="student.studentId" :value="student.studentId">
-                  {{ student.studentId }} - {{ student.fullName }}
-                </option>
-              </select>
+                <button
+                  v-for="student in filteredStudents"
+                  :key="student.studentId"
+                  type="button"
+                  class="w-full text-left px-4 py-2 hover:bg-[#F0F8FF] transition-colors text-sm"
+                  @mousedown.prevent="selectStudent(student)"
+                >
+                  <span class="font-semibold text-[#003399]">{{ student.studentId }}</span>
+                  <span class="text-gray-600"> — {{ student.fullName }}</span>
+                </button>
+              </div>
+              <div
+                v-if="showStudentDropdown && studentSearch && filteredStudents.length === 0"
+                class="absolute z-10 mt-1 w-full bg-white border-2 border-[#66CCFF] rounded-lg shadow-lg px-4 py-3 text-sm text-gray-500"
+              >
+                No students found.
+              </div>
+              <!-- Close dropdown on outside click -->
+              <div
+                v-if="showStudentDropdown"
+                class="fixed inset-0 z-0"
+                @mousedown="showStudentDropdown = false"
+              />
             </div>
 
             <div>
@@ -415,7 +480,7 @@ const handleDeleteAllRecords = async () => {
 
           <div class="flex gap-3 p-6 border-t-2 border-[#66CCFF]">
             <button
-              @click="showAddModal = false; newRecord = { studentId: '', reason: '' }"
+              @click="showAddModal = false; newRecord = { studentId: '', studentName: '', reason: '' }; studentSearch = ''; showStudentDropdown = false"
               class="flex-1 px-4 py-2 border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-semibold"
             >
               Cancel

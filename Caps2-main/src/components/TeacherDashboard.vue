@@ -363,21 +363,37 @@ const filteredRecommendableStudents = computed(() => {
     student.fullName.toLowerCase().includes(searchTerm.value.toLowerCase()) ||
     student.studentId.toLowerCase().includes(searchTerm.value.toLowerCase())
   );
-  // Sort: Highly Recommended → Recommended → Not Eligible/Not Set
-  const statusRank: Record<string, number> = {
-    'Highly Recommended': 1,
-    'Recommended': 2,
-    'Not Eligible': 3,
-    'Not Set': 4,
+
+  // Combined score: GWA (0-2 pts) + Behavior (0-2 pts) = max 4
+  const gwaScore = (s: Student): number => {
+    if (s.gwa === undefined) return 0;
+    if (s.gwa >= 90) return 2;
+    if (s.gwa >= 80) return 1;
+    return 0;
   };
+  const behaviorScore = (s: Student): number => {
+    if (s.behaviorGrade === 'A') return 2;
+    if (s.behaviorGrade === 'B') return 1;
+    return 0;
+  };
+  // If GWA < 80 OR behavior C/D → "Needs Improvement" penalty tier
+  const hasNeedsImprovement = (s: Student): boolean =>
+    (s.gwa !== undefined && s.gwa < 80) ||
+    (s.behaviorGrade === 'C' || s.behaviorGrade === 'D');
+
   return [...filtered].sort((a, b) => {
-    const aStatus = statusRank[getStudentRecStatus(a)] ?? 5;
-    const bStatus = statusRank[getStudentRecStatus(b)] ?? 5;
-    if (aStatus !== bStatus) return aStatus - bStatus;
-    // Tiebreaker: higher GWA first
+    // Tier: students with any Needs Improvement always go below those without
+    const aNI = hasNeedsImprovement(a) ? 1 : 0;
+    const bNI = hasNeedsImprovement(b) ? 1 : 0;
+    if (aNI !== bNI) return aNI - bNI;
+    // Within tier: highest combined score first
+    const scoreDiff = (gwaScore(b) + behaviorScore(b)) - (gwaScore(a) + behaviorScore(a));
+    if (scoreDiff !== 0) return scoreDiff;
+    // Tiebreaker: highest GWA value
     return (b.gwa ?? -1) - (a.gwa ?? -1);
   });
 });
+
 
 const submittedCount = computed(() => {
   return recommendations.value.filter(r => r.status === 'submitted').length;
@@ -861,8 +877,8 @@ onUnmounted(() => {
                     <input
                       type="text"
                       v-model="currentStudentSearch"
-                      placeholder="            Search by name or ID..."
-                      class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent"
+                      placeholder="Search by name or ID..."
+                      class="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent"
                     />
                   </div>
                 </div>
@@ -940,8 +956,8 @@ onUnmounted(() => {
                     <input
                       type="text"
                       v-model="previousStudentSearch"
-                      placeholder="            Search by name or ID..."
-                      class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
+                      placeholder="Search by name or ID..."
+                      class="w-full pl-10 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400 focus:border-transparent"
                     />
                   </div>
                 </div>
@@ -1114,7 +1130,7 @@ onUnmounted(() => {
               <Search class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
               <input
                 type="text"
-                placeholder="            Search by name or student ID..."
+                placeholder="Search by name or student ID..."
                 v-model="searchTerm"
                 class="w-full pl-10 pr-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] focus:border-transparent"
               />

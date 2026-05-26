@@ -698,6 +698,55 @@ const maxChartVotes = computed(() => {
 
       <!-- Current Results View -->
       <template v-if="!showArchive">
+
+        <!-- Phase-aware waiting message for non-admin/principal when results not visible -->
+        <div v-if="!canSeeResults" class="text-center py-12">
+          <Trophy class="w-16 h-16 text-gray-300 mx-auto mb-4" />
+
+          <template v-if="currentPhase === 'pre-election'">
+            <h3 class="text-gray-900 mb-2 font-bold text-xl">Filing of Candidacy in Progress</h3>
+            <p class="text-sm text-gray-500 mb-4">Candidacy applications are still being submitted and reviewed.</p>
+          </template>
+          <template v-else-if="currentPhase === 'voting'">
+            <h3 class="text-gray-900 mb-2 font-bold text-xl">Voting Still in Progress</h3>
+            <p class="text-sm text-gray-500 mb-4">The election winners will be announced after the voting period ends.</p>
+          </template>
+          <template v-else-if="currentPhase === 'post-election' && !isResultsPublished">
+            <h3 class="text-gray-900 mb-2 font-bold text-xl">Results Not Yet Published</h3>
+            <p class="text-sm text-gray-500 mb-4">Voting has ended. The CeSA Admin is reviewing and will publish the official results soon.</p>
+          </template>
+          <template v-else>
+            <h3 class="text-gray-900 mb-2 font-bold text-xl">Results Not Yet Available</h3>
+            <p class="text-sm text-gray-500 mb-4">Election results will be displayed once the voting process has ended and results are officially published.</p>
+          </template>
+
+          <div class="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-left max-w-md mx-auto">
+            <p class="text-amber-900 mb-2 font-semibold">⏳ Please wait until:</p>
+            <ul class="list-disc list-inside text-amber-800 space-y-1">
+              <template v-if="currentPhase === 'pre-election'">
+                <li>Candidacy applications are approved</li>
+                <li>The voting phase begins</li>
+                <li>All votes are cast and counted</li>
+                <li>Results are officially published</li>
+              </template>
+              <template v-else-if="currentPhase === 'voting'">
+                <li>The voting phase has ended</li>
+                <li>All votes have been counted</li>
+                <li>Results are officially published</li>
+              </template>
+              <template v-else-if="currentPhase === 'post-election'">
+                <li>The CeSA Admin reviews the final tally</li>
+                <li>Results are officially published</li>
+              </template>
+              <template v-else>
+                <li>An election is configured and started</li>
+                <li>The voting phase completes</li>
+                <li>Results are calculated and published</li>
+              </template>
+            </ul>
+          </div>
+        </div>
+
         <div v-if="!canSeeResults && isVotingEnded && results.length > 0" class="bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-300 rounded-2xl p-6 shadow-lg">
           <div class="flex items-start gap-4">
             <div class="w-12 h-12 bg-amber-200 rounded-full flex items-center justify-center flex-shrink-0">
