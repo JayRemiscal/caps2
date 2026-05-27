@@ -996,13 +996,15 @@ const handleSyncConnections = async () => {
 
           <!-- Per-grade search -->
           <div v-if="expandedRGrades.has(gradeGroup.grade)" class="px-5 py-3 bg-white border-b border-[#66CCFF]/30">
-            <div class="relative max-w-sm">
-              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                v-model="gradeSearchTerms[gradeGroup.grade]"
-                :placeholder="`Search in ${gradeGroup.grade}...`"
-                class="w-full pl-9 pr-3 py-1.5 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
-              />
+            <div class="max-w-sm">
+              <div class="relative">
+                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <input
+                  v-model="gradeSearchTerms[gradeGroup.grade]"
+                  :placeholder="`Search in ${gradeGroup.grade}...`"
+                  class="w-full pl-10 pr-3 py-1.5 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                />
+              </div>
             </div>
           </div>
 
