@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet } from 'lucide-vue-next';
+import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet, Edit } from 'lucide-vue-next';
 import * as XLSX from 'xlsx';
 import { authService } from '../services/authService';
+import { activityLogService } from '../services/activityLogService';
 import { recommendationService } from '../services/recommendationService';
 import Skeleton from './ui/skeleton.vue';
 
@@ -39,6 +40,50 @@ const searchQuery = ref('');
 const filterRole = ref<'all' | SubAdminRole>('all');
 const selectedAdmin = ref<SubAdmin | null>(null);
 const showDetailsModal = ref(false);
+const showEditModal = ref(false);
+const editingAdmin = ref<SubAdmin | null>(null);
+const editForm = ref({ fullName: '', password: '', role: 'teacher' as SubAdminRole, teacherType: 'adviser' as 'adviser' | 'subject', gradeLevel: '', section: '', subjectField: '' });
+
+const openEditModal = (admin: SubAdmin) => {
+  editingAdmin.value = admin;
+  editForm.value = {
+    fullName: admin.fullName,
+    password: admin.password,
+    role: admin.role,
+    teacherType: admin.teacherType ?? 'adviser',
+    gradeLevel: admin.gradeLevel ?? '',
+    section: admin.section ?? '',
+    subjectField: admin.subjectField ?? '',
+  };
+  showEditModal.value = true;
+};
+
+const handleUpdateSubAdmin = async () => {
+  if (!editingAdmin.value) return;
+  if (!editForm.value.fullName || !editForm.value.password) { alert('Name and password are required'); return; }
+  try {
+    const updated: SubAdmin = {
+      ...editingAdmin.value,
+      fullName: editForm.value.fullName,
+      password: editForm.value.password,
+      role: editForm.value.role,
+      teacherType: editForm.value.role === 'teacher' ? editForm.value.teacherType : undefined,
+      gradeLevel: editForm.value.role === 'teacher' && editForm.value.teacherType === 'adviser' ? editForm.value.gradeLevel : undefined,
+      section: editForm.value.role === 'teacher' && editForm.value.teacherType === 'adviser' ? editForm.value.section : undefined,
+      subjectField: editForm.value.role === 'teacher' && editForm.value.teacherType === 'subject' ? editForm.value.subjectField : undefined,
+    };
+    await authService.updateSubAdmin(editingAdmin.value.id, updated);
+    subAdmins.value = subAdmins.value.map(a => a.id === updated.id ? updated : a);
+    activityLogService.log(props.adminEmail, 'admin', 'EDIT_SUBADMIN', `Updated account: ${updated.fullName} (${updated.email})`);
+    alert('Sub-admin updated successfully');
+    showEditModal.value = false;
+    editingAdmin.value = null;
+    window.dispatchEvent(new Event('subAdminsUpdated'));
+  } catch (e) {
+    console.error(e);
+    alert('Failed to update sub-admin');
+  }
+};
 const formData = ref({
   fullName: '',
   email: '',
@@ -104,6 +149,10 @@ const handleAddSubAdmin = async () => {
   try {
     await authService.createSubAdmin(newSubAdmin);
     subAdmins.value.push(newSubAdmin);
+    activityLogService.log(
+      props.adminEmail, 'admin', 'CREATE_SUBADMIN',
+      `Created ${newSubAdmin.role} account for ${newSubAdmin.fullName} (${newSubAdmin.email})`
+    );
     alert(`Sub-admin account created for ${formData.value.fullName}`);
     formData.value = { fullName: '', email: '', password: '', role: 'teacher', teacherType: 'adviser', gradeLevel: '', section: '', subjectField: '' };
     showAddModal.value = false;
@@ -125,6 +174,10 @@ const handleDeleteSubAdmin = async (id: string) => {
     }
     await authService.deleteSubAdmin(id);
     subAdmins.value = subAdmins.value.filter(a => a.id !== id);
+    activityLogService.log(
+      props.adminEmail, 'admin', 'DELETE_SUBADMIN',
+      `Deleted ${admin?.role} account: ${admin?.fullName} (${admin?.email})`
+    );
     alert('Sub-admin account deleted');
   } catch (error) {
     console.error('Failed to delete sub-admin:', error);
@@ -450,17 +503,34 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
               <td class="py-4 px-4 text-gray-600 text-sm">
                 {{ new Date(admin.createdAt).toLocaleDateString() }}
               </td>
-              <td class="py-4 px-4">
+              <td class="py-4 px-4" @click.stop>
                 <div class="flex items-center justify-center gap-2">
+                  <!-- View -->
+                  <button
+                    @click.stop="selectedAdmin = admin; showDetailsModal = true"
+                    class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all"
+                    title="View"
+                  >
+                    <Eye class="w-4 h-4" />
+                  </button>
+                  <!-- Edit -->
+                  <button
+                    v-if="!isPrincipal"
+                    @click.stop="openEditModal(admin)"
+                    class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all"
+                    title="Edit"
+                  >
+                    <Edit class="w-4 h-4" />
+                  </button>
+                  <!-- Delete -->
                   <button
                     v-if="!isPrincipal"
                     @click.stop="handleDeleteSubAdmin(admin.id)"
-                    class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                    class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all"
                     title="Delete"
                   >
                     <Trash2 class="w-4 h-4" />
                   </button>
-                  <span v-if="isPrincipal" class="text-gray-400 text-sm">-</span>
                 </div>
               </td>
             </tr>
@@ -897,6 +967,85 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             class="px-6 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#002266] transition-colors font-semibold"
           >
             Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Sub-Admin Modal -->
+    <div v-if="showEditModal && editingAdmin" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showEditModal = false">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+              <Edit class="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 class="text-white font-bold text-lg">Edit Sub-Admin</h2>
+              <p class="text-blue-200 text-xs">{{ editingAdmin.email }}</p>
+            </div>
+          </div>
+          <button @click="showEditModal = false" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
+            <X class="w-5 h-5 text-white" />
+          </button>
+        </div>
+        <div class="p-6 space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Full Name</label>
+            <input v-model="editForm.fullName" type="text" placeholder="Full name"
+              class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Password</label>
+            <input v-model="editForm.password" type="text" placeholder="Password"
+              class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Role</label>
+            <select v-model="editForm.role" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
+              <option value="teacher">Teacher</option>
+              <option value="principal">Principal</option>
+              <option value="registrar">Registrar</option>
+              <option value="studentaffair">Student Affairs</option>
+            </select>
+          </div>
+          <template v-if="editForm.role === 'teacher'">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Teacher Type</label>
+              <select v-model="editForm.teacherType" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
+                <option value="adviser">Adviser</option>
+                <option value="subject">Subject</option>
+              </select>
+            </div>
+            <template v-if="editForm.teacherType === 'adviser'">
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Grade Level</label>
+                <select v-model="editForm.gradeLevel" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
+                  <option value="">Select grade</option>
+                  <option v-for="g in ['7','8','9','10','11','12']" :key="g" :value="g">Grade {{ g }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Section</label>
+                <input v-model="editForm.section" type="text" placeholder="Section"
+                  class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
+              </div>
+            </template>
+            <div v-if="editForm.teacherType === 'subject'">
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Subject Field</label>
+              <input v-model="editForm.subjectField" type="text" placeholder="e.g. Math, Science"
+                class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
+            </div>
+          </template>
+        </div>
+        <div class="sticky bottom-0 bg-white border-t border-gray-200 px-6 py-4 flex gap-3 rounded-b-2xl">
+          <button @click="showEditModal = false"
+            class="flex-1 px-4 py-2 border-2 border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-semibold text-sm">
+            Cancel
+          </button>
+          <button @click="handleUpdateSubAdmin"
+            class="flex-1 px-4 py-2 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold text-sm flex items-center justify-center gap-2">
+            <Save class="w-4 h-4" /> Save Changes
           </button>
         </div>
       </div>

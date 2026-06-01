@@ -7,6 +7,7 @@ import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { electionService } from '../services/electionService';
 import { supabase } from '../lib/supabase';
+import { activityLogService } from '../services/activityLogService';
 import { generateReportHTML, openReportBlob } from '../utils/reportGenerator';
 import Skeleton from './ui/skeleton.vue';
 
@@ -151,6 +152,10 @@ const handlePublishResults = async () => {
     await electionService.setResultsPublished(electionConfigId.value, true);
     isResultsPublished.value = true;
     window.dispatchEvent(new Event('resultsPublicationChanged'));
+    activityLogService.log(
+      'CeSA Admin', 'admin', 'PUBLISH_RESULTS',
+      `Election results published — ${results.value.length} positions, ${totalVotes.value} total votes cast`
+    );
   } catch (error) {
     console.error('Failed to publish results:', error);
     alert('Failed to publish results. Please try again.');
@@ -392,6 +397,10 @@ const handleArchiveElection = async () => {
     invalidVotes.value = 0;
     turnoutRate.value = '0.0%';
 
+    activityLogService.log(
+      'CeSA Admin', 'admin', 'ARCHIVE_ELECTION',
+      `Election archived: "${archiveTitle.value.trim()}" — system reset and ready for a new election cycle`
+    );
     alert('Election archived successfully! The system is ready for a new election cycle.');
   } catch (error: any) {
     console.error('Failed to archive election:', error);

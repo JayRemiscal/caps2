@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock } from 'lucide-vue-next';
+import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock, X } from 'lucide-vue-next';
 import { electionService } from '../services/electionService';
 import { supabase } from '../lib/supabase';
+import { activityLogService } from '../services/activityLogService';
 import {
   Dialog,
   DialogContent,
@@ -38,10 +39,14 @@ interface ElectionConfig {
 
 interface Props {
   userRole?: 'admin' | 'teacher' | 'principal';
+  adminEmail?: string;
+  adminName?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   userRole: 'admin',
+  adminEmail: 'admin@mma.edu',
+  adminName: 'CeSA Admin',
 });
 
 const isPrincipal = props.userRole === 'principal';
@@ -221,6 +226,10 @@ const handleSave = async () => {
     if (freshConfig?.id) electionConfigId.value = freshConfig.id;
 
     Promise.resolve().then(() => window.dispatchEvent(new CustomEvent('ballotSetupChanged')));
+    activityLogService.log(
+      props.adminEmail!, 'admin', 'CONFIGURE_ELECTION',
+      `Election settings saved: "${config.value.title}" — Candidacy: ${config.value.preElectionStart?.split('T')[0]}, Voting: ${config.value.votingStart?.split('T')[0]}`
+    );
     alert('Election settings saved successfully');
   } catch (error) {
     console.error('Failed to save election config:', error);
@@ -265,6 +274,10 @@ const handleForceCancel = async () => {
     window.dispatchEvent(new Event('voteSubmitted'));
     window.dispatchEvent(new Event('studentsUpdated'));
     window.dispatchEvent(new Event('candidatesUpdated'));
+    activityLogService.log(
+      props.adminEmail!, 'admin', 'CANCEL_ELECTION',
+      `Force cancelled the active election and reset all election data`
+    );
     alert('Election has been cancelled and reset successfully');
   } catch (error) {
     console.error('Failed to cancel election:', error);
@@ -541,7 +554,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     <!-- Pre-Election Period -->
                     <div class="p-4 bg-gradient-to-r from-[#F0F8FF] to-blue-50 rounded-lg border-2 border-[#66CCFF]/50">
                       <div class="flex items-center justify-between mb-2">
-                        <span class="text-[#003399] font-bold text-sm uppercase tracking-wide">📋 Candidacy Period</span>
+                        <span class="text-[#003399] font-bold text-sm uppercase tracking-wide">📋Filing of Candidacy</span>
                         <span class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-semibold">Candidacy Applications</span>
                       </div>
                       <div class="text-sm">
@@ -692,67 +705,64 @@ const getPhaseDescription = (phase: ElectionPhase) => {
     </Card>
 
     <!-- Emergency Cancellation Confirmation Dialog -->
-    <Dialog :open="showCancelDialog" @update:open="showCancelDialog = $event">
-      <DialogContent class="max-w-md bg-white border-2 border-red-500/50 rounded-2xl shadow-2xl p-0 overflow-hidden">
-        <DialogHeader class="px-6 pt-6 pb-4 bg-red-50 border-b border-red-100">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-red-500/10 rounded-lg flex items-center justify-center border border-red-200 shadow-sm flex-shrink-0">
-              <AlertTriangle class="w-5 h-5 text-red-600" />
+    <Teleport to="body">
+      <div v-if="showCancelDialog" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="showCancelDialog = false" />
+
+        <!-- Panel -->
+        <div class="relative z-10 w-full max-w-md bg-white border-2 border-red-500/50 rounded-2xl shadow-2xl overflow-hidden">
+          <!-- Header -->
+          <div class="px-6 pt-6 pb-4 bg-red-50 border-b border-red-100">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 bg-red-500/10 rounded-lg flex items-center justify-center border border-red-200 shadow-sm flex-shrink-0">
+                <AlertTriangle class="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h2 class="text-xl font-bold text-red-700">Confirm Cancellation</h2>
+                <p class="text-red-600/80 text-sm mt-1">This critical action cannot be undone.</p>
+              </div>
             </div>
-            <div>
-              <DialogTitle class="text-xl font-bold text-red-700">Confirm Cancellation</DialogTitle>
-              <DialogDescription class="text-red-600/80 text-sm mt-1">
-                This critical action cannot be undone.
-              </DialogDescription>
+            <button @click="showCancelDialog = false" class="absolute right-4 top-4 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
+              <X class="w-4 h-4" />
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="px-6 py-6 space-y-4">
+            <div class="p-4 bg-red-50/50 border border-red-200 rounded-xl">
+              <p class="text-red-700 font-semibold mb-3 flex items-center gap-2">
+                <AlertTriangle class="w-4 h-4" />
+                Warning: This will permanently:
+              </p>
+              <ul class="text-gray-700 text-sm space-y-2 ml-1">
+                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Delete all candidate applications</li>
+                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Clear all cast votes</li>
+                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Reset election configuration</li>
+                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Remove all election timeline data</li>
+              </ul>
             </div>
+            <p class="text-sm text-gray-600 font-medium">Are you absolutely sure you want to proceed with the cancellation?</p>
           </div>
-        </DialogHeader>
-        
-        <div class="px-6 py-6 space-y-4">
-          <div class="p-4 bg-red-50/50 border border-red-200 rounded-xl">
-            <p class="text-red-700 font-semibold mb-3 flex items-center gap-2">
-              <AlertTriangle class="w-4 h-4" />
-              Warning: This will permanently:
-            </p>
-            <ul class="text-gray-700 text-sm space-y-2 ml-1">
-              <li class="flex items-start gap-2">
-                <span class="text-red-500 mt-1">•</span> 
-                Delete all candidate applications
-              </li>
-              <li class="flex items-start gap-2">
-                <span class="text-red-500 mt-1">•</span>
-                Clear all cast votes
-              </li>
-              <li class="flex items-start gap-2">
-                <span class="text-red-500 mt-1">•</span>
-                Reset election configuration
-              </li>
-              <li class="flex items-start gap-2">
-                <span class="text-red-500 mt-1">•</span>
-                Remove all election timeline data
-              </li>
-            </ul>
+
+          <!-- Footer -->
+          <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button
+              @click="showCancelDialog = false"
+              class="px-4 py-2 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border-2 border-gray-200 font-semibold transition-colors"
+            >
+              Go Back
+            </button>
+            <button
+              @click="handleForceCancel"
+              :disabled="isCancelling"
+              class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shadow-md disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+            >
+              {{ isCancelling ? 'Cancelling…' : 'Yes, Force Cancel Election' }}
+            </button>
           </div>
-          <p class="text-sm text-gray-600 font-medium">Are you absolutely sure you want to proceed with the cancellation?</p>
         </div>
-        
-        <DialogFooter class="px-6 py-4 bg-gray-50 border-t border-gray-100 gap-2 sm:gap-0">
-          <Button
-            @click="showCancelDialog = false"
-            variant="outline"
-            class="bg-white hover:bg-gray-100 text-gray-700 border-2 border-gray-200 font-semibold"
-          >
-            Go Back
-          </Button>
-          <Button
-            @click="handleForceCancel"
-            :disabled="isCancelling"
-            class="bg-red-600 hover:bg-red-700 text-white font-bold shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {{ isCancelling ? 'Cancelling…' : 'Yes, Force Cancel Election' }}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </Teleport>
   </div>
 </template>

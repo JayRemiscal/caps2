@@ -14,12 +14,14 @@ import {
   Award,
   Users,
   BarChart3,
-  Menu
+  Menu,
+  ClipboardList
 } from 'lucide-vue-next';
 import { candidateService } from './services/candidateService';
 import { studentService } from './services/studentService';
 import { electionService } from './services/electionService';
 import { rbacService } from './services/rbacService';
+import { activityLogService } from './services/activityLogService';
 
 import MonitoringDashboard from './components/MonitoringDashboard.vue';
 import CandidateManagement from './components/CandidateManagement.vue';
@@ -40,8 +42,9 @@ import VotingModule from './components/VotingModule.vue';
 import TeacherDashboard from './components/TeacherDashboard.vue';
 import RegistrarDashboard from './components/RegistrarDashboard.vue';
 import StudentAffairDashboard from './components/StudentAffairDashboard.vue';
+import ActivityLogs from './components/ActivityLogs.vue';
 
-type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'studentaffair-dashboard';
+type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'studentaffair-dashboard' | 'activity-logs';
 type UserRole = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair' | null;
 
 export type ApprovalHistoryEntry = {
@@ -378,6 +381,9 @@ const handleLogin = (role: 'voter' | 'admin' | 'teacher' | 'principal' | 'regist
   
   activeModule.value = rbacService.getDefaultModule(role) as any;
 
+  // Log the login action
+  activityLogService.log(name || email || 'Unknown', role, 'LOGIN', `Logged in as ${rbacService.getRoleLabel(role)}`);
+
   // Persist session so it survives page refresh
   saveSession();
 };
@@ -389,6 +395,8 @@ const handleNameUpdated = (newName: string) => {
 const handleLogout = async () => {
   const confirmed = await (window as any).$confirm('Are you sure you want to sign out?');
   if (!confirmed) return;
+  // Log before clearing state so we still have actor info
+  activityLogService.log(userName.value || 'Unknown', userRole.value || 'admin', 'LOGOUT', `Logged out from the system`);
   isLoggedIn.value = false;
   userRole.value = null;
   userName.value = '';
@@ -405,6 +413,7 @@ const getNavigationItems = () => {
       { id: 'approval' as Module, label: 'Ballot Setup', icon: Users },
       { id: 'monitoring' as Module, label: 'Live Dashboard', icon: BarChart3 },
       { id: 'post-election' as Module, label: 'Results', icon: Trophy },
+      { id: 'activity-logs' as Module, label: 'Activity Logs', icon: ClipboardList },
     ];
   } else {
     const baseItems = [
@@ -472,7 +481,12 @@ const setActiveModule = (module: Module | string) => {
     >
       <DashboardModule v-if="activeModule === 'dashboard' && rbacService.canAccessModule(userRole, 'dashboard')" />
       
-      <ElectionSetup v-if="activeModule === 'election' && rbacService.canAccessModule(userRole, 'election')" :userRole="(userRole as any)" />
+      <ElectionSetup 
+        v-if="activeModule === 'election' && rbacService.canAccessModule(userRole, 'election')" 
+        :userRole="(userRole as any)"
+        :adminEmail="currentStudentEmail"
+        :adminName="userName"
+      />
       
       <VotersManagement 
         v-if="activeModule === 'student-management' && rbacService.canAccessModule(userRole, 'student-management')"
@@ -522,6 +536,10 @@ const setActiveModule = (module: Module | string) => {
         v-if="activeModule === 'studentaffair-dashboard' && rbacService.canAccessModule(userRole, 'studentaffair-dashboard')"
         :studentAffairName="userName"
         :studentAffairEmail="currentStudentEmail"
+      />
+
+      <ActivityLogs
+        v-if="activeModule === 'activity-logs' && rbacService.canAccessModule(userRole, 'activity-logs')"
       />
     </AdminLayout>
   </div>

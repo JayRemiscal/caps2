@@ -26,6 +26,7 @@ export type Permission =
   | 'view:ballot-setup'
   | 'view:monitoring'
   | 'view:results'
+  | 'view:activity-logs'
   | 'view:teacher-dashboard'
   | 'view:registrar-dashboard'
   | 'view:studentaffair-dashboard'
@@ -45,7 +46,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   admin: [
     'view:dashboard', 'view:election-setup', 'view:positions',
     'view:candidates', 'view:students', 'view:sub-admins',
-    'view:ballot-setup', 'view:monitoring', 'view:results',
+    'view:ballot-setup', 'view:monitoring', 'view:results', 'view:activity-logs',
     'edit:election', 'edit:positions', 'edit:candidates', 'edit:students',
     'approve:candidates', 'manage:sub-admins',
   ],
@@ -58,7 +59,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   teacher: [
     'view:teacher-dashboard', 'view:results',
   ],
-  registrar: [
+  registrar: [                   
     'view:registrar-dashboard', 'view:results',
     'edit:students',
   ],
@@ -81,6 +82,7 @@ const MODULE_PERMISSION: Record<string, Permission> = {
   'approval':                'view:ballot-setup',
   'monitoring':              'view:monitoring',
   'post-election':           'view:results',
+  'activity-logs':           'view:activity-logs',
   'teacher-dashboard':       'view:teacher-dashboard',
   'registrar-dashboard':     'view:registrar-dashboard',
   'studentaffair-dashboard': 'view:studentaffair-dashboard',

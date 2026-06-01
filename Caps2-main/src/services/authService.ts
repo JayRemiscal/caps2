@@ -217,7 +217,7 @@ export const authService = {
 
   /** Sub-admin management */
   async getAllSubAdmins(): Promise<SubAdmin[]> {
-    const { data, error } = await supabase.from('sub_admins').select('*').order('full_name');
+    const { data, error } = await supabase.from('sub_admins').select('*').order('created_at', { ascending: false });
     if (error) throw error;
     return (data ?? []).map(toSubAdmin);
   },
@@ -240,6 +240,19 @@ export const authService = {
 
   async deleteSubAdmin(id: string): Promise<void> {
     const { error } = await supabase.from('sub_admins').delete().eq('id', id);
+    if (error) throw error;
+  },
+
+  async updateSubAdmin(id: string, admin: SubAdmin): Promise<void> {
+    const { error } = await supabase.from('sub_admins').update({
+      full_name: admin.fullName,
+      password: admin.password,
+      role: admin.role,
+      teacher_type: admin.teacherType ?? null,
+      grade_level: admin.gradeLevel ?? null,
+      section: admin.section ?? null,
+      subject_field: admin.subjectField ?? null,
+    }).eq('id', id);
     if (error) throw error;
   },
 

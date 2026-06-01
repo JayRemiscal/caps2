@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, reactive, onMounted, onUnmounted, computed } from 'vue';
 import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown } from 'lucide-vue-next';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
@@ -65,7 +65,14 @@ const showDeleteAllDialog = ref(false);
 const showFinalDeleteConfirm = ref(false);
 const viewingStudent = ref<Student | null>(null);
 const teachers = ref<SubAdmin[]>([]);
-const gradeSearchTerms = ref<Record<string, string>>({});
+const gradeSearchTerms = reactive<Record<string, string>>({
+  'Grade 7': '',
+  'Grade 8': '',
+  'Grade 9': '',
+  'Grade 10': '',
+  'Grade 11': '',
+  'Grade 12': '',
+});
 const showExportFilter = ref(false);
 const exportGrade = ref('');
 const exportSection = ref('');
@@ -476,7 +483,7 @@ const groupedStudents = computed(() => {
     return ia - ib;
   });
   for (const grade of grades) {
-    const gs = (gradeSearchTerms.value[grade] || '').toLowerCase();
+    const gs = (gradeSearchTerms[grade] || '').toLowerCase();
     const sections = Object.keys(map[grade]).sort().map(sec => ({
       name: sec,
       students: gs
@@ -515,6 +522,20 @@ const toggleGrade = (grade: string) => {
   expandedGrades.value = new Set(expandedGrades.value);
 };
 const isGradeExpanded = (grade: string) => expandedGrades.value.has(grade);
+
+// Auto-expand all sections in a grade when the user searches within it
+const handleGradeSearch = (grade: string, value: string) => {
+  gradeSearchTerms[grade] = value;
+  if (value) {
+    // expand all sections of this grade
+    const gradeEntry = groupedStudents.value.find(g => g.grade === grade);
+    if (gradeEntry) {
+      const newSections = new Set(expandedSections.value);
+      gradeEntry.sections.forEach(sec => newSections.add(`${grade}|${sec.name}`));
+      expandedSections.value = newSections;
+    }
+  }
+};
 
 const totalVoters = computed(() => students.value.length);
 const votesCast = computed(() => students.value.filter(s => s.hasVoted).length);
@@ -659,12 +680,13 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
           <!-- Per-grade search bar -->
           <div v-if="isGradeExpanded(gradeGroup.grade)" class="px-6 py-3 bg-white border-b border-[#66CCFF]/30">
-            <div class="relative max-w-sm">
-              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <div class="relative">
+              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <input
-                v-model="gradeSearchTerms[gradeGroup.grade]"
+                :value="gradeSearchTerms[gradeGroup.grade]"
+                @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
                 :placeholder="`Search in ${gradeGroup.grade}...`"
-                class="w-full pl-9 pr-3 py-1.5 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
               />
             </div>
           </div>

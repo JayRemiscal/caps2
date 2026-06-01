@@ -119,6 +119,7 @@ const loadData = async () => {
       currentPhase.value = 'none';
       ballotPublished.value = false;
       electionConfig.value = null;
+      isLoading.value = false;
       return;
     }
 

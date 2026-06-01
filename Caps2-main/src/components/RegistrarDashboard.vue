@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
+import { ref, reactive, onMounted, onUnmounted, computed, nextTick, watch } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
   Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown
@@ -60,11 +60,19 @@ const religionSearch = ref('');
 const showReligionDropdown = ref(false);
 const religionDropdownRef = ref<HTMLElement | null>(null);
 const viewingStudent = ref<Student | null>(null);
-const gradeSearchTerms = ref<Record<string, string>>({});
+const gradeSearchTerms = reactive<Record<string, string>>({
+  'Grade 7': '',
+  'Grade 8': '',
+  'Grade 9': '',
+  'Grade 10': '',
+  'Grade 11': '',
+  'Grade 12': '',
+});
 const showExportFilter = ref(false);
 const exportGrade = ref('');
 const exportSection = ref('');
 const showDeleteAllConfirm = ref(false);
+const globalSearch = ref('');
 
 // Grade Level → Section grouping
 const GRADE_ORDER = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
@@ -83,21 +91,34 @@ const groupedStudents = computed(() => {
     if (ia === -1) return 1; if (ib === -1) return -1;
     return ia - ib;
   });
+  const globalTerm = globalSearch.value.toLowerCase();
   return grades.map(grade => {
-    const gs = (gradeSearchTerms.value[grade] || '').toLowerCase();
+    const term = globalTerm || (gradeSearchTerms[grade] || '').toLowerCase();
     return {
       grade,
       sections: Object.keys(map[grade]).sort().map(sec => ({
         name: sec,
-        students: gs
+        students: term
           ? map[grade][sec].filter(s =>
-              s.fullName.toLowerCase().includes(gs) ||
-              s.studentId.toLowerCase().includes(gs)
+              s.fullName.toLowerCase().includes(term) ||
+              s.studentId.toLowerCase().includes(term)
             )
           : map[grade][sec]
       })).filter(sg => sg.students.length > 0)
     };
-  });
+  }).filter(g => g.sections.length > 0);
+});
+
+// Auto-expand all grade/section accordions when global search is active
+watch(globalSearch, (val) => {
+  if (val) {
+    expandedRGrades.value = new Set(GRADE_ORDER);
+    const secs = new Set<string>();
+    groupedStudents.value.forEach(g =>
+      g.sections.forEach(s => secs.add(`${g.grade}|${s.name}`))
+    );
+    expandedRSections.value = secs;
+  }
 });
 
 const getAdviser = (student: Student) =>
@@ -138,6 +159,19 @@ const toggleRGrade = (g: string) => {
 const toggleRSection = (k: string) => {
   expandedRSections.value.has(k) ? expandedRSections.value.delete(k) : expandedRSections.value.add(k);
   expandedRSections.value = new Set(expandedRSections.value);
+};
+
+// Auto-expand all sections in a grade when the user searches within it
+const handleGradeSearch = (grade: string, value: string) => {
+  gradeSearchTerms[grade] = value;
+  if (value) {
+    const gradeEntry = groupedStudents.value.find(g => g.grade === grade);
+    if (gradeEntry) {
+      const newSections = new Set(expandedRSections.value);
+      gradeEntry.sections.forEach(sec => newSections.add(`${grade}|${sec.name}`));
+      expandedRSections.value = newSections;
+    }
+  }
 };
 
 const generateStudentId = () => {
@@ -963,10 +997,28 @@ const handleSyncConnections = async () => {
 
       <!-- Student List -->
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
-        <h3 class="text-[#003399] text-lg font-bold mb-4 flex items-center gap-2">
-          <Users class="w-5 h-5" />
-          Student List ({{ students.length }})
-        </h3>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <h3 class="text-[#003399] text-lg font-bold flex items-center gap-2">
+            <Users class="w-5 h-5" />
+            Student List ({{ students.length }})
+          </h3>
+          <!-- Global Search -->
+          <div class="relative flex-1 max-w-xs min-w-0">
+            <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <input
+              v-model="globalSearch"
+              type="text"
+              placeholder="Search all students..."
+              class="w-full pl-10 pr-9 py-2 border-2 border-[#66CCFF] rounded-xl focus:outline-none focus:border-[#003399] text-sm transition-colors"
+            />
+            <button v-if="globalSearch" @click="globalSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X class="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        <p v-if="globalSearch" class="text-xs text-gray-500 mb-3">
+          {{ students.filter(s => s.fullName.toLowerCase().includes(globalSearch.toLowerCase()) || s.studentId.toLowerCase().includes(globalSearch.toLowerCase())).length }} result(s) for "{{ globalSearch }}"
+        </p>
 
         <div v-if="students.length === 0" class="text-center py-12 text-gray-500">
           <Users class="w-16 h-16 mx-auto mb-4 opacity-30" />
@@ -996,15 +1048,14 @@ const handleSyncConnections = async () => {
 
           <!-- Per-grade search -->
           <div v-if="expandedRGrades.has(gradeGroup.grade)" class="px-5 py-3 bg-white border-b border-[#66CCFF]/30">
-            <div class="max-w-sm">
-              <div class="relative">
-                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                <input
-                  v-model="gradeSearchTerms[gradeGroup.grade]"
-                  :placeholder="`Search in ${gradeGroup.grade}...`"
-                  class="w-full pl-10 pr-3 py-1.5 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
-                />
-              </div>
+            <div class="relative">
+              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <input
+                :value="gradeSearchTerms[gradeGroup.grade]"
+                @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
+                :placeholder="`Search in ${gradeGroup.grade}...`"
+                class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+              />
             </div>
           </div>
 
@@ -1037,18 +1088,10 @@ const handleSyncConnections = async () => {
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Full Name</th>
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Age</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Prev. Section</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Current Section</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Contact No.</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Religion</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Baptized</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">LRN</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Transferee</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Transfer Date</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Behavior Grade</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Prev. General %</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Age</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Current Section</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Prev. GWA</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
@@ -1068,38 +1111,10 @@ const handleSyncConnections = async () => {
                           </span>
                           <span v-else class="text-gray-400">-</span>
                         </td>
-                        <td class="py-3 px-4 text-gray-600 text-center">{{ student.previousSection || '-' }}</td>
                         <td class="py-3 px-4 text-center">
                           <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                             {{ student.currentSection || student.section || '-' }}
                           </span>
-                        </td>
-                        <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.contactNumber || '-' }}</td>
-                        <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.religion || '-' }}</td>
-                        <td class="py-3 px-4 text-center">
-                          <span :class="student.isBaptized ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-                            {{ student.isBaptized ? 'Yes' : 'No' }}
-                          </span>
-                        </td>
-                        <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.lrn || '-' }}</td>
-                        <td class="py-3 px-4 text-center">
-                          <span :class="student.isTransferee ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-800'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-                            {{ student.isTransferee ? 'Yes' : 'No' }}
-                          </span>
-                        </td>
-                        <td class="py-3 px-4 text-gray-600 text-center whitespace-nowrap">
-                          <span v-if="student.isTransferee && student.transferDate" class="text-xs">
-                            {{ new Date(student.transferDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}
-                          </span>
-                          <span v-else class="text-gray-400">-</span>
-                        </td>
-                        <td class="py-3 px-4 text-center">
-                          <template v-if="student.behaviorGrade">
-                            <span :class="`inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-bold border-2 ${student.behaviorGrade === 'A' ? 'bg-green-100 text-green-800 border-green-300' : student.behaviorGrade === 'B' ? 'bg-blue-100 text-blue-800 border-blue-300' : student.behaviorGrade === 'C' ? 'bg-yellow-100 text-yellow-800 border-yellow-300' : 'bg-red-100 text-red-800 border-red-300'}`">
-                              {{ student.behaviorGrade }}
-                            </span>
-                          </template>
-                          <span v-else class="text-gray-400">-</span>
                         </td>
                         <td class="py-3 px-4 text-gray-600 text-center font-semibold">
                           {{ student.gwa !== undefined ? Number(student.gwa).toFixed(2) : '-' }}
@@ -1171,7 +1186,7 @@ const handleSyncConnections = async () => {
             { label: 'Transferee', value: viewingStudent.isTransferee ? 'Yes' : 'No' },
             { label: 'Transfer Date', value: viewingStudent.transferDate },
             { label: 'Behavior Grade', value: viewingStudent.behaviorGrade },
-            { label: 'Prev. General %', value: viewingStudent.gwa !== undefined ? String(viewingStudent.gwa) : '' },
+            { label: 'Prev. GWA', value: viewingStudent.gwa !== undefined ? String(viewingStudent.gwa) : '' },
           ]" :key="i" class="bg-gray-50 rounded-xl p-3 border border-gray-100">
             <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">{{ item.label }}</p>
             <p class="font-semibold text-gray-900 text-sm break-words">{{ item.value || '—' }}</p>
@@ -1247,7 +1262,7 @@ const handleSyncConnections = async () => {
           </select>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Prev. General %</label>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Prev. GWA</label>
           <input v-model="editForm.gwa" type="number" step="0.01" min="0" max="100" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
         </div>
         <div class="flex items-center gap-2 mt-2">
