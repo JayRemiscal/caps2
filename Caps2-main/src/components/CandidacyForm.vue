@@ -207,6 +207,25 @@ const handleCancelParty = async () => {
   await loadPartyList();
 };
 
+// Close form: if president created a party but didn't submit, delete it from DB
+const handleClose = async () => {
+  if (
+    formData.value.positionApplying === 'President' &&
+    formData.value.partyAffiliation &&
+    !hasExistingApplication.value &&
+    props.currentStudent
+  ) {
+    try {
+      const party = await partyService.getPartyByCreator(props.currentStudent.studentId);
+      // Only delete if it's still pending (not yet approved via submission)
+      if (party && party.status === 'pending') {
+        await partyService.deleteParty(party.id);
+      }
+    } catch (e) { console.error('Failed to clean up party on close:', e); }
+  }
+  emit('close');
+};
+
 // Check if student is eligible for a specific position (for filtering)
 const isEligibleForPosition = (positionTitle: string): boolean => {
   if (!props.currentStudent) return false;
@@ -241,20 +260,22 @@ const isEligibleForPosition = (positionTitle: string): boolean => {
     if (!hasStudiedOneYear) return false;
   }
 
-  // Check position-specific requirements for President/VP
-  const isPresidentOrVP = positionTitle === 'President' || positionTitle.includes('Vice President');
-  
-  if (isPresidentOrVP) {
-    // Must be SDA Baptized
-    const religionCheck = props.currentStudent.religion?.toLowerCase().includes('adventist') || 
+  // President & VP for Religious Affairs: must be SDA Baptized AND Senior High
+  const requiresSDA = positionTitle === 'President' || positionTitle === 'Vice President for Religious Affairs';
+  // All other Vice Presidents: must be Senior High only
+  const requiresSeniorHigh = requiresSDA || positionTitle.includes('Vice President');
+
+  if (requiresSDA) {
+    const religionCheck = props.currentStudent.religion?.toLowerCase().includes('adventist') ||
                          props.currentStudent.religion?.toLowerCase() === 'sda';
-    const baptizedCheck = props.currentStudent.isBaptized === true || 
-                         props.currentStudent.isBaptized === 'true' as any || 
+    const baptizedCheck = props.currentStudent.isBaptized === true ||
+                         props.currentStudent.isBaptized === 'true' as any ||
                          String(props.currentStudent.isBaptized).toLowerCase() === 'true';
     const isSDABaptized = religionCheck && baptizedCheck;
     if (!isSDABaptized) return false;
+  }
 
-    // Must be Senior High (Grade 11 or 12)
+  if (requiresSeniorHigh) {
     const isSeniorHigh = props.currentStudent.gradeLevel === 'Grade 11' || props.currentStudent.gradeLevel === 'Grade 12';
     if (!isSeniorHigh) return false;
   }
@@ -324,46 +345,41 @@ const checkEligibility = (): { eligible: boolean; checks: EligibilityCheck[]; re
     currentRejectionReason = hasBehaviorGrade ? `Behavior grade ${props.currentStudent.behaviorGrade} is below B` : 'Behavior grade not set by Registrar';
   }
 
-  // Check 4: President/Vice President must be SDA Baptized
-  const isPresidentOrVP = formData.value.positionApplying === 'President' || 
-                         formData.value.positionApplying.includes('Vice President');
-  
-  if (isPresidentOrVP) {
-    // Check religion (SDA or Seventh-day Adventist)
+  // President & VP for Religious Affairs: must be SDA Baptized
+  const requiresSDA = formData.value.positionApplying === 'President' ||
+                     formData.value.positionApplying === 'Vice President for Religious Affairs';
+  // All Vice Presidents (and President): must be Senior High
+  const requiresSeniorHigh = requiresSDA || formData.value.positionApplying.includes('Vice President');
+
+  if (requiresSDA) {
     const religionCheck = props.currentStudent.religion?.toLowerCase().includes('adventist') || 
                          props.currentStudent.religion?.toLowerCase() === 'sda';
-    
-    // Check baptized status - handle both boolean and string values
     const baptizedCheck = props.currentStudent.isBaptized === true || 
                          props.currentStudent.isBaptized === 'true' as any || 
                          String(props.currentStudent.isBaptized).toLowerCase() === 'true';
-    
     const isSDABaptized = religionCheck && baptizedCheck;
     
     checks.push({
       met: isSDABaptized,
-      label: 'Must be Baptized Seventh-day Adventist (Required for President/VP positions)',
+      label: 'Must be Baptized Seventh-day Adventist (Required for President / VP for Religious Affairs)',
       reason: !isSDABaptized ? 'You must be a baptized SDA member for this position' : undefined,
       icon: isSDABaptized ? 'verified' : 'not-met'
     });
-    
     if (!isSDABaptized && eligible) {
       eligible = false;
-      currentRejectionReason = 'Must be a baptized Seventh-day Adventist for President or Vice President positions';
+      currentRejectionReason = 'Must be a baptized Seventh-day Adventist for President or VP for Religious Affairs';
     }
   }
 
-  // Check 5: President and Vice President positions must be Senior High Student (Grade 11 or 12)
-  if (isPresidentOrVP) {
+  // Check 5: Senior High required for President and ALL Vice Presidents
+  if (requiresSeniorHigh) {
     const isSeniorHigh = props.currentStudent.gradeLevel === 'Grade 11' || props.currentStudent.gradeLevel === 'Grade 12';
-    
     checks.push({
       met: isSeniorHigh,
-      label: `Must be Senior High School student for President/VP positions (Current: ${props.currentStudent.gradeLevel})`,
+      label: `Must be Senior High School student for this position (Current: ${props.currentStudent.gradeLevel})`,
       reason: !isSeniorHigh ? 'Only Senior High School students (Grade 11-12) can run for President or Vice President positions' : undefined,
       icon: isSeniorHigh ? 'verified' : 'not-met'
     });
-    
     if (!isSeniorHigh && eligible) {
       eligible = false;
       currentRejectionReason = `Only Senior High School students can run for President/Vice President positions (Current: ${props.currentStudent.gradeLevel})`;
@@ -468,14 +484,12 @@ const handleSubmit = async () => {
   }
 
   const eligibilityResult = checkEligibility();
-  const isPresident = formData.value.positionApplying === 'President';
 
-  // Presidents: auto-approved or rejected based on eligibility
-  // Non-presidents: if eligible → submitted (awaits party president approval); if ineligible → rejected
-  const autoStatus = !eligibilityResult.eligible
-    ? 'rejected'
-    : isPresident ? 'approved' : 'submitted';
-
+  // Use 'submitted' for candidacy_applications (DB constraint accepts this).
+  // The candidates table will use 'pending' for admin review queue.
+  // Only ineligible students are auto-rejected.
+  const appStatus = !eligibilityResult.eligible ? 'rejected' : 'submitted';
+  const eligible = eligibilityResult.eligible;
   const autoReason = eligibilityResult.rejectionReason;
 
   const appId = Date.now().toString();
@@ -489,7 +503,7 @@ const handleSubmit = async () => {
     partyAffiliation: formData.value.partyAffiliation,
     platformStatement: formData.value.platformStatement,
     photoUrl: studentProfilePhoto.value || undefined,
-    status: autoStatus as any,
+    status: appStatus as any,
     submittedDate: new Date().toISOString(),
     isDraft: false,
   };
@@ -498,13 +512,14 @@ const handleSubmit = async () => {
   try {
     await candidateService.upsertApplication(application);
   } catch (e) {
+    console.error('Failed to save application:', e);
     alert('Failed to save application. Please try again.');
     isSubmitting.value = false;
     return;
   }
 
-  if (autoStatus === 'approved' && isPresident) {
-    // President auto-approved: add to candidates and approve the party
+  if (eligible) {
+    // Eligible — add to candidates table as 'pending' so admin can review
     try {
       await candidateService.upsertCandidate({
         id: appId,
@@ -515,45 +530,20 @@ const handleSubmit = async () => {
         position: formData.value.positionApplying,
         platform: formData.value.platformStatement,
         partyAffiliation: formData.value.partyAffiliation,
-        status: 'approved',
+        status: 'pending',
         applicationDate: new Date().toISOString(),
         photoUrl: studentProfilePhoto.value || undefined,
       });
-      const myParty = await partyService.getPartyByCreator(props.currentStudent.studentId);
-      if (myParty) {
-        await partyService.updatePartyStatus(myParty.id, 'approved', props.currentStudent.fullName);
-        await partyService.addMember(myParty.id, props.currentStudent.studentId);
-      }
-      partyMembershipStatus.value = 'approved';
-      approvedPartyName.value = formData.value.partyAffiliation;
-      window.dispatchEvent(new Event('candidatesUpdated'));
-      window.dispatchEvent(new Event('partiesUpdated'));
-      alert('🎉 Congratulations! Your Presidential application has been approved!');
     } catch (e) {
-      console.error('Failed to add presidential candidate:', e);
-      alert('Application saved but failed to register as candidate.');
+      console.error('Failed to register candidate entry:', e);
     }
-
-  } else if (autoStatus === 'submitted') {
-    // Non-presidential eligible: add to party members so president can review this request
-    try {
-      const allCandidates = await candidateService.getAllCandidates();
-      const partyPresident = allCandidates.find(c =>
-        c.position === 'President' && c.status === 'approved' && c.partyAffiliation === formData.value.partyAffiliation
-      );
-      if (partyPresident) {
-        const party = await partyService.getPartyByCreator(partyPresident.studentId);
-        if (party) await partyService.addMember(party.id, props.currentStudent.studentId);
-        window.dispatchEvent(new Event('partyApplicationsUpdated'));
-      }
-    } catch (e) { console.error('Failed to link party membership:', e); }
-
-    partyMembershipStatus.value = 'pending';
-    alert('📋 Application submitted! Your eligibility has been verified. Waiting for the party president to approve your membership.', { duration: 7000 });
+    alert('📋 Application submitted! Your application is now under review by the CeSA admin. You will be notified once a decision is made.');
+    window.dispatchEvent(new Event('candidatesUpdated'));
 
   } else {
     // Ineligible — auto-rejected
-    if (isPresident) {
+    // Clean up party if president was rejected
+    if (formData.value.positionApplying === 'President') {
       try {
         const party = await partyService.getPartyByCreator(props.currentStudent.studentId);
         if (party && party.status === 'pending') await partyService.deleteParty(party.id);
@@ -805,7 +795,7 @@ const downloadApplication = () => {
       <!-- Header -->
       <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-8 py-6 relative flex-shrink-0 border-b-4 border-[#FFCC33]">
         <button
-          @click="$emit('close')"
+          @click="handleClose"
           class="absolute top-4 right-4 text-white/80 hover:text-white hover:bg-white/20 rounded-lg p-2 transition-all"
           aria-label="Close"
         >

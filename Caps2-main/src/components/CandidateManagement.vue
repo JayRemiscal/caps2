@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { Search, Trash2, X, Award, CheckCircle2, XCircle, AlertCircle, FileText, Clock, CheckCheck, Filter, Eye, ChevronRight, User, Mail, Phone, GraduationCap, TrendingUp, Users, ChevronDown, ChevronUp } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import type { Candidate } from '../App.vue';
@@ -14,7 +14,7 @@ interface ApprovalHistoryEntry {
   comments?: string;
 }
 
-type ApprovalStage = 'pending-admin' | 'approved' | 'rejected';
+type ApprovalStage = 'pending-admin' | 'waiting-president' | 'approved' | 'rejected';
 
 interface Props {
   candidates: Candidate[];
@@ -41,6 +41,24 @@ const viewMode = ref<'cards' | 'table'>('cards');
 const showSuccess = ref(false);
 const successMessage = ref('');
 const expandedCandidate = ref<string | null>(null);
+// Tracks which candidate IDs have been forwarded to president (candidacy_application.status === 'approved')
+const forwardedToPresidentIds = ref<Set<string>>(new Set());
+
+const loadForwardedIds = async () => {
+  try {
+    const apps = await candidateService.getAllApplications();
+    const forwarded = new Set(apps.filter(a => a.status === 'approved').map(a => a.id));
+    forwardedToPresidentIds.value = forwarded;
+  } catch { /* silent */ }
+};
+
+onMounted(() => {
+  loadForwardedIds();
+  window.addEventListener('candidatesUpdated', loadForwardedIds);
+});
+onUnmounted(() => {
+  window.removeEventListener('candidatesUpdated', loadForwardedIds);
+});
 
 const positions = ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs', 'Vice President for Records', 'Vice President for Business and Finance', 'Executive Director for Sports', 'Executive Director for Literature, Music and Arts', 'Executive Director of Publication'];
 
@@ -48,60 +66,51 @@ const isMainAdmin = computed(() => props.userRole === 'admin');
 const isPrincipal = computed(() => props.userRole === 'principal');
 const isTeacher = computed(() => props.userRole === 'teacher');
 
-// Get approval stage from candidate status
 const getApprovalStage = (candidate: Candidate): ApprovalStage => {
   if (candidate.status === 'approved') return 'approved';
   if (candidate.status === 'rejected') return 'rejected';
-  
-  const history = candidate.approvalHistory || [];
-  
-  // If teacher approved, it's pending admin approval
-  if (history.some(h => h.role === 'Teacher' && h.action === 'approved')) {
-    return 'pending-admin';
-  }
-  
-  // Otherwise, it's pending teacher approval
+  // If candidacy_application is already 'approved' (forwarded to president)
+  if (forwardedToPresidentIds.value.has(candidate.id)) return 'waiting-president';
   return 'pending-admin';
 };
 
-// Get stage display info with "YOUR TURN" indicator
 const getStageInfo = (stage: ApprovalStage) => {
-  const isYourTurn = (stageRole: string) => {
-    if (stage === 'approved' || stage === 'rejected') return false;
-    switch (props.userRole) {
-      case 'teacher': return stageRole === 'teacher';
-      case 'admin': return stageRole === 'admin';
-      default: return false;
-    }
-  };
-
   switch (stage) {
     case 'pending-admin':
-      return { 
-        label: 'Awaiting CeSA Admin Final Approval', 
-        shortLabel: "Pending",
-        color: isYourTurn('admin') ? 'bg-amber-100 text-amber-800 border-amber-400' : 'bg-amber-50 text-amber-700 border-amber-200', 
-        bgGradient: 'from-amber-500 to-amber-600', 
+      return {
+        label: 'Awaiting CeSA Admin Approval',
+        shortLabel: 'Pending',
+        color: 'bg-amber-100 text-amber-800 border-amber-400',
+        bgGradient: 'from-amber-500 to-amber-600',
         icon: Clock,
-        yourTurn: isYourTurn('admin')
+        yourTurn: props.userRole === 'admin',
+      };
+    case 'waiting-president':
+      return {
+        label: 'Waiting for President Approval',
+        shortLabel: 'Waiting for President',
+        color: 'bg-purple-100 text-purple-800 border-purple-400',
+        bgGradient: 'from-purple-500 to-purple-600',
+        icon: Clock,
+        yourTurn: false,
       };
     case 'approved':
-      return { 
-        label: 'Fully Approved - Ready for Ballot', 
-        shortLabel: "Approved",
-        color: 'bg-green-100 text-green-800 border-green-400', 
-        bgGradient: 'from-green-500 to-green-600', 
+      return {
+        label: 'Fully Approved - Ready for Ballot',
+        shortLabel: 'Approved',
+        color: 'bg-green-100 text-green-800 border-green-400',
+        bgGradient: 'from-green-500 to-green-600',
         icon: CheckCircle2,
-        yourTurn: false
+        yourTurn: false,
       };
     case 'rejected':
-      return { 
-        label: 'Application Rejected', 
-        shortLabel: "Rejected",
-        color: 'bg-red-100 text-red-800 border-red-400', 
-        bgGradient: 'from-red-500 to-red-600', 
+      return {
+        label: 'Application Rejected',
+        shortLabel: 'Rejected',
+        color: 'bg-red-100 text-red-800 border-red-400',
+        bgGradient: 'from-red-500 to-red-600',
         icon: XCircle,
-        yourTurn: false
+        yourTurn: false,
       };
   }
 };
@@ -109,21 +118,8 @@ const getStageInfo = (stage: ApprovalStage) => {
 // Check if current user can approve this candidate
 const canApprove = (candidate: Candidate): boolean => {
   const stage = getApprovalStage(candidate);
-  
-  if (stage === 'approved' || stage === 'rejected') return false;
-  
-  // Teacher can approve candidates pending teacher approval
-  if (props.userRole === 'teacher') {
-    return stage === 'pending-admin';
-  }
-  
-  // Admin can approve candidates pending admin approval
-  if (props.userRole === 'admin') {
-    return stage === 'pending-admin';
-  }
-  
-  // Principal cannot approve (read-only)
-  return false;
+  if (stage !== 'pending-admin') return false;
+  return props.userRole === 'admin';
 };
 
 // Get role display name
@@ -143,7 +139,7 @@ const showSuccessNotification = (message: string) => {
   setTimeout(() => showSuccess.value = false, 3000);
 };
 
-// Handle approve
+// Handle approve — CeSA admin final approval
 const handleApprove = async (candidate: Candidate) => {
   const history = candidate.approvalHistory || [];
   const newHistoryEntry: ApprovalHistoryEntry = {
@@ -153,20 +149,45 @@ const handleApprove = async (candidate: Candidate) => {
     timestamp: new Date().toISOString(),
   };
 
-  let newStatus: 'pending' | 'approved' | 'rejected' = 'pending';
-  if (props.userRole === 'admin') newStatus = 'approved';
-
-  const updatedCandidates = props.candidates.map(c =>
-    c.id === candidate.id
-      ? { ...c, approvalHistory: [...history, newHistoryEntry], status: newStatus }
-      : c
-  );
+  const isPresident = candidate.position === 'President';
 
   try {
-    await candidateService.updateCandidateStatus(candidate.id, newStatus as 'approved' | 'rejected');
-    emit('update:candidates', updatedCandidates);
+    if (isPresident) {
+      // Presidential candidate: fully approved → on ballot, party approved
+      await candidateService.updateCandidateStatus(candidate.id, 'approved');
+      try {
+        const { partyService } = await import('../services/partyService');
+        const party = await partyService.getPartyByCreator(candidate.studentId);
+        if (party && party.status === 'pending') {
+          await partyService.updatePartyStatus(party.id, 'approved', props.userName || 'CeSA Admin');
+          await partyService.addMember(party.id, candidate.studentId);
+        }
+      } catch (pe) { console.error('Failed to approve party:', pe); }
+
+      const updatedCandidates = props.candidates.map(c =>
+        c.id === candidate.id
+          ? { ...c, approvalHistory: [...history, newHistoryEntry], status: 'approved' as const }
+          : c
+      );
+      emit('update:candidates', updatedCandidates);
+      showSuccessNotification('Presidential candidate approved! Their party is now active and on the ballot.');
+
+    } else {
+      // Non-president: only forward to party president
+      // Update candidacy_application to 'approved' — no candidates table change needed
+      await candidateService.updateApplicationStatus(
+        candidate.id, 'approved', props.userName || 'CeSA Admin'
+      );
+      // Mark locally as forwarded
+      forwardedToPresidentIds.value = new Set([...forwardedToPresidentIds.value, candidate.id]);
+      const updatedCandidates = props.candidates.map(c =>
+        c.id === candidate.id ? { ...c } : c
+      );
+      emit('update:candidates', updatedCandidates);
+      showSuccessNotification('Application forwarded to party president for final approval.');
+    }
+
     window.dispatchEvent(new Event('candidatesUpdated'));
-    showSuccessNotification(`Application approved successfully! ${newStatus === 'approved' ? 'Candidate is now on the ballot.' : 'Forwarded to next stage.'}`);
   } catch (error) {
     console.error('Failed to approve candidate:', error);
     showSuccessNotification('Failed to approve candidate. Please try again.');
@@ -372,6 +393,7 @@ const pendingCount = computed(() => {
             >
               <option value="all">All Stages</option>
               <option value="pending-admin">Pending CeSA Admin</option>
+              <option value="waiting-president">Waiting for President</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
             </select>

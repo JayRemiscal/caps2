@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { CheckCircle2, XCircle, Calendar, Clock, Users } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
@@ -30,9 +30,13 @@ const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('
 let intervalId: ReturnType<typeof setInterval>;
 
 // Archive Election — clears all election data from Supabase
+// Pending candidates are deleted; approved ones are cleared along with all election data.
 const archiveElection = async () => {
   try {
     console.log('Auto-archiving election...');
+    // Explicitly delete pending candidates first
+    await supabase.from('candidates').delete().eq('status', 'pending');
+    // Then clear all remaining election data
     await supabase.from('vote_choices').delete().neq('id', 0);
     await supabase.from('votes').delete().neq('id', 0);
     await supabase.from('candidates').delete().neq('id', '');
@@ -192,16 +196,19 @@ const handleApprove = async (id: string) => {
     setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
   } catch (error) {
     console.error('Failed to approve candidate:', error);
+    alert('Failed to approve candidate. Please try again.');
   }
 };
 
-const handleReject = async (id: string) => {
+// Set an approved candidate back to pending for re-review
+const handleSetPending = async (id: string) => {
   try {
-    await candidateService.updateCandidateStatus(id, 'rejected');
-    candidates.value = candidates.value.map(c => c.id === id ? { ...c, status: 'rejected' } : c);
+    await candidateService.updateCandidateStatus(id, 'pending');
+    candidates.value = candidates.value.map(c => c.id === id ? { ...c, status: 'pending' } : c);
     setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
   } catch (error) {
-    console.error('Failed to reject candidate:', error);
+    console.error('Failed to set candidate to pending:', error);
+    alert('Failed to update candidate status. Please try again.');
   }
 };
 
@@ -490,9 +497,7 @@ const pendingCount = computed(() => candidates.value.filter(c => c.status === 'p
             'rounded-xl border-2 p-4 transition-all',
             candidate.status === 'approved'
               ? 'border-green-200 bg-green-50'
-              : candidate.status === 'rejected'
-              ? 'border-red-200 bg-red-50'
-              : 'border-slate-200 bg-white'
+              : 'border-amber-200 bg-amber-50/40'
           ]"
         >
           <div class="flex gap-4">
@@ -514,20 +519,23 @@ const pendingCount = computed(() => candidates.value.filter(c => c.status === 'p
               </div>
             </div>
 
+            <!-- Approved badge -->
             <div v-if="candidate.status === 'approved'" class="flex-shrink-0">
               <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
                 <CheckCircle2 class="w-5 h-5 text-white" />
               </div>
             </div>
-            <div v-if="candidate.status === 'rejected'" class="flex-shrink-0">
-              <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center">
-                <XCircle class="w-5 h-5 text-white" />
+            <!-- Pending badge -->
+            <div v-else class="flex-shrink-0">
+              <div class="w-8 h-8 bg-amber-400 rounded-full flex items-center justify-center">
+                <Clock class="w-5 h-5 text-white" />
               </div>
             </div>
           </div>
 
           <p class="text-sm text-slate-600 mt-3 line-clamp-2">{{ candidate.platform }}</p>
 
+          <!-- Pending: show Approve button -->
           <div v-if="candidate.status === 'pending'" class="flex gap-2 mt-4">
             <button
               @click="handleApprove(candidate.id)"
@@ -536,12 +544,16 @@ const pendingCount = computed(() => candidates.value.filter(c => c.status === 'p
               <CheckCircle2 class="w-4 h-4" />
               Approve
             </button>
+          </div>
+
+          <!-- Approved: show Set Pending button -->
+          <div v-if="candidate.status === 'approved'" class="flex gap-2 mt-4">
             <button
-              @click="handleReject(candidate.id)"
-              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+              @click="handleSetPending(candidate.id)"
+              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors"
             >
-              <XCircle class="w-4 h-4" />
-              Reject
+              <Clock class="w-4 h-4" />
+              Set Pending
             </button>
           </div>
         </div>

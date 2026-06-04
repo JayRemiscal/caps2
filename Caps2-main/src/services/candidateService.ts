@@ -10,7 +10,7 @@ export interface Candidate {
   platform?: string;
   photoUrl?: string;
   partyAffiliation?: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'submitted' | 'approved' | 'rejected';
   applicationDate: string;
   voteCount?: number;
 }
@@ -115,7 +115,7 @@ export const candidateService = {
 
   async updateApplicationStatus(
     id: string,
-    status: 'approved' | 'rejected',
+    status: 'approved' | 'rejected' | 'submitted',
     reviewedBy: string,
     reviewerNote?: string,
   ): Promise<void> {
@@ -155,7 +155,7 @@ export const candidateService = {
     if (error) throw error;
   },
 
-  async updateCandidateStatus(id: string, status: 'approved' | 'rejected'): Promise<void> {
+  async updateCandidateStatus(id: string, status: 'approved' | 'pending' | 'rejected' | 'submitted'): Promise<void> {
     const { error } = await supabase.from('candidates').update({ status }).eq('id', id);
     if (error) throw error;
   },

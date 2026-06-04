@@ -49,33 +49,49 @@ const loadApplications = async () => {
     myPartyId = myParty.id;
     myPartyName.value = myParty.partyName;
 
-    // Load all candidacy applications for this party (by partyAffiliation)
-    // This includes rejected applications so they remain visible as a record
-    const allApps = await candidateService.getAllApplications();
+    // Load candidacy applications AND candidates table to cross-reference president review status
+    const [allApps, allCandidates] = await Promise.all([
+      candidateService.getAllApplications(),
+      candidateService.getAllCandidates(),
+    ]);
 
-    // Map to PartyApplication shape (exclude the president themselves)
+    // Only show applications where CeSA admin has already approved (status === 'approved')
+    // This means the admin forwarded them to the president for final review
     const partyApps: PartyApplication[] = allApps
-      .filter(a => a.partyAffiliation === myParty.partyName && a.studentId !== props.currentStudent.studentId)
-      .map(a => ({
-        id: a.id,
-        studentId: a.studentId,
-        studentName: a.fullName,
-        studentEmail: a.email ?? '',
-        gradeLevel: a.gradeLevel,
-        section: '',
-        partyName: myParty.partyName,
-        presidentId: props.currentStudent.studentId,
-        presidentName: props.currentStudent.fullName,
-        reasonForJoining: a.reasonForJoining ?? `Applied for ${a.positionApplying}`,
-        platform: a.platformStatement ?? undefined,
-        position: a.positionApplying,
-        status: (a.status === 'submitted' ? 'pending' : a.status) as any,
-        appliedDate: a.submittedDate ?? new Date().toISOString(),
-        reviewedDate: a.reviewedDate,
-        reviewerNote: a.reviewerNote,
-        candidacyApplicationId: a.id,
-        photoUrl: a.photoUrl ?? undefined,
-      }));
+      .filter(a =>
+        a.partyAffiliation === myParty.partyName &&
+        a.studentId !== props.currentStudent.studentId &&
+        a.status === 'approved'
+      )
+      .map(a => {
+        // Cross-reference candidates table to get president review status
+        const candidateEntry = allCandidates.find(c => c.id === a.id);
+        const presidentStatus: 'pending' | 'approved' | 'rejected' =
+          candidateEntry?.status === 'approved' ? 'approved' :
+          candidateEntry?.status === 'rejected' ? 'rejected' :
+          'pending'; // still awaiting president review
+
+        return {
+          id: a.id,
+          studentId: a.studentId,
+          studentName: a.fullName,
+          studentEmail: a.email ?? '',
+          gradeLevel: a.gradeLevel,
+          section: '',
+          partyName: myParty.partyName,
+          presidentId: props.currentStudent.studentId,
+          presidentName: props.currentStudent.fullName,
+          reasonForJoining: a.reasonForJoining ?? `Applied for ${a.positionApplying}`,
+          platform: a.platformStatement ?? undefined,
+          position: a.positionApplying,
+          status: presidentStatus,
+          appliedDate: a.submittedDate ?? new Date().toISOString(),
+          reviewedDate: a.reviewedDate,
+          reviewerNote: a.reviewerNote,
+          candidacyApplicationId: a.id,
+          photoUrl: a.photoUrl ?? undefined,
+        };
+      });
 
     applications.value = partyApps;
   } catch (error) {
@@ -145,9 +161,12 @@ const handleReject = async (application: PartyApplication) => {
 
   isRejecting.value = true;
   try {
+    // Update candidacy_application to rejected
     await candidateService.updateApplicationStatus(
       application.id, 'rejected', props.currentStudent.fullName, rejectNote.value.trim()
     );
+    // Also update candidates table so student sees rejection
+    await candidateService.updateCandidateStatus(application.id, 'rejected');
     if (myPartyId) await partyService.removeMember(myPartyId, application.studentId);
 
     window.dispatchEvent(new Event('candidatesUpdated'));
@@ -384,7 +403,24 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
                   {{ viewingApplication.gradeLevel }}{{ viewingApplication.section ? ' - ' + viewingApplication.section : '' }}
                 </p>
               </div>
+              <div v-if="viewingApplication.position">
+                <span class="text-gray-600">Position Applying For:</span>
+                <p class="font-bold text-[#003399] text-base">{{ viewingApplication.position }}</p>
+              </div>
+              <div v-if="viewingApplication.studentEmail">
+                <span class="text-gray-600">Email:</span>
+                <p class="font-semibold text-[#003399] text-sm">{{ viewingApplication.studentEmail }}</p>
+              </div>
             </div>
+          </div>
+
+          <!-- Platform Statement (KEY: President needs to see this) -->
+          <div v-if="viewingApplication.platform" class="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-[#003399]/30 rounded-xl p-5">
+            <h4 class="text-[#003399] font-bold mb-3 flex items-center gap-2">
+              <Award class="w-5 h-5" />
+              Platform / Contribution Statement
+            </h4>
+            <p class="text-gray-800 whitespace-pre-wrap leading-relaxed text-sm italic">"{{ viewingApplication.platform }}"</p>
           </div>
 
           <!-- Status Badge -->

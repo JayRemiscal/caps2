@@ -302,6 +302,11 @@ const handleSubmit = async (e: Event) => {
 }
 .field-input:focus { border-color: #003399; box-shadow: 0 0 0 3px rgba(0,51,153,0.12); }
 .field-input--pw   { padding-right: 3rem; }
+/* Hide browser's built-in password reveal button (Edge / Chrome) */
+.field-input--pw::-ms-reveal,
+.field-input--pw::-ms-clear,
+.field-input--pw::-webkit-contacts-auto-fill-button,
+.field-input--pw::-webkit-credentials-auto-fill-button { display: none !important; }
 .field-hint        { font-size: 0.75rem; color: #6b7280; margin: 0.15rem 0 0; }
 
 .pw-toggle {
