@@ -3,6 +3,11 @@ import { supabase } from '../lib/supabase';
 export interface Student {
   id: string;
   studentId: string;
+  // Separate name fields (stored combined in DB as full_name)
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  /** Computed display name: "LastName, FirstName MiddleName" */
   fullName: string;
   email: string;
   gradeLevel: string;
@@ -27,12 +32,42 @@ export interface Student {
   profilePhoto?: string;  // base64 data URL
 }
 
+/** Parse "LastName, FirstName MiddleName" → { lastName, firstName, middleName } */
+function parseName(fullName: string): { lastName: string; firstName: string; middleName: string } {
+  if (!fullName) return { lastName: '', firstName: '', middleName: '' };
+  if (fullName.includes(', ')) {
+    const commaIdx = fullName.indexOf(', ');
+    const last = fullName.slice(0, commaIdx).trim();
+    const rest = fullName.slice(commaIdx + 2).trim();
+    const spaceIdx = rest.indexOf(' ');
+    const first = spaceIdx === -1 ? rest : rest.slice(0, spaceIdx);
+    const middle = spaceIdx === -1 ? '' : rest.slice(spaceIdx + 1).trim();
+    return { lastName: last, firstName: first, middleName: middle };
+  }
+  // Fallback: no comma — treat whole string as firstName
+  return { lastName: '', firstName: fullName.trim(), middleName: '' };
+}
+
+/** Build combined full_name from parts */
+function buildFullName(lastName: string, firstName: string, middleName: string): string {
+  const last = lastName?.trim() || '';
+  const first = firstName?.trim() || '';
+  const mid = middleName?.trim() || '';
+  if (last) return mid ? `${last}, ${first} ${mid}` : `${last}, ${first}`;
+  return mid ? `${first} ${mid}` : first;
+}
+
 // Map Supabase snake_case → app camelCase
 function toStudent(row: any): Student {
+  const fullName = row.full_name ?? '';
+  const { lastName, firstName, middleName } = parseName(fullName);
   return {
     id: row.id,
     studentId: row.student_id,
-    fullName: row.full_name,
+    lastName,
+    firstName,
+    middleName,
+    fullName,
     email: row.email ?? '',
     gradeLevel: row.grade_level,
     section: row.section,
@@ -58,10 +93,13 @@ function toStudent(row: any): Student {
 }
 
 function toRow(s: Partial<Student> & { id: string; studentId: string }) {
+  // Combine separate name parts into full_name for DB storage
+  const fullName = buildFullName(s.lastName ?? '', s.firstName ?? '', s.middleName ?? '')
+    || s.fullName || '';
   return {
     id: s.id,
     student_id: s.studentId,
-    full_name: s.fullName,
+    full_name: fullName,
     email: s.email ?? null,
     grade_level: s.gradeLevel,
     section: s.section,
@@ -87,9 +125,29 @@ function toRow(s: Partial<Student> & { id: string; studentId: string }) {
 
 export const studentService = {
   async getAll(): Promise<Student[]> {
-    const { data, error } = await supabase.from('students').select('*').order('full_name');
-    if (error) throw error;
-    return (data ?? []).map(toStudent);
+    const PAGE_SIZE = 1000;
+    const all: any[] = [];
+    let from = 0;
+
+    // Supabase caps results at 1000 rows by default.
+    // Loop in pages until we get fewer rows than the page size.
+    while (true) {
+      const { data, error } = await supabase
+        .from('students')
+        .select('*')
+        .order('full_name')
+        .range(from, from + PAGE_SIZE - 1);
+
+      if (error) throw error;
+      if (!data || data.length === 0) break;
+
+      all.push(...data);
+
+      if (data.length < PAGE_SIZE) break; // last page
+      from += PAGE_SIZE;
+    }
+
+    return all.map(toStudent);
   },
 
   async getById(studentId: string): Promise<Student | null> {
@@ -139,10 +197,42 @@ export const studentService = {
     if (error) throw error;
   },
 
-  async bulkUpsert(students: Student[]): Promise<void> {
-    const rows = students.map(toRow);
-    const { error } = await supabase.from('students').upsert(rows, { onConflict: 'student_id' });
-    if (error) throw error;
+  async bulkUpsert(
+    students: Student[],
+    onProgress?: (done: number, total: number) => void
+  ): Promise<{ inserted: number; skipped: number }> {
+    // Replace fake placeholder IDs with real UUIDs.
+    const rows = students.map(s => {
+      const row = toRow(s);
+      if (!row.id || /^student_/.test(row.id)) {
+        row.id = crypto.randomUUID();
+      }
+      return row;
+    });
+
+    // Deduplicate by email within this batch (keep first occurrence).
+    const seen = new Set<string>();
+    const deduped = rows.filter(r => {
+      if (!r.email) return true;
+      if (seen.has(r.email)) return false;
+      seen.add(r.email);
+      return true;
+    });
+
+    // Insert in batches of 200 so we can report progress and avoid request size limits.
+    const BATCH = 200;
+    let inserted = 0;
+    for (let i = 0; i < deduped.length; i += BATCH) {
+      const chunk = deduped.slice(i, i + BATCH);
+      const { error } = await supabase
+        .from('students')
+        .upsert(chunk, { onConflict: 'student_id', ignoreDuplicates: true });
+      if (error) throw error;
+      inserted += chunk.length;
+      onProgress?.(inserted, deduped.length);
+    }
+
+    return { inserted, skipped: rows.length - deduped.length };
   },
 
   async delete(id: string): Promise<void> {

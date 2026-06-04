@@ -16,6 +16,9 @@ import ActionButton from './ui/action-button.vue';
 interface Student {
   id: string;
   studentId: string;
+  lastName: string;
+  firstName: string;
+  middleName: string;
   fullName: string;
   email: string;
   age?: string | number;
@@ -72,6 +75,10 @@ const showExportFilter = ref(false);
 const exportGrade = ref('');
 const exportSection = ref('');
 const showDeleteAllConfirm = ref(false);
+const isDeletingAll = ref(false);
+const deleteProgress = ref({ deleted: 0, total: 0 });
+const isImporting = ref(false);
+const importProgress = ref({ done: 0, total: 0 });
 const globalSearch = ref('');
 
 // Grade Level → Section grouping
@@ -139,9 +146,18 @@ const openEditModal = (student: Student) => {
 const handleUpdateStudent = async () => {
   if (!editingStudent.value) return;
   try {
-    await studentService.update(editingStudent.value.id, editForm.value as any);
+    // Rebuild fullName from the edited name parts
+    const last = (editForm.value.lastName ?? '').trim();
+    const first = (editForm.value.firstName ?? '').trim();
+    const mid = (editForm.value.middleName ?? '').trim();
+    const combinedFullName = last
+      ? `${last}, ${first}${mid ? ' ' + mid : ''}`
+      : first;
+    const updateData = { ...editForm.value, fullName: combinedFullName };
+
+    await studentService.update(editingStudent.value.id, updateData as any);
     students.value = students.value.map(s =>
-      s.id === editingStudent.value!.id ? { ...s, ...editForm.value } : s
+      s.id === editingStudent.value!.id ? { ...s, ...updateData } : s
     );
     alert('Student updated successfully');
     editingStudent.value = null;
@@ -193,6 +209,9 @@ const generateStudentId = () => {
 const newStudent = ref<Student>({
   id: '',
   studentId: '',
+  lastName: '',
+  firstName: '',
+  middleName: '',
   fullName: '',
   email: '',
   age: '',
@@ -303,8 +322,8 @@ const handleClickOutside = (event: MouseEvent) => {
 };
 
 const handleAddStudent = async () => {
-  if (!newStudent.value.fullName || !newStudent.value.email || !newStudent.value.gradeLevel || !newStudent.value.currentSection) {
-    alert('Please fill in all required fields');
+  if (!newStudent.value.firstName || !newStudent.value.lastName || !newStudent.value.email || !newStudent.value.gradeLevel || !newStudent.value.currentSection) {
+    alert('Please fill in all required fields (Last Name, First Name, Email, Grade Level, Section)');
     return;
   }
 
@@ -331,8 +350,16 @@ const handleAddStudent = async () => {
     return;
   }
 
+  // Build fullName from parts before saving
+  const builtFullName = [newStudent.value.lastName, newStudent.value.firstName, newStudent.value.middleName]
+    .map(p => p?.trim()).filter(Boolean);
+  const combinedFullName = newStudent.value.lastName
+    ? `${newStudent.value.lastName}, ${newStudent.value.firstName}${newStudent.value.middleName ? ' ' + newStudent.value.middleName : ''}`
+    : newStudent.value.firstName;
+
   const studentObj: Student = {
     ...newStudent.value,
+    fullName: combinedFullName,
     id: `student_${Date.now()}`,
     status: 'active',
     gwa: newStudent.value.gwa ? Math.round(Number(newStudent.value.gwa) * 100) / 100 : undefined
@@ -345,8 +372,9 @@ const handleAddStudent = async () => {
     alert('Student added successfully');
 
     newStudent.value = {
-      id: '', studentId: generateStudentId(), fullName: '', email: '',
-      age: '', gender: '', gradeLevel: '', section: '', previousSection: '',
+      id: '', studentId: generateStudentId(),
+      lastName: '', firstName: '', middleName: '', fullName: '',
+      email: '', age: '', gender: '', gradeLevel: '', section: '', previousSection: '',
       currentSection: '', contactNumber: '', religion: '', isBaptized: false,
       lrn: '', homeAddress: '', status: 'active', isTransferee: false,
       transferDate: '', behaviorGrade: undefined, gwa: undefined
@@ -361,15 +389,15 @@ const handleAddStudent = async () => {
 };
 
 const handleDeleteStudent = async (student: Student) => {
-  if (!await (window as any).$confirm(`Are you sure you want to remove ${student.fullName}?`)) return;
+  if (!await (window as any).$confirm(`Are you sure you want to permanently delete ${student.lastName}, ${student.firstName}? This cannot be undone.`)) return;
   try {
-    await studentService.update(student.id, { status: 'inactive' });
-    students.value = students.value.filter(s => s.studentId !== student.studentId);
-    alert('Student removed successfully');
+    await studentService.delete(student.id);
+    students.value = students.value.filter(s => s.id !== student.id);
+    alert('Student deleted successfully');
     window.dispatchEvent(new Event('studentsUpdated'));
   } catch (error) {
     console.error('Failed to delete student:', error);
-    alert('Failed to remove student. Please try again.');
+    alert('Failed to delete student. Please try again.');
   }
 };
 
@@ -378,15 +406,27 @@ const handleDeleteAll = () => {
 };
 
 const confirmDeleteAll = async () => {
-  showDeleteAllConfirm.value = false;
+  const total = students.value.length;
+  isDeletingAll.value = true;
+  deleteProgress.value = { deleted: 0, total };
+
   try {
-    await Promise.all(students.value.map(s => studentService.update(s.id, { status: 'inactive' })));
+    const BATCH = 50;
+    const ids = students.value.map(s => s.id);
+    for (let i = 0; i < ids.length; i += BATCH) {
+      await Promise.all(ids.slice(i, i + BATCH).map(id => studentService.delete(id)));
+      deleteProgress.value.deleted = Math.min(i + BATCH, total);
+    }
     students.value = [];
-    alert('All students have been removed');
+    isDeletingAll.value = false;
+    showDeleteAllConfirm.value = false;
+    alert(`All ${total} students have been permanently deleted from the database`);
     window.dispatchEvent(new Event('studentsUpdated'));
   } catch (error) {
     console.error('Failed to delete all students:', error);
-    alert('Failed to remove students. Please try again.');
+    isDeletingAll.value = false;
+    showDeleteAllConfirm.value = false;
+    alert('Failed to delete students. Please try again.');
   }
 };
 
@@ -445,19 +485,19 @@ const handleImportCSV = (event: Event) => {
         }
         
         const [
-          fullName, email, age, gender, gradeLevel, previousSection,
+          lastName, firstName, middleName, email, age, gender, gradeLevel, previousSection,
           currentSection, contactNumber, religion, isBaptizedStr, lrn,
           homeAddress, isTransfereeStr, transferDate, behaviorGrade, gwaStr
         ] = columns;
 
-        if (fullName && gradeLevel) {
+        if (firstName && gradeLevel) {
           const studentId = startingId.toString();
           startingId++;
 
           const isTransferee = isTransfereeStr?.toLowerCase() === 'yes';
           const isBaptized = isBaptizedStr?.toLowerCase() === 'yes';
           const gwa = gwaStr && !isNaN(Number(gwaStr)) ? Math.round(Number(gwaStr) * 100) / 100 : undefined;
-          
+
           let validatedBehaviorGrade: 'A' | 'B' | 'C' | 'D' | undefined = undefined;
           if (behaviorGrade && ['A', 'B', 'C', 'D'].includes(behaviorGrade.toUpperCase())) {
             validatedBehaviorGrade = behaviorGrade.toUpperCase() as 'A' | 'B' | 'C' | 'D';
@@ -465,10 +505,18 @@ const handleImportCSV = (event: Event) => {
             validatedBehaviorGrade = 'D';
           }
 
+          // Build combined fullName from separate parts
+          const combinedFullName = lastName
+            ? `${lastName}, ${firstName}${middleName ? ' ' + middleName : ''}`
+            : firstName;
+
           const student: Student = {
             id: `student_${Date.now()}_${i}`,
             studentId,
-            fullName,
+            lastName: lastName || '',
+            firstName: firstName || '',
+            middleName: middleName || '',
+            fullName: combinedFullName,
             email,
             age: age || '',
             gender: gender || '',
@@ -502,15 +550,24 @@ const handleImportCSV = (event: Event) => {
     }
 
     if (importedStudents.length > 0) {
+      isImporting.value = true;
+      importProgress.value = { done: 0, total: importedStudents.length };
       try {
-        await studentService.bulkUpsert(importedStudents as any);
+        const result = await studentService.bulkUpsert(
+          importedStudents as any,
+          (done, total) => { importProgress.value = { done, total }; }
+        );
         students.value = [...students.value, ...importedStudents];
-        alert(`${importedStudents.length} students imported successfully!`);
+        isImporting.value = false;
+        const skippedNote = result.skipped > 0 ? ` (${result.skipped} duplicate(s) skipped)` : '';
+        alert(`${result.inserted} students imported successfully!${skippedNote}`);
         window.dispatchEvent(new Event('studentsUpdated'));
         setTimeout(() => handleSyncConnections(), 500);
-      } catch (error) {
+      } catch (error: any) {
         console.error('Import failed:', error);
-        alert('Failed to save imported students to database.');
+        isImporting.value = false;
+        const msg = error?.message || error?.details || error?.hint || JSON.stringify(error);
+        alert(`Import failed: ${msg}`);
       }
     } else {
       alert('No valid students found in CSV file');
@@ -523,14 +580,14 @@ const handleImportCSV = (event: Event) => {
 
 const handleDownloadSampleCSV = () => {
     const headers = [
-      "Full Name", "Email", "Age", "Gender", "Grade Level", "Previous Section",
-      "Current Section", "Contact Number", "Religion", "Baptized in Religion (Yes/No)",
-      "LRN", "Home Address", "Transferee (Yes/No)", "Transfer Date (YYYY-MM-DD)",
-      "Previous Behavior Grade (A/B/C/D)", "Previous General Percentage"
+      "Last Name", "First Name", "Middle Name", "Email", "Age", "Gender", "Grade Level",
+      "Previous Section", "Current Section", "Contact Number", "Religion",
+      "Baptized in Religion (Yes/No)", "LRN", "Home Address", "Transferee (Yes/No)",
+      "Transfer Date (YYYY-MM-DD)", "Previous Behavior Grade (A/B/C/D)", "Previous General Percentage"
     ].join(",");
 
     const sampleRow = [
-      "Juan Dela Cruz", "juan@example.com", "16", "Male", "Grade 10", "A",
+      "Dela Cruz", "Juan", "Santos", "juan@example.com", "16", "Male", "Grade 10", "A",
       "B", "09123456789", "Roman Catholic", "Yes",
       "123456789012", "123 Main St City", "No", "",
       "A", "92.5"
@@ -564,12 +621,14 @@ const handleExportAll = () => {
     ? `${exportGrade.value.replace(' ', '_')}${exportSection.value ? '_Sec' + exportSection.value : ''}`
     : 'all';
   const headers = [
-    "Student ID", "Full Name", "Email", "Age", "Gender", "Grade Level", "Previous Section",
-    "Current Section", "Contact Number", "Religion", "Baptized", "LRN", "Home Address",
-    "Transferee", "Transfer Date", "Behavior Grade", "General Percentage"
+    "Student ID", "Last Name", "First Name", "Middle Name", "Email", "Age", "Gender",
+    "Grade Level", "Previous Section", "Current Section", "Contact Number", "Religion",
+    "Baptized", "LRN", "Home Address", "Transferee", "Transfer Date",
+    "Behavior Grade", "General Percentage"
   ].join(",");
   const csvContent = toExport.map(s => [
-    `"${s.studentId}"`, `"${s.fullName}"`, `"${s.email}"`, `"${s.age || ''}"`, `"${s.gender || ''}"`,
+    `"${s.studentId}"`, `"${s.lastName || ''}"`, `"${s.firstName || ''}"`, `"${s.middleName || ''}"`,
+    `"${s.email}"`, `"${s.age || ''}"`, `"${s.gender || ''}"`,
     `"${s.gradeLevel}"`, `"${s.previousSection || ''}"`, `"${s.currentSection || s.section || ''}"`,
     `"${s.contactNumber || ''}"`, `"${s.religion || ''}"`, `"${s.isBaptized ? 'Yes' : 'No'}"`,
     `"${s.lrn || ''}"`, `"${s.homeAddress || ''}"`, `"${s.isTransferee ? 'Yes' : 'No'}"`,
@@ -674,11 +733,29 @@ const handleSyncConnections = async () => {
               />
             </div>
             <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Full Name *</label>
+              <label class="block text-sm font-semibold text-[#003399] mb-2">Last Name *</label>
               <input
                 type="text"
-                v-model="newStudent.fullName"
-                placeholder="e.g., Juan Dela Cruz"
+                v-model="newStudent.lastName"
+                placeholder="e.g., Dela Cruz"
+                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-[#003399] mb-2">First Name *</label>
+              <input
+                type="text"
+                v-model="newStudent.firstName"
+                placeholder="e.g., Juan"
+                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-[#003399] mb-2">Middle Name <span class="text-gray-400 font-normal text-xs">(optional)</span></label>
+              <input
+                type="text"
+                v-model="newStudent.middleName"
+                placeholder="e.g., Santos"
                 class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
               />
             </div>
@@ -933,8 +1010,9 @@ const handleSyncConnections = async () => {
                 religionSearch = '';
                 showReligionDropdown = false;
                 newStudent = {
-                  id: '', studentId: generateStudentId(), fullName: '', email: '',
-                  age: '', gender: '', gradeLevel: '', section: '', previousSection: '',
+                  id: '', studentId: generateStudentId(),
+                  lastName: '', firstName: '', middleName: '', fullName: '',
+                  email: '', age: '', gender: '', gradeLevel: '', section: '', previousSection: '',
                   currentSection: '', contactNumber: '', religion: '', isBaptized: false,
                   lrn: '', homeAddress: '', status: 'active', isTransferee: false,
                   transferDate: '', behaviorGrade: undefined, gwa: undefined
@@ -1017,7 +1095,7 @@ const handleSyncConnections = async () => {
           </div>
         </div>
         <p v-if="globalSearch" class="text-xs text-gray-500 mb-3">
-          {{ students.filter(s => s.fullName.toLowerCase().includes(globalSearch.toLowerCase()) || s.studentId.toLowerCase().includes(globalSearch.toLowerCase())).length }} result(s) for "{{ globalSearch }}"
+          {{ students.filter(s => (s.lastName + s.firstName + s.middleName).toLowerCase().includes(globalSearch.toLowerCase()) || s.studentId.toLowerCase().includes(globalSearch.toLowerCase())).length }} result(s) for "{{ globalSearch }}"
         </p>
 
         <div v-if="students.length === 0" class="text-center py-12 text-gray-500">
@@ -1086,7 +1164,9 @@ const handleSyncConnections = async () => {
                     <thead>
                       <tr class="bg-gray-50 border-b border-gray-200">
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Full Name</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Last Name</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">First Name</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Middle Name</th>
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Age</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
@@ -1102,7 +1182,9 @@ const handleSyncConnections = async () => {
                         :class="['border-b border-gray-100 hover:bg-[#F0F8FF] transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
                       >
                         <td class="py-3 px-4 text-gray-800 font-medium whitespace-nowrap">{{ student.studentId }}</td>
-                        <td class="py-3 px-4 whitespace-nowrap">{{ student.fullName }}</td>
+                        <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ student.lastName || '—' }}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">{{ student.firstName || '—' }}</td>
+                        <td class="py-3 px-4 text-gray-500 whitespace-nowrap">{{ student.middleName || '—' }}</td>
                         <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.email }}</td>
                         <td class="py-3 px-4 text-gray-600 text-center">{{ student.age || '-' }}</td>
                         <td class="py-3 px-4 text-center">
@@ -1152,7 +1234,7 @@ const handleSyncConnections = async () => {
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><User class="w-5 h-5" /></div>
           <div>
-            <h2 class="text-lg font-bold">{{ viewingStudent.fullName }}</h2>
+            <h2 class="text-lg font-bold">{{ viewingStudent.lastName }}, {{ viewingStudent.firstName }} {{ viewingStudent.middleName }}</h2>
             <p class="text-blue-200 text-xs">Student ID: {{ viewingStudent.studentId }}</p>
           </div>
         </div>
@@ -1172,6 +1254,9 @@ const handleSyncConnections = async () => {
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div v-for="(item, i) in [
+            { label: 'Last Name', value: viewingStudent.lastName },
+            { label: 'First Name', value: viewingStudent.firstName },
+            { label: 'Middle Name', value: viewingStudent.middleName },
             { label: 'Grade Level', value: viewingStudent.gradeLevel },
             { label: 'Current Section', value: viewingStudent.currentSection || viewingStudent.section },
             { label: 'Previous Section', value: viewingStudent.previousSection },
@@ -1209,15 +1294,23 @@ const handleSyncConnections = async () => {
           <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><Edit class="w-4 h-4" /></div>
           <div>
             <h2 class="font-bold">Edit Student</h2>
-            <p class="text-blue-200 text-xs">{{ editingStudent.fullName }} · ID: {{ editingStudent.studentId }}</p>
+        <p class="text-blue-200 text-xs">{{ editingStudent.lastName }}, {{ editingStudent.firstName }} {{ editingStudent.middleName }} · ID: {{ editingStudent.studentId }}</p>
           </div>
         </div>
         <button @click="editingStudent = null" class="p-2 hover:bg-white/20 rounded-lg"><X class="w-5 h-5" /></button>
       </div>
       <div class="p-5 grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Full Name</label>
-          <input v-model="editForm.fullName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Last Name</label>
+          <input v-model="editForm.lastName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">First Name</label>
+          <input v-model="editForm.firstName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Middle Name</label>
+          <input v-model="editForm.middleName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-600 mb-1">Email</label>
@@ -1286,15 +1379,56 @@ const handleSyncConnections = async () => {
   </div>
 
   <!-- ── Delete All Confirmation Modal ─────────────── -->
-  <div v-if="showDeleteAllConfirm" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showDeleteAllConfirm = false">
-    <div class="bg-white rounded-xl shadow-2xl w-72">
-      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 rounded-t-xl flex items-center justify-between">
-        <h3 class="font-bold text-sm flex items-center gap-1.5"><Trash2 class="w-4 h-4" /> Delete All Records</h3>
-        <button @click="showDeleteAllConfirm = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
+  <div v-if="showDeleteAllConfirm" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-80 overflow-hidden">
+
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-1.5">
+          <Trash2 class="w-4 h-4" /> Delete All Records
+        </h3>
+        <button v-if="!isDeletingAll" @click="showDeleteAllConfirm = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors">
+          <X class="w-4 h-4" />
+        </button>
       </div>
-      <div class="p-4 space-y-3">
+
+      <!-- Loading / Progress State -->
+      <div v-if="isDeletingAll" class="p-6 flex flex-col items-center gap-4">
+        <!-- Spinner -->
+        <div class="relative w-16 h-16">
+          <svg class="w-16 h-16 animate-spin text-red-600" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
+              stroke-dasharray="130" stroke-dashoffset="40" opacity="0.25" />
+            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
+              stroke-dasharray="130" stroke-dashoffset="100" />
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <Trash2 class="w-6 h-6 text-red-600" />
+          </div>
+        </div>
+
+        <!-- Counter -->
+        <div class="text-center">
+          <p class="text-gray-800 font-bold text-base">Deleting...</p>
+          <p class="text-gray-500 text-sm mt-0.5">
+            {{ deleteProgress.deleted.toLocaleString() }} / {{ deleteProgress.total.toLocaleString() }} students
+          </p>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+          <div
+            class="h-full bg-gradient-to-r from-red-500 to-red-600 rounded-full transition-all duration-300"
+            :style="{ width: deleteProgress.total > 0 ? (deleteProgress.deleted / deleteProgress.total * 100) + '%' : '0%' }"
+          />
+        </div>
+        <p class="text-xs text-gray-400">Please do not close this window</p>
+      </div>
+
+      <!-- Confirm State -->
+      <div v-else class="p-4 space-y-3">
         <div class="bg-red-50 border border-red-200 rounded-lg p-3">
-          <p class="text-red-800 text-xs font-semibold">⚠️ This will permanently remove all <strong>{{ students.length }} student(s)</strong> from the system.</p>
+          <p class="text-red-800 text-xs font-semibold">⚠️ This will permanently delete all <strong>{{ students.length.toLocaleString() }} student(s)</strong> from the database.</p>
           <p class="text-red-600 text-xs mt-1">This action cannot be undone.</p>
         </div>
         <p class="text-xs text-gray-600">Are you sure you want to continue?</p>
@@ -1305,6 +1439,53 @@ const handleSyncConnections = async () => {
           <button @click="showDeleteAllConfirm = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
         </div>
       </div>
+
+    </div>
+  </div>
+
+  <!-- ── Import Progress Modal ──────────────────────── -->
+  <div v-if="isImporting" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-80 overflow-hidden">
+
+      <!-- Header -->
+      <div class="bg-gradient-to-r from-[#33AA33] to-[#2A8A2A] text-white px-4 py-3 flex items-center gap-2">
+        <Upload class="w-4 h-4" />
+        <h3 class="font-bold text-sm">Importing Students</h3>
+      </div>
+
+      <!-- Progress content -->
+      <div class="p-6 flex flex-col items-center gap-4">
+        <!-- Spinner -->
+        <div class="relative w-16 h-16">
+          <svg class="w-16 h-16 animate-spin text-green-600" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
+              stroke-dasharray="130" stroke-dashoffset="40" opacity="0.25" />
+            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
+              stroke-dasharray="130" stroke-dashoffset="100" />
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <Upload class="w-6 h-6 text-green-600" />
+          </div>
+        </div>
+
+        <!-- Counter -->
+        <div class="text-center">
+          <p class="text-gray-800 font-bold text-base">Uploading...</p>
+          <p class="text-gray-500 text-sm mt-0.5">
+            {{ importProgress.done.toLocaleString() }} / {{ importProgress.total.toLocaleString() }} students
+          </p>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+          <div
+            class="h-full bg-gradient-to-r from-green-400 to-green-600 rounded-full transition-all duration-300"
+            :style="{ width: importProgress.total > 0 ? (importProgress.done / importProgress.total * 100) + '%' : '0%' }"
+          />
+        </div>
+        <p class="text-xs text-gray-400">Please do not close this window</p>
+      </div>
+
     </div>
   </div>
 
