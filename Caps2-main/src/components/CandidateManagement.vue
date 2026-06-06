@@ -263,7 +263,7 @@ const handleDeleteCandidate = async (id: string) => {
   }
 };
 
-// Filter candidates
+// Filter and Sort candidates
 const filteredCandidates = computed(() => {
   return props.candidates.filter(candidate => {
     const matchesSearch = 
@@ -275,8 +275,47 @@ const filteredCandidates = computed(() => {
     const matchesStage = filterStage.value === 'all' || getApprovalStage(candidate) === filterStage.value;
     
     return matchesSearch && matchesPosition && matchesStage;
+  }).sort((a, b) => {
+    // 1. Sort by Party (Group by party)
+    const partyA = a.partyAffiliation || 'ZZZ Initial'; // Independents go to the end
+    const partyB = b.partyAffiliation || 'ZZZ Initial';
+    const partyCompare = partyA.localeCompare(partyB);
+    if (partyCompare !== 0) return partyCompare;
+
+    // 2. Sort by Position order (President at top)
+    const posA = positions.indexOf(a.position);
+    const posB = positions.indexOf(b.position);
+    const orderA = posA === -1 ? 999 : posA;
+    const orderB = posB === -1 ? 999 : posB;
+    
+    return orderA - orderB;
   });
 });
+
+// Group candidates by Party
+const groupedCandidatesByParty = computed(() => {
+  const groups: Record<string, Candidate[]> = {};
+  filteredCandidates.value.forEach(candidate => {
+    const party = candidate.partyAffiliation || 'Independent';
+    if (!groups[party]) {
+      groups[party] = [];
+    }
+    groups[party].push(candidate);
+  });
+  return groups;
+});
+
+const expandedParties = ref<Record<string, boolean>>({});
+const toggleParty = (party: string) => {
+  if (expandedParties.value[party] === undefined) {
+    expandedParties.value[party] = false;
+  } else {
+    expandedParties.value[party] = !expandedParties.value[party];
+  }
+};
+const isPartyExpanded = (party: string) => {
+  return expandedParties.value[party] !== false; // true by default
+};
 
 // Count candidates by stage
 const stageCounts = computed(() => ({
@@ -414,11 +453,47 @@ const pendingCount = computed(() => {
               : 'Candidate applications will appear here once students apply' }}
           </p>
         </div>
-        <div v-else class="divide-y divide-gray-100">
-          <div
-            v-for="candidate in filteredCandidates"
-            :key="candidate.id"
-            :class="[
+        <div v-else class="flex flex-col gap-4 p-4">
+          <div 
+            v-for="(partyCandidates, party) in groupedCandidatesByParty" 
+            :key="party"
+            class="bg-white border-2 border-gray-100 rounded-2xl overflow-hidden shadow-sm"
+          >
+            <!-- Party Header -->
+            <div 
+              @click="toggleParty(party)"
+              class="flex items-center justify-between p-5 bg-gradient-to-r from-white to-gray-50 cursor-pointer hover:bg-blue-50/30 transition-all border-b-2 border-transparent hover:border-blue-100 group"
+            >
+              <div class="flex items-center gap-4">
+                <div class="relative w-12 h-12 bg-gradient-to-br from-[#003399]/10 to-[#0044CC]/5 rounded-xl flex items-center justify-center shadow-sm border border-[#003399]/20 group-hover:scale-105 transition-transform">
+                  <Users class="w-6 h-6 text-[#003399]" />
+                  <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="absolute -top-1.5 -right-1.5 flex h-4 w-4">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80"></span>
+                    <span class="relative inline-flex rounded-full h-4 w-4 bg-amber-500 border-2 border-white shadow-sm"></span>
+                  </span>
+                </div>
+                <div class="flex flex-col">
+                  <div class="flex items-center gap-3">
+                    <h3 class="font-extrabold text-xl text-gray-900 tracking-tight">{{ party }}</h3>
+                    <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="px-3 py-1 bg-amber-50 text-amber-700 text-xs font-bold rounded-full flex items-center gap-1.5 border border-amber-200 shadow-sm">
+                      <Clock class="w-3.5 h-3.5 text-amber-500" />
+                      Needs Review
+                    </span>
+                  </div>
+                  <p class="text-sm text-gray-500 font-medium mt-0.5">{{ partyCandidates.length }} candidate{{ partyCandidates.length !== 1 ? 's' : '' }}</p>
+                </div>
+              </div>
+              <div class="w-10 h-10 flex items-center justify-center rounded-lg group-hover:bg-blue-50 transition-colors">
+                <ChevronDown :class="['w-5 h-5 text-gray-400 group-hover:text-[#003399] transition-transform duration-300', isPartyExpanded(party) ? 'rotate-180' : '']" />
+              </div>
+            </div>
+
+            <!-- Party Candidates List -->
+            <div v-if="isPartyExpanded(party)" class="divide-y divide-gray-100 border-t-2 border-gray-100 bg-white">
+              <div
+                v-for="candidate in partyCandidates"
+                :key="candidate.id"
+                :class="[
               'transition-all',
               expandedCandidate === candidate.id 
                 ? 'bg-gradient-to-r from-blue-50 to-indigo-50' 
@@ -469,13 +544,12 @@ const pendingCount = computed(() => {
                     </div>
                     <div class="flex items-center gap-3">
                       <div :class="['px-4 py-2 rounded-xl border-2 font-bold text-sm whitespace-nowrap', getStageInfo(getApprovalStage(candidate)).color]">
-                        <span v-if="getStageInfo(getApprovalStage(candidate)).yourTurn">⭐ </span>
+                        <span v-if="getStageInfo(getApprovalStage(candidate)).yourTurn"> </span>
                         <span v-if="candidate.autoApproved && getApprovalStage(candidate) === 'approved'">🤖 </span>
                         {{ getStageInfo(getApprovalStage(candidate)).shortLabel }}
                       </div>
-                      <div class="w-10 h-10 bg-[#003399] rounded-lg flex items-center justify-center transition-transform">
-                        <ChevronUp v-if="expandedCandidate === candidate.id" class="w-5 h-5 text-white" />
-                        <ChevronDown v-else class="w-5 h-5 text-white" />
+                      <div class="w-10 h-10 bg-[#003399] rounded-lg flex items-center justify-center transition-shadow shadow-md hover:shadow-lg">
+                        <ChevronDown :class="['w-5 h-5 text-white transition-transform duration-300', expandedCandidate === candidate.id ? 'rotate-180' : '']" />
                       </div>
                     </div>
                   </div>
@@ -484,7 +558,7 @@ const pendingCount = computed(() => {
             </div>
 
             <!-- Expanded View - Full Details -->
-            <div v-if="expandedCandidate === candidate.id" class="px-6 pb-6 space-y-4" @click.stop>
+            <div v-if="expandedCandidate === candidate.id" class="px-6 pb-6 pt-2 space-y-4 bg-gradient-to-b from-blue-50/20 to-transparent" @click.stop>
               <!-- Contact Information -->
               <div class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
                 <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide">Contact Information</h4>
@@ -586,6 +660,8 @@ const pendingCount = computed(() => {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
             </div>
           </div>
         </div>

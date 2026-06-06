@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { CheckCircle2, AlertCircle, FileText, UserCheck, Download } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
@@ -33,7 +33,7 @@ const showCandidacyForm = ref(false);
 const currentStudent = ref<any>(null);
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
 const existingApplication = ref<CandidacyApplication | null>(null);
-const candidateApprovalStatus = ref<'pending' | 'approved' | 'rejected' | null>(null);
+const candidateApprovalStatus = ref<'pending' | 'pending_president_approval' | 'approved' | 'rejected' | null>(null);
 const hasDraft = ref(false);
 const isPresidentialCandidate = ref(false);
 const receivedRecommendations = ref<any[]>([]);
@@ -63,8 +63,8 @@ const loadApplicationData = async () => {
       const allCandidates = await candidateService.getAllCandidates();
       const candidateRecord = allCandidates.find(c => c.studentId === currentStudent.value.studentId);
       if (candidateRecord) {
-        if (candidateRecord.status === 'approved' || candidateRecord.status === 'rejected') {
-          candidateApprovalStatus.value = candidateRecord.status as 'approved' | 'rejected';
+        if (candidateRecord.status === 'approved' || candidateRecord.status === 'rejected' || candidateRecord.status === 'pending_president_approval') {
+          candidateApprovalStatus.value = candidateRecord.status as 'approved' | 'rejected' | 'pending_president_approval';
         }
         isPresidentialCandidate.value = (
           candidateRecord.position === 'President' &&
@@ -458,12 +458,16 @@ const downloadApplication = () => {
                         ? 'bg-green-100 border-2 border-green-500 text-green-700'
                         : candidateApprovalStatus === 'rejected'
                         ? 'bg-red-100 border-2 border-red-500 text-red-700'
+                        : candidateApprovalStatus === 'pending_president_approval'
+                        ? 'bg-purple-100 border-2 border-purple-500 text-purple-700'
                         : 'bg-amber-100 border-2 border-amber-500 text-amber-700'
                     ]">
                       {{ candidateApprovalStatus === 'approved' 
                         ? 'APPROVED' 
                         : candidateApprovalStatus === 'rejected'
                         ? 'REJECTED'
+                        : candidateApprovalStatus === 'pending_president_approval'
+                        ? 'PENDING PRESIDENT APPROVAL'
                         : 'PENDING REVIEW' }}
                     </span>
                   </div>
@@ -491,6 +495,13 @@ const downloadApplication = () => {
                 <p v-if="candidateApprovalStatus === 'pending'" class="text-sm text-gray-600 pt-2">
                   The administration will review your application and notify you of the decision. Good luck!
                 </p>
+
+                <div v-if="candidateApprovalStatus === 'pending_president_approval'" class="p-4 bg-gradient-to-r from-purple-50 to-white border-2 border-purple-200 rounded-lg">
+                  <p class="text-sm text-purple-700 font-semibold flex items-center gap-2">
+                    <CheckCircle2 class="w-4 h-4" />
+                    CeSA Admin has approved your application! It's now awaiting final approval from the party president.
+                  </p>
+                </div>
 
                 <p v-if="!candidateApprovalStatus" class="text-sm text-gray-600 pt-2">
                   Your application is being processed. Please check back later for updates.

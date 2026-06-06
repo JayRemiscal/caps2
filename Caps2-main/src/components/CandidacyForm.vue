@@ -96,6 +96,7 @@ const approvedPartyName = ref<string>('');
 const affairIncidentStudentIds = ref<string[]>([]);
 const studentProfilePhoto = ref(''); // profile photo loaded from students table
 const isSubmitting = ref(false);
+const candidateStatus = ref<'pending' | 'submitted' | 'pending_president_approval' | 'approved' | 'rejected' | null>(null);
 
 const MINIMUM_RECOMMENDATIONS = 3;
 
@@ -139,10 +140,17 @@ const checkForExistingApplication = async () => {
         reviewedBy: existing.reviewedBy,
         reviewerNote: existing.reviewerNote,
       };
+      // Cross-reference candidates table to get the live admin/president approval status
+      try {
+        const allCandidates = await candidateService.getAllCandidates();
+        const match = allCandidates.find(c => c.studentId === props.currentStudent!.studentId);
+        candidateStatus.value = match?.status ?? null;
+      } catch { candidateStatus.value = null; }
     }
   } catch (e) {
     hasExistingApplication.value = false;
     existingApplicationData.value = null;
+    candidateStatus.value = null;
   }
 };
 
@@ -699,30 +707,37 @@ const downloadApplication = () => {
         <!-- Status Banner -->
         <div :class="[
           'flex items-center gap-3 p-4 rounded-xl border-2',
-          existingApplicationData?.status === 'approved'
+          candidateStatus === 'approved'
             ? 'bg-green-50 border-green-400'
+            : candidateStatus === 'pending_president_approval'
+            ? 'bg-purple-50 border-purple-400'
             : existingApplicationData?.status === 'submitted'
             ? 'bg-amber-50 border-amber-400'
             : 'bg-red-50 border-red-400'
         ]">
-          <CheckCircle2 v-if="existingApplicationData?.status === 'approved'" class="w-7 h-7 text-green-600 flex-shrink-0" />
+          <CheckCircle2 v-if="candidateStatus === 'approved'" class="w-7 h-7 text-green-600 flex-shrink-0" />
+          <Clock v-else-if="candidateStatus === 'pending_president_approval'" class="w-7 h-7 text-purple-600 flex-shrink-0" />
           <Clock v-else-if="existingApplicationData?.status === 'submitted'" class="w-7 h-7 text-amber-600 flex-shrink-0" />
           <XCircle v-else class="w-7 h-7 text-red-600 flex-shrink-0" />
           <div>
             <p :class="[
               'font-bold text-base',
-              existingApplicationData?.status === 'approved' ? 'text-green-700' :
+              candidateStatus === 'approved' ? 'text-green-700' :
+              candidateStatus === 'pending_president_approval' ? 'text-purple-700' :
               existingApplicationData?.status === 'submitted' ? 'text-amber-700' : 'text-red-700'
             ]">
-              {{ existingApplicationData?.status === 'approved' ? '✓ Application Approved!' :
-                 existingApplicationData?.status === 'submitted' ? '⏳ Pending Approval' :
+              {{ candidateStatus === 'approved' ? '✓ Application Approved!' :
+                 candidateStatus === 'pending_president_approval' ? '⏳ Pending President Approval' :
+                 existingApplicationData?.status === 'submitted' ? '⏳ Pending CeSA Admin Review' :
                  'Application Status: ' + (existingApplicationData?.status ?? '').toUpperCase() }}
             </p>
             <p class="text-sm text-gray-600 mt-0.5">
-              {{ existingApplicationData?.status === 'approved'
-                ? 'Your candidacy has been officially approved.'
+              {{ candidateStatus === 'approved'
+                ? 'Your candidacy has been officially approved. You are now an official candidate!'
+                : candidateStatus === 'pending_president_approval'
+                ? 'CeSA Admin approved your application. Waiting for the party president to give final approval.'
                 : existingApplicationData?.status === 'submitted'
-                ? 'Waiting for the party president to review your application.'
+                ? 'Your application is under review by the CeSA Admin.'
                 : 'You can only submit one application per election.' }}
             </p>
           </div>

@@ -3,12 +3,18 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { CheckCircle2, XCircle, Calendar, Clock, Users } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import PartyListDisplay from './PartyListDisplay.vue';
-import type { Candidate } from '../App.vue';
 import { candidateService } from '../services/candidateService';
+import type { CandidacyApplication } from '../services/candidateService';
 import { electionService } from '../services/electionService';
 import { supabase } from '../lib/supabase';
 
-const candidates = ref<Candidate[]>([]);
+// Extended type: candidacy_applications row + live candidate table status
+interface ApprovalEntry extends CandidacyApplication {
+  candidateStatus: 'pending' | 'submitted' | 'approved' | 'rejected' | 'pending_president_approval' | null;
+  platform?: string;
+  photo?: string;
+}
+const candidates = ref<ApprovalEntry[]>([]);
 const selectedPosition = ref<string>('all');
 const ballotPublished = ref(false);
 const electionConfigId = ref<number | undefined>(undefined);
@@ -117,9 +123,22 @@ const updateCurrentPhase = () => {
 
 onMounted(async () => {
   try {
-    // Load candidates from Supabase
-    const dbCandidates = await candidateService.getAllCandidates();
-    candidates.value = dbCandidates as any[];
+    // Load ALL submitted candidacy applications + cross-reference candidates table for live status
+    const [allApps, allCandidates] = await Promise.all([
+      candidateService.getAllApplications(),
+      candidateService.getAllCandidates(),
+    ]);
+    const submitted = allApps.filter(a => a.status !== 'draft');
+    candidates.value = submitted.map(a => {
+      const match = allCandidates.find(c => c.studentId === a.studentId);
+      return {
+        ...a,
+        fullName: a.fullName,
+        platform: a.platformStatement,
+        photo: a.photoUrl,
+        candidateStatus: match?.status ?? null,
+      } as ApprovalEntry;
+    });
   } catch (error) {
     console.error('Failed to load candidates:', error);
   }
@@ -189,22 +208,77 @@ const handleUnpublishBallot = async () => {
   }
 };
 
-const handleApprove = async (id: string) => {
+const reloadCandidates = async () => {
   try {
-    await candidateService.updateCandidateStatus(id, 'approved');
-    candidates.value = candidates.value.map(c => c.id === id ? { ...c, status: 'approved' } : c);
+    const [allApps, allCandidates] = await Promise.all([
+      candidateService.getAllApplications(),
+      candidateService.getAllCandidates(),
+    ]);
+    const submitted = allApps.filter(a => a.status !== 'draft');
+    candidates.value = submitted.map(a => {
+      const match = allCandidates.find(c => c.studentId === a.studentId);
+      return {
+        ...a,
+        fullName: a.fullName,
+        platform: a.platformStatement,
+        photo: a.photoUrl,
+        candidateStatus: match?.status ?? null,
+      } as ApprovalEntry;
+    });
+  } catch (error) {
+    console.error('Failed to reload candidates:', error);
+  }
+};
+
+const handleApprove = async (app: ApprovalEntry) => {
+  try {
+    // First check if there's already a candidates record for this student
+    const existingCandidates = await candidateService.getAllCandidates();
+    const existing = existingCandidates.find(c => c.studentId === app.studentId);
+
+    if (existing) {
+      // Update the existing record's status
+      await candidateService.updateCandidateStatus(existing.id, 'pending_president_approval');
+    } else {
+      // No existing record — create one using the application data
+      await candidateService.upsertCandidate({
+        id: app.id,
+        studentId: app.studentId,
+        fullName: app.fullName,
+        email: app.email,
+        gradeLevel: app.gradeLevel,
+        position: app.positionApplying,
+        platform: app.platformStatement,
+        photoUrl: app.photoUrl,
+        partyAffiliation: app.partyAffiliation,
+        status: 'pending_president_approval',
+        applicationDate: app.submittedDate ?? new Date().toISOString(),
+      });
+    }
+
+    // Reflect in local state
+    candidates.value = candidates.value.map(c =>
+      c.id === app.id ? { ...c, candidateStatus: 'pending_president_approval' } : c
+    );
     setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
   } catch (error) {
     console.error('Failed to approve candidate:', error);
     alert('Failed to approve candidate. Please try again.');
   }
 };
-
-// Set an approved candidate back to pending for re-review
-const handleSetPending = async (id: string) => {
+// Set an approved/forwarded candidate back to pending for re-review
+const handleSetPending = async (app: ApprovalEntry) => {
   try {
-    await candidateService.updateCandidateStatus(id, 'pending');
-    candidates.value = candidates.value.map(c => c.id === id ? { ...c, status: 'pending' } : c);
+    const existingCandidates = await candidateService.getAllCandidates();
+    const existing = existingCandidates.find(c => c.studentId === app.studentId);
+    
+    if (existing) {
+      await candidateService.updateCandidateStatus(existing.id, 'pending');
+    }
+
+    candidates.value = candidates.value.map(c =>
+      c.id === app.id ? { ...c, candidateStatus: 'pending' } : c
+    );
     setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
   } catch (error) {
     console.error('Failed to set candidate to pending:', error);
@@ -218,44 +292,36 @@ const updateBallotSetupDate = (field: keyof typeof ballotSetup.value, value: str
   updateCurrentPhase();
 };
 
+// Reload when candidates updated elsewhere
+window.addEventListener('candidatesUpdated', reloadCandidates);
+onUnmounted(() => window.removeEventListener('candidatesUpdated', reloadCandidates));
+
 const groupedCandidates = computed(() => {
-  return candidates.value.reduce((acc, candidate) => {
-    if (!acc[candidate.position]) {
-      acc[candidate.position] = [];
-    }
-    acc[candidate.position].push(candidate);
+  return candidates.value.reduce((acc, c) => {
+    const pos = c.positionApplying;
+    if (!acc[pos]) acc[pos] = [];
+    acc[pos].push(c);
     return acc;
-  }, {} as Record<string, Candidate[]>);
+  }, {} as Record<string, ApprovalEntry[]>);
 });
 
-const approvedCount = computed(() => candidates.value.filter(c => c.status === 'approved').length);
-const pendingCount = computed(() => candidates.value.filter(c => c.status === 'pending').length);
+const approvedCount = computed(() => candidates.value.filter(c => c.candidateStatus === 'approved').length);
+const pendingCount = computed(() => candidates.value.filter(c => !c.candidateStatus || c.candidateStatus === 'pending').length);
+const presidentPendingCount = computed(() => candidates.value.filter(c => c.candidateStatus === 'pending_president_approval').length);
 </script>
 
 <template>
   <div class="space-y-6">
     <!-- Statistics Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-sm text-slate-600">Total Candidates</p>
+            <p class="text-sm text-slate-600">Total</p>
             <p class="text-slate-900 mt-1">{{ candidates.length }}</p>
           </div>
           <div class="w-12 h-12 bg-indigo-50 rounded-lg flex items-center justify-center">
             <Users class="w-6 h-6 text-indigo-500" />
-          </div>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-sm text-slate-600">Approved</p>
-            <p class="text-slate-900 mt-1">{{ approvedCount }}</p>
-          </div>
-          <div class="w-12 h-12 bg-green-50 rounded-lg flex items-center justify-center">
-            <CheckCircle2 class="w-6 h-6 text-green-500" />
           </div>
         </div>
       </div>
@@ -268,6 +334,30 @@ const pendingCount = computed(() => candidates.value.filter(c => c.status === 'p
           </div>
           <div class="w-12 h-12 bg-amber-50 rounded-lg flex items-center justify-center">
             <Clock class="w-6 h-6 text-amber-500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-purple-100 p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm text-slate-600">Awaiting President</p>
+            <p class="text-purple-700 mt-1 font-bold">{{ presidentPendingCount }}</p>
+          </div>
+          <div class="w-12 h-12 bg-purple-50 rounded-lg flex items-center justify-center">
+            <Clock class="w-6 h-6 text-purple-500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-sm text-slate-600">Fully Approved</p>
+            <p class="text-slate-900 mt-1">{{ approvedCount }}</p>
+          </div>
+          <div class="w-12 h-12 bg-green-50 rounded-lg flex items-center justify-center">
+            <CheckCircle2 class="w-6 h-6 text-green-500" />
           </div>
         </div>
       </div>
@@ -495,8 +585,10 @@ const pendingCount = computed(() => candidates.value.filter(c => c.status === 'p
           :key="candidate.id"
           :class="[
             'rounded-xl border-2 p-4 transition-all',
-            candidate.status === 'approved'
+            candidate.candidateStatus === 'approved'
               ? 'border-green-200 bg-green-50'
+              : candidate.candidateStatus === 'pending_president_approval'
+              ? 'border-purple-200 bg-purple-50/40'
               : 'border-amber-200 bg-amber-50/40'
           ]"
         >
@@ -517,15 +609,31 @@ const pendingCount = computed(() => candidates.value.filter(c => c.status === 'p
                   {{ candidate.partyAffiliation }}
                 </span>
               </div>
+              <!-- Application Status Badge -->
+              <div class="mt-2">
+                <span v-if="candidate.candidateStatus === 'approved'" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-300">
+                  <CheckCircle2 class="w-3 h-3" /> APPROVED
+                </span>
+                <span v-else-if="candidate.candidateStatus === 'pending_president_approval'" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700 border border-purple-300">
+                  <Clock class="w-3 h-3" /> PENDING PRESIDENT APPROVAL
+                </span>
+                <span v-else class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-300">
+                  <Clock class="w-3 h-3" /> PENDING REVIEW
+                </span>
+              </div>
             </div>
 
-            <!-- Approved badge -->
-            <div v-if="candidate.status === 'approved'" class="flex-shrink-0">
+            <!-- corner icon -->
+            <div v-if="candidate.candidateStatus === 'approved'" class="flex-shrink-0">
               <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
                 <CheckCircle2 class="w-5 h-5 text-white" />
               </div>
             </div>
-            <!-- Pending badge -->
+            <div v-else-if="candidate.candidateStatus === 'pending_president_approval'" class="flex-shrink-0">
+              <div class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center">
+                <Clock class="w-5 h-5 text-white" />
+              </div>
+            </div>
             <div v-else class="flex-shrink-0">
               <div class="w-8 h-8 bg-amber-400 rounded-full flex items-center justify-center">
                 <Clock class="w-5 h-5 text-white" />
@@ -535,25 +643,36 @@ const pendingCount = computed(() => candidates.value.filter(c => c.status === 'p
 
           <p class="text-sm text-slate-600 mt-3 line-clamp-2">{{ candidate.platform }}</p>
 
-          <!-- Pending: show Approve button -->
-          <div v-if="candidate.status === 'pending'" class="flex gap-2 mt-4">
+          <!-- Pending: show Approve button (send to president) -->
+          <div v-if="!candidate.candidateStatus || candidate.candidateStatus === 'pending'" class="flex gap-2 mt-4">
             <button
-              @click="handleApprove(candidate.id)"
+              @click="handleApprove(candidate)"
               class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold rounded-lg transition-all shadow-lg"
             >
               <CheckCircle2 class="w-4 h-4" />
-              Approve
+              Approve → Send to President
             </button>
           </div>
 
-          <!-- Approved: show Set Pending button -->
-          <div v-if="candidate.status === 'approved'" class="flex gap-2 mt-4">
+          <!-- Pending President Approval: show Set Back to Pending button -->
+          <div v-if="candidate.candidateStatus === 'pending_president_approval'" class="flex gap-2 mt-4">
             <button
-              @click="handleSetPending(candidate.id)"
+              @click="handleSetPending(candidate)"
               class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors"
             >
               <Clock class="w-4 h-4" />
-              Set Pending
+              Set Back to Pending
+            </button>
+          </div>
+
+          <!-- Fully Approved: show Set Back to Pending button -->
+          <div v-if="candidate.candidateStatus === 'approved'" class="flex gap-2 mt-4">
+            <button
+              @click="handleSetPending(candidate)"
+              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors"
+            >
+              <Clock class="w-4 h-4" />
+              Set Back to Pending
             </button>
           </div>
         </div>

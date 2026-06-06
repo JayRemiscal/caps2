@@ -72,7 +72,7 @@ export type Candidate = {
   gradeLevel: string;
   position: string;
   platform: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'pending_president_approval';
   applicationDate: string;
   photo?: string;
   religion?: string;

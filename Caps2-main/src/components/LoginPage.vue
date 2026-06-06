@@ -189,7 +189,7 @@ const handleSubmit = async (e: Event) => {
                   <Eye v-else class="pw-toggle-icon" />
                 </button>
               </div>
-              <p class="field-hint">💡 Students: default password is your Student ID</p>
+              <p class="field-hint">Students: default password is your Student ID</p>
             </div>
 
             <!-- Submit -->

@@ -48,28 +48,61 @@ const loadApplications = async () => {
     if (!myParty) { applications.value = []; myPartyName.value = ''; return; }
     myPartyId = myParty.id;
     myPartyName.value = myParty.partyName;
+    const partyNameLower = myParty.partyName.toLowerCase().trim();
 
-    // Load candidacy applications AND candidates table to cross-reference president review status
-    const [allApps, allCandidates] = await Promise.all([
+    // Load applications, candidates, and existing party members in parallel
+    const [allApps, allCandidates, memberIds] = await Promise.all([
       candidateService.getAllApplications(),
       candidateService.getAllCandidates(),
+      partyService.getMembers(myParty.id),
     ]);
 
-    // Only show applications where CeSA admin has already approved (status === 'approved')
-    // This means the admin forwarded them to the president for final review
+    // Helper: Find the best candidate entry (skip old duplicate 'pending' records if a progressed one exists)
+    const getBestCandidateEntry = (studentId: string) => {
+      const matches = allCandidates.filter(c => c.studentId === studentId);
+      if (!matches.length) return undefined;
+      return matches.find(c => c.status !== 'pending') || matches[0];
+    };
+
+    // Helper: does this application/candidate belong to the president's party?
+    const isInParty = (a: any, candidateEntry: any): boolean => {
+      // 1. Check candidacy_applications.partyAffiliation (case-insensitive)
+      if (a.partyAffiliation?.toLowerCase().trim() === partyNameLower) return true;
+      // 2. Check candidates.partyAffiliation (case-insensitive)
+      if (candidateEntry?.partyAffiliation?.toLowerCase().trim() === partyNameLower) return true;
+      // 3. Check party_members table (student already a member)
+      if (memberIds.includes(a.studentId)) return true;
+      return false;
+    };
+
+    console.log('[PartyMgmt] party:', myParty.partyName, '| apps:', allApps.length, '| candidates:', allCandidates.length, '| members:', memberIds);
+
     const partyApps: PartyApplication[] = allApps
-      .filter(a =>
-        a.partyAffiliation === myParty.partyName &&
-        a.studentId !== props.currentStudent.studentId &&
-        a.status === 'approved'
-      )
+      .filter(a => {
+        if (a.studentId === props.currentStudent.studentId) return false;
+        const candidateEntry = getBestCandidateEntry(a.studentId);
+        if (!isInParty(a, candidateEntry)) return false;
+        // Show if CeSA admin approved via CandidateManagement (a.status === 'approved')
+        // OR if admin approved via ApprovalModule (candidateEntry.status === 'pending_president_approval')
+        // OR if president has already acted (candidateEntry.status === 'approved' or 'rejected')
+        const ok = a.status === 'approved' || 
+                   (candidateEntry && (
+                     candidateEntry.status === 'pending_president_approval' ||
+                     candidateEntry.status === 'approved' ||
+                     candidateEntry.status === 'rejected'
+                   ));
+        console.log('[PartyMgmt] app', a.studentId, a.fullName, '| appStatus:', a.status, '| candidateStatus:', candidateEntry?.status, '| inParty:', true, '| show:', ok);
+        return ok;
+      })
       .map(a => {
-        // Cross-reference candidates table to get president review status
-        const candidateEntry = allCandidates.find(c => c.id === a.id);
+        const candidateEntry = getBestCandidateEntry(a.studentId);
+        
+        // If the president has acted, the candidate table has the finalized status
+        // Otherwise it's pending for the president's review (waiting-president view)
         const presidentStatus: 'pending' | 'approved' | 'rejected' =
           candidateEntry?.status === 'approved' ? 'approved' :
           candidateEntry?.status === 'rejected' ? 'rejected' :
-          'pending'; // still awaiting president review
+          'pending';
 
         return {
           id: a.id,
@@ -317,12 +350,12 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
                 </h3>
                 <span :class="['px-3 py-1 rounded-full text-xs font-bold',
                   application.status === 'pending' 
-                    ? 'bg-amber-100 text-amber-800'
+                    ? 'bg-purple-100 text-purple-800'
                     : application.status === 'approved'
                     ? 'bg-green-100 text-green-800'
                     : 'bg-red-100 text-red-800'
                 ]">
-                  {{ application.status.toUpperCase() }}
+                  {{ application.status === 'pending' ? 'WAITING FOR PRESIDENT' : application.status.toUpperCase() }}
                 </span>
                 <span v-if="application.position" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#003399] text-white">
                   <Award class="w-3 h-3" />
