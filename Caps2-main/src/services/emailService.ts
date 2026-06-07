@@ -56,7 +56,7 @@ export const emailService = {
         student_name: studentName, // Template Variable: {{student_name}}
         student_id: identifier,     // Template Variable: {{student_id}}
         password: password || identifier, // Template Variable: {{password}}
-        EMS: 'CeSA Voting System', // Template Variable: {{EMS}}
+        EMS: 'CeSA Election Management System', // Template Variable: {{EMS}}
         reply_to: 'admin@school.edu'
       };
 
