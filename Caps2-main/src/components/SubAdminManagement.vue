@@ -13,7 +13,6 @@ export type SubAdmin = {
   id: string;
   fullName: string;
   email: string;
-  password: string;
   role: SubAdminRole;
   teacherType?: 'adviser' | 'subject'; // For teachers only - Adviser has grade/section, Subject does not
   gradeLevel?: string; // For adviser teachers only
@@ -48,7 +47,7 @@ const openEditModal = (admin: SubAdmin) => {
   editingAdmin.value = admin;
   editForm.value = {
     fullName: admin.fullName,
-    password: admin.password,
+    password: '', // Blank out password by default
     role: admin.role,
     teacherType: admin.teacherType ?? 'adviser',
     gradeLevel: admin.gradeLevel ?? '',
@@ -65,14 +64,13 @@ const handleUpdateSubAdmin = async () => {
     const updated: SubAdmin = {
       ...editingAdmin.value,
       fullName: editForm.value.fullName,
-      password: editForm.value.password,
       role: editForm.value.role,
       teacherType: editForm.value.role === 'teacher' ? editForm.value.teacherType : undefined,
       gradeLevel: editForm.value.role === 'teacher' && editForm.value.teacherType === 'adviser' ? editForm.value.gradeLevel : undefined,
       section: editForm.value.role === 'teacher' && editForm.value.teacherType === 'adviser' ? editForm.value.section : undefined,
       subjectField: editForm.value.role === 'teacher' && editForm.value.teacherType === 'subject' ? editForm.value.subjectField : undefined,
     };
-    await authService.updateSubAdmin(editingAdmin.value.id, updated);
+    await authService.updateSubAdmin(editingAdmin.value.id, { ...updated, password: editForm.value.password || undefined });
     subAdmins.value = subAdmins.value.map(a => a.id === updated.id ? updated : a);
     activityLogService.log(props.adminEmail, 'admin', 'EDIT_SUBADMIN', `Updated account: ${updated.fullName} (${updated.email})`);
     alert('Sub-admin updated successfully');
@@ -132,11 +130,10 @@ const handleAddSubAdmin = async () => {
     }
   }
 
-  const newSubAdmin: SubAdmin = {
+  const newSubAdminBase: SubAdmin = {
     id: Date.now().toString(),
     fullName: formData.value.fullName,
     email: formData.value.email,
-    password: formData.value.password,
     role: formData.value.role,
     teacherType: formData.value.role === 'teacher' ? formData.value.teacherType : undefined,
     gradeLevel: formData.value.role === 'teacher' && formData.value.teacherType === 'adviser' ? formData.value.gradeLevel : undefined,
@@ -147,11 +144,11 @@ const handleAddSubAdmin = async () => {
   };
 
   try {
-    await authService.createSubAdmin(newSubAdmin);
-    subAdmins.value.push(newSubAdmin);
+    await authService.createSubAdmin({ ...newSubAdminBase, password: formData.value.password });
+    subAdmins.value.push(newSubAdminBase);
     activityLogService.log(
       props.adminEmail, 'admin', 'CREATE_SUBADMIN',
-      `Created ${newSubAdmin.role} account for ${newSubAdmin.fullName} (${newSubAdmin.email})`
+      `Created ${newSubAdminBase.role} account for ${newSubAdminBase.fullName} (${newSubAdminBase.email})`
     );
     alert(`Sub-admin account created for ${formData.value.fullName}`);
     formData.value = { fullName: '', email: '', password: '', role: 'teacher', teacherType: 'adviser', gradeLevel: '', section: '', subjectField: '' };
@@ -222,7 +219,6 @@ const handleExport = () => {
   const exportData = subAdmins.value.map(admin => ({
     'Full Name': admin.fullName,
     'Email': admin.email,
-    'Password': admin.password,
     'Role': admin.role,
     'Teacher Type': admin.teacherType,
     'Grade Level': admin.gradeLevel,
@@ -323,11 +319,10 @@ const handleImport = (event: Event) => {
           return;
         }
 
-        validSubAdmins.push({
+        const adminData: SubAdmin = {
           id: `imported-${Date.now()}-${index}`,
           fullName: row['Full Name'],
           email: row['Email'],
-          password: row['Password'],
           role: row['Role'] as SubAdminRole,
           teacherType: row['Role'] === 'teacher' ? row['Teacher Type'] as 'adviser' | 'subject' : undefined,
           gradeLevel: row['Role'] === 'teacher' && row['Teacher Type'] === 'adviser' ? row['Grade Level'] : undefined,
@@ -335,7 +330,9 @@ const handleImport = (event: Event) => {
           subjectField: row['Role'] === 'teacher' && row['Teacher Type'] === 'subject' ? row['Subject Field'] : undefined,
           createdAt: new Date().toISOString(),
           createdBy: props.adminEmail
-        });
+        };
+        // We temporarily cast to any to pass the password along to the authService bulk create
+        (validSubAdmins as any[]).push({ ...adminData, password: row['Password'] });
       });
 
       if (errors.length > 0) {
@@ -348,7 +345,11 @@ const handleImport = (event: Event) => {
         return;
       }
 
-      subAdmins.value = [...subAdmins.value, ...validSubAdmins];
+      subAdmins.value = [...subAdmins.value, ...validSubAdmins.map(admin => {
+        // Strip password before adding to state
+        const { password, ...safeAdmin } = admin as any; 
+        return safeAdmin as SubAdmin;
+      })];
       alert(`Successfully imported ${validSubAdmins.length} sub-admin(s)`);
       showImportModal.value = false;
     } catch (error) {
@@ -793,14 +794,6 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                   <label class="text-sm text-gray-600 font-semibold">Email Address</label>
                 </div>
                 <p class="text-gray-900 font-medium">{{ selectedAdmin.email }}</p>
-              </div>
-
-              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <div class="flex items-center gap-2 mb-2">
-                  <Lock class="w-4 h-4 text-[#003399]"/>
-                  <label class="text-sm text-gray-600 font-semibold">Password</label>
-                </div>
-                <p class="text-gray-900 font-mono font-medium">••••••••</p>
               </div>
 
               <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">

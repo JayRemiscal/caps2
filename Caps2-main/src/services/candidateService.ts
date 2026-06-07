@@ -72,13 +72,24 @@ function toApplication(row: any): CandidacyApplication {
   };
 }
 
+let applicationsCache: CandidacyApplication[] | null = null;
+let lastApplicationsFetch = 0;
+
+let candidatesCache: Candidate[] | null = null;
+let lastCandidatesFetch = 0;
+
 export const candidateService = {
   // ── Candidacy Applications ──────────────────────────────────────
-  async getAllApplications(): Promise<CandidacyApplication[]> {
+  async getAllApplications(forceRefresh = false): Promise<CandidacyApplication[]> {
+    if (!forceRefresh && applicationsCache && (Date.now() - lastApplicationsFetch < 60000)) {
+      return [...applicationsCache];
+    }
     const { data, error } = await supabase
       .from('candidacy_applications').select('*').order('submitted_date', { ascending: false });
     if (error) throw error;
-    return (data ?? []).map(toApplication);
+    applicationsCache = (data ?? []).map(toApplication);
+    lastApplicationsFetch = Date.now();
+    return [...applicationsCache];
   },
 
   async getApplicationByStudent(studentId: string): Promise<CandidacyApplication | null> {
@@ -111,6 +122,7 @@ export const candidateService = {
       is_draft: app.isDraft ?? true,
     }, { onConflict: 'id' });
     if (error) throw error;
+    applicationsCache = null;
   },
 
   async updateApplicationStatus(
@@ -127,14 +139,21 @@ export const candidateService = {
       is_draft: false,
     }).eq('id', id);
     if (error) throw error;
+    applicationsCache = null;
   },
 
+
   // ── Candidates (ballot) ─────────────────────────────────────────
-  async getAllCandidates(): Promise<Candidate[]> {
+  async getAllCandidates(forceRefresh = false): Promise<Candidate[]> {
+    if (!forceRefresh && candidatesCache && (Date.now() - lastCandidatesFetch < 60000)) {
+      return [...candidatesCache];
+    }
     const { data, error } = await supabase
       .from('candidates').select('*').order('position');
     if (error) throw error;
-    return (data ?? []).map(toCandidate);
+    candidatesCache = (data ?? []).map(toCandidate);
+    lastCandidatesFetch = Date.now();
+    return [...candidatesCache];
   },
 
   async upsertCandidate(candidate: Candidate): Promise<void> {
@@ -153,15 +172,18 @@ export const candidateService = {
       vote_count: candidate.voteCount ?? 0,
     }, { onConflict: 'id' });
     if (error) throw error;
+    candidatesCache = null;
   },
 
   async updateCandidateStatus(id: string, status: 'approved' | 'pending' | 'rejected' | 'submitted' | 'pending_president_approval'): Promise<void> {
     const { error } = await supabase.from('candidates').update({ status }).eq('id', id);
     if (error) throw error;
+    candidatesCache = null;
   },
 
   async deleteCandidate(id: string): Promise<void> {
     const { error } = await supabase.from('candidates').delete().eq('id', id);
     if (error) throw error;
+    candidatesCache = null;
   },
 };

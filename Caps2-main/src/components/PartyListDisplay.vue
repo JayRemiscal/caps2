@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Users, ChevronDown, ChevronUp, Award } from 'lucide-vue-next';
 import { candidateService } from '../services/candidateService';
@@ -189,9 +189,11 @@ const sortMembers = (members: Candidate[]) => {
       </button>
 
       <!-- Party Members List -->
-      <div v-show="expandedParty === party.name" class="border-t-2 border-[#66CCFF]/30 bg-gradient-to-br from-[#F0F8FF] to-white p-6">
-        <div class="mb-4">
-          <h4 class="text-[#003399] font-bold flex items-center gap-2 mb-4">
+      <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedParty === party.name ? '1fr' : '0fr', opacity: expandedParty === party.name ? 1 : 0 }">
+        <div class="overflow-hidden min-h-0">
+          <div class="border-t-2 border-[#66CCFF]/30 bg-gradient-to-br from-[#F0F8FF] to-white p-6">
+            <div class="mb-4">
+              <h4 class="text-[#003399] font-bold flex items-center gap-2 mb-4">
             <Award class="w-5 h-5" />
             Party Members ({{ party.members.length }})
           </h4>
@@ -258,6 +260,8 @@ const sortMembers = (members: Candidate[]) => {
           </div>
         </div>
       </div>
+    </div>
+  </div>
     </div>
   </div>
 </template>

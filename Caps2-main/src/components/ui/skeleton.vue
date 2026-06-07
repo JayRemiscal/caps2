@@ -21,15 +21,27 @@ withDefaults(defineProps<{
 
 <style scoped>
 .sk-bone {
+  position: relative;
+  overflow: hidden;
   display: block;
   border-radius: 0.5rem;
+  background-color: #e2e8f0;
+}
+
+.sk-bone::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform: translateX(-100%);
   background: linear-gradient(
     90deg,
-    #e2e8f0 0%,
-    #f1f5f9 40%,
-    #e2e8f0 80%
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.5) 40%,
+    rgba(255, 255, 255, 0) 80%
   );
-  background-size: 300% 100%;
   animation: sk-shimmer 1.4s ease-in-out infinite;
 }
 
@@ -40,7 +52,8 @@ withDefaults(defineProps<{
 }
 
 @keyframes sk-shimmer {
-  0%   { background-position: 100% 50%; }
-  100% { background-position: -100% 50%; }
+  100% {
+    transform: translateX(100%);
+  }
 }
 </style>

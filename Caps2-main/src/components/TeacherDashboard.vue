@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import {
   Users, Send, CheckCircle2, Clock, Award, Search, UserPlus,
   FileText, X, CheckSquare, Square, Trash2, Bell, Upload,
-  Download, User, Mail, GraduationCap, BookOpen, XCircle
+  Download, User, Mail, GraduationCap, BookOpen, XCircle, ChevronDown
 } from 'lucide-vue-next';
 
 import PageContainer from './ui/page-container.vue';
@@ -935,11 +935,12 @@ onUnmounted(() => {
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="px-2 py-1 bg-blue-200 text-blue-800 text-xs font-bold rounded-full">{{ currentStudents.length }}</span>
-                  <svg :class="['w-5 h-5 text-blue-600 transition-transform duration-300', showCurrentStudents ? 'rotate-180' : '']" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                  <svg :style="{ transform: showCurrentStudents ? 'rotate(180deg)' : 'rotate(0deg)' }" class="w-5 h-5 text-blue-600 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </button>
-              <div v-show="showCurrentStudents">
-                <div class="p-3 border-b border-blue-100">
+              <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: showCurrentStudents ? '1fr' : '0fr', opacity: showCurrentStudents ? 1 : 0 }">
+                <div class="overflow-hidden min-h-0">
+                  <div class="p-3 border-b border-blue-100">
                   <div class="relative">
                     <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <input
@@ -994,7 +995,8 @@ onUnmounted(() => {
                   </tbody>
                 </table>
                 </div>
-              </div>
+                  </div>
+                </div>
             </div>
 
             <!-- Previous Students Accordion -->
@@ -1014,11 +1016,12 @@ onUnmounted(() => {
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="px-2 py-1 bg-green-200 text-green-800 text-xs font-bold rounded-full">{{ previousStudents.length }}</span>
-                  <svg :class="['w-5 h-5 text-green-600 transition-transform duration-300', showPreviousStudents ? 'rotate-180' : '']" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                  <svg :style="{ transform: showPreviousStudents ? 'rotate(180deg)' : 'rotate(0deg)' }" class="w-5 h-5 text-green-600 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
                 </div>
               </button>
-              <div v-show="showPreviousStudents">
-                <div class="p-3 border-b border-green-100">
+              <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: showPreviousStudents ? '1fr' : '0fr', opacity: showPreviousStudents ? 1 : 0 }">
+                <div class="overflow-hidden min-h-0">
+                  <div class="p-3 border-b border-green-100">
                   <div class="relative">
                     <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <input
@@ -1076,7 +1079,8 @@ onUnmounted(() => {
                   </tbody>
                 </table>
                 </div>
-              </div>
+                  </div>
+                </div>
             </div>
 
           </template>
@@ -1133,12 +1137,14 @@ onUnmounted(() => {
                       <span class="px-2 py-1 bg-indigo-200 text-indigo-800 text-xs font-bold rounded-full">
                         {{ gradeGroup.sections.reduce((t, s) => t + s.students.length, 0) }}
                       </span>
-                      <svg :class="['w-5 h-5 text-indigo-600 transition-transform duration-300', isGradeExpanded(gradeGroup.grade) ? 'rotate-180' : '']" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                      <ChevronDown class="w-5 h-5 text-indigo-600 transition-all duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'rotate(0deg)' }" />
                     </div>
                   </button>
 
-                  <!-- Section accordions (shown when grade is expanded) -->
-                  <div v-show="isGradeExpanded(gradeGroup.grade)" class="divide-y divide-indigo-100">
+                  <!-- Grade Expanded Content -->
+                  <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }">
+                    <div class="overflow-hidden min-h-0">
+                      <div class="divide-y divide-indigo-100">
                     <div
                       v-for="sectionGroup in gradeGroup.sections"
                       :key="sectionGroup.section"
@@ -1160,12 +1166,14 @@ onUnmounted(() => {
                         </div>
                         <div class="flex items-center gap-2">
                           <span class="px-2 py-0.5 bg-slate-200 text-slate-700 text-xs font-bold rounded-full">{{ sectionGroup.students.length }}</span>
-                          <svg :class="['w-4 h-4 text-slate-500 transition-transform duration-300', isSectionExpanded(gradeGroup.grade, sectionGroup.section) ? 'rotate-180' : '']" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                          <ChevronDown class="w-4 h-4 text-slate-500 transition-all duration-300" :style="{ transform: isSectionExpanded(gradeGroup.grade, sectionGroup.section) ? 'rotate(180deg)' : 'rotate(0deg)' }" />
                         </div>
                       </button>
 
-                      <!-- Student table inside section -->
-                      <div v-show="isSectionExpanded(gradeGroup.grade, sectionGroup.section)" class="overflow-x-auto">
+                      <!-- Student Table -->
+                      <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isSectionExpanded(gradeGroup.grade, sectionGroup.section) ? '1fr' : '0fr', opacity: isSectionExpanded(gradeGroup.grade, sectionGroup.section) ? 1 : 0 }">
+                        <div class="overflow-hidden min-h-0">
+                          <div class="overflow-x-auto">
                         <table class="w-full">
                           <thead class="bg-slate-100 border-b border-slate-200">
                             <tr>
@@ -1213,6 +1221,10 @@ onUnmounted(() => {
                             </tr>
                           </tbody>
                         </table>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                       </div>
                     </div>
                   </div>

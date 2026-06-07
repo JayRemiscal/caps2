@@ -123,8 +123,16 @@ function toRow(s: Partial<Student> & { id: string; studentId: string }) {
   };
 }
 
+let studentCache: Student[] | null = null;
+let lastStudentFetch = 0;
+const CACHE_TTL = 60000; // 60 seconds
+
 export const studentService = {
-  async getAll(): Promise<Student[]> {
+  async getAll(forceRefresh = false): Promise<Student[]> {
+    if (!forceRefresh && studentCache && (Date.now() - lastStudentFetch < CACHE_TTL)) {
+      return [...studentCache];
+    }
+
     const PAGE_SIZE = 1000;
     const all: any[] = [];
     let from = 0;
@@ -134,7 +142,7 @@ export const studentService = {
     while (true) {
       const { data, error } = await supabase
         .from('students')
-        .select('*')
+        .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
         .order('full_name')
         .range(from, from + PAGE_SIZE - 1);
 
@@ -147,19 +155,27 @@ export const studentService = {
       from += PAGE_SIZE;
     }
 
-    return all.map(toStudent);
+    studentCache = all.map(toStudent);
+    lastStudentFetch = Date.now();
+    return [...studentCache];
   },
 
   async getById(studentId: string): Promise<Student | null> {
     const { data, error } = await supabase
-      .from('students').select('*').eq('student_id', studentId).maybeSingle();
+      .from('students')
+      .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
+      .eq('student_id', studentId)
+      .maybeSingle();
     if (error) return null;
     return data ? toStudent(data) : null;
   },
 
   async getByEmail(email: string): Promise<Student | null> {
     const { data, error } = await supabase
-      .from('students').select('*').eq('email', email).maybeSingle();
+      .from('students')
+      .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
+      .eq('email', email)
+      .maybeSingle();
     if (error) return null;
     return data ? toStudent(data) : null;
   },
@@ -167,6 +183,7 @@ export const studentService = {
   async create(student: Student): Promise<void> {
     const { error } = await supabase.from('students').insert(toRow(student));
     if (error) throw error;
+    studentCache = null;
   },
 
   async update(id: string, updates: Partial<Student>): Promise<void> {
@@ -195,6 +212,7 @@ export const studentService = {
     if (updates.profilePhoto !== undefined) row.profile_photo = updates.profilePhoto;
     const { error } = await supabase.from('students').update(row).eq('id', id);
     if (error) throw error;
+    studentCache = null;
   },
 
   async bulkUpsert(
@@ -231,6 +249,7 @@ export const studentService = {
       inserted += chunk.length;
       onProgress?.(inserted, deduped.length);
     }
+    studentCache = null;
 
     return { inserted, skipped: rows.length - deduped.length };
   },
@@ -238,11 +257,13 @@ export const studentService = {
   async delete(id: string): Promise<void> {
     const { error } = await supabase.from('students').delete().eq('id', id);
     if (error) throw error;
+    studentCache = null;
   },
 
   async markVoted(studentId: string): Promise<void> {
     const { error } = await supabase
       .from('students').update({ has_voted: true }).eq('student_id', studentId);
     if (error) throw error;
+    studentCache = null;
   },
 };

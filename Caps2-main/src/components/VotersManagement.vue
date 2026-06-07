@@ -675,24 +675,27 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                 <p class="text-white/70 text-xs">{{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)</p>
               </div>
             </div>
-            <ChevronDown :class="['w-5 h-5 transition-transform duration-200', isGradeExpanded(gradeGroup.grade) ? 'rotate-180' : '']" />
+            <ChevronDown class="w-5 h-5 transition-all duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
           </button>
 
-          <!-- Per-grade search bar -->
-          <div v-if="isGradeExpanded(gradeGroup.grade)" class="px-6 py-3 bg-white border-b border-[#66CCFF]/30">
-            <div class="relative">
-              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                :value="gradeSearchTerms[gradeGroup.grade]"
-                @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
-                :placeholder="`Search in ${gradeGroup.grade}...`"
-                class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
-              />
-            </div>
-          </div>
+          <!-- Grade Expanded Content -->
+          <div class="grid transition-all duration-500 ease-in-out bg-white" :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }">
+            <div class="overflow-hidden min-h-0">
+              <!-- Per-grade search bar -->
+              <div class="px-6 py-3 border-b border-[#66CCFF]/30">
+                <div class="relative">
+                  <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                  <input
+                    :value="gradeSearchTerms[gradeGroup.grade]"
+                    @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
+                    :placeholder="`Search in ${gradeGroup.grade}...`"
+                    class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                  />
+                </div>
+              </div>
 
-          <!-- Sections under this Grade -->
-          <div v-if="isGradeExpanded(gradeGroup.grade)" class="divide-y divide-gray-100">
+              <!-- Sections under this Grade -->
+              <div class="divide-y divide-gray-100">
             <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
               
               <!-- Section Header -->
@@ -713,12 +716,14 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                   <span class="text-xs bg-[#003399]/10 text-[#003399] px-2 py-1 rounded-full font-medium">
                     {{ Math.round((sectionGroup.students.filter(s => s.hasVoted).length / sectionGroup.students.length) * 100) }}% turnout
                   </span>
-                  <ChevronDown :class="['w-4 h-4 text-[#003399] transition-transform duration-200', isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate-180' : '']" />
+                  <ChevronDown class="w-4 h-4 text-[#003399] transition-all duration-300" :style="{ transform: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }" />
                 </div>
               </button>
 
               <!-- Student Table -->
-              <div v-if="isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`)" class="overflow-x-auto">
+              <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
+                <div class="overflow-hidden min-h-0">
+                  <div class="overflow-x-auto">
                 <table class="w-full">
                   <thead>
                     <tr class="bg-gray-50 border-b border-gray-200">
@@ -800,8 +805,12 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                     </tr>
                   </tbody>
                 </table>
+                  </div>
+                </div>
               </div>
 
+            </div>
+          </div>
             </div>
           </div>
         </div>

@@ -484,13 +484,15 @@ const pendingCount = computed(() => {
                 </div>
               </div>
               <div class="w-10 h-10 flex items-center justify-center rounded-lg group-hover:bg-blue-50 transition-colors">
-                <ChevronDown :class="['w-5 h-5 text-gray-400 group-hover:text-[#003399] transition-transform duration-300', isPartyExpanded(party) ? 'rotate-180' : '']" />
+                <ChevronDown class="w-5 h-5 text-gray-400 group-hover:text-[#003399] transition-all duration-300" :style="{ transform: isPartyExpanded(party) ? 'rotate(180deg)' : 'none' }" />
               </div>
             </div>
 
             <!-- Party Candidates List -->
-            <div v-if="isPartyExpanded(party)" class="divide-y divide-gray-100 border-t-2 border-gray-100 bg-white">
-              <div
+            <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isPartyExpanded(party) ? '1fr' : '0fr', opacity: isPartyExpanded(party) ? 1 : 0 }">
+              <div class="overflow-hidden min-h-0">
+                <div class="divide-y divide-gray-100 border-t-2 border-gray-100 bg-white">
+                  <div
                 v-for="candidate in partyCandidates"
                 :key="candidate.id"
                 :class="[
@@ -549,7 +551,7 @@ const pendingCount = computed(() => {
                         {{ getStageInfo(getApprovalStage(candidate)).shortLabel }}
                       </div>
                       <div class="w-10 h-10 bg-[#003399] rounded-lg flex items-center justify-center transition-shadow shadow-md hover:shadow-lg">
-                        <ChevronDown :class="['w-5 h-5 text-white transition-transform duration-300', expandedCandidate === candidate.id ? 'rotate-180' : '']" />
+                        <ChevronDown class="w-5 h-5 text-white transition-all duration-300" :style="{ transform: expandedCandidate === candidate.id ? 'rotate(180deg)' : 'none' }" />
                       </div>
                     </div>
                   </div>
@@ -558,7 +560,9 @@ const pendingCount = computed(() => {
             </div>
 
             <!-- Expanded View - Full Details -->
-            <div v-if="expandedCandidate === candidate.id" class="px-6 pb-6 pt-2 space-y-4 bg-gradient-to-b from-blue-50/20 to-transparent" @click.stop>
+            <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedCandidate === candidate.id ? '1fr' : '0fr', opacity: expandedCandidate === candidate.id ? 1 : 0 }">
+              <div class="overflow-hidden min-h-0">
+                <div class="px-6 pb-6 pt-2 space-y-4 bg-gradient-to-b from-blue-50/20 to-transparent" @click.stop>
               <!-- Contact Information -->
               <div class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
                 <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide">Contact Information</h4>
@@ -659,9 +663,13 @@ const pendingCount = computed(() => {
                     Delete
                   </button>
                 </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

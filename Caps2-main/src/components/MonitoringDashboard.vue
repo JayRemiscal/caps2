@@ -38,8 +38,9 @@ const maxHourlyVotes = computed(() => {
 
 const loadDashboardData = async () => {
   try {
-    // Load all students
-    const allStudents = await studentService.getAll();
+    // Load all students — force-refresh every call so has_voted is always current
+    // (studentService caches for 60s by default, which would make the counter stale)
+    const allStudents = await studentService.getAll(true);
     const activeStudents = allStudents.filter(s => !s.status || s.status === 'active');
     totalVoters.value = activeStudents.length;
 
@@ -58,13 +59,15 @@ const loadDashboardData = async () => {
     ];
 
     // Try to load hourly chart from votes table (may be empty if RLS blocks it — that's OK)
+    const now = new Date();
+    const currentHour = now.getHours();
+    // Always build hour buckets 00:00 → current hour so the chart always has data to render
+    const hourlyVotes = new Map<string, number>();
+    for (let i = 0; i <= currentHour; i++) {
+      hourlyVotes.set(i.toString().padStart(2, '0') + ':00', 0);
+    }
     try {
       const votes = await voteService.getAll();
-      const hourlyVotes = new Map<string, number>();
-      const now = new Date();
-      for (let i = 0; i < 24; i++) {
-        hourlyVotes.set(i.toString().padStart(2, '0') + ':00', 0);
-      }
       votes.forEach(vote => {
         const voteDate = new Date(vote.timestamp);
         if (voteDate.toDateString() === now.toDateString()) {
@@ -72,23 +75,18 @@ const loadDashboardData = async () => {
           hourlyVotes.set(hour, (hourlyVotes.get(hour) || 0) + 1);
         }
       });
-      hourlyData.value = Array.from(hourlyVotes.entries())
-        .map(([hour, v]) => ({ hour, votes: v }))
-        .filter(item => parseInt(item.hour.split(':')[0]) <= now.getHours());
-
       // Active voters in last 5 min
-      const fiveMinutesAgo = new Date().getTime() - 5 * 60 * 1000;
+      const fiveMinutesAgo = now.getTime() - 5 * 60 * 1000;
       activeVotersNow.value = votes.filter(v => new Date(v.timestamp).getTime() >= fiveMinutesAgo).length;
     } catch {
-      // votes table not accessible — chart stays empty, active voters shows 0
-      hourlyData.value = [];
+      // votes table not accessible — chart shows zero-count bars, active voters shows 0
       activeVotersNow.value = 0;
     }
+    hourlyData.value = Array.from(hourlyVotes.entries()).map(([hour, v]) => ({ hour, votes: v }));
 
     // Build alerts
     const newAlerts: { id: string; type: string; message: string; time: string }[] = [];
     const currentRate = parseFloat(rate);
-    const now = new Date();
     if (votedStudents.length > 0) {
       newAlerts.push({
         id: '1', type: 'success',
@@ -199,7 +197,16 @@ onMounted(() => {
           :icon="Activity"
           variant="compact"
         />
-        <div class="flex-1 mt-4 relative h-64 flex items-end justify-between border-b-2 border-l-2 border-[#E0F0FF] p-2">
+        <!-- Empty state when no votes have been cast yet -->
+        <div v-if="hourlyData.every(d => d.votes === 0)" class="flex-1 mt-4 flex flex-col items-center justify-center h-64 text-center">
+          <div class="w-16 h-16 rounded-full bg-blue-50 border-2 border-[#003399]/20 flex items-center justify-center mb-4">
+            <Activity class="w-8 h-8 text-[#003399]/40" />
+          </div>
+          <p class="text-[#003399] font-semibold text-sm">No votes recorded yet</p>
+          <p class="text-gray-400 text-xs mt-1">Activity will appear once students start voting</p>
+        </div>
+        <!-- Bar chart -->
+        <div v-else class="flex-1 mt-4 relative h-64 flex items-end justify-between border-b-2 border-l-2 border-[#E0F0FF] p-2">
             <template v-for="item in hourlyData" :key="item.hour">
                 <div class="flex flex-col items-center group w-full px-1">
                     <div class="relative w-full h-full flex items-end justify-center">
@@ -209,7 +216,6 @@ onMounted(() => {
                             <br/>
                             <span class="text-gray-600">{{ item.votes }} votes</span>
                         </div>
-                        
                         <!-- Bar -->
                         <div 
                           class="w-full max-w-[40px] bg-gradient-to-t from-[#003399] to-[#66CCFF] rounded-t-md transition-all duration-500 min-h-[4px]"

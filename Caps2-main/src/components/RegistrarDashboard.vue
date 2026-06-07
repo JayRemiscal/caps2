@@ -1121,24 +1121,27 @@ const handleSyncConnections = async () => {
                   <p class="text-white/70 text-xs">{{ gradeGroup.sections.reduce((a, s) => a + s.students.length, 0) }} students &middot; {{ gradeGroup.sections.length }} section(s)</p>
                 </div>
               </div>
-              <ChevronDown :class="['w-5 h-5 transition-transform duration-200', expandedRGrades.has(gradeGroup.grade) ? 'rotate-180' : '']" />
+              <ChevronDown class="w-5 h-5 transition-all duration-300" :style="{ transform: expandedRGrades.has(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
             </button>
 
-          <!-- Per-grade search -->
-          <div v-if="expandedRGrades.has(gradeGroup.grade)" class="px-5 py-3 bg-white border-b border-[#66CCFF]/30">
-            <div class="relative">
-              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                :value="gradeSearchTerms[gradeGroup.grade]"
-                @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
-                :placeholder="`Search in ${gradeGroup.grade}...`"
-                class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
-              />
-            </div>
-          </div>
+          <!-- Grade Expanded Content -->
+          <div class="grid transition-all duration-500 ease-in-out bg-white" :style="{ gridTemplateRows: expandedRGrades.has(gradeGroup.grade) ? '1fr' : '0fr', opacity: expandedRGrades.has(gradeGroup.grade) ? 1 : 0 }">
+            <div class="overflow-hidden min-h-0">
+              <!-- Per-grade search -->
+              <div class="px-5 py-3 border-b border-[#66CCFF]/30">
+                <div class="relative">
+                  <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                  <input
+                    :value="gradeSearchTerms[gradeGroup.grade]"
+                    @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
+                    :placeholder="`Search in ${gradeGroup.grade}...`"
+                    class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                  />
+                </div>
+              </div>
 
-          <!-- Sections -->
-          <div v-if="expandedRGrades.has(gradeGroup.grade)" class="divide-y divide-gray-100">
+              <!-- Sections -->
+              <div class="divide-y divide-gray-100">
               <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
 
                 <!-- Section Header -->
@@ -1155,11 +1158,13 @@ const handleSyncConnections = async () => {
                       <p class="text-gray-500 text-xs">{{ sectionGroup.students.length }} student(s)</p>
                     </div>
                   </div>
-                  <ChevronDown :class="['w-4 h-4 text-[#003399] transition-transform duration-200', expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate-180' : '']" />
+                  <ChevronDown class="w-4 h-4 text-[#003399] transition-all duration-300" :style="{ transform: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }" />
                 </button>
 
                 <!-- Student Table -->
-                <div v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)" class="overflow-x-auto">
+                <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
+                  <div class="overflow-hidden min-h-0">
+                    <div class="overflow-x-auto">
                   <table class="w-full">
                     <thead>
                       <tr class="bg-gray-50 border-b border-gray-200">
@@ -1217,8 +1222,12 @@ const handleSyncConnections = async () => {
                       </tr>
                     </tbody>
                   </table>
+                    </div>
+                  </div>
                 </div>
 
+              </div>
+            </div>
               </div>
             </div>
           </div>
