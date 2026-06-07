@@ -132,8 +132,8 @@ onMounted(() => {
     <!-- Skeleton -->
     <div v-if="isLoading" class="space-y-6">
       <div class="space-y-2"><Skeleton height="2rem" width="45%" /><Skeleton height="1rem" width="60%" /></div>
-      <div class="grid grid-cols-4 gap-6"><Skeleton v-for="i in 4" :key="i" height="7rem" /></div>
-      <div class="grid grid-cols-2 gap-8"><Skeleton height="18rem" /><Skeleton height="18rem" /></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"><Skeleton v-for="i in 4" :key="i" height="7rem" /></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8"><Skeleton height="18rem" /><Skeleton height="18rem" /></div>
     </div>
     <template v-else>
     <PageHeader
@@ -206,25 +206,37 @@ onMounted(() => {
           <p class="text-gray-400 text-xs mt-1">Activity will appear once students start voting</p>
         </div>
         <!-- Bar chart -->
-        <div v-else class="flex-1 mt-4 relative h-64 flex items-end justify-between border-b-2 border-l-2 border-[#E0F0FF] p-2">
+        <div v-else class="flex-1 mt-4 w-full overflow-x-auto pb-8 relative border-b border-[#003399]/20">
+          <div class="h-64 flex items-stretch justify-between min-w-[700px] mt-8">
             <template v-for="item in hourlyData" :key="item.hour">
-                <div class="flex flex-col items-center group w-full px-1">
-                    <div class="relative w-full h-full flex items-end justify-center">
-                        <!-- Tooltip on hover -->
-                        <div class="opacity-0 group-hover:opacity-100 absolute -top-12 bg-white text-xs border-2 border-[#003399] rounded-lg p-2 z-10 transition-opacity whitespace-nowrap shadow-lg">
-                            <span class="font-bold text-[#003399]">{{ item.hour }}</span>
-                            <br/>
-                            <span class="text-gray-600">{{ item.votes }} votes</span>
+                <div class="group w-full px-2 relative h-full flex flex-col justify-end">
+                    
+                    <!-- Hover Vote Indicator (Static for small screens / dynamic hover for UX) -->
+                    <div class="absolute w-full flex justify-center pb-2 opacity-0 group-hover:opacity-100 transition-opacity z-10" :style="{ bottom: `${(item.votes / maxHourlyVotes) * 100}%` }">
+                        <div class="bg-[#002266] text-white text-[10px] font-bold py-1 px-2 rounded-md shadow flex flex-col items-center">
+                            <span>{{ item.votes }}</span>
+                            <span class="text-white/70 text-[8px] uppercase">votes</span>
                         </div>
-                        <!-- Bar -->
+                    </div>
+                    
+                    <!-- Top Float Label Tracker (Static Value) -->
+                     <div class="absolute w-full flex justify-center pb-2 opacity-100 group-hover:opacity-0 transition-opacity" :style="{ bottom: `${(item.votes / maxHourlyVotes) * 100}%` }">
+                        <span class="text-[#003399] font-semibold text-xs">{{ item.votes }} {{ item.votes === 1 ? 'vote' : 'votes'}}</span>
+                     </div>
+                     
+                    <!-- Bar Track -->
+                    <div class="relative w-full h-full flex items-end justify-center pointer-events-none">
                         <div 
-                          class="w-full max-w-[40px] bg-gradient-to-t from-[#003399] to-[#66CCFF] rounded-t-md transition-all duration-500 min-h-[4px]"
+                          class="w-full max-w-[50px] bg-gradient-to-t from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] rounded-t-[20px] transition-all duration-500 min-h-[5px] pointer-events-auto"
                           :style="{ height: `${(item.votes / maxHourlyVotes) * 100}%` }"
                         ></div>
                     </div>
-                    <span class="text-xs text-[#003399] mt-2 rotate-45 origin-top-left -ml-2">{{ item.hour }}</span>
+                    
+                    <!-- Horizontal Label -->
+                    <span class="text-xs text-gray-500 absolute -bottom-6 w-full text-center font-medium">{{ item.hour }}</span>
                 </div>
             </template>
+          </div>
         </div>
       </div>
 

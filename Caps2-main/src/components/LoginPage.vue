@@ -127,7 +127,7 @@ const handleSubmit = async (e: Event) => {
           </div>
         </div>
 
-        <p class="brand-year">Academic Year 2024–2025</p>
+        <p class="brand-year">Academic Year 2026–2027</p>
       </div>
 
       <!-- ── Right: Login Form ── -->

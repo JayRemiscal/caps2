@@ -951,7 +951,7 @@ onUnmounted(() => {
                     />
                   </div>
                 </div>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto" v-if="showCurrentStudents">
                 <div v-if="currentStudents.length === 0" class="text-center py-8 text-gray-400">
                   <p class="text-sm">No current students found for your grade & section.</p>
                 </div>
@@ -1032,7 +1032,7 @@ onUnmounted(() => {
                     />
                   </div>
                 </div>
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto" v-if="showPreviousStudents">
                 <div v-if="previousStudents.length === 0" class="text-center py-8 text-gray-400">
                   <p class="text-sm">No previous students found for your grade & section.</p>
                 </div>
@@ -1173,7 +1173,7 @@ onUnmounted(() => {
                       <!-- Student Table -->
                       <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isSectionExpanded(gradeGroup.grade, sectionGroup.section) ? '1fr' : '0fr', opacity: isSectionExpanded(gradeGroup.grade, sectionGroup.section) ? 1 : 0 }">
                         <div class="overflow-hidden min-h-0">
-                          <div class="overflow-x-auto">
+                          <div class="overflow-x-auto" v-if="isSectionExpanded(gradeGroup.grade, sectionGroup.section)">
                         <table class="w-full">
                           <thead class="bg-slate-100 border-b border-slate-200">
                             <tr>

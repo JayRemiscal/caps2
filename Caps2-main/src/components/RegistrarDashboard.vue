@@ -1184,7 +1184,7 @@ const handleSyncConnections = async () => {
                 <!-- Student Table -->
                 <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
                   <div class="overflow-hidden min-h-0">
-                    <div class="overflow-x-auto">
+                    <div class="overflow-x-auto" v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
                   <table class="w-full">
                     <thead>
                       <tr class="bg-gray-50 border-b border-gray-200">

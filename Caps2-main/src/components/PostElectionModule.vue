@@ -452,28 +452,28 @@ const maxChartVotes = computed(() => {
     <div v-else class="space-y-6">
       
       <!-- Toggle View -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-2">
           <template v-if="!showArchive">
             <Trophy class="w-6 h-6 text-[#FFCC33]" />
-            <h2 class="text-[#003399] text-2xl font-bold">Election Results</h2>
+            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold">Election Results</h2>
           </template>
           <template v-if="showArchive && !viewingArchive">
             <Archive class="w-6 h-6 text-[#003399]" />
-            <h2 class="text-[#003399] text-2xl font-bold">Archived Elections</h2>
+            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold">Archived Elections</h2>
           </template>
           <template v-if="viewingArchive">
             <Eye class="w-6 h-6 text-[#003399]" />
-            <h2 class="text-[#003399] text-2xl font-bold">{{ viewingArchive.title }}</h2>
+            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold break-all sm:break-normal">{{ viewingArchive.title }}</h2>
           </template>
         </div>
         
-        <div class="flex gap-2">
+        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <button
             v-if="!viewingArchive"
             @click="showArchive = !showArchive"
             :class="[
-              'px-4 py-2 rounded-lg font-semibold transition-all',
+              'px-4 py-2 rounded-lg font-semibold transition-all w-full sm:w-auto',
               showArchive
                 ? 'bg-gradient-to-r from-[#003399] to-[#0044CC] text-white shadow-lg'
                 : 'bg-white text-[#003399] border-2 border-[#66CCFF] hover:bg-[#F0F8FF]'
@@ -486,7 +486,7 @@ const maxChartVotes = computed(() => {
           <button
             v-if="viewingArchive"
             @click="handleCloseArchive"
-            class="px-4 py-2 rounded-lg font-semibold transition-all bg-white text-[#003399] border-2 border-[#66CCFF] hover:bg-[#F0F8FF]"
+            class="px-4 py-2 rounded-lg font-semibold transition-all bg-white text-[#003399] border-2 border-[#66CCFF] hover:bg-[#F0F8FF] w-full sm:w-auto"
           >
             <Archive class="w-4 h-4 inline mr-2" />
             Back to Archives
@@ -494,7 +494,7 @@ const maxChartVotes = computed(() => {
           <button
             v-if="viewingArchive"
             @click="handleDownloadArchiveReport(viewingArchive)"
-            class="px-4 py-2 rounded-lg font-semibold transition-all bg-gradient-to-r from-[#003399] to-[#0044CC] text-white shadow-md hover:from-[#002266] hover:to-[#003399]"
+            class="px-4 py-2 rounded-lg font-semibold transition-all bg-gradient-to-r from-[#003399] to-[#0044CC] text-white shadow-md hover:from-[#002266] hover:to-[#003399] w-full sm:w-auto mt-2 sm:mt-0"
           >
             <Download class="w-4 h-4 inline mr-2" />
             Download Report
@@ -575,9 +575,9 @@ const maxChartVotes = computed(() => {
               <Trophy class="w-8 h-8" />
               <h1 class="text-3xl font-bold">{{ viewingArchive.title }}</h1>
             </div>
-            <p class="text-[#99DDFF]">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
+            <p class="text-[#99DDFF] break-all sm:break-normal">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
             
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-6">
               <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
                 <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Total Votes Cast</p>
                 <p class="text-white mt-1 text-2xl font-bold">{{ viewingArchive.totalVotes }}</p>
@@ -598,8 +598,8 @@ const maxChartVotes = computed(() => {
           </div>
 
           <div class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6">
-            <h2 class="text-[#003399] text-2xl font-bold mb-6">Elected Student Council Members</h2>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold mb-6">Elected Student Council Members</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <template v-for="result in viewingArchive.results" :key="result.position">
                 <div
                   v-if="result.candidates.find(c => c.isWinner)"
@@ -635,8 +635,8 @@ const maxChartVotes = computed(() => {
             </div>
           </div>
 
-          <div v-for="result in viewingArchive.results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6">
-            <h3 class="text-[#003399] text-xl font-bold mb-6">{{ result.position }}</h3>
+          <div v-for="result in viewingArchive.results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-4 sm:p-6">
+            <h3 class="text-[#003399] text-lg sm:text-xl font-bold mb-4 sm:mb-6">{{ result.position }}</h3>
             
             <div class="overflow-x-auto">
               <table class="w-full">
@@ -756,24 +756,10 @@ const maxChartVotes = computed(() => {
           </div>
         </div>
 
-        <div v-if="!canSeeResults && isVotingEnded && results.length > 0" class="bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-300 rounded-2xl p-6 shadow-lg">
-          <div class="flex items-start gap-4">
-            <div class="w-12 h-12 bg-amber-200 rounded-full flex items-center justify-center flex-shrink-0">
-              <Eye class="w-6 h-6 text-amber-700" />
-            </div>
-            <div class="flex-1">
-              <h3 class="text-amber-900 font-bold text-lg mb-2">Results Not Yet Published</h3>
-              <p class="text-amber-800 mb-3">
-                The election results have been calculated but have not been published yet. 
-                Please wait for the CeSA Admin to officially publish the results.
-              </p>
-            </div>
-          </div>
-        </div>
 
         <div v-if="canPublishResults && isVotingEnded && results.length > 0" class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-[#003399]/30 rounded-2xl p-6 shadow-lg">
-          <div class="flex items-start justify-between gap-4">
-            <div class="flex items-start gap-4 flex-1">
+          <div class="flex flex-col md:flex-row items-center md:items-start justify-between gap-4 md:gap-6">
+            <div class="flex flex-col sm:flex-row items-center sm:items-start gap-4 flex-1 text-center sm:text-left">
               <div class="w-12 h-12 bg-[#003399] rounded-full flex items-center justify-center flex-shrink-0">
                 <Eye v-if="isResultsPublished" class="w-6 h-6 text-white" />
                 <Trophy v-else class="w-6 h-6 text-white" />
@@ -800,7 +786,7 @@ const maxChartVotes = computed(() => {
                 </p>
               </div>
             </div>
-            <div class="flex flex-col gap-2">
+            <div class="flex flex-col gap-2 w-full md:w-auto">
               <button
                 v-if="!isResultsPublished"
                 @click="handlePublishResults"
@@ -838,12 +824,12 @@ const maxChartVotes = computed(() => {
 
         <template v-if="canSeeResults">
           <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-2xl p-8 text-white border-b-4 border-[#FFCC33]">
-            <div class="flex items-center gap-3 mb-6">
+            <div class="flex flex-col sm:flex-row items-center sm:items-start gap-3 mb-6 text-center sm:text-left">
               <Trophy class="w-8 h-8" />
-              <h1 class="text-3xl font-bold">Official Election Results</h1>
+              <h1 class="text-2xl sm:text-3xl font-bold">Official Election Results</h1>
             </div>
             
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
                 <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Total Votes Cast</p>
                 <p class="text-white mt-1 text-2xl font-bold">{{ totalVotes }}</p>
@@ -902,8 +888,8 @@ const maxChartVotes = computed(() => {
             </div>
           </div>
           <div v-else class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6">
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="text-[#003399] text-2xl font-bold">Elected Student Council Members</h2>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+              <h2 class="text-[#003399] text-xl sm:text-2xl font-bold">Elected Student Council Members</h2>
               <button
                 v-if="props.userRole === 'admin' || props.userRole === 'principal'"
                 @click="handleDownloadReport"
@@ -929,7 +915,7 @@ const maxChartVotes = computed(() => {
                 </ul>
               </div>
             </div>
-            <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div v-else class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <template v-for="result in results" :key="result.position">
                 <div
                   v-if="result.candidates.find(c => c.isWinner)"
@@ -966,10 +952,10 @@ const maxChartVotes = computed(() => {
           </div>
 
 
-          <div v-for="result in results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6 mt-6">
-            <div class="flex items-center justify-between mb-6">
+          <div v-for="result in results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-4 sm:p-6 mt-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 sm:mb-6">
               <h3 class="text-[#003399] text-xl font-bold">{{ result.position }}</h3>
-              <span v-if="result.candidates.length === 1" class="text-xs px-3 py-1 bg-amber-50 text-amber-700 border border-amber-300 rounded-full font-semibold">
+              <span v-if="result.candidates.length === 1" class="text-xs px-3 py-1 bg-amber-50 text-amber-700 border border-amber-300 rounded-full font-semibold self-start sm:self-auto">
                 Unopposed
               </span>
             </div>

@@ -56,10 +56,13 @@ const showStudentDropdown = ref(false);
 
 const filteredStudents = computed(() => {
   const q = studentSearch.value.toLowerCase().trim();
-  if (!q) return students.value;
-  return students.value.filter(
-    s => s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
-  );
+  let results = students.value;
+  if (q) {
+    results = students.value.filter(
+      s => s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
+    );
+  }
+  return results.slice(0, 50);
 });
 
 const selectStudent = (student: Student) => {

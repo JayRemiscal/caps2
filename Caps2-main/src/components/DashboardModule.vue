@@ -168,16 +168,16 @@ const positionCounts = computed(() => {
           variant="compact"
         />
         <div class="space-y-4">
-          <div v-for="(item, index) in positionCounts" :key="`position-${item.position}-${index}`" class="flex items-center justify-between p-5 bg-gradient-to-r from-[#F0F8FF] to-white rounded-xl border-2 border-[#66CCFF]/30 hover:border-[#66CCFF] transition-all">
-            <span class="text-[#003399]">{{ item.position }}</span>
-            <div class="flex items-center gap-4">
-              <div class="w-40 bg-[#E0F0FF] rounded-full h-3 overflow-hidden border-2 border-[#66CCFF]">
+          <div v-for="(item, index) in positionCounts" :key="`position-${item.position}-${index}`" class="flex flex-col sm:flex-row sm:items-center justify-between p-5 gap-3 sm:gap-4 bg-gradient-to-r from-[#F0F8FF] to-white rounded-xl border-2 border-[#66CCFF]/30 hover:border-[#66CCFF] transition-all">
+            <span class="text-[#003399] font-medium">{{ item.position }}</span>
+            <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto">
+              <div class="flex-1 sm:flex-none sm:w-40 bg-[#E0F0FF] rounded-full h-3 overflow-hidden border-2 border-[#66CCFF]">
                 <div 
                   class="bg-gradient-to-r from-[#003399] to-[#66CCFF] h-full rounded-full transition-all"
                   :style="{ width: `${item.count > 0 ? Math.min((item.count / 5) * 100, 100) : 0}%` }"
                 ></div>
               </div>
-              <span class="text-[#003399] w-16 text-right">
+              <span class="text-[#003399] min-w-[80px] sm:w-20 text-right whitespace-nowrap text-sm sm:text-base">
                 {{ item.count }} {{ item.count === 1 ? 'candidate' : 'candidates' }}
               </span>
             </div>

@@ -595,7 +595,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     <div class="mb-8">
       <h3 class="text-[#003399] text-xl font-bold mb-4">Overview</h3>
       
-      <div class="grid grid-cols-3 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-white border-2 border-[#003399]/20 rounded-xl p-6 shadow-lg">
           <p class="text-gray-600 text-sm mb-2 font-semibold uppercase tracking-wide">Total Registered Voters</p>
           <p class="text-[#003399] text-3xl font-bold">{{ totalVoters }}</p>
@@ -613,13 +613,13 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
     <!-- Voter List -->
     <div class="bg-white border-2 border-[#003399]/20 p-6 shadow-lg rounded-2xl">
-      <div class="flex items-center justify-between mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
         <div>
           <h3 class="text-[#003399] text-xl font-bold mb-1">Voter List</h3>
           <p class="text-gray-600 text-sm">All registered students and their voting status</p>
         </div>
         
-        <div v-if="isRegistrar" class="flex gap-2">
+        <div v-if="isRegistrar" class="flex flex-wrap gap-2 w-full lg:w-auto">
           <button
             @click="() => {
               resetForm();
@@ -755,7 +755,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
               <!-- Student Table -->
               <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
                 <div class="overflow-hidden min-h-0">
-                  <div class="overflow-x-auto">
+                  <div class="overflow-x-auto" v-if="isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`)">
                 <table class="w-full">
                   <thead>
                     <tr class="bg-gray-50 border-b border-gray-200">

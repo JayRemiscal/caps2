@@ -553,19 +553,19 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                   <div class="space-y-4">
                     <!-- Pre-Election Period -->
                     <div class="p-4 bg-gradient-to-r from-[#F0F8FF] to-blue-50 rounded-lg border-2 border-[#66CCFF]/50">
-                      <div class="flex items-center justify-between mb-2">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
                         <span class="text-[#003399] font-bold text-sm uppercase tracking-wide">📋Filing of Candidacy</span>
                         <span class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-semibold">Candidacy Applications</span>
                       </div>
                       <div class="text-sm">
-                        <div v-if="config.preElectionStart && config.preElectionEnd" class="space-y-1">
-                          <div class="flex items-center gap-2">
+                        <div v-if="config.preElectionStart && config.preElectionEnd" class="space-y-2">
+                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                             <span class="text-gray-600">Start:</span>
                             <span class="text-[#003399] font-semibold">
                               {{ parseLocalDateTime(config.preElectionStart)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
                             </span>
                           </div>
-                          <div class="flex items-center gap-2">
+                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                             <span class="text-gray-600">End:</span>
                             <span class="text-[#003399] font-semibold">
                               {{ parseLocalDateTime(config.preElectionEnd)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
@@ -577,20 +577,20 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     </div>
 
                     <!-- Voting Process -->
-                    <div class="p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border-2 border-green-300/50">
-                      <div class="flex items-center justify-between mb-2">
+                    <div class="p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border-2 border-green-300/50 mt-4">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
                         <span class="text-green-800 font-bold text-sm uppercase tracking-wide">🗳️ Voting Process</span>
                         <span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-semibold">Election Day (1 Day)</span>
                       </div>
                       <div class="text-sm">
-                        <div v-if="config.votingStart && config.votingEnd" class="space-y-1">
-                          <div class="flex items-center gap-2">
+                        <div v-if="config.votingStart && config.votingEnd" class="space-y-2">
+                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                             <span class="text-gray-700">Date:</span>
                             <span class="text-green-800 font-semibold">
                               {{ parseLocalDateTime(config.votingStart)?.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }}
                             </span>
                           </div>
-                          <div class="flex items-center gap-2">
+                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                             <span class="text-gray-700">Time:</span>
                             <span class="text-green-800 font-semibold">
                               {{ parseLocalDateTime(config.votingStart)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }} - {{ parseLocalDateTime(config.votingEnd)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }}
@@ -602,20 +602,20 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     </div>
 
                     <!-- Post-Election Period -->
-                    <div class="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border-2 border-purple-300/50">
-                      <div class="flex items-center justify-between mb-2">
+                    <div class="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border-2 border-purple-300/50 mt-4">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
                         <span class="text-purple-800 font-bold text-sm uppercase tracking-wide">🏆 Post-Election Period</span>
                         <span class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full font-semibold">Results Display (30 Days)</span>
                       </div>
                       <div class="text-sm">
-                        <div v-if="config.postElectionStart && config.postElectionEnd" class="space-y-1">
-                          <div class="flex items-center gap-2">
+                        <div v-if="config.postElectionStart && config.postElectionEnd" class="space-y-2">
+                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                             <span class="text-gray-700">Start:</span>
                             <span class="text-purple-800 font-semibold">
                               {{ new Date(config.postElectionStart).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
                             </span>
                           </div>
-                          <div class="flex items-center gap-2">
+                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
                             <span class="text-gray-700">End:</span>
                             <span class="text-purple-800 font-semibold">
                               {{ new Date(config.postElectionEnd).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
