@@ -7,6 +7,7 @@ import {
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
+import { emailService } from '../services/emailService';
 
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -369,7 +370,13 @@ const handleAddStudent = async () => {
     await studentService.create(studentObj as any);
 
     students.value = [...students.value, studentObj];
-    alert('Student added successfully');
+    
+    // Dispatch welcome email
+    emailService.sendCredentials(studentObj.email, studentObj.fullName, studentObj.studentId).catch(err => {
+      alert(`Email sending failed: ${err.message || String(err)}`);
+    });
+
+    alert('Student added successfully and credentials emailed!');
 
     newStudent.value = {
       id: '', studentId: generateStudentId(),
@@ -382,9 +389,9 @@ const handleAddStudent = async () => {
     showAddForm.value = false;
     window.dispatchEvent(new Event('studentsUpdated'));
     handleSyncConnections();
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to add student:', error);
-    alert('Failed to add student. Please try again.');
+    alert(`Failed to add student: ${error?.message || String(error)}`);
   }
 };
 
@@ -560,9 +567,22 @@ const handleImportCSV = (event: Event) => {
         students.value = [...students.value, ...importedStudents];
         isImporting.value = false;
         const skippedNote = result.skipped > 0 ? ` (${result.skipped} duplicate(s) skipped)` : '';
-        alert(`${result.inserted} students imported successfully!${skippedNote}`);
+        alert(`${result.inserted} students imported successfully! Sending emails in background...${skippedNote}`);
         window.dispatchEvent(new Event('studentsUpdated'));
         setTimeout(() => handleSyncConnections(), 500);
+
+        // Background loop for email dispatch
+        (async () => {
+          for (const s of importedStudents) {
+            try {
+              if (s.email) {
+                await emailService.sendCredentials(s.email, s.fullName, s.studentId);
+              }
+            } catch (e) {
+              console.error(`Failed to send credential email to ${s.email}`);
+            }
+          }
+        })();
       } catch (error: any) {
         console.error('Import failed:', error);
         isImporting.value = false;

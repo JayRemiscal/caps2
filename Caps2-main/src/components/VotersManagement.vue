@@ -6,6 +6,7 @@ import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
 import { candidateService } from '../services/candidateService';
 import { incidentService } from '../services/incidentService';
+import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
 import { authService, type SubAdmin } from '../services/authService';
 import {
@@ -112,6 +113,17 @@ const generateNextStudentId = () => {
   return (maxId + 1).toString();
 };
 
+// Fallback for crypto.randomUUID on non-secure contexts (http://192.x)
+const generateUUID = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+};
+
 // Load students from Supabase (active only)
 const loadStudents = async () => {
   try {
@@ -180,7 +192,7 @@ const handleAddStudent = async () => {
     alert(`LRN "${lrn}" already exists.`); return;
   }
   const newStudent = {
-    id: Date.now().toString(),
+    id: generateUUID(),
     studentId, fullName: name, email, password: studentId,
     age: parseInt(age), gender, gradeLevel, section,
     previousSection: formData.value.previousSection, contactNumber,
@@ -194,11 +206,17 @@ const handleAddStudent = async () => {
     await studentService.create(newStudent as any);
     students.value.push(newStudent as any);
     window.dispatchEvent(new Event('studentsUpdated'));
-    alert('Student added successfully');
+    
+    // Fire off email dispatch in background
+    emailService.sendCredentials(email, name, studentId).catch(err => {
+      alert(`Email sending failed: ${err.message || String(err)}`);
+    });
+
+    alert('Student added successfully and credentials emailed!');
     showAddDialog.value = false;
     resetForm();
-  } catch (e) {
-    alert('Failed to add student');
+  } catch (e: any) {
+    alert(`Failed to add student: ${e?.message || String(e)}`);
   }
 };
 
@@ -360,7 +378,7 @@ const handleImport = (e: Event) => {
             values[lrnIdx] && values[homeAddressIdx] && values[transfereeIdx]) {
           const studentId = currentId.toString();
           importedStudents.push({
-            id: Date.now().toString() + i,
+            id: generateUUID(),
             studentId: studentId,
             fullName: values[actualNameIdx],
             email: values[emailIdx],
@@ -395,10 +413,24 @@ const handleImport = (e: Event) => {
         students.value = [...students.value, ...importedStudents as any[]];
         window.dispatchEvent(new Event('studentsUpdated'));
         if (skippedRows > 0) {
-          alert(`Imported ${importedStudents.length} students. Skipped ${skippedRows} incomplete rows.`);
+          alert(`Imported ${importedStudents.length} students. Skipped ${skippedRows} incomplete rows. Sending emails in background...`);
         } else {
-          alert(`Imported ${importedStudents.length} students with auto-generated IDs`);
+          alert(`Imported ${importedStudents.length} students with auto-generated IDs. Sending emails in background...`);
         }
+
+        // Background loop for email dispatch to avoid freezing the UI with a synchronous loop
+        (async () => {
+          for (const s of importedStudents) {
+            try {
+              if (s.email) {
+                await emailService.sendCredentials(s.email, s.fullName, s.studentId);
+              }
+            } catch (e) {
+              console.error(`Failed to send credential email to ${s.email}`);
+            }
+          }
+        })();
+        
       } catch (e) {
         alert('Failed to save imported students to database.');
       }

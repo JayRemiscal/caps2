@@ -3,6 +3,7 @@ import emailjs from '@emailjs/browser';
 // TODO: Replace these with your actual EmailJS credentials
 const EMAILJS_SERVICE_ID = 'service_1t8hyed' as string;
 const EMAILJS_TEMPLATE_ID = 'template_mvs84ct' as string;
+const EMAILJS_CREDENTIALS_TEMPLATE_ID = 'template_0nhlrjq' as string;
 const EMAILJS_PUBLIC_KEY = '2rF62haMvxkYRTJyY' as string;
 
 export const emailService = {
@@ -36,6 +37,39 @@ export const emailService = {
       return true;
     } catch (error: any) {
       console.error('Failed to send OTP email:', error);
+      const msg = error?.text || error?.message || 'Unknown EmailJS error';
+      throw new Error(msg);
+    }
+  },
+
+  sendCredentials: async (email: string, studentName: string, identifier: string, password?: string) => {
+    try {
+      if (EMAILJS_SERVICE_ID === 'YOUR_SERVICE_ID' || EMAILJS_CREDENTIALS_TEMPLATE_ID === 'YOUR_CREDENTIALS_TEMPLATE_ID') {
+        console.warn('⚠️ EmailJS credentials template not fully configured! Stubbing sending.');
+        console.warn(`[STUB] Simulated Credentials Email for ${email}: ID=${identifier}`);
+        await new Promise(r => setTimeout(r, 800));
+        return true;
+      }
+
+      const templateParams = {
+        to_email: email,
+        student_name: studentName, // Template Variable: {{student_name}}
+        student_id: identifier,     // Template Variable: {{student_id}}
+        password: password || identifier, // Template Variable: {{password}}
+        EMS: 'CeSA Voting System', // Template Variable: {{EMS}}
+        reply_to: 'admin@school.edu'
+      };
+
+      await emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_CREDENTIALS_TEMPLATE_ID,
+        templateParams,
+        EMAILJS_PUBLIC_KEY
+      );
+
+      return true;
+    } catch (error: any) {
+      console.error('Failed to send credentials email:', error);
       const msg = error?.text || error?.message || 'Unknown EmailJS error';
       throw new Error(msg);
     }

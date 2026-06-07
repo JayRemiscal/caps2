@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 import { authService } from '../services/authService';
 import { activityLogService } from '../services/activityLogService';
 import { recommendationService } from '../services/recommendationService';
+import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
 
 export type SubAdminRole = 'principal' | 'teacher' | 'registrar' | 'studentaffair';
@@ -146,6 +147,15 @@ const handleAddSubAdmin = async () => {
   try {
     await authService.createSubAdmin({ ...newSubAdminBase, password: formData.value.password });
     subAdmins.value.push(newSubAdminBase);
+    
+    // Dispatch credentials email
+    emailService.sendCredentials(
+      newSubAdminBase.email,
+      newSubAdminBase.fullName,
+      newSubAdminBase.email, // Use email as login identifier
+      formData.value.password // Actually typed password
+    ).catch(err => alert(`Email sending failed: ${err.message || String(err)}`));
+
     activityLogService.log(
       props.adminEmail, 'admin', 'CREATE_SUBADMIN',
       `Created ${newSubAdminBase.role} account for ${newSubAdminBase.fullName} (${newSubAdminBase.email})`
@@ -345,13 +355,32 @@ const handleImport = (event: Event) => {
         return;
       }
 
-      subAdmins.value = [...subAdmins.value, ...validSubAdmins.map(admin => {
-        // Strip password before adding to state
-        const { password, ...safeAdmin } = admin as any; 
-        return safeAdmin as SubAdmin;
-      })];
-      alert(`Successfully imported ${validSubAdmins.length} sub-admin(s)`);
+      // We actually need to save these to Supabase!
+      alert('Importing data and sending background emails... please leave window open.');
+      
+      const savedSubAdmins: SubAdmin[] = [];
+      for (const admin of validSubAdmins) {
+        try {
+          await authService.createSubAdmin(admin as any);
+          const { password, ...safeAdmin } = admin as any;
+          savedSubAdmins.push(safeAdmin);
+          
+          // Blast credential emails out!
+          emailService.sendCredentials(
+             admin.email,
+             admin.fullName, 
+             admin.email, 
+             password
+          ).catch(e => console.error(e));
+        } catch (dbErr) {
+          console.error('Row failed to insert: ', dbErr);
+        }
+      }
+
+      subAdmins.value = [...subAdmins.value, ...savedSubAdmins];
+      alert(`Successfully imported ${savedSubAdmins.length} sub-admin(s)`);
       showImportModal.value = false;
+      window.dispatchEvent(new Event('subAdminsUpdated'));
     } catch (error) {
       console.error('Import error:', error);
       alert('Failed to import file. Please check the file format.');

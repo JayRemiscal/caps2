@@ -32,6 +32,16 @@ export interface Student {
   profilePhoto?: string;  // base64 data URL
 }
 
+function generateUUID() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
 /** Parse "LastName, FirstName MiddleName" → { lastName, firstName, middleName } */
 function parseName(fullName: string): { lastName: string; firstName: string; middleName: string } {
   if (!fullName) return { lastName: '', firstName: '', middleName: '' };
@@ -92,12 +102,12 @@ function toStudent(row: any): Student {
   };
 }
 
-function toRow(s: Partial<Student> & { id: string; studentId: string }) {
+function toRow(s: Partial<Student> & { id?: string; studentId: string }) {
   // Combine separate name parts into full_name for DB storage
   const fullName = buildFullName(s.lastName ?? '', s.firstName ?? '', s.middleName ?? '')
     || s.fullName || '';
   return {
-    id: s.id,
+    id: s.id || generateUUID(),
     student_id: s.studentId,
     full_name: fullName,
     email: s.email ?? null,
@@ -222,8 +232,8 @@ export const studentService = {
     // Replace fake placeholder IDs with real UUIDs.
     const rows = students.map(s => {
       const row = toRow(s);
-      if (!row.id || /^student_/.test(row.id)) {
-        row.id = crypto.randomUUID();
+      if (!row.id || /^\d+$/.test(row.id) || /^student_/.test(row.id)) {
+        row.id = generateUUID();
       }
       return row;
     });
