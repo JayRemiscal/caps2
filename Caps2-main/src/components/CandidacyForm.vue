@@ -569,6 +569,39 @@ const hasBehaviorRecords = computed(() => {
   return affairIncidentStudentIds.value.includes(props.currentStudent?.studentId ?? '');
 });
 
+const handleWithdrawCandidacy = async () => {
+  if (!props.currentStudent || !existingApplicationData.value) return;
+  const isPresident = existingApplicationData.value.positionApplying === 'President';
+  const party = existingApplicationData.value.partyAffiliation;
+
+  if (isPresident) {
+    if (!await (window as any).$confirm('WARNING: As a Presidential candidate, withdrawing will also delete your party and remove all applications under it.\n\nAre you absolutely sure you want to withdraw?')) return;
+  } else {
+    if (!await (window as any).$confirm('Are you sure you want to withdraw your candidacy? Your application will be deleted and you will be removed from your party.')) return;
+  }
+
+  isSubmitting.value = true;
+  try {
+    await candidateService.withdrawCandidacy(props.currentStudent.studentId, party, isPresident);
+    
+    // Reset state locally
+    hasExistingApplication.value = false;
+    existingApplicationData.value = null;
+    candidateStatus.value = null;
+    formData.value = { positionApplying: '', partyAffiliation: '', platformStatement: '' };
+    
+    alert('You have successfully withdrawn your candidacy.');
+    emit('close');
+    window.dispatchEvent(new Event('candidatesUpdated'));
+    window.dispatchEvent(new Event('partyApplicationsUpdated'));
+  } catch (e) {
+    console.error('Failed to withdraw candidacy:', e);
+    alert('Failed to withdraw candidacy. Please try again.');
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+
 const downloadApplication = () => {
   const app = existingApplicationData.value;
   const student = props.currentStudent;
@@ -780,6 +813,16 @@ const downloadApplication = () => {
 
       <!-- Action Buttons -->
       <div class="px-6 pb-6 flex gap-3">
+        <!-- Withdraw button — always shown when application exists -->
+        <button
+          v-if="existingApplicationData"
+          @click="handleWithdrawCandidacy"
+          :disabled="isSubmitting"
+          class="flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg min-w-[140px]"
+        >
+          <XCircle class="w-4 h-4" />
+          Withdraw / Backout
+        </button>
         <!-- Download button — always shown when application exists -->
         <button
           v-if="existingApplicationData"

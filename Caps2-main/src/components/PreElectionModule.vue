@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue';
-import { CheckCircle2, AlertCircle, FileText, UserCheck, Download } from 'lucide-vue-next';
+import { CheckCircle2, AlertCircle, FileText, UserCheck, Download, XCircle } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import CandidacyForm from './CandidacyForm.vue';
 import PartyApplicationManagement from './PartyApplicationManagement.vue';
@@ -152,6 +152,29 @@ const handleCloseForm = async () => {
   showCandidacyForm.value = false;
   if (currentStudent.value) {
     await loadApplicationData();
+  }
+};
+
+const handleWithdrawCandidacy = async () => {
+  if (!currentStudent.value || !existingApplication.value) return;
+  const isPresident = existingApplication.value.positionApplying === 'President';
+  const party = existingApplication.value.partyAffiliation;
+
+  if (isPresident) {
+    if (!await (window as any).$confirm('WARNING: As a Presidential candidate, withdrawing will also delete your party and remove all applications under it.\n\nAre you absolutely sure you want to withdraw?')) return;
+  } else {
+    if (!await (window as any).$confirm('Are you sure you want to withdraw your candidacy? Your application will be deleted and you will be removed from your party.')) return;
+  }
+
+  try {
+    await candidateService.withdrawCandidacy(currentStudent.value.studentId, party, isPresident);
+    alert('You have successfully withdrawn your candidacy.');
+    await loadApplicationData();
+    window.dispatchEvent(new Event('candidatesUpdated'));
+    window.dispatchEvent(new Event('partyApplicationsUpdated'));
+  } catch (e) {
+    console.error('Failed to withdraw candidacy:', e);
+    alert('Failed to withdraw candidacy. Please try again.');
   }
 };
 
@@ -385,7 +408,7 @@ const downloadApplication = () => {
           </InfoCard>
         </div>
 
-        <div v-if="currentPhase === 'voting' || currentPhase === 'post-election'" class="max-w-2xl mx-auto">
+        <div v-if="currentPhase === 'voting' || currentPhase === 'post-election'" class="max-w-2xl mx-auto mb-8">
           <InfoCard
             title="Candidacy Application Closed"
             variant="warning"
@@ -447,9 +470,11 @@ const downloadApplication = () => {
             </Card>
           </div>
 
-          <div v-if="existingApplication" class="max-w-2xl mx-auto">
-            <InfoCard
-              title="Application Submitted"
+        </template>
+
+        <div v-if="existingApplication" class="max-w-2xl mx-auto">
+          <InfoCard
+            :title="currentPhase === 'pre-election' ? 'Application Submitted' : 'Your Candidacy Status'"
               variant="success"
               :icon="CheckCircle2"
             >
@@ -523,23 +548,31 @@ const downloadApplication = () => {
                   Your application is being processed. Please check back later for updates.
                 </p>
 
-                <!-- Download button â€” always available after submitting -->
-                <div class="pt-2 border-t border-gray-100 mt-2">
+                <!-- Action Buttons -->
+                <div class="pt-4 border-t border-gray-100 mt-4 flex flex-col sm:flex-row gap-3">
+                  <button
+                    v-if="currentPhase === 'pre-election'"
+                    @click="handleWithdrawCandidacy"
+                    class="w-full sm:w-1/2 flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg"
+                  >
+                    <XCircle class="w-5 h-5" />
+                    Withdraw / Backout
+                  </button>
                   <button
                     @click="downloadApplication"
-                    class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg"
+                    :class="['flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg', currentPhase === 'pre-election' ? 'w-full sm:w-1/2' : 'w-full']"
                   >
                     <Download class="w-5 h-5" />
-                    Download Application Form
+                    Download Form
                   </button>
-                  <p class="text-xs text-gray-500 text-center mt-2">Select "Save as PDF" in the print dialog to save a copy.</p>
                 </div>
+                <p class="text-xs text-gray-500 text-center mt-2">Select "Save as PDF" in the print dialog to save a copy.</p>
               </div>
             </InfoCard>
           </div>
 
-          <!-- Party Roster (for regular approved members) -->
-          <div v-if="candidateApprovalStatus === 'approved' && partyMates.length > 0 && !isPresidentialCandidate" class="max-w-2xl mx-auto mt-8">
+          <!-- Party Roster (for regular approved members, or for presidents during elections since management is disabled) -->
+          <div v-if="candidateApprovalStatus === 'approved' && partyMates.length > 0 && (!isPresidentialCandidate || currentPhase !== 'pre-election')" class="max-w-2xl mx-auto mt-8">
             <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-2xl p-6 text-white">
               <h2 class="text-xl font-bold">Party Members</h2>
               <p class="text-blue-100 text-sm">Approved members of <span class="font-bold">{{ existingApplication?.partyAffiliation }}</span></p>
@@ -571,12 +604,11 @@ const downloadApplication = () => {
           </div>
 
           <div
-            v-if="(isPresidentialCandidate || (existingApplication && (existingApplication as any).positionApplying === 'President')) && currentStudent"
+            v-if="currentPhase === 'pre-election' && (isPresidentialCandidate || (existingApplication && (existingApplication as any).positionApplying === 'President')) && currentStudent"
             class="max-w-4xl mx-auto mt-8"
           >
             <PartyApplicationManagement :currentStudent="currentStudent" />
           </div>
-        </template>
       </template>
     </div>
   </PageContainer>

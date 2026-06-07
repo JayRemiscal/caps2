@@ -1,0 +1,43 @@
+import emailjs from '@emailjs/browser';
+
+// TODO: Replace these with your actual EmailJS credentials
+const EMAILJS_SERVICE_ID = 'service_1t8hyed' as string;
+const EMAILJS_TEMPLATE_ID = 'template_mvs84ct' as string;
+const EMAILJS_PUBLIC_KEY = '2rF62haMvxkYRTJyY' as string;
+
+export const emailService = {
+  sendOTP: async (email: string, otp: string, studentName: string) => {
+    try {
+      if (EMAILJS_SERVICE_ID === 'YOUR_SERVICE_ID' || EMAILJS_TEMPLATE_ID === 'YOUR_TEMPLATE_ID') {
+        console.warn('⚠️ EmailJS not fully configured! Stubbing OTP sending.');
+        console.warn(`[STUB] Simulated OTP for ${email}: ${otp}`);
+        // Simulate a tiny delay
+        await new Promise(r => setTimeout(r, 800));
+        return true;
+      }
+
+      const templateParams = {
+        to_email: email,
+        voter_name: studentName,        // Matches {{voter_name}}
+        passcode: otp,                  // Matches {{passcode}}
+        election_name: 'Student Council Election', // Matches {{election_name}}
+        'expiration time': '10',        // Matches {{expiration time}}
+        MMA: 'MMA',                     // Matches {{MMA}}
+        reply_to: 'admin@school.edu'
+      };
+
+      await emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        templateParams,
+        EMAILJS_PUBLIC_KEY
+      );
+
+      return true;
+    } catch (error: any) {
+      console.error('Failed to send OTP email:', error);
+      const msg = error?.text || error?.message || 'Unknown EmailJS error';
+      throw new Error(msg);
+    }
+  }
+};

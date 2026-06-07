@@ -186,4 +186,19 @@ export const candidateService = {
     if (error) throw error;
     candidatesCache = null;
   },
+
+  async withdrawCandidacy(studentId: string, partyAffiliation?: string, isPresident: boolean = false): Promise<void> {
+    if (isPresident && partyAffiliation) {
+      await supabase.from('party_members').delete().eq('party_name', partyAffiliation);
+      await supabase.from('candidacy_applications').delete().eq('party_affiliation', partyAffiliation);
+      await supabase.from('candidates').delete().eq('party_affiliation', partyAffiliation);
+      await supabase.from('parties').delete().eq('name', partyAffiliation);
+    } else {
+      await supabase.from('candidacy_applications').delete().eq('student_id', studentId);
+      await supabase.from('party_members').delete().eq('student_id', studentId);
+      await supabase.from('candidates').delete().eq('student_id', studentId);
+    }
+    applicationsCache = null;
+    candidatesCache = null;
+  },
 };

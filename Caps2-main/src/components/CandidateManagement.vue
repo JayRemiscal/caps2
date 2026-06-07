@@ -307,14 +307,10 @@ const groupedCandidatesByParty = computed(() => {
 
 const expandedParties = ref<Record<string, boolean>>({});
 const toggleParty = (party: string) => {
-  if (expandedParties.value[party] === undefined) {
-    expandedParties.value[party] = false;
-  } else {
-    expandedParties.value[party] = !expandedParties.value[party];
-  }
+  expandedParties.value[party] = !expandedParties.value[party];
 };
 const isPartyExpanded = (party: string) => {
-  return expandedParties.value[party] !== false; // true by default
+  return !!expandedParties.value[party]; // false by default
 };
 
 // Count candidates by stage
@@ -763,8 +759,8 @@ const pendingCount = computed(() => {
           <!-- Reason for Applying -->
           <div v-if="viewingCandidate.reasonForApplying">
             <h4 class="text-lg font-bold text-[#003399] mb-3">Reason for Applying</h4>
-            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4">
-              <p class="text-gray-700 whitespace-pre-wrap">{{ viewingCandidate.reasonForApplying }}</p>
+            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
+              <p class="text-gray-700 whitespace-pre-wrap break-words">{{ viewingCandidate.reasonForApplying }}</p>
             </div>
           </div>
 
@@ -773,8 +769,8 @@ const pendingCount = computed(() => {
             <h4 class="text-lg font-bold text-[#003399] mb-3">
               {{ viewingCandidate.contributionStatement ? 'Contribution Statement' : 'Campaign Platform' }}
             </h4>
-            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4">
-              <p class="text-gray-700 whitespace-pre-wrap">
+            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
+              <p class="text-gray-700 whitespace-pre-wrap break-words">
                 {{ viewingCandidate.contributionStatement || viewingCandidate.platform }}
               </p>
             </div>
@@ -813,9 +809,9 @@ const pendingCount = computed(() => {
                     </p>
                   </div>
                 </div>
-                <div class="bg-white rounded-lg p-4 border-2 border-blue-100">
+                <div class="bg-white rounded-lg p-4 border-2 border-blue-100 overflow-hidden">
                   <p class="text-sm font-semibold text-gray-700 mb-2">Recommendation Letter:</p>
-                  <p class="text-gray-800 whitespace-pre-wrap leading-relaxed italic">
+                  <p class="text-gray-800 whitespace-pre-wrap break-words leading-relaxed italic">
                     "{{ rec.remarks }}"
                   </p>
                 </div>

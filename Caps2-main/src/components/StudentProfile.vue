@@ -436,8 +436,8 @@ onUnmounted(() => {
                   <p class="text-xs text-gray-400 mt-0.5">{{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}</p>
                 </div>
               </div>
-              <div class="bg-white rounded-lg p-3 border border-[#E0EEFF]">
-                <p class="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed italic">"{{ rec.remarks }}"</p>
+              <div class="bg-white rounded-lg p-3 border border-[#E0EEFF] overflow-hidden">
+                <p class="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed italic">"{{ rec.remarks }}"</p>
               </div>
             </div>
           </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { User, Key, CheckCircle2, Lock, AlertCircle, Vote as VoteIcon, X, Shield, AlertTriangle } from 'lucide-vue-next';
+import { User, Key, CheckCircle2, Lock, AlertCircle, Vote as VoteIcon, X, Shield, AlertTriangle, Mail } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -12,6 +12,7 @@ import { voteService } from '../services/voteService';
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { electionService } from '../services/electionService';
+import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
 
 interface Candidate {
@@ -32,7 +33,10 @@ const props = defineProps<Props>();
 const isAuthenticated = ref(false);
 const hasVoted = ref(false);
 const studentId = ref('');
-const authPassword = ref('');
+const authOtp = ref('');
+const actualOtp = ref('');
+const otpSent = ref(false);
+const isSendingOTP = ref(false);
 const selectedCandidates = ref<Record<string, string>>({});
 const candidates = ref<Candidate[]>([]);
 const ballotPublished = ref(false);
@@ -154,16 +158,12 @@ const uniquePositions = computed(() => {
   });
 });
 
-const handleAuth = async (e: Event) => {
-  e.preventDefault();
+const handleSendOTP = async (e?: Event) => {
+  if (e) e.preventDefault();
   authError.value = '';
-  if (!authPassword.value.trim()) {
-    authError.value = 'Please enter your password.';
-    return;
-  }
+  isSendingOTP.value = true;
   try {
-    const student = currentStudent.value
-      ?? await studentService.getById(studentId.value);
+    const student = currentStudent.value ?? await studentService.getById(studentId.value);
     if (!student) {
       authError.value = 'Student ID not found. Only registered students can vote.';
       return;
@@ -172,21 +172,44 @@ const handleAuth = async (e: Event) => {
       hasVoted.value = true;
       return;
     }
-    // Verify password — default password is the student's ID if none is set
-    const expectedPassword = student.password?.trim() || student.studentId;
-    if (authPassword.value !== expectedPassword) {
-      authError.value = 'Incorrect password. Please try again.';
-      authPassword.value = '';
+    if (!student.email) {
+      authError.value = 'We found your account, but there is no email configured to receive the OTP.';
       return;
     }
+
     currentStudent.value = student;
-    currentVoterId.value = student.studentId.toLowerCase();
-    isAuthenticated.value = true;
-    authPassword.value = '';
-  } catch (error) {
-    console.error('Failed to authenticate:', error);
-    authError.value = 'An error occurred during authentication. Please try again.';
+    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    actualOtp.value = generatedOtp;
+
+    await emailService.sendOTP(student.email, generatedOtp, student.fullName);
+    
+    otpSent.value = true;
+  } catch (error: any) {
+    console.error('Failed to send OTP:', error);
+    authError.value = `Failed to send OTP: ${error.message || 'Unknown error'}`;
+  } finally {
+    isSendingOTP.value = false;
   }
+};
+
+const handleAuth = async (e: Event) => {
+  e.preventDefault();
+  authError.value = '';
+  
+  if (!authOtp.value.trim()) {
+    authError.value = 'Please enter the 6-digit OTP sent to your email.';
+    return;
+  }
+  
+  if (authOtp.value !== actualOtp.value) {
+    authError.value = 'Incorrect OTP. Please check your email and try again.';
+    authOtp.value = '';
+    return;
+  }
+  
+  currentVoterId.value = studentId.value.toLowerCase();
+  isAuthenticated.value = true;
+  authOtp.value = '';
 };
 
 const handleVoteSelection = (position: string, candidateId: string) => {
@@ -321,7 +344,7 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
           <p class="text-gray-600">Confirm your identity to access your ballot</p>
         </div>
 
-        <form @submit="handleAuth" class="space-y-5">
+        <form @submit.prevent="otpSent ? handleAuth($event) : handleSendOTP($event)" class="space-y-5">
           <!-- Student ID: read-only if pre-filled from login -->
           <div>
             <label class="block text-sm font-semibold text-[#003399] mb-1">Student ID</label>
@@ -332,24 +355,44 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
             </div>
           </div>
 
-          <!-- Password -->
-          <FormInput
-            label="Password"
-            type="password"
-            :icon="Lock"
-            required
-            v-model="authPassword"
-            :placeholder="`Default: ${studentId || 'your Student ID'}`"
-          />
+          <template v-if="!otpSent">
+            <!-- Instructions and Send button -->
+            <p class="text-sm text-gray-600 mb-2">We will send a 6-digit One-Time Password to your registered email for verification.</p>
+            <ActionButton
+              type="submit"
+              variant="primary"
+              fullWidth
+              :disabled="isSendingOTP"
+            >
+              <Mail class="w-4 h-4 mr-2" />
+              {{ isSendingOTP ? 'Sending OTP to email...' : 'Send OTP to Email' }}
+            </ActionButton>
+          </template>
 
-          <ActionButton
-            type="submit"
-            variant="primary"
-            fullWidth
-          >
-            <Shield class="w-4 h-4 mr-2" />
-            Verify & Access Ballot
-          </ActionButton>
+          <template v-else>
+            <!-- OTP Verification -->
+            <FormInput
+              label="6-Digit OTP"
+              type="text"
+              :icon="Lock"
+              required
+              v-model="authOtp"
+              placeholder="Enter the OTP from your email"
+            />
+            
+            <p class="text-xs text-[#003399] cursor-pointer hover:underline text-right" @click="otpSent = false">
+              Didn't receive it? Click to resend.
+            </p>
+
+            <ActionButton
+              type="submit"
+              variant="success"
+              fullWidth
+            >
+              <Shield class="w-4 h-4 mr-2" />
+              Verify & Access Ballot
+            </ActionButton>
+          </template>
         </form>
 
         <div v-if="authError" class="mt-4">

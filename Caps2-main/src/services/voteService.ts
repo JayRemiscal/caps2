@@ -48,12 +48,12 @@ export const voteService = {
   },
 
   async getAll(): Promise<{ id: number; voterId: string; timestamp: string }[]> {
-    const { data, error } = await supabase.from('votes').select('id, voter_id, created_at');
+    const { data, error } = await supabase.from('votes').select('id, voter_id, voted_at');
     if (error) throw error;
     return (data ?? []).map(r => ({
       id: r.id,
       voterId: r.voter_id,
-      timestamp: r.created_at,
+      timestamp: r.voted_at,
     }));
   },
 };

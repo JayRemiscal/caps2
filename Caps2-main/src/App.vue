@@ -159,6 +159,7 @@ const globalAlertRef = ref<InstanceType<typeof GlobalAlert>>();
 const isMobileMenuOpen = ref(false);
 const electionPhase = ref('No Active Election');
 const currentStudentPhoto = ref(''); // profile photo for logged-in student
+const hasPendingPresidentApprovals = ref(false);
 
 // Restore session immediately on app load
 restoreSession();
@@ -189,9 +190,91 @@ onMounted(() => {
     }
   };
 
+  const handleApprovalsCheck = () => {
+    if (currentStudentId.value) {
+      calculatePendingPresidentApprovals();
+    }
+  };
+
   window.addEventListener('studentsUpdated', handleStudentsUpdated);
-  onUnmounted(() => window.removeEventListener('studentsUpdated', handleStudentsUpdated));
+  window.addEventListener('partyApplicationsUpdated', handleApprovalsCheck);
+  window.addEventListener('candidatesUpdated', handleApprovalsCheck);
+  
+  onUnmounted(() => {
+    window.removeEventListener('studentsUpdated', handleStudentsUpdated);
+    window.removeEventListener('partyApplicationsUpdated', handleApprovalsCheck);
+    window.removeEventListener('candidatesUpdated', handleApprovalsCheck);
+  });
 });
+
+const calculatePendingPresidentApprovals = async () => {
+  if (userRole.value !== 'voter' || !currentStudentId.value) {
+    hasPendingPresidentApprovals.value = false;
+    return;
+  }
+  
+  try {
+    const { partyService } = await import('./services/partyService');
+    const myParty = await partyService.getPartyByCreator(currentStudentId.value);
+    if (!myParty) {
+      hasPendingPresidentApprovals.value = false;
+      return;
+    }
+
+    const { candidateService } = await import('./services/candidateService');
+    const allApps = await candidateService.getAllApplications();
+    const allCandidates = await candidateService.getAllCandidates();
+    const memberIds = await partyService.getMembers(myParty.id);
+
+    const partyNameLower = myParty.partyName.toLowerCase().trim();
+
+    const getBestCandidateEntry = (studentId: string) => {
+      const matches = allCandidates.filter(c => c.studentId === studentId);
+      if (!matches.length) return undefined;
+      return matches.find(c => c.status !== 'pending') || matches[0];
+    };
+
+    const isInParty = (a: any, candidateEntry: any): boolean => {
+      if (a.partyAffiliation?.toLowerCase().trim() === partyNameLower) return true;
+      if (candidateEntry?.partyAffiliation?.toLowerCase().trim() === partyNameLower) return true;
+      if (memberIds.includes(a.studentId)) return true;
+      return false;
+    };
+
+    let pendingCount = 0;
+    for (const a of allApps) {
+      if (a.studentId === currentStudentId.value) continue;
+      const candidateEntry = getBestCandidateEntry(a.studentId);
+      if (!isInParty(a, candidateEntry)) continue;
+      
+      const ok = a.status === 'approved' || 
+                 (candidateEntry && (
+                   candidateEntry.status === 'pending_president_approval' ||
+                   candidateEntry.status === 'approved' ||
+                   candidateEntry.status === 'rejected'
+                 ));
+                 
+      if (ok) {
+         const presidentStatus = candidateEntry?.status === 'approved' ? 'approved' :
+                                 candidateEntry?.status === 'rejected' ? 'rejected' :
+                                 'pending';
+         if (presidentStatus === 'pending') {
+           pendingCount++;
+         }
+      }
+    }
+    
+    hasPendingPresidentApprovals.value = pendingCount > 0;
+  } catch (error) {
+    hasPendingPresidentApprovals.value = false;
+  }
+};
+
+watch(currentStudentId, () => {
+  if (currentStudentId.value) {
+    calculatePendingPresidentApprovals();
+  }
+}, { immediate: true });
 
 const calculateElectionPhase = async (): Promise<string> => {
   try {
@@ -572,7 +655,7 @@ const setActiveModule = (module: Module | string) => {
             <li v-for="item in getNavigationItems()" :key="item.id">
               <button
                 @click="setActiveModule(item.id); isMobileMenuOpen = false"
-                :class="`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all font-semibold ${
+                :class="`relative w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all font-semibold ${
                   activeModule === item.id 
                     ? 'bg-white text-[#003399] shadow-lg' 
                     : 'text-white hover:text-[#FFCC33] hover:bg-white/10'
@@ -580,6 +663,13 @@ const setActiveModule = (module: Module | string) => {
               >
                 <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
                 <span>{{ item.label }}</span>
+                
+                <!-- Notification Dot for Presidential Applications -->
+                <div 
+                  v-if="item.id === 'pre-election' && hasPendingPresidentApprovals"
+                  title="Applications awaiting your approval in your party"
+                  class="absolute right-4 w-3 h-3 bg-red-500 rounded-full shadow-[0_0_8px_rgba(239,68,68,0.8)] animate-pulse"
+                ></div>
               </button>
             </li>
           </ul>
