@@ -20,6 +20,7 @@ interface CandidacyApplication {
   positionApplying: string;
   status: 'draft' | 'submitted';
   submittedDate?: string;
+  partyAffiliation?: string;
 }
 
 interface Props {
@@ -37,6 +38,7 @@ const candidateApprovalStatus = ref<'pending' | 'pending_president_approval' | '
 const hasDraft = ref(false);
 const isPresidentialCandidate = ref(false);
 const receivedRecommendations = ref<any[]>([]);
+const partyMates = ref<any[]>([]);
 
 const loadStudentData = async () => {
   if (!props.studentId && !props.studentEmail) return;
@@ -78,12 +80,22 @@ const loadApplicationData = async () => {
       try {
         receivedRecommendations.value = await recommendationService.getByStudent(currentStudent.value.studentId);
       } catch { receivedRecommendations.value = []; }
+
+      // If approved and part of a party, get party mates
+      if (candidateApprovalStatus.value === 'approved' && app.partyAffiliation) {
+        try {
+          partyMates.value = allCandidates.filter(c => c.partyAffiliation === app.partyAffiliation && c.status === 'approved');
+        } catch { partyMates.value = []; }
+      } else {
+        partyMates.value = [];
+      }
     } else {
       existingApplication.value = null;
       candidateApprovalStatus.value = null;
       isPresidentialCandidate.value = false;
       hasDraft.value = false;
       receivedRecommendations.value = [];
+      partyMates.value = [];
     }
   } catch (error) {
     console.error('Failed to load application data:', error);
@@ -451,6 +463,10 @@ const downloadApplication = () => {
                     <span class="text-sm text-gray-600">Position:</span>
                     <span class="text-[#003399]">{{ existingApplication.positionApplying }}</span>
                   </div>
+                  <div v-if="candidateApprovalStatus === 'approved' && existingApplication.partyAffiliation" class="flex justify-between items-center">
+                    <span class="text-sm text-gray-600">Party:</span>
+                    <span class="text-[#003399]">{{ existingApplication.partyAffiliation }}</span>
+                  </div>
                   <div class="flex justify-between items-center">
                     <span class="text-sm text-gray-600">Application Status:</span>
                     <span :class="['px-3 py-1 rounded-full text-xs font-semibold',
@@ -520,6 +536,38 @@ const downloadApplication = () => {
                 </div>
               </div>
             </InfoCard>
+          </div>
+
+          <!-- Party Roster (for regular approved members) -->
+          <div v-if="candidateApprovalStatus === 'approved' && partyMates.length > 0 && !isPresidentialCandidate" class="max-w-2xl mx-auto mt-8">
+            <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-2xl p-6 text-white">
+              <h2 class="text-xl font-bold">Party Members</h2>
+              <p class="text-blue-100 text-sm">Approved members of <span class="font-bold">{{ existingApplication?.partyAffiliation }}</span></p>
+            </div>
+            <div class="bg-white border-2 border-t-0 border-[#003399] rounded-b-2xl overflow-hidden divide-y divide-gray-200">
+              <div
+                v-for="mate in partyMates"
+                :key="mate.id"
+                class="p-5 hover:bg-[#F0F8FF] transition-colors"
+              >
+                <div class="flex items-center gap-3 mb-2 flex-wrap">
+                  <h3 class="text-lg font-bold text-[#003399]">
+                    {{ mate.fullName }} <span v-if="mate.studentId === currentStudent?.studentId" class="text-sm text-gray-500 font-normal">(You)</span>
+                  </h3>
+                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800">
+                    APPROVED
+                  </span>
+                  <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#003399] text-white">
+                    <svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+                    {{ mate.position }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 text-sm text-gray-600">
+                  <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                  {{ mate.gradeLevel }}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div
