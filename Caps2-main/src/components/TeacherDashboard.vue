@@ -720,20 +720,36 @@ onUnmounted(() => {
               
               <div class="pt-4 border-t border-gray-200">
                 <h4 class="text-[#003399] font-bold text-sm mb-3">Quick Statistics</h4>
-                <div class="grid grid-cols-2 gap-2 mb-2">
-                  <div class="text-center p-3 bg-green-50 rounded-lg border border-green-200">
-                    <p class="text-2xl font-bold text-green-700">{{ previousStudents.length }}</p>
-                    <p class="text-xs text-green-600 font-medium">Previous</p>
+                
+                <!-- Adviser Statistics -->
+                <div v-if="teacherGradeLevel" class="space-y-2">
+                  <div class="grid grid-cols-2 gap-2 mb-2">
+                    <div class="text-center p-3 bg-green-50 rounded-lg border border-green-200">
+                      <p class="text-2xl font-bold text-green-700">{{ previousStudents.length }}</p>
+                      <p class="text-xs text-green-600 font-medium">Previous</p>
+                    </div>
+                    <div class="text-center p-3 bg-blue-50 rounded-lg border border-blue-200">
+                      <p class="text-2xl font-bold text-blue-700">{{ currentStudents.length }}</p>
+                      <p class="text-xs text-blue-600 font-medium">Current</p>
+                    </div>
                   </div>
-                  <div class="text-center p-3 bg-blue-50 rounded-lg border border-blue-200">
-                    <p class="text-2xl font-bold text-blue-700">{{ currentStudents.length }}</p>
-                    <p class="text-xs text-blue-600 font-medium">Current</p>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="text-center p-3 bg-yellow-50 rounded-lg border border-yellow-200">
+                      <p class="text-2xl font-bold text-yellow-700">{{ otherStudents.length }}</p>
+                      <p class="text-xs text-yellow-600 font-medium">Other</p>
+                    </div>
+                    <div class="text-center p-3 bg-purple-50 rounded-lg border border-purple-200">
+                      <p class="text-2xl font-bold text-purple-700">{{ submittedCount }}</p>
+                      <p class="text-xs text-purple-600 font-medium">Recommended</p>
+                    </div>
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                  <div class="text-center p-3 bg-yellow-50 rounded-lg border border-yellow-200">
-                    <p class="text-2xl font-bold text-yellow-700">{{ otherStudents.length }}</p>
-                    <p class="text-xs text-yellow-600 font-medium">Other</p>
+
+                <!-- Subject Teacher Statistics -->
+                <div v-else class="grid grid-cols-2 gap-2">
+                  <div class="text-center p-3 bg-green-50 rounded-lg border border-green-200">
+                    <p class="text-2xl font-bold text-green-700">{{ recommendableStudents.length }}</p>
+                    <p class="text-xs text-green-600 font-medium">Eligible Students</p>
                   </div>
                   <div class="text-center p-3 bg-purple-50 rounded-lg border border-purple-200">
                     <p class="text-2xl font-bold text-purple-700">{{ submittedCount }}</p>

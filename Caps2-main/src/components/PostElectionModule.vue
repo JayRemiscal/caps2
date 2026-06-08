@@ -17,6 +17,7 @@ interface ElectionResult {
     id: string;
     name: string;
     photo: string;
+    partyName?: string;
     votes: number;
     percentage: number;
     isWinner: boolean;
@@ -42,6 +43,9 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+
+const currentYear = new Date().getFullYear();
+const currentAcademicYear = ref(`${currentYear}-${currentYear + 1}`);
 
 const showArchive = ref(false);
 const archivedElections = ref<ArchivedElection[]>([]);
@@ -96,7 +100,7 @@ const loadArchivedElections = async () => {
       id: row.id,
       title: row.title,
       date: row.date,
-      academicYear: row.academic_year ?? '2024-2025',
+      academicYear: row.academic_year ?? currentAcademicYear.value,
       totalVotes: row.total_votes ?? 0,
       validVotes: row.valid_votes ?? 0,
       invalidVotes: row.invalid_votes ?? 0,
@@ -221,10 +225,14 @@ const loadResults = async () => {
     const totalRegisteredVoters = activeStudents.length;
     const totalVotesCast = await voteService.getTotalVoters();
 
-    // Fetch candidate photos so they display correctly in results and are stored in archives
+    // Fetch candidate photos and party associations so they display correctly in results
     const allCandidates = await candidateService.getAllCandidates();
     const photoMap: Record<string, string> = {};
-    allCandidates.forEach(c => { photoMap[c.id] = c.photoUrl ?? ''; });
+    const partyMap: Record<string, string> = {};
+    allCandidates.forEach(c => { 
+      photoMap[c.id] = c.photoUrl ?? ''; 
+      partyMap[c.id] = c.partyAffiliation ?? '';
+    });
 
     totalVotes.value = totalVotesCast;
     validVotes.value = totalVotesCast;
@@ -258,6 +266,7 @@ const loadResults = async () => {
           id: item.candidateId,
           name: item.candidateName,
           photo: photoMap[item.candidateId] ?? '',
+          partyName: partyMap[item.candidateId] ?? '',
           votes: item.totalVotes,
           percentage: pct,
           isWinner,
@@ -294,7 +303,7 @@ const handleDownloadReport = () => {
   const html = generateReportHTML(
     'CeSA Election Results',
     new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-    '2024-2025',
+    currentAcademicYear.value,
     totalVotes.value,
     validVotes.value,
     invalidVotes.value,
@@ -334,7 +343,7 @@ const handleArchiveElection = async () => {
       id: crypto.randomUUID(),
       title: archiveTitle.value.trim(),
       date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-      academic_year: '2024-2025',
+      academic_year: currentAcademicYear.value,
       total_votes: totalVotes.value,
       valid_votes: validVotes.value,
       invalid_votes: invalidVotes.value,
@@ -399,7 +408,7 @@ const handleArchiveElection = async () => {
 
     activityLogService.log(
       'CeSA Admin', 'admin', 'ARCHIVE_ELECTION',
-      `Election archived: "${archiveTitle.value.trim()}" — system reset and ready for a new election cycle`
+      `Election archived:"${archiveTitle.value.trim()}" — system reset and ready for a new election cycle`
     );
     alert('Election archived successfully! The system is ready for a new election cycle.');
   } catch (error: any) {
@@ -420,23 +429,6 @@ const handleCloseArchive = () => {
   showArchive.value = false;
 };
 
-const chartData = computed(() => {
-  return results.value.flatMap(result => 
-    result.candidates.map(candidate => ({
-      name: candidate.name,
-      votes: candidate.votes,
-      position: result.position,
-    }))
-  );
-});
-
-const maxChartVotes = computed(() => {
-    let max = 0;
-    chartData.value.forEach(d => {
-        if(d.votes > max) max = d.votes;
-    });
-    return max > 0 ? max : 1;
-});
 </script>
 
 <template>
@@ -452,26 +444,27 @@ const maxChartVotes = computed(() => {
     <div v-else class="space-y-6">
       
       <!-- Page Header -->
-      <div class="relative overflow-hidden bg-gradient-to-br from-[#003399] via-[#0044CC] to-[#0055DD] rounded-3xl shadow-2xl">
-        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(255,204,51,0.15),transparent_60%)]" />
+      <div class="relative overflow-hidden rounded-3xl shadow-2xl" style="background: linear-gradient(to bottom right, #001f6b, #003399, #0044cc);">
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(255,204,51,0.18),transparent_55%)]" />
+        <div class="absolute bottom-0 left-0 w-64 h-64 rounded-full translate-y-1/2 -translate-x-1/4" style="background-color: rgba(255,204,51,0.05);" />
         <div class="relative p-8">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div class="flex items-center gap-4">
-              <div class="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0">
-                <Trophy class="w-8 h-8 text-[#FFCC33]" />
+              <div class="w-16 h-16 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0 border" style="background-color: rgba(255,204,51,0.2); border-color: rgba(255, 204, 51, 0.3);">
+                <Trophy class="w-9 h-9" style="color: #FFCC33;" />
               </div>
               <div>
                 <template v-if="!showArchive">
-                  <h1 class="text-3xl font-bold text-white">Election Results</h1>
-                  <p class="text-blue-100 text-sm mt-1">Official results of the CeSA Student Council Election</p>
+                  <h1 class="text-3xl font-bold text-white tracking-tight">Election Results</h1>
+                  <p class="text-sm mt-1" style="color: #bfdbfe;">Official results of the CeSA Student Council Election</p>
                 </template>
                 <template v-else-if="showArchive && !viewingArchive">
-                  <h1 class="text-3xl font-bold text-white">Election Archives</h1>
-                  <p class="text-blue-100 text-sm mt-1">Browse all past election results</p>
+                  <h1 class="text-3xl font-bold text-white tracking-tight">Election Archives</h1>
+                  <p class="text-sm mt-1" style="color: #bfdbfe;">Browse all past election results</p>
                 </template>
                 <template v-else-if="viewingArchive">
-                  <h1 class="text-2xl font-bold text-white break-words">{{ viewingArchive.title }}</h1>
-                  <p class="text-blue-100 text-sm mt-1">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
+                  <h1 class="text-2xl font-bold text-white break-words tracking-tight">{{ viewingArchive.title }}</h1>
+                  <p class="text-sm mt-1" style="color: #bfdbfe;">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
                 </template>
               </div>
             </div>
@@ -483,9 +476,10 @@ const maxChartVotes = computed(() => {
                 :class="[
                   'flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all shadow-md text-sm',
                   showArchive
-                    ? 'bg-white text-[#003399]'
-                    : 'bg-white/20 text-white border border-white/30 hover:bg-white/30'
+                    ? 'bg-white shadow-lg'
+                    : 'bg-white/15 border border-white/30 hover:bg-white/25'
                 ]"
+                :style="{ color: showArchive ? '#003399' : 'white' }"
               >
                 <Archive class="w-4 h-4" />
                 {{ showArchive ? 'Current Results' : 'View Archives' }}
@@ -493,7 +487,7 @@ const maxChartVotes = computed(() => {
               <button
                 v-if="viewingArchive"
                 @click="handleCloseArchive"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-white/20 text-white border border-white/30 hover:bg-white/30 transition-all text-sm"
+                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-white/15 text-white border border-white/30 hover:bg-white/25 transition-all text-sm"
               >
                 <Archive class="w-4 h-4" />
                 Back to Archives
@@ -501,7 +495,7 @@ const maxChartVotes = computed(() => {
               <button
                 v-if="viewingArchive"
                 @click="handleDownloadArchiveReport(viewingArchive)"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-[#FFCC33] text-[#003399] hover:bg-[#FFDD66] transition-all shadow-md text-sm"
+                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold hover:bg-[#FFDD66] transition-all shadow-md text-sm font-bold" style="background-color: #FFCC33; color: #003399;"
               >
                 <Download class="w-4 h-4" />
                 Download Report
@@ -579,12 +573,12 @@ const maxChartVotes = computed(() => {
       <!-- Archived Election Detail View -->
       <template v-if="showArchive && viewingArchive">
         <div class="space-y-6">
-          <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-2xl p-8 text-white border-b-4 border-[#FFCC33]">
+          <div class="rounded-2xl shadow-2xl p-8 text-white border-b-4" style="border-color: #FFCC33; background: linear-gradient(to right, #003399, #0044CC);">
             <div class="flex items-center gap-3 mb-2">
               <Trophy class="w-8 h-8" />
               <h1 class="text-3xl font-bold">{{ viewingArchive.title }}</h1>
             </div>
-            <p class="text-[#99DDFF] break-all sm:break-normal">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
+            <p class="break-all sm:break-normal" style="color: #99DDFF;">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
             
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-6">
               <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
@@ -606,35 +600,36 @@ const maxChartVotes = computed(() => {
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6">
-            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold mb-6">Elected Student Council Members</h2>
+          <div class="bg-white rounded-2xl shadow-lg border-2 p-6" style="border-color: rgba(0, 51, 153, 0.2);">
+            <h2 class="text-xl sm:text-2xl font-bold mb-6" style="color: #003399;">Elected Student Council Members</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <template v-for="result in viewingArchive.results" :key="result.position">
                 <div
-                  v-if="result.candidates.find(c => c.isWinner)"
-                  class="relative bg-gradient-to-br from-[#F0F8FF] to-white rounded-xl p-6 border-2 border-[#66CCFF] overflow-hidden hover:shadow-xl transition-all"
+                  v-for="winner in result.candidates.filter(c => c.isWinner)"
+                  :key="winner.id"
+                  class="relative rounded-xl p-6 border-2 overflow-hidden hover:shadow-xl transition-all" style="border-color: #66CCFF; background: linear-gradient(to bottom right, #F0F8FF, #ffffff);"
                 >
                   <div class="absolute top-2 right-2">
                     <div class="w-10 h-10 bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] rounded-full flex items-center justify-center shadow-md">
-                      <Award class="w-6 h-6 text-[#003399]" />
+                      <Award class="w-6 h-6" style="color: #003399;" />
                     </div>
                   </div>
                   
                   <div class="flex flex-col items-center text-center">
                     <ImageWithFallback
-                      :src="result.candidates.find(c => c.isWinner)!.photo"
-                      :alt="result.candidates.find(c => c.isWinner)!.name"
-                      class="w-24 h-24 rounded-full object-cover border-4 border-[#66CCFF] shadow-lg mb-4"
+                      :src="winner.photo"
+                      :alt="winner.name"
+                      class="w-24 h-24 rounded-full object-cover border-4 shadow-lg mb-4" style="border-color: #66CCFF;"
                     />
-                    <h3 class="text-[#003399] font-bold mb-1">{{ result.candidates.find(c => c.isWinner)!.name }}</h3>
+                    <h3 class="font-bold mb-1" style="color: #003399;">{{ winner.name }}</h3>
                     <p class="text-sm text-gray-600 mb-3 font-semibold">{{ result.position }}</p>
                     <div class="flex items-center gap-4">
                       <div class="text-center">
-                        <p class="text-[#003399] text-xl font-bold">{{ result.candidates.find(c => c.isWinner)!.votes }}</p>
+                        <p class="text-xl font-bold" style="color: #003399;">{{ winner.votes }}</p>
                         <p class="text-xs text-gray-600">Votes</p>
                       </div>
                       <div class="text-center">
-                        <p class="text-[#33AA33] text-xl font-bold">{{ result.candidates.find(c => c.isWinner)!.percentage }}%</p>
+                        <p class="text-xl font-bold" style="color: #33AA33;">{{ winner.percentage }}%</p>
                         <p class="text-xs text-gray-600">Share</p>
                       </div>
                     </div>
@@ -644,71 +639,89 @@ const maxChartVotes = computed(() => {
             </div>
           </div>
 
-          <div v-for="result in viewingArchive.results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-4 sm:p-6">
-            <h3 class="text-[#003399] text-lg sm:text-xl font-bold mb-4 sm:mb-6">{{ result.position }}</h3>
+          <div v-for="result in viewingArchive.results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 p-4 sm:p-6" style="border-color: rgba(0, 51, 153, 0.2);">
+            <h3 class="text-lg sm:text-xl font-bold mb-4 sm:mb-6" style="color: #003399;">{{ result.position }}</h3>
             
-            <div class="overflow-x-auto">
-              <table class="w-full">
-                <thead class="bg-gradient-to-r from-[#003399] to-[#0044CC]">
-                  <tr class="border-b-4 border-[#FFCC33]">
-                    <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Rank</th>
-                    <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Candidate</th>
-                    <th class="text-right py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Votes</th>
-                    <th class="text-right py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Percentage</th>
-                    <th class="text-center py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr 
-                    v-for="(candidate, index) in [...result.candidates].sort((a, b) => b.votes - a.votes)" 
-                    :key="candidate.id" 
-                    :class="['border-b border-[#66CCFF]/30 hover:bg-[#F0F8FF] transition-colors', candidate.isWinner ? 'bg-[#E8F5E8]' : '']"
-                  >
-                    <td class="py-4 px-4">
-                      <span :class="['inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold', index === 0 ? 'bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] text-[#003399]' : 'bg-gray-100 text-gray-700']">
-                        {{ index + 1 }}
-                      </span>
-                    </td>
-                    <td class="py-4 px-4">
-                      <div class="flex items-center gap-3">
-                        <ImageWithFallback
-                          :src="candidate.photo"
-                          :alt="candidate.name"
-                          class="w-10 h-10 rounded-full object-cover border-2 border-[#66CCFF]/30"
-                        />
-                        <span class="text-[#003399] font-semibold">{{ candidate.name }}</span>
+            <!-- Candidate rows styling mirroring the active election view -->
+            <div class="space-y-3">
+              <div
+                v-for="(candidate, index) in [...result.candidates].sort((a, b) => b.votes - a.votes)"
+                :key="candidate.id"
+                class="group relative flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl transition-all duration-300 hover:bg-slate-50 border border-transparent"
+                :style="candidate.isWinner ? 'background: linear-gradient(to right, rgba(34,197,94,0.03), transparent); border-color: rgba(34,197,94,0.2); box-shadow: 0 4px 15px -3px rgba(34,197,94,0.1);' : 'hover:border-slate-200'"
+              >
+                <!-- Winner background glow effect -->
+                <div v-if="candidate.isWinner" class="absolute inset-0 rounded-2xl bg-gradient-to-r from-green-50 to-transparent opacity-50" style="pointer-events: none;"></div>
+
+                <div class="relative w-full flex items-center gap-4 sm:flex-1">
+                  <!-- Rank badge -->
+                  <div class="flex-shrink-0 z-10">
+                    <span
+                      class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-base font-black shadow-md border-2 border-white"
+                      :style="
+                        index === 0 ? 'background: linear-gradient(135deg, #FFCC33, #FFAA00); color: #5a3800;' :
+                        index === 1 ? 'background: linear-gradient(135deg, #e2e8f0, #94a3b8); color: #334155;' :
+                        index === 2 ? 'background: linear-gradient(135deg, #f59e0b, #b45309); color: #fff;' :
+                        'background-color: #f1f5f9; color: #64748b;'"
+                    >
+                      {{ index + 1 }}
+                    </span>
+                  </div>
+
+                  <!-- Photo + name -->
+                  <div class="flex items-center gap-4 flex-1 min-w-0 z-10">
+                    <ImageWithFallback
+                      :src="candidate.photo"
+                      :alt="candidate.name"
+                      class="w-12 h-12 rounded-full object-cover shadow-sm flex-shrink-0 border-2"
+                      :style="candidate.isWinner ? 'border-color: #22c55e;' : 'border-color: #e2e8f0;'"
+                    />
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2 flex-wrap mb-0.5">
+                        <span class="font-bold text-base truncate transition-colors group-hover:text-blue-800" style="color: #1e293b;">{{ candidate.name }}</span>
+                        <!-- Status Badge (Matching the old table's exact conditions but with new styling) -->
+                        <span v-if="candidate.isWinner" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0 shadow-sm" style="background: linear-gradient(to right, #22c55e, #16a34a); color: white;">
+                          <Trophy class="w-3 h-3" />
+                          Winner
+                        </span>
+                        <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0" style="background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">
+                          <X class="w-3 h-3" />
+                          Did Not Qualify
+                        </span>
+                        <span v-else-if="!candidate.isUnopposed" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0" style="background-color: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;">
+                          Lost
+                        </span>
                       </div>
-                    </td>
-                    <td class="py-4 px-4 text-right">
-                      <span class="text-[#003399] font-bold">{{ candidate.votes }}</span>
-                    </td>
-                    <td class="py-4 px-4 text-right">
-                      <div class="flex items-center justify-end gap-3">
-                        <div class="w-24 bg-[#E0F0FF] rounded-full h-3 overflow-hidden border border-[#66CCFF]">
-                          <div 
-                            :class="['h-3 rounded-full', candidate.isWinner ? 'bg-gradient-to-r from-[#33AA33] to-[#66CC66]' : 'bg-gradient-to-r from-[#003399] to-[#66CCFF]']"
-                            :style="{ width: `${candidate.percentage}%` }"
-                          />
-                        </div>
-                        <span class="text-[#003399] font-bold w-12">{{ candidate.percentage }}%</span>
+                      <div class="flex items-center gap-2">
+                        <span v-if="candidate.partyName" class="text-xs font-semibold px-2 py-0.5 rounded-md" style="background-color: #f1f5f9; color: #475569;">{{ candidate.partyName }}</span>
                       </div>
-                    </td>
-                    <td class="py-4 px-4 text-center">
-                      <span v-if="candidate.isWinner" class="inline-flex items-center gap-1 px-3 py-1 bg-[#E8F5E8] text-[#33AA33] border-2 border-[#33AA33] rounded-lg text-sm font-bold">
-                        <Trophy class="w-3 h-3" />
-                        Winner
-                      </span>
-                      <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-700 border-2 border-red-300 rounded-lg text-sm font-bold">
-                        Did Not Qualify
-                      </span>
-                      <span v-else-if="!candidate.isUnopposed" class="inline-flex items-center gap-1 px-3 py-1 bg-gray-50 text-gray-600 border-2 border-gray-300 rounded-lg text-sm font-bold">
-                        Lost
-                      </span>
-                      <span v-else class="text-sm text-gray-500 font-semibold">—</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Vote bar & Count -->
+                <div class="relative w-full sm:w-auto flex items-center justify-between sm:justify-end gap-6 sm:pl-4 sm:border-l border-slate-100 mt-2 sm:mt-0 z-10 pl-14 sm:ml-0">
+                  <!-- Vote bar -->
+                  <div class="flex items-center gap-3 flex-1 sm:flex-initial sm:w-48">
+                    <div class="flex-1 rounded-full h-2.5 overflow-hidden shadow-inner" style="background-color: #e2e8f0;">
+                      <div
+                        class="h-2.5 rounded-full transition-all duration-1000 ease-out"
+                        :style="{ 
+                          width: `${candidate.percentage}%`,
+                          background: candidate.isWinner ? 'linear-gradient(90deg, #4ade80, #16a34a)' : 'linear-gradient(90deg, #60a5fa, #2563eb)'
+                        }"
+                      ></div>
+                    </div>
+                    <span class="font-bold text-sm w-11 text-right tabular-nums" style="color: #334155;">{{ candidate.percentage }}%</span>
+                  </div>
+
+                  <!-- Vote count -->
+                  <div class="flex flex-col items-end justify-center flex-shrink-0 w-16">
+                    <p class="font-black text-2xl leading-none tabular-nums" style="color: #0d276b;">{{ candidate.votes }}</p>
+                    <p class="text-[10px] uppercase font-bold tracking-widest mt-1" style="color: #64748b;">votes</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -766,46 +779,79 @@ const maxChartVotes = computed(() => {
         </div>
 
 
-        <!-- Publication Status Card -->
-        <div v-if="canPublishResults && isVotingEnded && results.length > 0"
-          :class="[
-            'rounded-2xl border-2 p-5 shadow-md transition-all',
-            isResultsPublished
-              ? 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-300'
-              : 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-300'
-          ]"
+        <!-- Publication Status Card — UNPUBLISHED -->
+        <!-- Publication Status Card — UNPUBLISHED -->
+        <div
+          v-if="canPublishResults && isVotingEnded && results.length > 0 && !isResultsPublished"
+          class="rounded-2xl overflow-hidden shadow-lg"
+          style="border: 2px solid #FFCC33;"
         >
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-              <div :class="['w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm', isResultsPublished ? 'bg-green-500' : 'bg-amber-500']">
-                <Eye v-if="isResultsPublished" class="w-5 h-5 text-white" />
-                <Trophy v-else class="w-5 h-5 text-white" />
+          <div style="height: 4px; background: linear-gradient(to right, #FFAA00, #FFCC33, #FFAA00);"></div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5" style="background: linear-gradient(135deg, #fffbea, #fff8d6);">
+            <div class="flex items-center gap-4">
+              <div class="relative flex-shrink-0">
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background-color: #FFCC33; box-shadow: 0 0 0 4px rgba(255,204,51,0.2);">
+                  <svg class="w-6 h-6" style="color: #003399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                </div>
+                <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-white animate-pulse" style="background-color: #f59e0b;"></span>
               </div>
               <div>
-                <p class="font-bold text-sm" :class="isResultsPublished ? 'text-green-800' : 'text-amber-800'">Results Publication Status</p>
-                <p class="text-xs mt-0.5" :class="isResultsPublished ? 'text-green-700' : 'text-amber-700'">
-                  <span class="inline-flex items-center gap-1 font-bold mr-1">
-                    <span v-if="isResultsPublished">✅ Published</span>
-                    <span v-else>🔒 Unpublished</span>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <p class="font-extrabold text-sm" style="color: #92400e;">Results Not Published Yet</p>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold" style="background-color: rgba(245,158,11,0.12); color: #92400e; border: 1px solid #fcd34d;">
+                    🔒 Unpublished
                   </span>
-                  <span v-if="isResultsPublished">Visible to all users.</span>
-                  <span v-else>Only visible to you and the Principal.</span>
-                </p>
+                </div>
+                <p class="text-xs" style="color: #78350f;">Only you and the Principal can see these results. Click <strong>Publish</strong> to make them visible to all.</p>
               </div>
             </div>
             <div class="flex gap-2 flex-shrink-0">
               <button
-                v-if="!isResultsPublished"
                 @click="handlePublishResults"
-                class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-xl font-bold shadow-lg transition-all text-sm"
+                class="flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all"
+                style="background: linear-gradient(135deg, #003399, #0044cc); color: white; box-shadow: 0 4px 14px rgba(0,51,153,0.35);"
+                onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 20px rgba(0,51,153,0.45)';"
+                onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 14px rgba(0,51,153,0.35)';"
               >
                 <Eye class="w-4 h-4" />
                 Publish Results
               </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Publication Status Card — PUBLISHED -->
+        <div
+          v-if="canPublishResults && isVotingEnded && results.length > 0 && isResultsPublished"
+          class="rounded-2xl overflow-hidden shadow-lg"
+          style="border: 2px solid #22c55e;"
+        >
+          <div style="height: 4px; background: linear-gradient(to right, #16a34a, #4ade80, #16a34a);"></div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5" style="background: linear-gradient(135deg, #f0fdf4, #dcfce7);">
+            <div class="flex items-center gap-4">
+              <div class="relative flex-shrink-0">
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background-color: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,0.2);">
+                  <Eye class="w-6 h-6 text-white" />
+                </div>
+                <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-white animate-pulse" style="background-color: #4ade80;"></span>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <p class="font-extrabold text-sm" style="color: #14532d;">Results Are Live</p>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold" style="background-color: #22c55e; color: white;">
+                    ✅ Published
+                  </span>
+                </div>
+                <p class="text-xs" style="color: #166534;">All students and staff can now view the official election results.</p>
+              </div>
+            </div>
+            <div class="flex gap-2 flex-shrink-0">
               <button
-                v-else
                 @click="handleUnpublishResults"
-                class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl font-bold shadow-lg transition-all text-sm"
+                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all"
+                style="background-color: white; color: #92400e; border: 1.5px solid #fcd34d;"
+                onmouseover="this.style.backgroundColor='#fffbeb';"
+                onmouseout="this.style.backgroundColor='white';"
               >
                 <X class="w-4 h-4" />
                 Unpublish
@@ -814,49 +860,81 @@ const maxChartVotes = computed(() => {
           </div>
         </div>
 
-        <div v-if="props.userRole === 'principal' && !isResultsPublished && isVotingEnded && results.length > 0" class="bg-gradient-to-r from-purple-50 to-pink-50 border-2 border-purple-300 rounded-2xl p-6 shadow-lg">
+        <div v-if="props.userRole === 'principal' && !isResultsPublished && isVotingEnded && results.length > 0" class="bg-gradient-to-r from-violet-50 to-purple-50 border border-violet-300 rounded-2xl p-5 shadow">
           <div class="flex items-start gap-4">
-            <div class="w-12 h-12 bg-purple-200 rounded-full flex items-center justify-center flex-shrink-0">
-              <Eye class="w-6 h-6 text-purple-700" />
+            <div class="w-10 h-10 bg-violet-100 rounded-xl flex items-center justify-center flex-shrink-0 border border-violet-300">
+              <Eye class="w-5 h-5 text-violet-600" />
             </div>
             <div class="flex-1">
-              <h3 class="text-purple-900 font-bold text-lg mb-2">Principal Preview Access</h3>
-              <p class="text-purple-800">
-                You have special access to view unpublished results. However, only the CeSA Admin 
-                can publish results to make them visible to students, teachers, and staff.
+              <h3 class="text-violet-900 font-bold mb-1">Principal Preview Access</h3>
+              <p class="text-sm text-violet-700">
+                You have special access to view unpublished results. Only the CeSA Admin can publish results to make them visible to all users.
               </p>
             </div>
           </div>
         </div>
 
         <template v-if="canSeeResults">
-          <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-2xl p-8 text-white border-b-4 border-[#FFCC33]">
-            <div class="flex flex-col sm:flex-row items-center sm:items-start gap-3 mb-6 text-center sm:text-left">
-              <Trophy class="w-8 h-8" />
-              <h1 class="text-2xl sm:text-3xl font-bold">Official Election Results</h1>
-            </div>
-            
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Total Votes Cast</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ totalVotes }}</p>
+          <!-- Official Election Results Stats Banner -->
+          <div class="relative overflow-hidden rounded-2xl shadow-2xl text-white border-b-4" style="border-color: #FFCC33; background: linear-gradient(135deg, #001f6b 0%, #003399 50%, #0044CC 100%);">
+            <div class="absolute inset-0" style="background: radial-gradient(ellipse at bottom left, rgba(255,204,51,0.1) 0%, transparent 60%);"></div>
+            <div class="relative p-6 sm:p-8">
+              <div class="flex flex-col sm:flex-row items-start gap-3 mb-6">
+                <div class="flex items-center gap-3">
+                  <Trophy class="w-7 h-7" style="color: #FFCC33;" />
+                  <div>
+                    <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Official Election Results</h2>
+                    <p class="text-xs mt-0.5" style="color: #99bbff;">Final tally for the CeSA Student Council Election</p>
+                  </div>
+                </div>
               </div>
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Valid Votes</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ validVotes }}</p>
-              </div>
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Invalid Votes</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ invalidVotes }}</p>
-              </div>
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Turnout Rate</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ turnoutRate }}</p>
+              
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <!-- Total Votes -->
+                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2);">
+                  <div class="flex items-center gap-2 mb-2">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(153,187,255,0.3);">
+                      <Users class="w-4 h-4" style="color: #cce0ff;" />
+                    </div>
+                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #99bbff;">Total Votes</p>
+                  </div>
+                  <p class="text-white text-3xl font-black">{{ totalVotes }}</p>
+                </div>
+                <!-- Valid Votes -->
+                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2);">
+                  <div class="flex items-center gap-2 mb-2">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(51,204,153,0.3);">
+                      <TrendingUp class="w-4 h-4" style="color: #99e6cc;" />
+                    </div>
+                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #99bbff;">Valid Votes</p>
+                  </div>
+                  <p class="text-white text-3xl font-black">{{ validVotes }}</p>
+                </div>
+                <!-- Invalid Votes -->
+                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2);">
+                  <div class="flex items-center gap-2 mb-2">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(255,102,102,0.3);">
+                      <X class="w-4 h-4" style="color: #ffcccc;" />
+                    </div>
+                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #99bbff;">Invalid Votes</p>
+                  </div>
+                  <p class="text-white text-3xl font-black">{{ invalidVotes }}</p>
+                </div>
+                <!-- Turnout Rate -->
+                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,204,51,0.15); border-color: rgba(255,204,51,0.3);">
+                  <div class="flex items-center gap-2 mb-2">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(255,204,51,0.3);">
+                      <Award class="w-4 h-4" style="color: #FFCC33;" />
+                    </div>
+                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #ffee99;">Turnout Rate</p>
+                  </div>
+                  <p class="text-3xl font-black" style="color: #ffdd55;">{{ turnoutRate }}</p>
+                </div>
               </div>
             </div>
           </div>
 
-          <div v-if="!isVotingEnded" class="bg-white rounded-2xl shadow-lg border-2 border-[#FFCC33]/50 p-6">
+          <div v-if="!isVotingEnded" class="bg-white rounded-2xl shadow-lg border-2 p-6" style="border-color: rgba(255, 204, 51, 0.5);">
             <div class="text-center py-12">
               <Trophy class="w-16 h-16 text-gray-300 mx-auto mb-4" />
               <template v-if="currentPhase === 'pre-election'">
@@ -894,31 +972,33 @@ const maxChartVotes = computed(() => {
               </div>
             </div>
           </div>
-          <div v-else class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 overflow-hidden">
-            <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div v-else class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+            <!-- Winner cards header -->
+            <div class="px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4" style="background: linear-gradient(to right, #001f6b, #003399);">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-                  <Award class="w-6 h-6 text-[#FFCC33]" />
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center border" style="background-color: rgba(255, 204, 51, 0.2); border-color: rgba(255, 204, 51, 0.3);">
+                  <Award class="w-6 h-6" style="color: #FFCC33;" />
                 </div>
-                <h2 class="text-white text-xl font-bold">Elected Student Council Members</h2>
+                <div>
+                  <h2 class="text-white text-xl font-bold">Elected Student Council Members</h2>
+                  <p class="text-blue-300 text-xs mt-0.5" style="color: #93c5fd;">{{ results.filter(r => r.candidates.some(c => c.isWinner)).length }} positions filled</p>
+                </div>
               </div>
               <button
                 v-if="props.userRole === 'admin' || props.userRole === 'principal'"
                 @click="handleDownloadReport"
-                class="flex items-center gap-2 px-4 py-2 bg-[#FFCC33] text-[#003399] rounded-xl hover:bg-[#FFDD66] transition-all font-bold shadow-md text-sm"
+                class="flex items-center gap-2 px-4 py-2.5 rounded-xl hover:bg-[#FFDD66] transition-all font-bold shadow-md text-sm" style="background-color: #FFCC33; color: #003399;"
               >
                 <Download class="w-4 h-4" />
                 Download Report
               </button>
             </div>
 
-            <div v-if="results.length === 0" class="text-center py-12">
-              <Trophy class="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <h3 class="text-gray-900 mb-2 font-bold text-xl">No Results Available</h3>
-              <p class="text-sm text-gray-500">
-                No votes have been cast yet, or there are no approved candidates in the ballot.
-              </p>
-              <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg text-sm text-left max-w-md mx-auto">
+            <div v-if="results.length === 0" class="text-center py-12 px-6">
+              <Trophy class="w-16 h-16 text-slate-200 mx-auto mb-4" />
+              <h3 class="text-slate-700 mb-2 font-bold text-xl">No Results Available</h3>
+              <p class="text-sm text-slate-500">No votes have been cast yet, or there are no approved candidates in the ballot.</p>
+              <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl text-sm text-left max-w-md mx-auto">
                 <p class="text-blue-900 mb-2 font-bold">To see results, make sure:</p>
                 <ul class="list-disc list-inside text-blue-800 space-y-1">
                   <li>Candidates have been approved and added to the ballot</li>
@@ -927,34 +1007,60 @@ const maxChartVotes = computed(() => {
                 </ul>
               </div>
             </div>
-            <div v-else class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+
+            <!-- Winner cards grid -->
+            <div v-else class="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <template v-for="result in results" :key="result.position">
                 <div
-                  v-if="result.candidates.find(c => c.isWinner)"
-                  class="relative bg-gradient-to-br from-[#F0F8FF] to-white rounded-xl p-6 border-2 border-[#66CCFF] overflow-hidden hover:shadow-xl transition-all"
+                  v-for="winner in result.candidates.filter(c => c.isWinner)"
+                  :key="winner.id"
+                  class="group relative bg-gradient-to-br from-slate-50 to-white rounded-2xl overflow-hidden border border-slate-200 hover:border-[#FFCC33]/60 hover:shadow-xl transition-all duration-300"
                 >
-                  <div class="absolute top-2 right-2">
-                    <div class="w-10 h-10 bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] rounded-full flex items-center justify-center shadow-md">
-                      <Award class="w-6 h-6 text-[#003399]" />
+                  <!-- Gold ribbon stripe at top -->
+                  <div class="h-1.5" style="background: linear-gradient(to right, #FFAA00, #FFCC33, #FFAA00);"/>
+
+                  <!-- Award badge -->
+                  <div class="absolute top-4 right-4">
+                    <div class="w-9 h-9 bg-gradient-to-br from-[#FFCC33] to-[#FFAA00] rounded-full flex items-center justify-center shadow-lg border-2 border-white">
+                      <Award class="w-5 h-5" style="color: #7a4d00;" />
                     </div>
                   </div>
-                  
-                  <div class="flex flex-col items-center text-center">
-                    <ImageWithFallback
-                      :src="result.candidates.find(c => c.isWinner)!.photo"
-                      :alt="result.candidates.find(c => c.isWinner)!.name"
-                      class="w-24 h-24 rounded-full object-cover border-4 border-[#66CCFF] shadow-lg mb-4"
-                    />
-                    <h3 class="text-[#003399] font-bold mb-1">{{ result.candidates.find(c => c.isWinner)!.name }}</h3>
-                    <p class="text-sm text-gray-600 mb-3 font-semibold">{{ result.position }}</p>
-                    <div class="flex items-center gap-4">
-                      <div class="text-center">
-                        <p class="text-[#003399] text-xl font-bold">{{ result.candidates.find(c => c.isWinner)!.votes }}</p>
-                        <p class="text-xs text-gray-600">Votes</p>
+
+                  <div class="p-5 flex flex-col items-center text-center">
+                    <!-- Photo -->
+                    <div style="position: relative; width: 96px; height: 96px; margin: 0 auto 16px auto; flex-shrink: 0;">
+                      <div style="width: 100%; height: 100%; border-radius: 9999px; overflow: hidden; border: 4px solid white; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);">
+                        <ImageWithFallback
+                          :src="winner.photo"
+                          :alt="winner.name"
+                          style="width: 100%; height: 100%; object-fit: cover;"
+                          class="transition-transform duration-300 group-hover:scale-105"
+                        />
                       </div>
-                      <div class="text-center">
-                        <p class="text-[#33AA33] text-xl font-bold">{{ result.candidates.find(c => c.isWinner)!.percentage }}%</p>
-                        <p class="text-xs text-gray-600">Of Votes</p>
+                      <div style="position: absolute; bottom: -4px; right: 0px; width: 28px; height: 28px; border-radius: 9999px; background-color: #22c55e; border: 2px solid white; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center; z-index: 10;">
+                        <Trophy style="width: 14px; height: 14px; color: white;" />
+                      </div>
+                    </div>
+
+                    <!-- Name -->
+                    <h3 class="font-bold text-sm leading-tight mb-1" style="color: #003399;">{{ winner.name }}</h3>
+                    <p v-if="winner.partyName" class="text-xs font-semibold mb-2" style="color: #64748b;">{{ winner.partyName }}</p>
+
+                    <!-- Position badge -->
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold mb-3 leading-tight text-center" style="background-color: rgba(0,51,153,0.08); color: #003399; border: 1px solid rgba(0,51,153,0.15);">
+                      {{ result.position }}
+                    </span>
+
+                    <!-- Stats row -->
+                    <div class="flex items-center gap-3 w-full pt-3 border-t border-slate-100">
+                      <div class="flex-1 text-center">
+                        <p class="text-xl font-black" style="color: #003399;">{{ winner.votes }}</p>
+                        <p class="text-xs font-medium" style="color: #64748b;">Votes</p>
+                      </div>
+                      <div class="w-px h-8" style="background-color: #e2e8f0;" />
+                      <div class="flex-1 text-center">
+                        <p class="text-xl font-black" style="color: #16a34a;">{{ winner.percentage }}%</p>
+                        <p class="text-xs font-medium" style="color: #64748b;">Share</p>
                       </div>
                     </div>
                   </div>
@@ -964,142 +1070,228 @@ const maxChartVotes = computed(() => {
           </div>
 
 
-          <div v-for="result in results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-4 sm:p-6 mt-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 sm:mb-6">
-              <h3 class="text-[#003399] text-xl font-bold">{{ result.position }}</h3>
-              <span v-if="result.candidates.length === 1" class="text-xs px-3 py-1 bg-amber-50 text-amber-700 border border-amber-300 rounded-full font-semibold self-start sm:self-auto">
-                Unopposed
-              </span>
-            </div>
-            
-            <div v-if="result.candidates.length === 1 && result.candidates[0].percentageOfTotalPopulation" class="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <p class="text-sm text-blue-900">
-                <strong>Unopposed Candidate Rule:</strong> This candidate is running unopposed and needs {{ result.candidates[0].percentageOfTotalPopulation }}% of total registered voters (85% required) to win.
-              </p>
-            </div>
-            
-            <div class="overflow-x-auto">
-              <table class="w-full">
-                <thead class="bg-gradient-to-r from-[#003399] to-[#0044CC]">
-                  <tr class="border-b-4 border-[#FFCC33]">
-                    <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Rank</th>
-                    <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Candidate</th>
-                    <th class="text-right py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Votes</th>
-                    <th class="text-right py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Percentage</th>
-                    <th class="text-center py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr 
-                    v-for="(candidate, index) in [...result.candidates].sort((a, b) => b.votes - a.votes)" 
-                    :key="candidate.id" 
-                    :class="['border-b border-[#66CCFF]/30 hover:bg-[#F0F8FF] transition-colors', candidate.isWinner ? 'bg-[#E8F5E8]' : candidate.isUnopposed && !candidate.isWinner ? 'bg-red-50' : '']"
-                  >
-                    <td class="py-4 px-4">
-                      <span :class="['inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold', index === 0 ? 'bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] text-[#003399]' : 'bg-gray-100 text-gray-700']">
-                        {{ index + 1 }}
-                      </span>
-                    </td>
-                    <td class="py-4 px-4">
-                      <div class="flex items-center gap-3">
-                        <ImageWithFallback
-                          :src="candidate.photo"
-                          :alt="candidate.name"
-                          class="w-10 h-10 rounded-full object-cover border-2 border-[#66CCFF]/30"
-                        />
-                        <div>
-                          <span class="text-[#003399] font-semibold">{{ candidate.name }}</span>
-                          <div v-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="text-xs text-gray-600 mt-1">
-                            {{ candidate.percentageOfTotalPopulation }}% of total voters
+          <!-- Per-position tables -->
+          <div class="space-y-6">
+            <div v-for="result in results" :key="result.position" class="bg-white rounded-xl shadow border overflow-hidden" style="border-color: #e2e8f0;">
+              
+              <!-- Position header -->
+              <div class="flex items-center justify-between px-6 py-4 bg-white border-b" style="border-color: #f1f5f9;">
+                <h3 class="font-bold text-lg" style="color: #003399;">{{ result.position }}</h3>
+                <span v-if="result.candidates.length === 1" class="text-xs px-3 py-1 rounded-full font-semibold" style="background-color: #fffbeb; color: #d97706; border: 1px solid #fcd34d;">
+                  Unopposed
+                </span>
+              </div>
+
+              <!-- Unopposed rule notice -->
+              <div v-if="result.candidates.length === 1 && result.candidates[0].percentageOfTotalPopulation" class="mx-6 mt-4 p-3 rounded-lg" style="background-color: #eff6ff; border: 1px solid #bfdbfe;">
+                <p class="text-xs" style="color: #1e40af;">
+                  <strong>Unopposed Candidate Rule:</strong> This candidate is running unopposed and needs {{ result.candidates[0].percentageOfTotalPopulation }}% of total registered voters (85% required) to win.
+                </p>
+              </div>
+
+              <!-- Table Data -->
+              <div class="mt-4 px-6 pb-6">
+                <div class="overflow-x-auto">
+                  <table class="w-full min-w-[700px]">
+                    <thead style="background: linear-gradient(to right, #003399, #0044CC);">
+                      <tr class="border-b-4" style="border-color: #FFCC33;">
+                        <th class="py-3 px-4 text-left text-white font-semibold text-xs tracking-wide w-20">RANK</th>
+                        <th class="py-3 px-4 text-left text-white font-semibold text-xs tracking-wide">CANDIDATE</th>
+                        <th class="py-3 px-4 text-center text-white font-semibold text-xs tracking-wide w-32">VOTES</th>
+                        <th class="py-3 px-4 text-center text-white font-semibold text-xs tracking-wide w-48">PERCENTAGE</th>
+                        <th class="py-3 px-4 text-center text-white font-semibold text-xs tracking-wide w-32">STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(candidate, index) in [...result.candidates].sort((a, b) => b.votes - a.votes)"
+                        :key="candidate.id"
+                        class="border-b transition-colors"
+                        :style="candidate.isWinner ? 'background-color: #eef8f0; border-color: #e2e8f0;' : 'background-color: #f8fafc; border-color: #e2e8f0;'"
+                      >
+                        <!-- Rank -->
+                        <td class="py-4 px-4 align-middle">
+                          <div class="flex justify-start">
+                            <span
+                              class="inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold shadow-sm"
+                              :style="
+                                index === 0 ? 'background-color: #fcd34d; color: #003399;' :
+                                index === 1 ? 'background-color: #e2e8f0; color: #475569;' :
+                                index === 2 ? 'background-color: #f59e0b; color: white;' :
+                                'background-color: #f1f5f9; color: #64748b;'"
+                            >
+                              {{ index + 1 }}
+                            </span>
                           </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td class="py-4 px-4 text-right">
-                      <span class="text-[#003399] font-bold">{{ candidate.votes }}</span>
-                    </td>
-                    <td class="py-4 px-4 text-right">
-                      <div class="flex items-center justify-end gap-3">
-                        <div class="w-24 bg-[#E0F0FF] rounded-full h-3 overflow-hidden border border-[#66CCFF]">
-                          <div 
-                            :class="['h-3 rounded-full', candidate.isWinner ? 'bg-gradient-to-r from-[#33AA33] to-[#66CC66]' : 'bg-gradient-to-r from-[#003399] to-[#66CCFF]']"
-                            :style="{ width: `${candidate.percentage}%` }"
-                          />
-                        </div>
-                        <span class="text-[#003399] font-bold w-12">{{ candidate.percentage }}%</span>
-                      </div>
-                    </td>
-                    <td class="py-4 px-4 text-center">
-                      <span v-if="candidate.isWinner" class="inline-flex items-center gap-1 px-3 py-1 bg-[#E8F5E8] text-[#33AA33] border-2 border-[#33AA33] rounded-lg text-sm font-bold">
-                        <Trophy class="w-3 h-3" />
-                        {{ isVotingEnded ? 'Winner' : 'Leading' }}
-                      </span>
-                      <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-700 border-2 border-red-300 rounded-lg text-sm font-bold">
-                        {{ isVotingEnded ? 'Did Not Qualify' : 'Below 85%' }}
-                      </span>
-                      <span v-else class="text-sm text-gray-500 font-semibold">—</span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                        </td>
+
+                        <!-- Photo + info -->
+                        <td class="py-4 px-4 align-middle">
+                          <div class="flex items-center gap-4">
+                            <ImageWithFallback
+                              :src="candidate.photo"
+                              :alt="candidate.name"
+                              class="w-10 h-10 rounded-full object-cover border"
+                              :style="candidate.isWinner ? 'border-color: #22c55e;' : 'border-color: #cbd5e1;'"
+                            />
+                            <div>
+                              <div class="font-semibold text-sm" style="color: #003399;">{{ candidate.name }}</div>
+                              <div class="text-[10px] text-slate-500 mt-0.5">
+                                <template v-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation">
+                                  {{ candidate.percentageOfTotalPopulation }}% of total voters
+                                </template>
+                                <template v-else-if="candidate.partyName">
+                                  {{ candidate.partyName }}
+                                </template>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <!-- Votes -->
+                        <td class="py-4 px-4 align-middle text-center">
+                          <span class="font-bold text-sm" style="color: #003399;">{{ candidate.votes }}</span>
+                        </td>
+
+                        <!-- Percentage -->
+                        <td class="py-4 px-4 align-middle text-center">
+                          <div class="flex items-center justify-center gap-3">
+                            <div class="w-16 rounded-full h-2.5 overflow-hidden" style="background-color: #e2e8f0;">
+                              <div
+                                class="h-2.5 rounded-full"
+                                :style="{ 
+                                  width: `${candidate.percentage}%`,
+                                  background: candidate.isWinner ? '#4ade80' : '#60a5fa'
+                                }"
+                              ></div>
+                            </div>
+                            <span class="font-bold text-sm" style="color: #003399;">{{ candidate.percentage }}%</span>
+                          </div>
+                        </td>
+
+                        <!-- Status -->
+                        <td class="py-4 px-4 align-middle text-center">
+                          <span v-if="candidate.isWinner" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #22c55e; color: #16a34a; background-color: transparent;">
+                            <Trophy class="w-3 h-3" />
+                            Winner
+                          </span>
+                          <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #ef4444; color: #dc2626; background-color: transparent;">
+                            Failed
+                          </span>
+                          <span v-else class="text-xs text-slate-400 font-medium">—</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              
             </div>
           </div>
         </template>
         
-        <div v-if="props.userRole === 'admin' && canSeeResults" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mt-6">
-          <div class="flex items-center justify-between mb-6">
-            <h2 class="text-slate-900 font-bold text-xl">Archive Current Election</h2>
+        <!-- Archive Section -->
+        <div v-if="props.userRole === 'admin' && canSeeResults" class="rounded-2xl overflow-hidden shadow" style="border: 1px solid #e2e8f0;">
+          <!-- Section header -->
+          <div class="px-6 py-5" style="background-color: #003399;">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background-color: rgba(255,255,255,0.2);">
+                <Archive class="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h2 class="text-white font-bold text-lg">Archive Current Election</h2>
+                <p class="text-xs mt-0.5" style="color: #99bbff;">Preserve results and reset for a new cycle</p>
+              </div>
+            </div>
           </div>
 
-          <div class="p-4 bg-indigo-50 border border-indigo-200 rounded-lg mb-4">
-            <p class="text-sm text-indigo-900">
-              Archive this election to preserve the results and start a new election cycle.
-            </p>
-          </div>
+          <div class="bg-white p-6">
+            <!-- Warning notice -->
+            <div class="flex gap-3 p-4 rounded-xl mb-5" style="background-color: #fffbeb; border: 1px solid #fde68a;">
+              <div class="flex-shrink-0 mt-0.5">
+                <svg class="w-5 h-5" style="color: #f59e0b;" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+                </svg>
+              </div>
+              <div>
+                <p class="font-semibold text-sm" style="color: #92400e;">This action is irreversible</p>
+                <p class="text-xs mt-1" style="color: #b45309;">Archiving will reset all vote data, candidates, and election configuration. All current results will be saved to the archive before clearing.</p>
+              </div>
+            </div>
 
-          <button
-            @click="showArchiveModal = true"
-            class="flex items-center gap-2 px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors font-bold"
-          >
-            <Archive class="w-4 h-4" />
-            Archive Election
-          </button>
+            <button
+              @click="showArchiveModal = true"
+              class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold shadow-md transition-all text-sm"
+              style="background-color: #003399; color: white;"
+              onmouseover="this.style.backgroundColor='#002277'" onmouseout="this.style.backgroundColor='#003399'"
+            >
+              <Archive class="w-4 h-4" />
+              Archive This Election
+            </button>
+          </div>
         </div>
 
-        <div v-if="showArchiveModal" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">
-          <div class="bg-white rounded-lg p-6 w-96 border-2 border-gray-200 shadow-2xl">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-slate-900 font-bold text-lg">Archive Election</h3>
+        <!-- Archive Modal -->
+        <div v-if="showArchiveModal" class="fixed inset-0 flex items-center justify-center z-50 p-4" style="background-color: rgba(0,0,0,0.5); backdrop-filter: blur(4px);">
+          <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <!-- Modal header -->
+            <div class="px-6 py-5 flex items-center justify-between" style="background-color: #003399;">
+              <div class="flex items-center gap-3">
+                <Archive class="w-5 h-5 text-white" />
+                <h3 class="text-white font-bold text-lg">Archive Election</h3>
+              </div>
               <button
                 @click="showArchiveModal = false"
-                class="text-slate-500 hover:text-slate-700 p-1 rounded-full hover:bg-gray-100"
+                class="p-1.5 rounded-lg transition-colors"
+                style="color: rgba(255,255,255,0.7);"
+                onmouseover="this.style.backgroundColor='rgba(255,255,255,0.2)'; this.style.color='white';"
+                onmouseout="this.style.backgroundColor='transparent'; this.style.color='rgba(255,255,255,0.7)';"
               >
                 <X class="w-5 h-5" />
               </button>
             </div>
-            <div class="space-y-4">
-              <label class="text-sm text-slate-600 font-semibold">Archive Title</label>
-              <input
-                type="text"
-                v-model="archiveTitle"
-                placeholder="e.g., 2024-2025 Council Election"
-                class="w-full px-4 py-2 border-2 border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500"
-              />
+
+            <div class="p-6 space-y-4">
+              <!-- Warning in modal -->
+              <div class="p-3 rounded-xl" style="background-color: #fef2f2; border: 1px solid #fecaca;">
+                <p class="text-xs" style="color: #991b1b;">
+                  <strong>⚠️ Warning:</strong> This will permanently clear all current vote data, candidates, and election config. Make sure you have reviewed and confirmed the results before archiving.
+                </p>
+              </div>
+
+              <!-- Archive title input -->
+              <div class="space-y-1.5">
+                <label class="text-sm font-semibold" style="color: #334155;">Archive Title</label>
+                <input
+                  type="text"
+                  v-model="archiveTitle"
+                  placeholder="e.g., 2024-2025 CeSA Council Election"
+                  class="w-full px-4 py-2.5 rounded-xl text-sm transition-all outline-none"
+                  style="border: 1px solid #cbd5e1;"
+                  onfocus="this.style.borderColor='#003399'; this.style.boxShadow='0 0 0 2px rgba(0,51,153,0.2)';"
+                  onblur="this.style.borderColor='#cbd5e1'; this.style.boxShadow='none';"
+                />
+              </div>
             </div>
-            <div class="mt-6 flex justify-end gap-3">
+
+            <div class="px-6 pb-6 flex justify-end gap-3">
               <button
                 @click="showArchiveModal = false"
-                class="px-4 py-2 border-2 border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 transition-colors font-semibold"
+                class="px-4 py-2.5 rounded-xl transition-colors font-semibold text-sm"
+                style="border: 1px solid #cbd5e1; color: #475569;"
+                onmouseover="this.style.backgroundColor='#f8fafc';" onmouseout="this.style.backgroundColor='transparent';"
               >
                 Cancel
               </button>
               <button
                 @click="handleArchiveElection"
                 :disabled="isArchiving"
-                class="flex items-center gap-2 px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-colors font-bold disabled:opacity-60 disabled:cursor-not-allowed"
+                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold shadow-md transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                style="background-color: #003399; color: white;"
+                onmouseover="if(!this.disabled) this.style.backgroundColor='#002277';" onmouseout="if(!this.disabled) this.style.backgroundColor='#003399';"
               >
                 <Save class="w-4 h-4" />
-                {{ isArchiving ? 'Archiving...' : 'Save Archive' }}
+                {{ isArchiving ? 'Archiving...' : 'Save & Archive' }}
               </button>
             </div>
           </div>

@@ -37,7 +37,7 @@ const loadParties = async () => {
     const allCandidates = await candidateService.getAllCandidates();
     const candidates = props.showOnlyApproved
       ? allCandidates.filter(c => c.status === 'approved')
-      : allCandidates;
+      : allCandidates.filter(c => c.status !== 'rejected');
 
     // Load approved parties to get the official party name order
     const dbParties = await partyService.getAllParties();
