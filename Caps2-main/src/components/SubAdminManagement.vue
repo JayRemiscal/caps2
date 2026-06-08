@@ -400,7 +400,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="max-w-7xl mx-auto px-8 pb-8 pt-4 w-full h-full space-y-6">
     <!-- Skeleton -->
     <template v-if="isLoading">
       <Skeleton height="6rem" />
@@ -843,7 +843,8 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             </div>
 
             <!-- Teacher-specific fields -->
-            <div v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || selectedAdmin.subjectField)" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || selectedAdmin.subjectField)" 
+                 :class="['grid grid-cols-1 gap-4 mt-4', (selectedAdmin.gradeLevel && selectedAdmin.section) ? 'md:grid-cols-2' : 'md:grid-cols-1']">
               <div v-if="selectedAdmin.gradeLevel" class="p-4 bg-blue-50 rounded-lg border border-blue-200">
                 <label class="text-sm text-blue-700 font-semibold">Grade Level</label>
                 <p class="text-blue-900 font-bold text-lg">{{ selectedAdmin.gradeLevel }}</p>

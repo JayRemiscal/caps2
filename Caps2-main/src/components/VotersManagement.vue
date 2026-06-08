@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, onUnmounted, computed } from 'vue';
+import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue';
 import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown } from 'lucide-vue-next';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
@@ -568,6 +568,18 @@ const handleGradeSearch = (grade: string, value: string) => {
     }
   }
 };
+
+// Auto-expand accordions when searching globally
+watch(searchTerm, (val) => {
+  if (val) {
+    expandedGrades.value = new Set(GRADE_ORDER);
+    const secs = new Set<string>();
+    groupedStudents.value.forEach(g =>
+      g.sections.forEach(s => secs.add(`${g.grade}|${s.name}`))
+    );
+    expandedSections.value = secs;
+  }
+});
 
 const totalVoters = computed(() => students.value.length);
 const votesCast = computed(() => students.value.filter(s => s.hasVoted).length);

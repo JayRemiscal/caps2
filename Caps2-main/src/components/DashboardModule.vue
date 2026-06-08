@@ -124,7 +124,7 @@ const positionCounts = computed(() => {
       <!-- Header -->
       <PageHeader
         title="Election Dashboard"
-        description="Overview of Student Council Election System • Academic Year 2024-2025 • Mindanao Mission Academy"
+        description="Overview of Student Council Election System • Academic Year 2026-2027 • Mindanao Mission Academy"
         :icon="TrendingUp"
       />
 

@@ -18,7 +18,7 @@
             </button>
           </div>
           <div class="ga-actions ga-actions--right">
-            <button :class="['ga-btn', 'ga-btn--' + type]" @click="handleOk">Got it</button>
+            <button :class="['ga-btn', 'ga-btn--' + type]" @click="handleOk">Okay</button>
           </div>
         </div>
         <div class="ga-progress-track">

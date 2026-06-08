@@ -1221,7 +1221,7 @@ const handleCloseArchive = () => {
 
             <button
               @click="showArchiveModal = true"
-              class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold shadow-md transition-all text-sm"
+              class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold shadow-md transition-all text-sm mb-2 mt-4"
               style="background-color: #003399; color: white;"
               onmouseover="this.style.backgroundColor='#002277'" onmouseout="this.style.backgroundColor='#003399'"
             >

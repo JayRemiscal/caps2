@@ -299,7 +299,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
 <template>
   <div class="px-8 pb-8 pt-4 w-full h-full max-w-7xl mx-auto">
     <Card class="bg-gradient-to-br from-white to-[#F8F9FA] border-2 border-[#003399]/10 p-2 sm:p-4 lg:p-8 shadow-2xl rounded-3xl">
-      <div class="flex flex-col md:flex-row md:items-center gap-4 md:gap-6 mb-8 mt-2 md:mt-0">
+      <div class="flex items-center gap-4 md:gap-6 mb-8 mt-2 md:mt-0">
         <div class="w-16 h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0">
           <Settings class="w-8 h-8 text-white" />
         </div>
@@ -322,7 +322,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
 
       <Tabs v-model="currentTab" class="w-full">
         <div class="border-b-2 border-[#66CCFF] bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-xl">
-          <div class="px-6 pt-6">
+          <div class="px-6 pt-6 pb-4">
             <TabsList class="bg-transparent border-2 border-white/20 p-0 h-auto rounded-xl">
               <TabsTrigger 
                 value="setup" 
