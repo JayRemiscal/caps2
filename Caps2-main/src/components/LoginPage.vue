@@ -213,6 +213,7 @@ const handleSubmit = async (e: Event) => {
   min-height: 100vh;
   background: linear-gradient(135deg, #003399 0%, #0044cc 50%, #66ccff 100%);
   display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+  overflow-x: hidden;
 }
 .login-grid {
   width: 100%; max-width: 68rem;
@@ -228,7 +229,7 @@ const handleSubmit = async (e: Event) => {
 @media (min-width: 1024px) { .login-brand { display: flex; flex-direction: column; gap: 1.5rem; } }
 
 .brand-logo-wrap {
-  width: 6rem; height: 6rem;
+  width: 8rem; height: 8rem;
   background: rgba(255,255,255,0.15); border-radius: 50%; padding: 0.5rem;
   box-shadow: 0 8px 32px rgba(0,0,0,0.2);
 }
@@ -258,7 +259,7 @@ const handleSubmit = async (e: Event) => {
   display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem;
 }
 @media (min-width: 1024px) { .mobile-logo { display: none; } }
-.mobile-logo-img   { width: 3rem; height: 3rem; border-radius: 50%; object-fit: cover; }
+.mobile-logo-img   { width: 4rem; height: 4rem; border-radius: 50%; object-fit: cover; }
 .mobile-logo-title { font-size: 1.1rem; font-weight: 800; color: white; margin: 0; }
 .mobile-logo-sub   { font-size: 0.75rem; color: #99ddff; margin: 0; }
 
@@ -335,4 +336,12 @@ const handleSubmit = async (e: Event) => {
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .form-footer { text-align: center; font-size: 0.75rem; color: #9ca3af; margin: 1.5rem 0 0; }
+</style>
+
+<style>
+/* Remove the scrollbar-gutter white strip on the login page */
+html:has(.login-root) {
+  scrollbar-gutter: auto;
+  overflow: hidden;
+}
 </style>

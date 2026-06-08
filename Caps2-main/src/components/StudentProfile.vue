@@ -296,7 +296,7 @@ onUnmounted(() => {
 
           <!-- Name & meta -->
           <div class="mt-6">
-            <h2 class="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#003399] to-[#0055ff] tracking-tight">{{ student.fullName }}</h2>
+            <h2 class="text-3xl font-extrabold text-gray-900 tracking-tight">{{ student.fullName }}</h2>
             <div class="flex flex-wrap items-center gap-3 mt-2 font-medium">
               <span class="inline-flex items-center gap-1.5 text-sm text-gray-500"><BookOpen class="w-4 h-4 text-blue-400" /> Grade {{ student.gradeLevel }}</span>
               <span class="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
@@ -305,7 +305,7 @@ onUnmounted(() => {
               <span class="inline-flex items-center gap-1.5 text-sm text-gray-500"><Mail class="w-4 h-4 text-emerald-400" /> {{ student.email }}</span>
             </div>
             <!-- Status pills -->
-            <div class="flex flex-wrap gap-2.5 mt-4">
+            <div class="flex flex-wrap gap-4 mt-4">
               <span :class="['inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm', student.hasVoted ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-50 text-gray-600 border border-gray-200']">
                 <Award class="w-3.5 h-3.5" /> {{ student.hasVoted ? 'Voted' : 'Not Voted Yet' }}
               </span>
@@ -329,7 +329,7 @@ onUnmounted(() => {
             </div>
             <h3 class="text-sm font-extrabold text-[#003399] uppercase tracking-widest">Personal Information</h3>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
               <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><User class="w-3.5 h-3.5 text-blue-400 group-hover:text-blue-600 transition-colors" /> Student ID</p>
               <p class="font-extrabold text-lg text-gray-900 font-mono">{{ student.studentId }}</p>
@@ -378,7 +378,7 @@ onUnmounted(() => {
       </div>
 
       <!-- ── Login Credentials info ── -->
-      <div class="bg-gradient-to-r from-[#003399]/5 to-[#0044CC]/5 border border-[#003399]/10 rounded-3xl p-6 md:p-8 flex items-start gap-5 shadow-sm">
+      <div class="bg-gradient-to-r from-[#003399]/5 to-[#0044CC]/5 border border-[#003399]/10 rounded-3xl p-6 md:p-8 flex items-start gap-8 shadow-sm">
         <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm border border-gray-100">
           <Lock class="w-6 h-6 text-[#003399]" />
         </div>
@@ -399,7 +399,7 @@ onUnmounted(() => {
       </div>
 
       <!-- ── Two-column lower cards ── -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
 
         <!-- Teacher Recommendations -->
         <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 p-8">

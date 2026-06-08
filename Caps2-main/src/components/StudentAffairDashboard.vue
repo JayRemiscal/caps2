@@ -298,68 +298,63 @@ const handleDeleteAllRecords = async () => {
       </Card>
 
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
-        <div class="flex flex-wrap items-center justify-between mb-4 gap-4">
-          <h3 class="text-[#003399] text-lg font-bold flex items-center gap-2">
-            <UserPlus class="w-5 h-5" />
-            Add Record Manually
-          </h3>
-          <ActionButton
-            @click="showAddModal = true"
-            variant="primary"
-            :icon="UserPlus"
-          >
-            Add New Record
-          </ActionButton>
-        </div>
-      </Card>
-
-      <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
-        <h3 class="text-[#003399] text-lg font-bold mb-4 flex items-center gap-2">
-          <Upload class="w-5 h-5" />
-          Import Behavior Records
-        </h3>
-
-        <div class="flex flex-wrap gap-3 mb-4">
-          <label class="cursor-pointer">
-            <input
-              type="file"
-              accept=".csv"
-              @change="handleImportCSV"
-              class="hidden"
-            />
-            <div class="flex items-center gap-2 px-4 py-2 bg-[#33AA33] text-white rounded-lg hover:bg-[#2A8A2A] transition-colors shadow-md">
-              <Upload class="w-4 h-4" />
-              Import CSV File
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shrink-0">
+              <UserPlus class="w-5 h-5 text-white" />
             </div>
-          </label>
+            <h3 class="text-[#003399] text-lg font-bold whitespace-nowrap">Manage Behavior Records</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              @click="showAddModal = true"
+              class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white text-sm font-semibold rounded-lg hover:bg-[#002266] transition-colors shadow-md"
+            >
+              <UserPlus class="w-4 h-4" />
+              Add Record
+            </button>
 
-          <button
-            @click="handleDownloadSampleCSV"
-            class="flex items-center gap-2 px-4 py-2 bg-[#66CCFF] text-white rounded-lg hover:bg-[#4DB8FF] transition-colors shadow-md"
-          >
-            <Download class="w-4 h-4" />
-            Download Sample CSV
-          </button>
+            <label class="cursor-pointer mb-0">
+              <input
+                type="file"
+                accept=".csv"
+                @change="handleImportCSV"
+                class="hidden"
+              />
+              <div class="flex items-center gap-2 px-4 py-2 bg-[#33AA33] text-white text-sm font-semibold rounded-lg hover:bg-[#2A8A2A] transition-colors shadow-md h-full">
+                <Upload class="w-4 h-4" />
+                Import CSV
+              </div>
+            </label>
 
-          <button
-            @click="handleExportAllRecords"
-            class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#002266] transition-colors shadow-md"
-          >
-            <FileSpreadsheet class="w-4 h-4" />
-            Export All Records
-          </button>
+            <button
+              @click="handleDownloadSampleCSV"
+              class="flex items-center gap-2 px-4 py-2 bg-[#66CCFF] text-white text-sm font-semibold rounded-lg hover:bg-[#4DB8FF] transition-colors shadow-md"
+            >
+              <Download class="w-4 h-4" />
+              Sample CSV
+            </button>
 
-          <button
-            @click="handleDeleteAllRecords"
-            class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors shadow-md"
-          >
-            <Trash2 class="w-4 h-4" />
-            Delete All Records
-          </button>
+            <button
+              @click="handleExportAllRecords"
+              class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white text-sm font-semibold rounded-lg hover:bg-[#002266] transition-colors shadow-md"
+            >
+              <FileSpreadsheet class="w-4 h-4" />
+              Export
+            </button>
+
+            <button
+              @click="handleDeleteAllRecords"
+              class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-md"
+            >
+              <Trash2 class="w-4 h-4" />
+              Delete All
+            </button>
+          </div>
         </div>
       </Card>
 
-      <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
+      <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg mb-12">
         <h3 class="text-[#003399] text-lg font-bold mb-4 flex items-center gap-2">
           <AlertTriangle class="w-5 h-5" />
           Behavior Records ({{ behaviorRecords.length }})

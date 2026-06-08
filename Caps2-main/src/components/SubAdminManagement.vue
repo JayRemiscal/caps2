@@ -400,7 +400,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-8 pb-8 pt-4 w-full h-full space-y-6">
+  <div class="max-w-7xl mx-auto px-8 pb-20 pt-4 w-full min-h-full space-y-6">
     <!-- Skeleton -->
     <template v-if="isLoading">
       <Skeleton height="6rem" />
@@ -533,7 +533,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     </div>
 
     <!-- Sub-Admin List -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-12 pb-4">
       <div v-if="filteredSubAdmins.length === 0" class="p-12 text-center">
         <Shield class="w-16 h-16 text-slate-300 mx-auto mb-4" />
         <h3 class="text-slate-900 mb-2">No Sub-Admins Yet</h3>

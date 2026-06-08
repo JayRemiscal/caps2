@@ -720,23 +720,62 @@ const handleSyncConnections = async () => {
         :icon="GraduationCap"
       />
 
-      <!-- Add Student Manually -->
+      <!-- Student Records Management -->
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
-        <div class="flex items-center justify-between mb-6">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center">
+            <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shrink-0">
               <UserPlus class="w-5 h-5 text-white" />
             </div>
-            <h3 class="text-[#003399] text-lg font-bold">Add Student Manually</h3>
+            <h3 class="text-[#003399] text-lg font-bold whitespace-nowrap">Manage Records</h3>
           </div>
-          <button
-            v-if="!showAddForm"
-            @click="showAddForm = true"
-            class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white font-semibold rounded-lg hover:bg-[#002266] transition-all shadow-md hover:shadow-lg"
-          >
-            <UserPlus class="w-4 h-4" />
-            Add New Student
-          </button>
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              v-if="!showAddForm"
+              @click="showAddForm = true"
+              class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white text-sm font-semibold rounded-lg hover:bg-[#002266] transition-all shadow-md hover:shadow-lg"
+            >
+              <UserPlus class="w-4 h-4" />
+              Add Manually
+            </button>
+
+            <label class="cursor-pointer mb-0">
+              <input
+                type="file"
+                accept=".csv"
+                @change="handleImportCSV"
+                class="hidden"
+              />
+              <div class="flex items-center gap-2 px-4 py-2 bg-[#33AA33] text-white text-sm font-semibold rounded-lg hover:bg-[#2A8A2A] transition-colors shadow-md h-full">
+                <Upload class="w-4 h-4" />
+                Import CSV
+              </div>
+            </label>
+
+            <button
+              @click="handleDownloadSampleCSV"
+              class="flex items-center gap-2 px-4 py-2 bg-[#66CCFF] text-white text-sm font-semibold rounded-lg hover:bg-[#4DB8FF] transition-colors shadow-md"
+            >
+              <Download class="w-4 h-4" />
+              Sample CSV
+            </button>
+
+            <button
+              @click="showExportFilter = true"
+              class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white text-sm font-semibold rounded-lg hover:bg-[#002266] transition-colors shadow-md"
+            >
+              <FileSpreadsheet class="w-4 h-4" />
+              Export
+            </button>
+
+            <button
+              @click="handleDeleteAll"
+              class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-md"
+            >
+              <Trash2 class="w-4 h-4" />
+              Delete All
+            </button>
+          </div>
         </div>
 
         <div v-if="showAddForm" class="space-y-4 bg-[#F0F8FF] p-6 rounded-lg border-2 border-[#66CCFF]/30">
@@ -1046,52 +1085,6 @@ const handleSyncConnections = async () => {
         </div>
       </Card>
 
-      <!-- Import Student Records -->
-      <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
-        <h3 class="text-[#003399] text-lg font-bold mb-4 flex items-center gap-2">
-          <Upload class="w-5 h-5" />
-          Import Student Records
-        </h3>
-
-        <div class="flex flex-wrap gap-3">
-          <label class="cursor-pointer">
-            <input
-              type="file"
-              accept=".csv"
-              @change="handleImportCSV"
-              class="hidden"
-            />
-            <div class="flex items-center gap-2 px-4 py-2 bg-[#33AA33] text-white rounded-lg hover:bg-[#2A8A2A] transition-colors shadow-md">
-              <Upload class="w-4 h-4" />
-              Import CSV File
-            </div>
-          </label>
-
-          <button
-            @click="handleDownloadSampleCSV"
-            class="flex items-center gap-2 px-4 py-2 bg-[#66CCFF] text-white rounded-lg hover:bg-[#4DB8FF] transition-colors shadow-md"
-          >
-            <Download class="w-4 h-4" />
-            Download Sample CSV
-          </button>
-
-          <button
-            @click="showExportFilter = true"
-            class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#002266] transition-colors shadow-md"
-          >
-            <FileSpreadsheet class="w-4 h-4" />
-            Export Records
-          </button>
-
-          <button
-            @click="handleDeleteAll"
-            class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors shadow-md"
-          >
-            <Trash2 class="w-4 h-4" />
-            Delete All Records
-          </button>
-        </div>
-      </Card>
 
       <!-- Student List -->
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">

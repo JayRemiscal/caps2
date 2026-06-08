@@ -340,9 +340,25 @@ const handleSubmitRecommendation = async () => {
   try {
     for (const rec of newRecs) {
       await recommendationService.create(rec);
+      // Notify the student
+      try {
+        await notificationService.create({
+          id: `notif_${rec.id}`,
+          recipientType: 'student',
+          recipientId: rec.studentId,
+          title: 'New Teacher Recommendation',
+          message: `${rec.teacherName} has submitted a recommendation for you. Check your profile to view the details.`,
+          isRead: false,
+          notificationType: 'recommendation',
+          relatedId: rec.id,
+        });
+      } catch (notifErr) {
+        console.warn('Failed to send recommendation notification:', notifErr);
+      }
     }
     await loadRecommendations(); // reload from DB — avoids duplicate from local push
     window.dispatchEvent(new Event('recommendationsUpdated'));
+    window.dispatchEvent(new Event('notificationsUpdated'));
     selectedStudents.value = [];
     remarks.value = '';
     searchTerm.value = '';
@@ -799,17 +815,17 @@ onUnmounted(() => {
             GWA
           </h4>
           <div class="space-y-2">
-            <div class="flex items-center gap-2 p-2 bg-purple-50 border border-purple-200 rounded-lg">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-xs font-semibold">≥ 90%</span>
-              <span class="text-sm font-medium text-gray-700">Highly Recommended</span>
+            <div class="flex items-center gap-2 px-3 py-1.5 h-12 bg-purple-50 border border-purple-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-[11px] font-semibold">≥ 90%</span>
+              <span class="text-xs font-semibold text-gray-700">Highly Recommended</span>
             </div>
-            <div class="flex items-center gap-2 p-2 bg-green-50 border border-green-200 rounded-lg">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-800 rounded-full text-xs font-semibold">≥ 80%</span>
-              <span class="text-sm font-medium text-gray-700">Recommended</span>
+            <div class="flex items-center gap-2 px-3 py-1.5 h-12 bg-green-50 border border-green-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-800 rounded-full text-[11px] font-semibold">≥ 80%</span>
+              <span class="text-xs font-semibold text-gray-700">Recommended</span>
             </div>
-            <div class="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-semibold">< 80%</span>
-              <span class="text-sm font-medium text-gray-700">Needs Improvement</span>
+            <div class="flex items-center gap-2 px-3 py-1.5 h-12 bg-red-50 border border-red-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[11px] font-semibold">< 80%</span>
+              <span class="text-xs font-semibold text-gray-700">Needs Improvement</span>
             </div>
           </div>
         </div>
@@ -820,17 +836,17 @@ onUnmounted(() => {
             Behavior Grade
           </h4>
           <div class="space-y-2">
-            <div class="flex items-center gap-2 p-2 bg-purple-50 border border-purple-200 rounded-lg">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-xs font-semibold">A</span>
-              <span class="text-sm font-medium text-gray-700">Highly Recommended</span>
+            <div class="flex items-center gap-2 px-3 py-1.5 h-12 bg-purple-50 border border-purple-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-[11px] font-semibold">A</span>
+              <span class="text-xs font-semibold text-gray-700">Highly Recommended</span>
             </div>
-            <div class="flex items-center gap-2 p-2 bg-green-50 border border-green-200 rounded-lg">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-800 rounded-full text-xs font-semibold">B</span>
-              <span class="text-sm font-medium text-gray-700">Recommended</span>
+            <div class="flex items-center gap-2 px-3 py-1.5 h-12 bg-green-50 border border-green-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-800 rounded-full text-[11px] font-semibold">B</span>
+              <span class="text-xs font-semibold text-gray-700">Recommended</span>
             </div>
-            <div class="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-semibold">C / D</span>
-              <span class="text-sm font-medium text-gray-700">Needs Improvement</span>
+            <div class="flex items-center gap-2 px-3 py-1.5 h-12 bg-red-50 border border-red-200 rounded-lg">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-[11px] font-semibold">C / D</span>
+              <span class="text-xs font-semibold text-gray-700">Needs Improvement</span>
             </div>
           </div>
         </div>
@@ -841,17 +857,17 @@ onUnmounted(() => {
             Overall Record Status
           </h4>
           <div class="space-y-2">
-            <div class="p-2 bg-purple-50 border border-purple-200 rounded-lg">
-              <p class="text-xs font-semibold text-purple-800 mb-0.5">Highly Recommended</p>
-              <p class="text-xs text-gray-600">Highly + Highly <strong>or</strong> Highly + Recommended</p>
+            <div class="flex flex-col justify-center px-3 py-1 h-12 bg-purple-50 border border-purple-200 rounded-lg overflow-hidden">
+              <p class="text-xs font-semibold text-purple-800 leading-tight mb-0.5">Highly Recommended</p>
+              <p class="text-[11px] text-gray-600 leading-tight truncate">Highly + Highly <strong>or</strong> Highly + Recommended</p>
             </div>
-            <div class="p-2 bg-green-50 border border-green-200 rounded-lg">
-              <p class="text-xs font-semibold text-green-800 mb-0.5">Recommended</p>
-              <p class="text-xs text-gray-600">Recommended + Recommended</p>
+            <div class="flex flex-col justify-center px-3 py-1 h-12 bg-green-50 border border-green-200 rounded-lg overflow-hidden">
+              <p class="text-xs font-semibold text-green-800 leading-tight mb-0.5">Recommended</p>
+              <p class="text-[11px] text-gray-600 leading-tight truncate">Recommended + Recommended</p>
             </div>
-            <div class="p-2 bg-red-50 border border-red-200 rounded-lg">
-              <p class="text-xs font-semibold text-red-700 mb-0.5">Not Eligible</p>
-              <p class="text-xs text-gray-600">Any grade rated Needs Improvement</p>
+            <div class="flex flex-col justify-center px-3 py-1 h-12 bg-red-50 border border-red-200 rounded-lg overflow-hidden">
+              <p class="text-xs font-semibold text-red-700 leading-tight mb-0.5">Not Eligible</p>
+              <p class="text-[11px] text-gray-600 leading-tight truncate">Any grade rated Needs Improvement</p>
             </div>
           </div>
         </div>
@@ -1564,42 +1580,71 @@ onUnmounted(() => {
       </div>
     </Card>
     <!-- View Recommendation Modal -->
-    <div v-if="showViewModal && activeViewRec" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div class="absolute inset-0 bg-black/40" @click="showViewModal = false" />
-      <div class="relative bg-white rounded-xl shadow-xl w-[500px] h-[500px] overflow-y-auto flex flex-col">
-        <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-4 py-3 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <FileText class="w-4 h-4 text-white" />
-            <span class="text-white font-bold text-sm">Recommendation Details</span>
+    <div v-if="showViewModal && activeViewRec" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-blue-900/40 backdrop-blur-sm" @click="showViewModal = false" />
+      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden">
+        
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-6 py-4 relative overflow-hidden">
+          <div class="absolute top-0 right-0 -mr-6 -mt-6 w-24 h-24 rounded-full border-4 border-white/10 opacity-50"></div>
+          
+          <div class="relative flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="bg-white/20 p-2 rounded-lg backdrop-blur-md shadow-sm">
+                <FileText class="w-5 h-5 text-white" />
+              </div>
+              <h3 class="text-white font-bold tracking-tight">Recommendation Details</h3>
+            </div>
+            <button @click="showViewModal = false" class="p-1.5 bg-white/10 hover:bg-white/20 rounded-full text-white/90 hover:text-white transition-colors">
+              <X class="w-4 h-4" />
+            </button>
           </div>
-          <button @click="showViewModal = false" class="text-white/80 hover:text-white transition-colors">
-            <X class="w-4 h-4" />
+        </div>
+
+        <!-- Content -->
+        <div class="p-6 space-y-5 flex-1 overflow-y-auto">
+          
+          <!-- Student Info -->
+          <div class="flex items-start gap-4 p-4 bg-[#F0F8FF] border border-[#CCEEFF] rounded-xl shadow-sm">
+            <div class="w-10 h-10 bg-white border border-[#99DDFF] rounded-full flex items-center justify-center shadow-sm shrink-0">
+              <User class="w-5 h-5 text-[#003399]" />
+            </div>
+            <div>
+              <p class="text-[10px] font-bold text-[#003399] uppercase tracking-wider mb-0.5">Student</p>
+              <h4 class="text-base font-bold text-gray-900 leading-tight">{{ activeViewRec.studentName }}</h4>
+              <p class="text-xs font-medium text-gray-600">ID: {{ activeViewRec.studentId }}</p>
+            </div>
+          </div>
+
+          <!-- Meta Grid -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="p-3 bg-white border border-gray-100 rounded-xl shadow-sm">
+              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Recommended By</p>
+              <p class="text-sm text-gray-900 font-semibold truncate" :title="activeViewRec.teacherName">{{ activeViewRec.teacherName }}</p>
+            </div>
+            <div class="p-3 bg-white border border-gray-100 rounded-xl shadow-sm">
+              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Date Submitted</p>
+              <p class="text-sm text-gray-900 font-semibold">{{ new Date(activeViewRec.dateSubmitted).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}</p>
+            </div>
+          </div>
+
+          <!-- Remarks -->
+          <div>
+            <h4 class="text-xs font-bold text-gray-500 mb-2 uppercase tracking-wide">Remarks</h4>
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
+              <p class="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words italic">{{ activeViewRec.remarks || 'No additional remarks provided.' }}</p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end">
+          <button @click="showViewModal = false" class="px-5 py-2 bg-[#003399] hover:bg-[#002266] text-white text-sm font-bold rounded-lg transition-colors shadow-sm">
+            Close
           </button>
         </div>
-        <div class="p-4 space-y-2.5">
-          <div class="bg-blue-50 border border-blue-100 rounded-lg p-2.5">
-            <p class="text-xs text-gray-400 mb-0.5">Student</p>
-            <p class="text-gray-900 font-semibold text-sm">{{ activeViewRec.studentName }}</p>
-            <p class="text-gray-500 text-xs">{{ activeViewRec.studentId }}</p>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div class="bg-blue-50 border border-blue-100 rounded-lg p-2.5">
-              <p class="text-xs text-gray-400 mb-0.5">Recommended By</p>
-              <p class="text-gray-900 font-semibold text-sm">{{ activeViewRec.teacherName }}</p>
-            </div>
-            <div class="bg-blue-50 border border-blue-100 rounded-lg p-2.5">
-              <p class="text-xs text-gray-400 mb-0.5">Date Submitted</p>
-              <p class="text-gray-900 font-semibold text-sm">{{ new Date(activeViewRec.dateSubmitted).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}</p>
-            </div>
-          </div>
-          <div class="bg-gray-50 border border-gray-200 rounded-lg p-2.5">
-            <p class="text-xs text-gray-400 mb-1">Remarks</p>
-            <p class="text-gray-800 text-sm leading-relaxed whitespace-pre-wrap break-words w-full">{{ activeViewRec.remarks || '—' }}</p>
-          </div>
-          <div class="flex justify-end pt-1">
-            <button @click="showViewModal = false" class="px-4 py-1.5 bg-[#003399] hover:bg-[#002266] text-white text-sm font-bold rounded-lg transition-colors">Close</button>
-          </div>
-        </div>
+
       </div>
     </div>
 
