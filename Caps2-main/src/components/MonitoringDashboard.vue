@@ -205,37 +205,83 @@ onMounted(() => {
           <p class="text-[#003399] font-semibold text-sm">No votes recorded yet</p>
           <p class="text-gray-400 text-xs mt-1">Activity will appear once students start voting</p>
         </div>
-        <!-- Bar chart -->
-        <div v-else class="flex-1 mt-4 w-full overflow-x-auto pb-8 relative border-b border-[#003399]/20">
-          <div class="h-64 flex items-stretch justify-between min-w-[700px] mt-8">
-            <template v-for="item in hourlyData" :key="item.hour">
-                <div class="group w-full px-2 relative h-full flex flex-col justify-end">
-                    
-                    <!-- Hover Vote Indicator (Static for small screens / dynamic hover for UX) -->
-                    <div class="absolute w-full flex justify-center pb-2 opacity-0 group-hover:opacity-100 transition-opacity z-10" :style="{ bottom: `${(item.votes / maxHourlyVotes) * 100}%` }">
-                        <div class="bg-[#002266] text-white text-[10px] font-bold py-1 px-2 rounded-md shadow flex flex-col items-center">
-                            <span>{{ item.votes }}</span>
-                            <span class="text-white/70 text-[8px] uppercase">votes</span>
-                        </div>
-                    </div>
-                    
-                    <!-- Top Float Label Tracker (Static Value) -->
-                     <div class="absolute w-full flex justify-center pb-2 opacity-100 group-hover:opacity-0 transition-opacity" :style="{ bottom: `${(item.votes / maxHourlyVotes) * 100}%` }">
-                        <span class="text-[#003399] font-semibold text-xs">{{ item.votes }} {{ item.votes === 1 ? 'vote' : 'votes'}}</span>
-                     </div>
-                     
-                    <!-- Bar Track -->
-                    <div class="relative w-full h-full flex items-end justify-center pointer-events-none">
-                        <div 
-                          class="w-full max-w-[50px] bg-gradient-to-t from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] rounded-t-[20px] transition-all duration-500 min-h-[5px] pointer-events-auto"
-                          :style="{ height: `${(item.votes / maxHourlyVotes) * 100}%` }"
-                        ></div>
-                    </div>
-                    
-                    <!-- Horizontal Label -->
-                    <span class="text-xs text-gray-500 absolute -bottom-6 w-full text-center font-medium">{{ item.hour }}</span>
-                </div>
-            </template>
+        <!-- Line Graph -->
+        <div v-else class="flex-1 mt-2 w-full overflow-x-auto">
+          <div class="min-w-[560px] relative">
+            <svg viewBox="0 0 560 200" class="w-full h-56" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#003399" stop-opacity="0.25"/>
+                  <stop offset="100%" stop-color="#003399" stop-opacity="0.02"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Y-axis grid lines -->
+              <template v-for="n in [0, 0.25, 0.5, 0.75, 1]" :key="n">
+                <line
+                  :x1="46" :y1="10 + (1 - n) * 160"
+                  :x2="550" :y2="10 + (1 - n) * 160"
+                  stroke="#003399" stroke-opacity="0.08" stroke-width="1"
+                />
+                <text
+                  :x="40" :y="10 + (1 - n) * 160 + 4"
+                  text-anchor="end" font-size="9" fill="#94a3b8"
+                >{{ Math.round(n * maxHourlyVotes) }}</text>
+              </template>
+
+              <!-- X-axis baseline -->
+              <line x1="46" y1="170" x2="550" y2="170" stroke="#003399" stroke-opacity="0.15" stroke-width="1.5"/>
+
+              <!-- Filled area under the line -->
+              <polygon
+                :points="[
+                  `46,170`,
+                  ...hourlyData.map((d, i) => {
+                    const x = 46 + i * (504 / Math.max(hourlyData.length - 1, 1));
+                    const y = 170 - (d.votes / maxHourlyVotes) * 160;
+                    return `${x},${y}`;
+                  }),
+                  `${46 + (hourlyData.length - 1) * (504 / Math.max(hourlyData.length - 1, 1))},170`
+                ].join(' ')"
+                fill="url(#areaGrad)"
+              />
+
+              <!-- Line -->
+              <polyline
+                :points="hourlyData.map((d, i) => {
+                  const x = 46 + i * (504 / Math.max(hourlyData.length - 1, 1));
+                  const y = 170 - (d.votes / maxHourlyVotes) * 160;
+                  return `${x},${y}`;
+                }).join(' ')"
+                fill="none"
+                stroke="#003399"
+                stroke-width="2.5"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              />
+
+              <!-- Data point dots + tooltips -->
+              <template v-for="(d, i) in hourlyData" :key="d.hour">
+                <g :transform="`translate(${46 + i * (504 / Math.max(hourlyData.length - 1, 1))}, ${170 - (d.votes / maxHourlyVotes) * 160})`">
+                  <!-- Outer glow ring (only if has votes) -->
+                  <circle v-if="d.votes > 0" r="7" fill="#003399" fill-opacity="0.12"/>
+                  <!-- Dot -->
+                  <circle r="4" :fill="d.votes > 0 ? '#003399' : '#cbd5e1'" stroke="white" stroke-width="1.5"/>
+                  <!-- Vote count label above dot (only if > 0) -->
+                  <text v-if="d.votes > 0" y="-10" text-anchor="middle" font-size="9" font-weight="bold" fill="#003399">
+                    {{ d.votes }}
+                  </text>
+                </g>
+                <!-- X-axis hour label -->
+                <text
+                  :x="46 + i * (504 / Math.max(hourlyData.length - 1, 1))"
+                  y="185"
+                  text-anchor="middle"
+                  font-size="8.5"
+                  fill="#94a3b8"
+                >{{ d.hour }}</text>
+              </template>
+            </svg>
           </div>
         </div>
       </div>

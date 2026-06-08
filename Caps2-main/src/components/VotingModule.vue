@@ -213,7 +213,14 @@ const handleAuth = async (e: Event) => {
 };
 
 const handleVoteSelection = (position: string, candidateId: string) => {
-  selectedCandidates.value = { ...selectedCandidates.value, [position]: candidateId };
+  if (selectedCandidates.value[position] === candidateId) {
+    // Clicking the already-selected candidate deselects them
+    const updated = { ...selectedCandidates.value };
+    delete updated[position];
+    selectedCandidates.value = updated;
+  } else {
+    selectedCandidates.value = { ...selectedCandidates.value, [position]: candidateId };
+  }
 };
 
 const handleSubmitVote = () => {
@@ -228,10 +235,7 @@ const handleVerifyAndSubmit = async () => {
     verificationError.value = 'Please type "CONFIRM" exactly to proceed with vote submission.';
     return;
   }
-  if (Object.keys(selectedCandidates.value).length < uniquePositions.value.length) {
-    verificationError.value = 'You must select a candidate for all positions before submitting.';
-    return;
-  }
+
   if (Object.keys(selectedCandidates.value).length > 0) {
     isSubmittingVote.value = true;
     try {
@@ -413,7 +417,7 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
       <!-- Header -->
       <PageHeader
         title="Official Ballot"
-        description="Select one candidate for each position. All positions must be filled to submit your vote."
+        description="Select one candidate for each position. You may leave positions blank to abstain."
         :icon="VoteIcon"
       />
 
@@ -473,13 +477,13 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
             <p class="text-sm text-gray-600 mt-1">
               {{ Object.keys(selectedCandidates).length }} of {{ uniquePositions.length }} positions selected
             </p>
-            <p v-if="Object.keys(selectedCandidates).length < uniquePositions.length" class="text-sm text-red-600 font-semibold mt-1">
-              ⚠️ You must select a candidate for all positions
+            <p v-if="Object.keys(selectedCandidates).length < uniquePositions.length" class="text-sm text-amber-600 font-semibold mt-1">
+              ℹ️ Unselected positions will be abstained
             </p>
           </div>
           <ActionButton
             @click="handleSubmitVote"
-            :disabled="Object.keys(selectedCandidates).length < uniquePositions.length"
+            :disabled="Object.keys(selectedCandidates).length === 0"
             variant="success"
             :icon="CheckCircle2"
           >

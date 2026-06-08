@@ -5,6 +5,7 @@ export interface Candidate {
   studentId: string;
   fullName: string;
   email?: string;
+  phone?: string;
   gradeLevel: string;
   position: string;
   platform?: string;
@@ -34,12 +35,13 @@ export interface CandidacyApplication {
   isDraft?: boolean;
 }
 
-function toCandidate(row: any): Candidate {
+function toCandidate(row: any, phone?: string): Candidate {
   return {
     id: row.id,
     studentId: row.student_id,
     fullName: row.full_name,
     email: row.email ?? undefined,
+    phone: phone ?? row.contact_number ?? row.phone ?? undefined,
     gradeLevel: row.grade_level,
     position: row.position,
     platform: row.platform ?? undefined,
@@ -151,7 +153,26 @@ export const candidateService = {
     const { data, error } = await supabase
       .from('candidates').select('*').order('position');
     if (error) throw error;
-    candidatesCache = (data ?? []).map(toCandidate);
+    const rows = data ?? [];
+
+    // Enrich with contact_number from students table
+    const studentIds = [...new Set(rows.map((r: any) => r.student_id).filter(Boolean))];
+    let phoneMap: Record<string, string> = {};
+    if (studentIds.length > 0) {
+      const { data: students } = await supabase
+        .from('students')
+        .select('student_id, contact_number')
+        .in('student_id', studentIds);
+      if (students) {
+        for (const s of students) {
+          if (s.student_id && s.contact_number) {
+            phoneMap[s.student_id] = s.contact_number;
+          }
+        }
+      }
+    }
+
+    candidatesCache = rows.map((r: any) => toCandidate(r, phoneMap[r.student_id]));
     lastCandidatesFetch = Date.now();
     return [...candidatesCache];
   },

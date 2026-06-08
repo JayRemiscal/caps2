@@ -84,7 +84,14 @@ const loadApplicationData = async () => {
       // If approved and part of a party, get party mates
       if (candidateApprovalStatus.value === 'approved' && app.partyAffiliation) {
         try {
-          partyMates.value = allCandidates.filter(c => c.partyAffiliation === app.partyAffiliation && c.status === 'approved');
+          const positionOrder = ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs', 'Vice President for Records', 'Vice President for Business and Finance', 'Executive Director for Sports', 'Executive Director for Literature, Music and Arts', 'Executive Director of Publication'];
+          partyMates.value = allCandidates
+            .filter(c => c.partyAffiliation === app.partyAffiliation && c.status === 'approved')
+            .sort((a, b) => {
+              const ai = positionOrder.indexOf(a.position);
+              const bi = positionOrder.indexOf(b.position);
+              return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+            });
         } catch { partyMates.value = []; }
       } else {
         partyMates.value = [];

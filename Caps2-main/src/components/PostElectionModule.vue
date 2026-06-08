@@ -451,54 +451,63 @@ const maxChartVotes = computed(() => {
 
     <div v-else class="space-y-6">
       
-      <!-- Toggle View -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="flex items-center gap-2">
-          <template v-if="!showArchive">
-            <Trophy class="w-6 h-6 text-[#FFCC33]" />
-            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold">Election Results</h2>
-          </template>
-          <template v-if="showArchive && !viewingArchive">
-            <Archive class="w-6 h-6 text-[#003399]" />
-            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold">Archived Elections</h2>
-          </template>
-          <template v-if="viewingArchive">
-            <Eye class="w-6 h-6 text-[#003399]" />
-            <h2 class="text-[#003399] text-xl sm:text-2xl font-bold break-all sm:break-normal">{{ viewingArchive.title }}</h2>
-          </template>
-        </div>
-        
-        <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-          <button
-            v-if="!viewingArchive"
-            @click="showArchive = !showArchive"
-            :class="[
-              'px-4 py-2 rounded-lg font-semibold transition-all w-full sm:w-auto',
-              showArchive
-                ? 'bg-gradient-to-r from-[#003399] to-[#0044CC] text-white shadow-lg'
-                : 'bg-white text-[#003399] border-2 border-[#66CCFF] hover:bg-[#F0F8FF]'
-            ]"
-          >
-            <Archive class="w-4 h-4 inline mr-2" />
-            {{ showArchive ? 'View Current Results' : 'View Archives' }}
-          </button>
-          
-          <button
-            v-if="viewingArchive"
-            @click="handleCloseArchive"
-            class="px-4 py-2 rounded-lg font-semibold transition-all bg-white text-[#003399] border-2 border-[#66CCFF] hover:bg-[#F0F8FF] w-full sm:w-auto"
-          >
-            <Archive class="w-4 h-4 inline mr-2" />
-            Back to Archives
-          </button>
-          <button
-            v-if="viewingArchive"
-            @click="handleDownloadArchiveReport(viewingArchive)"
-            class="px-4 py-2 rounded-lg font-semibold transition-all bg-gradient-to-r from-[#003399] to-[#0044CC] text-white shadow-md hover:from-[#002266] hover:to-[#003399] w-full sm:w-auto mt-2 sm:mt-0"
-          >
-            <Download class="w-4 h-4 inline mr-2" />
-            Download Report
-          </button>
+      <!-- Page Header -->
+      <div class="relative overflow-hidden bg-gradient-to-br from-[#003399] via-[#0044CC] to-[#0055DD] rounded-3xl shadow-2xl">
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(255,204,51,0.15),transparent_60%)]" />
+        <div class="relative p-8">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0">
+                <Trophy class="w-8 h-8 text-[#FFCC33]" />
+              </div>
+              <div>
+                <template v-if="!showArchive">
+                  <h1 class="text-3xl font-bold text-white">Election Results</h1>
+                  <p class="text-blue-100 text-sm mt-1">Official results of the CeSA Student Council Election</p>
+                </template>
+                <template v-else-if="showArchive && !viewingArchive">
+                  <h1 class="text-3xl font-bold text-white">Election Archives</h1>
+                  <p class="text-blue-100 text-sm mt-1">Browse all past election results</p>
+                </template>
+                <template v-else-if="viewingArchive">
+                  <h1 class="text-2xl font-bold text-white break-words">{{ viewingArchive.title }}</h1>
+                  <p class="text-blue-100 text-sm mt-1">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
+                </template>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-if="!viewingArchive"
+                @click="showArchive = !showArchive"
+                :class="[
+                  'flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all shadow-md text-sm',
+                  showArchive
+                    ? 'bg-white text-[#003399]'
+                    : 'bg-white/20 text-white border border-white/30 hover:bg-white/30'
+                ]"
+              >
+                <Archive class="w-4 h-4" />
+                {{ showArchive ? 'Current Results' : 'View Archives' }}
+              </button>
+              <button
+                v-if="viewingArchive"
+                @click="handleCloseArchive"
+                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-white/20 text-white border border-white/30 hover:bg-white/30 transition-all text-sm"
+              >
+                <Archive class="w-4 h-4" />
+                Back to Archives
+              </button>
+              <button
+                v-if="viewingArchive"
+                @click="handleDownloadArchiveReport(viewingArchive)"
+                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold bg-[#FFCC33] text-[#003399] hover:bg-[#FFDD66] transition-all shadow-md text-sm"
+              >
+                <Download class="w-4 h-4" />
+                Download Report
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -757,51 +766,49 @@ const maxChartVotes = computed(() => {
         </div>
 
 
-        <div v-if="canPublishResults && isVotingEnded && results.length > 0" class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-[#003399]/30 rounded-2xl p-6 shadow-lg">
-          <div class="flex flex-col md:flex-row items-center md:items-start justify-between gap-4 md:gap-6">
-            <div class="flex flex-col sm:flex-row items-center sm:items-start gap-4 flex-1 text-center sm:text-left">
-              <div class="w-12 h-12 bg-[#003399] rounded-full flex items-center justify-center flex-shrink-0">
-                <Eye v-if="isResultsPublished" class="w-6 h-6 text-white" />
-                <Trophy v-else class="w-6 h-6 text-white" />
+        <!-- Publication Status Card -->
+        <div v-if="canPublishResults && isVotingEnded && results.length > 0"
+          :class="[
+            'rounded-2xl border-2 p-5 shadow-md transition-all',
+            isResultsPublished
+              ? 'bg-gradient-to-r from-green-50 to-emerald-50 border-green-300'
+              : 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-300'
+          ]"
+        >
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div :class="['w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm', isResultsPublished ? 'bg-green-500' : 'bg-amber-500']">
+                <Eye v-if="isResultsPublished" class="w-5 h-5 text-white" />
+                <Trophy v-else class="w-5 h-5 text-white" />
               </div>
-              <div class="flex-1">
-                <h3 class="text-[#003399] font-bold text-lg mb-2">
-                  Results Publication Status
-                </h3>
-                <p class="text-gray-700 mb-3">
-                  <template v-if="isResultsPublished">
-                    <span class="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-800 border border-green-300 rounded-full text-sm font-bold mr-2">
-                      <Eye class="w-4 h-4" />
-                      Published
-                    </span>
-                    Results are currently visible to all users (students, teachers, registrars, student affairs, and principal).
-                  </template>
-                  <template v-else>
-                    <span class="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 text-amber-800 border border-amber-300 rounded-full text-sm font-bold mr-2">
-                      <X class="w-4 h-4" />
-                      Unpublished
-                    </span>
-                    Results are only visible to you (CeSA Admin) and the Principal. Publish to make them visible to everyone.
-                  </template>
+              <div>
+                <p class="font-bold text-sm" :class="isResultsPublished ? 'text-green-800' : 'text-amber-800'">Results Publication Status</p>
+                <p class="text-xs mt-0.5" :class="isResultsPublished ? 'text-green-700' : 'text-amber-700'">
+                  <span class="inline-flex items-center gap-1 font-bold mr-1">
+                    <span v-if="isResultsPublished">✅ Published</span>
+                    <span v-else>🔒 Unpublished</span>
+                  </span>
+                  <span v-if="isResultsPublished">Visible to all users.</span>
+                  <span v-else>Only visible to you and the Principal.</span>
                 </p>
               </div>
             </div>
-            <div class="flex flex-col gap-2 w-full md:w-auto">
+            <div class="flex gap-2 flex-shrink-0">
               <button
                 v-if="!isResultsPublished"
                 @click="handlePublishResults"
-                class="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#33AA33] to-[#66CC66] text-white rounded-lg hover:from-[#2a8a2a] hover:to-[#55bb55] transition-all font-bold shadow-lg whitespace-nowrap"
+                class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white rounded-xl font-bold shadow-lg transition-all text-sm"
               >
-                <Eye class="w-5 h-5" />
+                <Eye class="w-4 h-4" />
                 Publish Results
               </button>
               <button
                 v-else
                 @click="handleUnpublishResults"
-                class="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-lg hover:from-amber-600 hover:to-orange-600 transition-all font-bold shadow-lg whitespace-nowrap"
+                class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl font-bold shadow-lg transition-all text-sm"
               >
-                <X class="w-5 h-5" />
-                Unpublish Results
+                <X class="w-4 h-4" />
+                Unpublish
               </button>
             </div>
           </div>
@@ -887,13 +894,18 @@ const maxChartVotes = computed(() => {
               </div>
             </div>
           </div>
-          <div v-else class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-              <h2 class="text-[#003399] text-xl sm:text-2xl font-bold">Elected Student Council Members</h2>
+          <div v-else class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 overflow-hidden">
+            <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                  <Award class="w-6 h-6 text-[#FFCC33]" />
+                </div>
+                <h2 class="text-white text-xl font-bold">Elected Student Council Members</h2>
+              </div>
               <button
                 v-if="props.userRole === 'admin' || props.userRole === 'principal'"
                 @click="handleDownloadReport"
-                class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-lg hover:from-[#002266] hover:to-[#003399] transition-all font-bold shadow-lg"
+                class="flex items-center gap-2 px-4 py-2 bg-[#FFCC33] text-[#003399] rounded-xl hover:bg-[#FFDD66] transition-all font-bold shadow-md text-sm"
               >
                 <Download class="w-4 h-4" />
                 Download Report
