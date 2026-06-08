@@ -94,10 +94,11 @@ const handlePhotoChange = async (e: Event) => {
   }
 };
 
-// Notification toggles
-const notifSystem = ref(true);
-const notifEmail = ref(false);
-const notifCandidacy = ref(true);
+// Notification selection — only one active at a time; click active to deselect
+const selectedNotif = ref<'system' | 'email' | 'candidacy' | null>('system');
+const toggleNotif = (key: 'system' | 'email' | 'candidacy') => {
+  selectedNotif.value = selectedNotif.value === key ? null : key;
+};
 
 const openSettings = () => {
   activeSettingsView.value = 'menu';
@@ -600,48 +601,53 @@ const changePassword = async () => {
         </div>
 
         <!-- NOTIFICATION SETTINGS -->
-        <div v-else-if="activeSettingsView === 'notifications'" class="p-6 space-y-4">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div>
-                <p class="text-sm font-medium text-gray-700">System Notifications</p>
-                <p class="text-xs text-gray-400">Election updates and alerts</p>
-              </div>
-              <button
-                type="button"
-                @click="notifSystem = !notifSystem"
-                :class="['w-11 h-6 rounded-full relative transition-colors duration-200', notifSystem ? 'bg-[#003399]' : 'bg-gray-300']"
-              >
-                <div :class="['w-5 h-5 bg-white rounded-full absolute top-0.5 shadow transition-all duration-200', notifSystem ? 'right-0.5' : 'left-0.5']"></div>
-              </button>
+        <div v-else-if="activeSettingsView === 'notifications'" class="p-6 space-y-3">
+          <p class="text-xs text-gray-400 mb-1">Select one notification type (tap again to deselect)</p>
+
+          <button
+            type="button"
+            @click="toggleNotif('system')"
+            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', selectedNotif === 'system' ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
+          >
+            <div>
+              <p :class="['text-sm font-medium', selectedNotif === 'system' ? 'text-[#003399]' : 'text-gray-700']">System Notifications</p>
+              <p class="text-xs text-gray-400">Election updates and alerts</p>
             </div>
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div>
-                <p class="text-sm font-medium text-gray-700">Email Notifications</p>
-                <p class="text-xs text-gray-400">Get notified via email</p>
-              </div>
-              <button
-                type="button"
-                @click="notifEmail = !notifEmail"
-                :class="['w-11 h-6 rounded-full relative transition-colors duration-200', notifEmail ? 'bg-[#003399]' : 'bg-gray-300']"
-              >
-                <div :class="['w-5 h-5 bg-white rounded-full absolute top-0.5 shadow transition-all duration-200', notifEmail ? 'right-0.5' : 'left-0.5']"></div>
-              </button>
+            <div :class="['w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all', selectedNotif === 'system' ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
+            >
+              <div v-if="selectedNotif === 'system'" class="w-2 h-2 bg-white rounded-full"></div>
             </div>
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-              <div>
-                <p class="text-sm font-medium text-gray-700">Candidacy Alerts</p>
-                <p class="text-xs text-gray-400">New applications submitted</p>
-              </div>
-              <button
-                type="button"
-                @click="notifCandidacy = !notifCandidacy"
-                :class="['w-11 h-6 rounded-full relative transition-colors duration-200', notifCandidacy ? 'bg-[#003399]' : 'bg-gray-300']"
-              >
-                <div :class="['w-5 h-5 bg-white rounded-full absolute top-0.5 shadow transition-all duration-200', notifCandidacy ? 'right-0.5' : 'left-0.5']"></div>
-              </button>
+          </button>
+
+          <button
+            type="button"
+            @click="toggleNotif('email')"
+            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', selectedNotif === 'email' ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
+          >
+            <div>
+              <p :class="['text-sm font-medium', selectedNotif === 'email' ? 'text-[#003399]' : 'text-gray-700']">Email Notifications</p>
+              <p class="text-xs text-gray-400">Get notified via email</p>
             </div>
-          </div>
+            <div :class="['w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all', selectedNotif === 'email' ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
+            >
+              <div v-if="selectedNotif === 'email'" class="w-2 h-2 bg-white rounded-full"></div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            @click="toggleNotif('candidacy')"
+            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', selectedNotif === 'candidacy' ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
+          >
+            <div>
+              <p :class="['text-sm font-medium', selectedNotif === 'candidacy' ? 'text-[#003399]' : 'text-gray-700']">Candidacy Alerts</p>
+              <p class="text-xs text-gray-400">New applications submitted</p>
+            </div>
+            <div :class="['w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all', selectedNotif === 'candidacy' ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
+            >
+              <div v-if="selectedNotif === 'candidacy'" class="w-2 h-2 bg-white rounded-full"></div>
+            </div>
+          </button>
         </div>
 
       </div>

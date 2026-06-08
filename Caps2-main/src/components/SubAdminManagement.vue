@@ -412,23 +412,11 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     <template v-else>
     <!-- Header -->
     <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-6 text-white">
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-3 mb-2">
-            <Shield class="w-8 h-8" />
-            <h2 class="text-2xl font-bold">Sub-Admin Management</h2>
-          </div>
-          <p class="text-[#99DDFF]">Create and manage sub-administrator accounts</p>
-        </div>
-        <button
-          v-if="!isPrincipal"
-          @click="showAddModal = true"
-          class="flex items-center gap-2 px-4 py-3 bg-white text-[#003399] rounded-xl hover:bg-[#F0F8FF] transition-all font-bold shadow-lg"
-        >
-          <UserPlus class="w-5 h-5" />
-          Add Sub-Admin
-        </button>
+      <div class="flex items-center gap-3 mb-2">
+        <Shield class="w-8 h-8" />
+        <h2 class="text-2xl font-bold">Sub-Admin Management</h2>
       </div>
+      <p class="text-[#99DDFF]">Create and manage sub-administrator accounts</p>
     </div>
 
     <!-- View-Only Banner for Principal -->
@@ -439,6 +427,59 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
           <p class="text-orange-900 font-semibold">View-Only Access</p>
           <p class="text-orange-700 text-sm">You can view sub-admin accounts but cannot add or delete them. Contact CeSA Admin to modify sub-admin accounts.</p>
         </div>
+      </div>
+    </div>
+
+    <!-- Import/Export Section -->
+    <div v-if="!isPrincipal" class="bg-gradient-to-br from-white to-[#F0F8FF] rounded-xl shadow-lg border-2 border-[#66CCFF]/30 p-6">
+      <div class="flex items-center gap-3 mb-4">
+        <FileSpreadsheet class="w-6 h-6 text-[#003399]" />
+        <h3 class="text-[#003399] font-bold">Import / Export Sub-Admins</h3>
+      </div>
+      <p class="text-sm text-gray-600 mb-4">
+        Bulk import sub-admin accounts using Excel spreadsheet or export current data for backup.
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          @click="showAddModal = true"
+          class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-xl hover:shadow-lg transition-all font-bold"
+        >
+          <UserPlus class="w-5 h-5" />
+          Add Sub-Admin
+        </button>
+        <button
+          @click="handleDownloadTemplate"
+          class="flex items-center gap-2 px-4 py-2.5 bg-white border-2 border-[#003399] text-[#003399] rounded-xl hover:bg-[#F0F8FF] transition-all font-semibold"
+        >
+          <FileSpreadsheet class="w-5 h-5" />
+          Download Template
+        </button>
+        <label
+          html="import-file"
+          class="flex items-center gap-2 px-4 py-2.5 bg-[#33AA33] text-white rounded-xl hover:bg-[#2a8f2a] transition-all cursor-pointer font-semibold shadow-md hover:shadow-lg"
+        >
+          <Upload class="w-5 h-5" />
+          Import Excel
+          <input
+            type="file"
+            id="import-file"
+            accept=".xlsx, .xls"
+            @change="handleImport"
+            class="hidden"
+          />
+        </label>
+        <button
+          @click="handleExport"
+          class="flex items-center gap-2 px-4 py-2.5 bg-[#FFCC33] text-[#003399] rounded-xl hover:bg-[#FFD966] transition-all font-semibold shadow-md hover:shadow-lg"
+        >
+          <Download class="w-5 h-5" />
+          Export to Excel
+        </button>
+      </div>
+      <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+        <p class="text-xs text-blue-900">
+          <strong>Template Format:</strong> The Excel file should have columns: Full Name, Email, Password, Role (teacher/principal/registrar/studentaffair)
+        </p>
       </div>
     </div>
 
@@ -729,53 +770,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
       </div>
     </div>
 
-    <!-- Import/Export Section -->
-    <div v-if="!isPrincipal" class="bg-gradient-to-br from-white to-[#F0F8FF] rounded-xl shadow-lg border-2 border-[#66CCFF]/30 p-6">
-      <div class="flex items-center gap-3 mb-4">
-        <FileSpreadsheet class="w-6 h-6 text-[#003399]" />
-        <h3 class="text-[#003399] font-bold">Import / Export Sub-Admins</h3>
-      </div>
-      <p class="text-sm text-gray-600 mb-4">
-        Bulk import sub-admin accounts using Excel spreadsheet or export current data for backup.
-      </p>
-      <div class="flex flex-wrap items-center gap-3">
-        <button
-          @click="handleDownloadTemplate"
-          class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-xl hover:shadow-lg transition-all font-semibold"
-        >
-          <FileSpreadsheet class="w-5 h-5" />
-          Download Template
-        </button>
-        <label
-          html="import-file"
-          class="flex items-center gap-2 px-4 py-2.5 bg-[#33AA33] text-white rounded-xl hover:bg-[#2a8f2a] transition-all cursor-pointer font-semibold shadow-md hover:shadow-lg"
-        >
-          <Upload class="w-5 h-5" />
-          Import Excel
-          <input
-            type="file"
-            id="import-file"
-            accept=".xlsx, .xls"
-            @change="handleImport"
-            class="hidden"
-          />
-        </label>
-        <button
-          @click="handleExport"
-          class="flex items-center gap-2 px-4 py-2.5 bg-[#FFCC33] text-[#003399] rounded-xl hover:bg-[#FFD966] transition-all font-semibold shadow-md hover:shadow-lg"
-        >
-          <Download class="w-5 h-5" />
-          Export to Excel
-        </button>
-      </div>
-      <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-        <p class="text-xs text-blue-900">
-          <strong>Template Format:</strong> The Excel file should have columns: Full Name, Email, Password, Role (teacher/principal/registrar/studentaffair)
-        </p>
-      </div>
-    </div>
 
-    <!-- Account Details Modal -->
     <div v-if="showDetailsModal && selectedAdmin" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">
       <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <!-- Header -->

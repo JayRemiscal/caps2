@@ -371,7 +371,7 @@ const pendingCount = computed(() => {
               
               <!-- Role Status Bar -->
               <div v-if="!isMainAdmin" class="mt-6 flex items-center gap-4">
-                <div class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border-2 border-white/20">
+                <div v-if="!isPrincipal" class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border-2 border-white/20">
                   <span class="text-blue-100 text-sm">Your Role</span>
                   <p class="text-white font-bold text-lg">{{ getRoleDisplayName(userRole) }}</p>
                 </div>
