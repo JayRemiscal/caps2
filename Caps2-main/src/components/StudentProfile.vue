@@ -273,7 +273,7 @@ onUnmounted(() => {
 
         <!-- Avatar row -->
         <div class="px-8 pb-8">
-          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 -mt-16 relative z-10">
+          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 mt-4 relative z-10">
             <!-- Avatar -->
             <div class="relative w-32 h-32 rounded-full border-[6px] border-white shadow-2xl overflow-hidden bg-gradient-to-br from-[#003399] to-[#0055ff] flex-shrink-0 group">
               <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
@@ -306,13 +306,13 @@ onUnmounted(() => {
             </div>
             <!-- Status pills -->
             <div class="flex flex-wrap gap-4 mt-4">
-              <span :class="['inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm', student.hasVoted ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-50 text-gray-600 border border-gray-200']">
+              <span :class="['inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-sm', student.hasVoted ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-50 text-gray-600 border border-gray-200']">
                 <Award class="w-3.5 h-3.5" /> {{ student.hasVoted ? 'Voted' : 'Not Voted Yet' }}
               </span>
-              <span :class="['inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-sm', student.isCandidate ? 'bg-gradient-to-r from-amber-100 to-amber-50 text-amber-700 border border-amber-300' : 'bg-gray-50 text-gray-500 border border-gray-200']">
+              <span :class="['inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-sm', student.isCandidate ? 'bg-gradient-to-r from-amber-100 to-amber-50 text-amber-700 border border-amber-300' : 'bg-gray-50 text-gray-500 border border-gray-200']">
                 <Award class="w-3.5 h-3.5" /> {{ student.isCandidate ? `Candidate — ${student.candidatePosition}` : 'Not a Candidate' }}
               </span>
-              <span v-if="student.isTransferee" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm">
+              <span v-if="student.isTransferee" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm">
                 Transferee
               </span>
             </div>
