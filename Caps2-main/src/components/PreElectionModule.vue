@@ -491,15 +491,15 @@ const downloadApplication = () => {
                 </p>
                 
                 <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 space-y-2">
-                  <div class="flex justify-between items-center">
+                  <div class="flex flex-wrap justify-between items-start gap-1">
                     <span class="text-sm text-gray-600">Position:</span>
-                    <span class="text-[#003399]">{{ existingApplication.positionApplying }}</span>
+                    <span class="text-[#003399] font-semibold text-right">{{ existingApplication.positionApplying }}</span>
                   </div>
-                  <div v-if="candidateApprovalStatus === 'approved' && existingApplication.partyAffiliation" class="flex justify-between items-center">
+                  <div v-if="candidateApprovalStatus === 'approved' && existingApplication.partyAffiliation" class="flex flex-wrap justify-between items-start gap-1">
                     <span class="text-sm text-gray-600">Party:</span>
-                    <span class="text-[#003399]">{{ existingApplication.partyAffiliation }}</span>
+                    <span class="text-[#003399] font-semibold text-right break-words max-w-[60%]">{{ existingApplication.partyAffiliation }}</span>
                   </div>
-                  <div class="flex justify-between items-center">
+                  <div class="flex flex-wrap justify-between items-center gap-2">
                     <span class="text-sm text-gray-600">Application Status:</span>
                     <span :class="['px-3 py-1 rounded-full text-xs font-semibold',
                       candidateApprovalStatus === 'approved'
@@ -519,9 +519,9 @@ const downloadApplication = () => {
                         : 'PENDING REVIEW' }}
                     </span>
                   </div>
-                  <div v-if="existingApplication.submittedDate" class="flex justify-between items-center">
+                  <div v-if="existingApplication.submittedDate" class="flex flex-wrap justify-between items-center gap-1">
                     <span class="text-sm text-gray-600">Submitted:</span>
-                    <span class="text-[#003399]">
+                    <span class="text-[#003399] text-sm">
                       {{ new Date(existingApplication.submittedDate).toLocaleDateString() }}
                     </span>
                   </div>

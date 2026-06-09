@@ -277,62 +277,62 @@ const getPhaseInfo = () => {
           :icon="Calendar"
           variant="compact"
         />
-        <Card class="bg-white border-2 border-[#003399]/20 p-8 rounded-2xl shadow-lg">
+        <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 rounded-2xl shadow-lg">
           <div class="space-y-4">
             <!-- Election Title -->
             <div v-if="electionConfig.title" class="mb-6 pb-4 border-b-2 border-[#66CCFF]/30">
-              <h3 class="text-2xl text-[#003399] text-center">{{ electionConfig.title }}</h3>
+              <h3 class="text-lg sm:text-2xl text-[#003399] text-center">{{ electionConfig.title }}</h3>
               <p v-if="electionConfig.description" class="text-sm text-gray-600 text-center mt-2">{{ electionConfig.description }}</p>
             </div>
             
             <div
               v-if="electionConfig.preElectionStart && electionConfig.preElectionEnd"
               :class="[
-                'flex justify-between items-center py-3 px-4 rounded-lg border transition-all',
+                'flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 py-3 px-4 rounded-lg border transition-all',
                 currentPhase === 'pre-election'
                   ? 'bg-amber-50 border-amber-400 shadow-sm'
                   : 'bg-gradient-to-r from-[#F0F8FF] to-white border-[#66CCFF]/30'
               ]"
             >
               <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'pre-election' ? 'text-amber-800 font-semibold' : 'text-gray-700'">Candidacy Period:</span>
+                <span :class="currentPhase === 'pre-election' ? 'text-amber-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Candidacy Period:</span>
                 <span v-if="currentPhase === 'pre-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-white animate-pulse">Current Phase</span>
               </div>
-              <span :class="currentPhase === 'pre-election' ? 'text-amber-700 font-semibold' : 'text-[#003399]'">
-                {{ new Date(electionConfig.preElectionStart).toLocaleDateString() }} - {{ new Date(electionConfig.preElectionEnd).toLocaleDateString() }}
+              <span :class="['text-sm', currentPhase === 'pre-election' ? 'text-amber-700 font-semibold' : 'text-[#003399]']">
+                {{ new Date(electionConfig.preElectionStart).toLocaleDateString() }} – {{ new Date(electionConfig.preElectionEnd).toLocaleDateString() }}
               </span>
             </div>
             <div
               v-if="electionConfig.votingStart && electionConfig.votingEnd"
               :class="[
-                'flex justify-between items-center py-3 px-4 rounded-lg border transition-all',
+                'flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 py-3 px-4 rounded-lg border transition-all',
                 currentPhase === 'voting'
                   ? 'bg-indigo-50 border-indigo-400 shadow-sm'
                   : 'bg-gradient-to-r from-[#F0F8FF] to-white border-[#66CCFF]/30'
               ]"
             >
               <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'voting' ? 'text-indigo-800 font-semibold' : 'text-gray-700'">Voting Process:</span>
+                <span :class="currentPhase === 'voting' ? 'text-indigo-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Voting Process:</span>
                 <span v-if="currentPhase === 'voting'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-500 text-white animate-pulse">Current Phase</span>
               </div>
-              <span :class="currentPhase === 'voting' ? 'text-indigo-700 font-semibold' : 'text-[#003399]'">
-                {{ new Date(electionConfig.votingStart).toLocaleDateString() }} - {{ new Date(electionConfig.votingEnd).toLocaleDateString() }}
+              <span :class="['text-sm', currentPhase === 'voting' ? 'text-indigo-700 font-semibold' : 'text-[#003399]']">
+                {{ new Date(electionConfig.votingStart).toLocaleDateString() }} – {{ new Date(electionConfig.votingEnd).toLocaleDateString() }}
               </span>
             </div>
             <div
               v-if="electionConfig.postElectionStart"
               :class="[
-                'flex justify-between items-center py-3 px-4 rounded-lg border transition-all',
+                'flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 py-3 px-4 rounded-lg border transition-all',
                 currentPhase === 'post-election'
                   ? 'bg-green-50 border-green-400 shadow-sm'
                   : 'bg-gradient-to-r from-[#F0F8FF] to-white border-[#66CCFF]/30'
               ]"
             >
               <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'post-election' ? 'text-green-800 font-semibold' : 'text-gray-700'">Results Announcement:</span>
+                <span :class="currentPhase === 'post-election' ? 'text-green-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Results Announcement:</span>
                 <span v-if="currentPhase === 'post-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-500 text-white animate-pulse">Current Phase</span>
               </div>
-              <span :class="currentPhase === 'post-election' ? 'text-green-700 font-semibold' : 'text-[#003399]'">
+              <span :class="['text-sm', currentPhase === 'post-election' ? 'text-green-700 font-semibold' : 'text-[#003399]']">
                 {{ new Date(electionConfig.postElectionStart).toLocaleDateString() }}
               </span>
             </div>

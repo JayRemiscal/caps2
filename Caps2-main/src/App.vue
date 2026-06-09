@@ -730,7 +730,7 @@ const setActiveModule = (module: Module | string) => {
 
         <!-- Content Area -->
         <main class="flex-1 overflow-auto">
-          <div class="p-8">
+          <div class="p-3 sm:p-6">
             <StudentHome 
               v-if="activeModule === 'home'" 
               @logout="handleLogout" 
@@ -764,7 +764,7 @@ const setActiveModule = (module: Module | string) => {
             />
             
             <div v-if="activeModule === 'post-election' && electionPhase !== 'Result'" class="max-w-2xl mx-auto">
-              <div class="bg-white rounded-2xl shadow-lg p-12 text-center border-2 border-[#FFCC33]">
+              <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-12 text-center border-2 border-[#FFCC33]">
                 <div class="w-20 h-20 bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
                   <Trophy class="w-10 h-10 text-white" />
                 </div>

@@ -163,15 +163,15 @@ const sortMembers = (members: Candidate[]) => {
       <!-- Party Header -->
       <button
         @click="toggleParty(party.name)"
-        class="w-full p-6 flex items-center justify-between hover:bg-[#F0F8FF] transition-colors focus:outline-none"
+        class="w-full p-4 sm:p-6 flex items-center justify-between hover:bg-[#F0F8FF] transition-colors focus:outline-none gap-3"
       >
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow-md">
-            <Users class="w-6 h-6 text-white" />
+        <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex-shrink-0 flex items-center justify-center shadow-md">
+            <Users class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
           </div>
-          <div class="text-left">
-            <h3 class="text-xl font-bold text-[#003399]">{{ party.name }}</h3>
-            <p class="text-sm text-gray-600">
+          <div class="text-left min-w-0">
+            <h3 class="text-base sm:text-xl font-bold text-[#003399] break-words">{{ party.name }}</h3>
+            <p class="text-xs sm:text-sm text-gray-600">
               {{ party.members.length }} {{ party.members.length === 1 ? 'member' : 'members' }}
               <span v-if="party.presidentCandidate" class="ml-2 text-purple-600 font-semibold">
                 • Led by {{ party.presidentCandidate.fullName }}
@@ -179,8 +179,8 @@ const sortMembers = (members: Candidate[]) => {
             </p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="text-sm text-gray-500 mr-2">
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <span class="text-xs sm:text-sm text-gray-500 hidden sm:block">
             {{ expandedParty === party.name ? 'Hide Members' : 'Show Members' }}
           </span>
           <ChevronUp v-if="expandedParty === party.name" class="w-5 h-5 text-[#003399]" />
@@ -224,17 +224,17 @@ const sortMembers = (members: Candidate[]) => {
 
               <!-- Member Info -->
               <div class="flex-1">
-                <div class="flex items-start justify-between mb-2">
-                  <div>
-                    <h5 class="text-[#003399] font-bold text-lg">{{ member.fullName }}</h5>
-                    <p class="text-gray-600 text-sm">Student ID: {{ member.studentId }}</p>
+                <div class="flex items-start justify-between gap-2 mb-2 flex-wrap">
+                  <div class="min-w-0">
+                    <h5 class="text-[#003399] font-bold text-base sm:text-lg break-words">{{ member.fullName }}</h5>
+                    <p class="text-gray-600 text-xs sm:text-sm">Student ID: {{ member.studentId }}</p>
                   </div>
-                  <span :class="`${getPositionBadgeColor(member.position)} text-white text-xs px-3 py-1 rounded-full font-semibold`">
+                  <span :class="`${getPositionBadgeColor(member.position)} text-white text-xs px-2 sm:px-3 py-1 rounded-full font-semibold flex-shrink-0`">
                     {{ member.position }}
                   </span>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2 text-sm mb-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm mb-2">
                   <div>
                     <span class="text-gray-500">Grade Level:</span>
                     <span class="text-gray-700 font-semibold ml-2">{{ member.gradeLevel }}</span>

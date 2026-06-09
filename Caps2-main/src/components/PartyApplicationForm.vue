@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { X, Users, Send, AlertTriangle, CheckCircle2 } from 'lucide-vue-next';
 import { candidateService } from '../services/candidateService';
@@ -68,7 +68,7 @@ const handleSubmit = async () => {
       alert('âŒ Presidential candidates cannot join parties. You can only create and lead your own party.', { duration: 6000 });
       return;
     }
-
+    
     // Check for existing party membership
     const existingMembership = await partyService.getPartyByMember(props.currentStudent.studentId);
     if (existingMembership) {
@@ -98,16 +98,16 @@ const handleSubmit = async () => {
 
 <template>
   <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto overflow-x-hidden">
       <!-- Header -->
-      <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-8 py-6 rounded-t-3xl flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-            <Users class="w-7 h-7" />
+      <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-4 sm:px-8 sm:py-6 rounded-t-3xl flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 bg-white/20 rounded-xl flex-shrink-0 flex items-center justify-center">
+            <Users class="w-5 h-5 sm:w-7 sm:h-7" />
           </div>
-          <div>
-            <h2 class="text-2xl font-bold">Apply to Join a Party</h2>
-            <p class="text-blue-100 text-sm">Step 1: Join a party before running for office</p>
+          <div class="min-w-0">
+            <h2 class="text-lg sm:text-2xl font-bold leading-tight">Apply to Join a Party</h2>
+            <p class="text-blue-100 text-xs sm:text-sm">Step 1: Join a party before running for office</p>
           </div>
         </div>
         <button
@@ -118,7 +118,7 @@ const handleSubmit = async () => {
         </button>
       </div>
 
-      <div class="p-8">
+      <div class="p-4 sm:p-8">
         <!-- Info Banner -->
         <div class="mb-6 bg-[#FFCC33]/10 border-2 border-[#FFCC33] rounded-2xl p-4">
           <div class="flex items-start gap-3">
@@ -188,9 +188,9 @@ const handleSubmit = async () => {
                   v-model="selectedParty"
                   class="w-5 h-5 text-[#003399]"
                 />
-                <div class="flex-1">
-                  <p class="font-bold text-[#003399] text-lg">{{ party.name }}</p>
-                  <p class="text-sm text-gray-600">
+                <div class="flex-1 min-w-0">
+                  <p class="font-bold text-[#003399] text-base sm:text-lg break-words">{{ party.name }}</p>
+                  <p class="text-sm text-gray-600 break-words">
                     Led by: <span class="font-semibold">{{ party.presidentName }}</span>
                   </p>
                 </div>
@@ -217,17 +217,17 @@ const handleSubmit = async () => {
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex gap-3">
+        <div class="flex flex-col sm:flex-row gap-3">
           <button
             @click="$emit('close')"
-            class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-4 px-6 rounded-xl transition-all"
+            class="w-full sm:flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 sm:py-4 px-6 rounded-xl transition-all"
           >
             Cancel
           </button>
           <button
             @click="handleSubmit"
             :disabled="!selectedParty || reasonForJoining.length < 30 || isSubmitting || availableParties.length === 0"
-            class="flex-1 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-4 px-6 rounded-xl transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            class="w-full sm:flex-1 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-3 sm:py-4 px-6 rounded-xl transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <Send class="w-5 h-5" />
             Submit Application
@@ -252,3 +252,4 @@ const handleSubmit = async () => {
   </div>
 </template>
 
+this the student are only approve by the admin and the president need to approve before you show the party to the applicant

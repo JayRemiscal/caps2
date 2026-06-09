@@ -222,7 +222,7 @@ onUnmounted(() => {
           </button>
           <template v-if="showNotifications">
             <div class="fixed inset-0 z-20" @click="showNotifications = false" />
-            <div class="absolute right-0 mt-2 w-96 max-h-[600px] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden z-30">
+            <div class="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96 max-h-[600px] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden z-30">
               <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] p-4 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <Bell class="w-5 h-5 text-white" />
@@ -272,7 +272,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Avatar row -->
-        <div class="px-8 pb-8">
+        <div class="px-4 sm:px-8 pb-6 sm:pb-8">
           <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 mt-4 relative z-10">
             <!-- Avatar -->
             <div class="relative w-32 h-32 rounded-full border-[6px] border-white shadow-2xl overflow-hidden bg-gradient-to-br from-[#003399] to-[#0055ff] flex-shrink-0 group">
@@ -296,7 +296,7 @@ onUnmounted(() => {
 
           <!-- Name & meta -->
           <div class="mt-6">
-            <h2 class="text-3xl font-extrabold text-gray-900 tracking-tight">{{ student.fullName }}</h2>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ student.fullName }}</h2>
             <div class="flex flex-wrap items-center gap-3 mt-2 font-medium">
               <span class="inline-flex items-center gap-1.5 text-sm text-gray-500"><BookOpen class="w-4 h-4 text-blue-400" /> Grade {{ student.gradeLevel }}</span>
               <span class="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
@@ -322,7 +322,7 @@ onUnmounted(() => {
         <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
 
         <!-- ── VIEW mode info grid ── -->
-        <div v-if="profileMode === 'view'" class="border-t border-gray-100 bg-gray-50/50 px-8 py-8">
+        <div v-if="profileMode === 'view'" class="border-t border-gray-100 bg-gray-50/50 px-4 sm:px-8 py-6 sm:py-8">
           <div class="flex items-center gap-3 mb-6">
             <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
               <User class="w-4 h-4 font-bold" />
@@ -378,7 +378,7 @@ onUnmounted(() => {
       </div>
 
       <!-- ── Login Credentials info ── -->
-      <div class="bg-gradient-to-r from-[#003399]/5 to-[#0044CC]/5 border border-[#003399]/10 rounded-3xl p-6 md:p-8 flex items-start gap-8 shadow-sm">
+      <div class="bg-gradient-to-r from-[#003399]/5 to-[#0044CC]/5 border border-[#003399]/10 rounded-3xl p-4 sm:p-6 md:p-8 flex flex-col sm:flex-row items-start gap-4 sm:gap-8 shadow-sm">
         <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm border border-gray-100">
           <Lock class="w-6 h-6 text-[#003399]" />
         </div>

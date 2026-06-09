@@ -812,13 +812,13 @@ const downloadApplication = () => {
       </div>
 
       <!-- Action Buttons -->
-      <div class="px-6 pb-6 flex gap-3">
+      <div class="px-4 sm:px-6 pb-4 sm:pb-6 flex flex-col xs:flex-row gap-3 flex-wrap">
         <!-- Withdraw button — always shown when application exists -->
         <button
           v-if="existingApplicationData"
           @click="handleWithdrawCandidacy"
           :disabled="isSubmitting"
-          class="flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg min-w-[140px]"
+          class="flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg w-full sm:w-auto sm:min-w-[140px]"
         >
           <XCircle class="w-4 h-4" />
           Withdraw / Backout
@@ -827,7 +827,7 @@ const downloadApplication = () => {
         <button
           v-if="existingApplicationData"
           @click="downloadApplication"
-          class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg"
+          class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg w-full sm:w-auto"
         >
           <Download class="w-4 h-4" />
           Download Application
@@ -849,9 +849,9 @@ const downloadApplication = () => {
   </div>
 
   <div v-else class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-hidden flex flex-col">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-hidden flex flex-col overflow-x-hidden">
       <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-8 py-6 relative flex-shrink-0 border-b-4 border-[#FFCC33]">
+      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-8 py-4 sm:py-6 relative flex-shrink-0 border-b-4 border-[#FFCC33]">
         <button
           @click="handleClose"
           class="absolute top-4 right-4 text-white/80 hover:text-white hover:bg-white/20 rounded-lg p-2 transition-all"
@@ -865,13 +865,13 @@ const downloadApplication = () => {
             <img :src="mmaLogo" alt="MMA Logo" class="w-full h-full object-contain" />
           </div>
           <div>
-            <h2 class="text-2xl font-bold mb-1">Candidacy Application Form</h2>
+            <h2 class="text-lg sm:text-2xl font-bold mb-1">Candidacy Application Form</h2>
             <p class="text-[#66CCFF] text-sm">Student Council Election • Automatic Eligibility Verification</p>
           </div>
         </div>
       </div>
 
-      <div class="px-8 py-6 overflow-y-auto flex-1 bg-gradient-to-b from-gray-50/30 to-white">
+      <div class="px-4 sm:px-8 py-4 sm:py-6 overflow-y-auto flex-1 bg-gradient-to-b from-gray-50/30 to-white">
         <!-- Student Info - Compact Grid -->
         <div class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/40 rounded-xl p-6 mb-6 shadow-sm">
           <div class="flex items-center gap-3 mb-4 pb-3 border-b-2 border-[#66CCFF]/20">
