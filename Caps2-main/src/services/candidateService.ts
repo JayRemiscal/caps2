@@ -98,7 +98,8 @@ export const candidateService = {
     const { data, error } = await supabase
       .from('candidacy_applications').select('*')
       .eq('student_id', studentId)
-      .neq('status', 'rejected')
+      .order('submitted_date', { ascending: false })
+      .limit(1)
       .maybeSingle();
     if (error) return null;
     return data ? toApplication(data) : null;
@@ -140,6 +141,24 @@ export const candidateService = {
       reviewer_note: reviewerNote ?? null,
       is_draft: false,
     }).eq('id', id);
+    if (error) throw error;
+    applicationsCache = null;
+  },
+
+  // Update by student_id — more reliable for cases where the candidacy_application ID may differ
+  async updateApplicationStatusByStudentId(
+    studentId: string,
+    status: 'approved' | 'rejected' | 'submitted',
+    reviewedBy: string,
+    reviewerNote?: string,
+  ): Promise<void> {
+    const { error } = await supabase.from('candidacy_applications').update({
+      status,
+      reviewed_by: reviewedBy,
+      reviewed_date: new Date().toISOString(),
+      reviewer_note: reviewerNote ?? null,
+      is_draft: false,
+    }).eq('student_id', studentId);
     if (error) throw error;
     applicationsCache = null;
   },
@@ -210,13 +229,34 @@ export const candidateService = {
 
   async withdrawCandidacy(studentId: string, partyAffiliation?: string, isPresident: boolean = false): Promise<void> {
     if (isPresident && partyAffiliation) {
-      await supabase.from('party_members').delete().eq('party_name', partyAffiliation);
+      // Find the party ID to delete its members
+      const { data: party } = await supabase
+        .from('parties')
+        .select('id')
+        .eq('party_name', partyAffiliation)
+        .maybeSingle();
+
+      if (party) {
+        await supabase.from('party_members').delete().eq('party_id', party.id);
+        await supabase.from('parties').delete().eq('id', party.id);
+      }
+
       await supabase.from('candidacy_applications').delete().eq('party_affiliation', partyAffiliation);
       await supabase.from('candidates').delete().eq('party_affiliation', partyAffiliation);
-      await supabase.from('parties').delete().eq('name', partyAffiliation);
     } else {
       await supabase.from('candidacy_applications').delete().eq('student_id', studentId);
-      await supabase.from('party_members').delete().eq('student_id', studentId);
+      
+      // If the student is in a party, also remove them from party_members
+      if (partyAffiliation) {
+        const { data: party } = await supabase
+          .from('parties')
+          .select('id')
+          .eq('party_name', partyAffiliation)
+          .maybeSingle();
+        if (party) {
+          await supabase.from('party_members').delete().eq('party_id', party.id).eq('student_id', studentId);
+        }
+      }
       await supabase.from('candidates').delete().eq('student_id', studentId);
     }
     applicationsCache = null;

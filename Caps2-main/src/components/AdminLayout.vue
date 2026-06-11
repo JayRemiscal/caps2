@@ -184,8 +184,13 @@ const hasUnreadNotifications = computed(() => {
   if (!notificationPrefs.value.system) return false;
   if (pendingApps.value.length === 0) return false;
   
-  // Find the newest application's submission time
-  const newestAppTime = Math.max(...pendingApps.value.map(app => new Date(app.submittedDate).getTime()));
+  // Find the newest application's submission time safely
+  const times = pendingApps.value.map(app => {
+    const t = new Date(app.submittedDate || 0).getTime();
+    return isNaN(t) ? 0 : t;
+  });
+  const newestAppTime = times.length > 0 ? Math.max(...times) : 0;
+  
   return newestAppTime > lastReadNotifTime.value;
 });
 

@@ -256,6 +256,7 @@ const handleVerifyAndSubmit = async () => {
 };
 
 const votingInfoText = computed(() => 'The voting process will begin soon.');
+const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() === 'CONFIRM');
 </script>
 
 <template>
@@ -547,7 +548,12 @@ const votingInfoText = computed(() => 'The voting process will begin soon.');
 
             <button
               type="submit"
-              class="w-full px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-md transition-all shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed"
+              :class="[
+                'w-full px-6 py-2.5 text-white font-semibold rounded-md transition-all shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed',
+                confirmTyped
+                  ? 'bg-green-600 hover:bg-green-700'
+                  : 'bg-red-600 hover:bg-red-700'
+              ]"
               :disabled="!verificationStudentId"
             >
               I confirm that my vote is final and cannot be changed. Submit my vote.

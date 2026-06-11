@@ -13,6 +13,7 @@ import { studentService } from '../services/studentService';
 import { candidateService } from '../services/candidateService';
 import { electionService } from '../services/electionService';
 import { recommendationService } from '../services/recommendationService';
+import { supabase } from '../lib/supabase';
 
 interface CandidacyApplication {
   id: string;
@@ -35,6 +36,7 @@ const currentStudent = ref<any>(null);
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
 const existingApplication = ref<CandidacyApplication | null>(null);
 const candidateApprovalStatus = ref<'pending' | 'pending_president_approval' | 'approved' | 'rejected' | null>(null);
+const rejectionReason = ref<string>('');
 const hasDraft = ref(false);
 const isPresidentialCandidate = ref(false);
 const receivedRecommendations = ref<any[]>([]);
@@ -59,29 +61,76 @@ const loadApplicationData = async () => {
     if (app) {
       existingApplication.value = app as any;
       const appStatus = app.status as string;
-      candidateApprovalStatus.value = (appStatus === 'approved' || appStatus === 'rejected')
-        ? (appStatus as 'approved' | 'rejected')
-        : null;
+
+      // If the candidacy_application itself is rejected, show that immediately (admin-level rejection)
+      if (appStatus === 'rejected') {
+        candidateApprovalStatus.value = 'rejected';
+        // Directly fetch from DB to get the most up-to-date reviewer_note
+        try {
+          const { data: noteRow } = await supabase
+            .from('candidacy_applications')
+            .select('reviewer_note')
+            .eq('student_id', currentStudent.value.studentId)
+            .maybeSingle();
+          rejectionReason.value = noteRow?.reviewer_note || (app as any).reviewerNote || '';
+        } catch {
+          rejectionReason.value = (app as any).reviewerNote || '';
+        }
+        hasDraft.value = false;
+        isPresidentialCandidate.value = false;
+        receivedRecommendations.value = [];
+        partyMates.value = [];
+        return;
+      }
+
+      rejectionReason.value = '';
+      // Start as null — only the candidates table (president's approval) can set the final status
+      candidateApprovalStatus.value = null;
+
       const allCandidates = await candidateService.getAllCandidates();
       const candidateRecord = allCandidates.find(c => c.studentId === currentStudent.value.studentId);
+
       if (candidateRecord) {
-        if (candidateRecord.status === 'approved' || candidateRecord.status === 'rejected' || candidateRecord.status === 'pending_president_approval') {
-          candidateApprovalStatus.value = candidateRecord.status as 'approved' | 'rejected' | 'pending_president_approval';
+        if (candidateRecord.status === 'approved') {
+          // President approved — fully approved
+          candidateApprovalStatus.value = 'approved';
+        } else if (candidateRecord.status === 'rejected') {
+          candidateApprovalStatus.value = 'rejected';
+          // Fetch rejection reason directly from DB
+          try {
+            const { data: noteRow } = await supabase
+              .from('candidacy_applications')
+              .select('reviewer_note')
+              .eq('student_id', currentStudent.value.studentId)
+              .maybeSingle();
+            rejectionReason.value = noteRow?.reviewer_note || (app as any).reviewerNote || '';
+          } catch {
+            rejectionReason.value = (app as any).reviewerNote || '';
+          }
+        } else if (candidateRecord.status === 'pending_president_approval') {
+          // Admin approved (forwarded), waiting for president
+          candidateApprovalStatus.value = 'pending_president_approval';
+        } else if (appStatus === 'approved') {
+          // candidacy_applications approved but candidate record still 'pending' — also waiting for president
+          candidateApprovalStatus.value = 'pending_president_approval';
         }
         isPresidentialCandidate.value = (
           candidateRecord.position === 'President' &&
-          (candidateRecord.status === 'approved' || appStatus === 'approved')
+          candidateRecord.status === 'approved'
         );
-      } else {
-        isPresidentialCandidate.value = appStatus === 'approved' && app.positionApplying === 'President';
+      } else if (appStatus === 'approved') {
+        // Admin forwarded but no candidate record yet — waiting for president
+        candidateApprovalStatus.value = 'pending_president_approval';
+        isPresidentialCandidate.value = false;
       }
+
       hasDraft.value = app.isDraft === true && app.status === 'draft';
       // Load teacher recommendations for this student
       try {
         receivedRecommendations.value = await recommendationService.getByStudent(currentStudent.value.studentId);
       } catch { receivedRecommendations.value = []; }
 
-      // If approved and part of a party, get party mates
+      // Party members ONLY shown when president has fully approved (both admin + president)
       if (candidateApprovalStatus.value === 'approved' && app.partyAffiliation) {
         try {
           const positionOrder = ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs', 'Vice President for Records', 'Vice President for Business and Finance', 'Executive Director for Sports', 'Executive Director for Literature, Music and Arts', 'Executive Director of Publication'];
@@ -99,6 +148,7 @@ const loadApplicationData = async () => {
     } else {
       existingApplication.value = null;
       candidateApprovalStatus.value = null;
+      rejectionReason.value = '';
       isPresidentialCandidate.value = false;
       hasDraft.value = false;
       receivedRecommendations.value = [];
@@ -185,10 +235,22 @@ const handleWithdrawCandidacy = async () => {
   }
 };
 
-const downloadApplication = () => {
+const downloadApplication = async () => {
   const app = existingApplication.value as any;
-  const student = currentStudent.value;
-  if (!app || !student) return;
+  const studentProp = currentStudent.value;
+  if (!app || !studentProp) return;
+
+  // Fetch fresh student data to ensure all extended fields (homeAddress, lrn) are available
+  let student: any = studentProp;
+  try {
+    const fresh = await studentService.getById(studentProp.studentId);
+    if (fresh) student = fresh;
+  } catch { /* fallback to currentStudent if fetch fails */ }
+
+  let recos: any[] = [];
+  try {
+    recos = await recommendationService.getByStudent(student.studentId);
+  } catch { /* ignore */ }
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -405,9 +467,9 @@ const downloadApplication = () => {
           <th style="width:50%;">Remarks/Recommendations</th>
           <th style="width:20%;">Signature</th>
         </tr>
-        <tr><td style="height:40px;">1.</td><td></td><td></td></tr>
-        <tr><td style="height:40px;">2.</td><td></td><td></td></tr>
-        <tr><td style="height:40px;">3.</td><td></td><td></td></tr>
+        <tr><td style="height:40px; text-align:left; padding-left:10px;">1. ${recos[0]?.teacherName || ''}</td><td style="text-align:left;">${recos[0]?.remarks || ''}</td><td style="text-align:center; font-style:italic;">${recos[0] ? 'e-signed' : ''}</td></tr>
+        <tr><td style="height:40px; text-align:left; padding-left:10px;">2. ${recos[1]?.teacherName || ''}</td><td style="text-align:left;">${recos[1]?.remarks || ''}</td><td style="text-align:center; font-style:italic;">${recos[1] ? 'e-signed' : ''}</td></tr>
+        <tr><td style="height:40px; text-align:left; padding-left:10px;">3. ${recos[2]?.teacherName || ''}</td><td style="text-align:left;">${recos[2]?.remarks || ''}</td><td style="text-align:center; font-style:italic;">${recos[2] ? 'e-signed' : ''}</td></tr>
       </table>
 
       <div class="notes">
@@ -560,7 +622,46 @@ const downloadApplication = () => {
           </InfoCard>
         </div>
 
-        <template v-if="currentPhase === 'pre-election'">
+        <!-- Permanently Rejected by Admin -->
+        <div v-if="candidateApprovalStatus === 'rejected'" class="max-w-2xl mx-auto">
+          <div class="bg-white border-2 border-red-300 rounded-2xl shadow-lg overflow-hidden">
+            <div class="bg-gradient-to-r from-red-600 to-red-500 px-6 py-5 flex items-center gap-4">
+              <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
+                <XCircle class="w-7 h-7 text-white" />
+              </div>
+              <div>
+                <h2 class="text-white font-bold text-xl">Application Rejected</h2>
+                <p class="text-red-100 text-sm">Your candidacy application has been reviewed and rejected by the CeSA Admin.</p>
+              </div>
+            </div>
+            <div class="p-6 space-y-4">
+              <div class="grid grid-cols-2 gap-3 text-sm bg-red-50 rounded-xl p-4 border border-red-200">
+                <div>
+                  <span class="text-gray-500">Position Applied:</span>
+                  <p class="font-semibold text-gray-800">{{ (existingApplication as any)?.positionApplying || '—' }}</p>
+                </div>
+                <div>
+                  <span class="text-gray-500">Application Status:</span>
+                  <p class="font-bold text-red-600">REJECTED</p>
+                </div>
+              </div>
+              <div v-if="rejectionReason" class="bg-red-50 border-2 border-red-200 rounded-xl p-5">
+                <p class="text-sm font-bold text-red-700 mb-1 flex items-center gap-2">
+                  <AlertCircle class="w-4 h-4" />
+                  Reason for Rejection:
+                </p>
+                <p class="text-red-800 text-sm italic">"{{ rejectionReason }}"</p>
+              </div>
+              <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
+                <p class="text-sm text-gray-600 font-medium">
+                  ⚠️ Your application has been permanently rejected. You are no longer eligible to reapply for this election. Please contact the CeSA Administration for more information.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <template v-if="currentPhase === 'pre-election' && candidateApprovalStatus !== 'rejected'">
           <div v-if="!existingApplication && hasDraft" class="max-w-2xl mx-auto">
             <Card class="bg-white border-2 border-[#FFCC33]/40 p-8 rounded-2xl shadow-lg text-center">
               <div class="w-20 h-20 bg-gradient-to-br from-[#FFCC33] to-[#FFB800] rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
@@ -603,7 +704,7 @@ const downloadApplication = () => {
 
         </template>
 
-        <div v-if="existingApplication" class="max-w-2xl mx-auto">
+        <div v-if="existingApplication && candidateApprovalStatus !== 'rejected'" class="max-w-2xl mx-auto">
           <InfoCard
             :title="currentPhase === 'pre-election' ? 'Application Submitted' : 'Your Candidacy Status'"
               variant="success"
@@ -658,10 +759,16 @@ const downloadApplication = () => {
                   </p>
                 </div>
 
-                <div v-if="candidateApprovalStatus === 'rejected'" class="p-4 bg-gradient-to-r from-red-50 to-white border-2 border-red-200 rounded-lg">
-                  <p class="text-sm text-red-700 font-semibold">
-                    Unfortunately, your application was not approved. Please contact the administration for more information.
+                <div v-if="candidateApprovalStatus === 'rejected'" class="p-4 bg-gradient-to-r from-red-50 to-white border-2 border-red-200 rounded-lg space-y-2">
+                  <p class="text-sm text-red-700 font-semibold flex items-center gap-2">
+                    <XCircle class="w-4 h-4" />
+                    Unfortunately, your application was not approved by the CeSA Admin.
                   </p>
+                  <div v-if="rejectionReason" class="mt-2 bg-white border border-red-200 rounded-lg px-4 py-3">
+                    <p class="text-xs text-red-500 font-bold uppercase tracking-wide mb-1">Reason:</p>
+                    <p class="text-sm text-red-800 italic">"{{ rejectionReason }}"</p>
+                  </div>
+                  <p class="text-xs text-gray-500 mt-1">You may not reapply. Please contact the administration for further assistance.</p>
                 </div>
 
                 <p v-if="candidateApprovalStatus === 'pending'" class="text-sm text-gray-600 pt-2">
@@ -682,7 +789,7 @@ const downloadApplication = () => {
                 <!-- Action Buttons -->
                 <div class="pt-4 border-t border-gray-100 mt-4 flex flex-col sm:flex-row gap-3">
                   <button
-                    v-if="currentPhase === 'pre-election'"
+                    v-if="currentPhase === 'pre-election' && candidateApprovalStatus !== 'rejected'"
                     @click="handleWithdrawCandidacy"
                     class="w-full sm:w-1/2 flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg"
                   >
@@ -690,6 +797,7 @@ const downloadApplication = () => {
                     Withdraw / Backout
                   </button>
                   <button
+                    v-if="candidateApprovalStatus === 'approved'"
                     @click="downloadApplication"
                     :class="['flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg', currentPhase === 'pre-election' ? 'w-full sm:w-1/2' : 'w-full']"
                   >
@@ -697,7 +805,7 @@ const downloadApplication = () => {
                     Download Form
                   </button>
                 </div>
-                <p class="text-xs text-gray-500 text-center mt-2">Select "Save as PDF" in the print dialog to save a copy.</p>
+                <p v-if="candidateApprovalStatus === 'approved'" class="text-xs text-gray-500 text-center mt-2">Select "Save as PDF" in the print dialog to save a copy.</p>
               </div>
             </InfoCard>
           </div>

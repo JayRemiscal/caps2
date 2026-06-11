@@ -60,7 +60,7 @@ const openEditModal = (admin: SubAdmin) => {
 
 const handleUpdateSubAdmin = async () => {
   if (!editingAdmin.value) return;
-  if (!editForm.value.fullName || !editForm.value.password) { alert('Name and password are required'); return; }
+  if (!editForm.value.fullName) { alert('Name is required'); return; }
   try {
     const updated: SubAdmin = {
       ...editingAdmin.value,

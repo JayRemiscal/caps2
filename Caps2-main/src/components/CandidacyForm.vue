@@ -17,6 +17,9 @@ interface Student {
   currentSection?: string;
   age?: string | number;
   gender?: string;
+  lrn?: string;
+  contactNumber?: string;
+  homeAddress?: string;
 }
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
@@ -625,15 +628,31 @@ const handleWithdrawCandidacy = async () => {
   }
 };
 
-const downloadApplication = () => {
+const downloadApplication = async () => {
   const app = existingApplicationData.value;
-  const student = props.currentStudent;
-  if (!app || !student) return;
+  const studentProp = props.currentStudent;
+  if (!app || !studentProp) return;
+
+  // Fetch the full student record from the DB to ensure all fields
+  // (homeAddress, contactNumber, lrn, age, etc.) are present
+  let fullStudent: any = studentProp;
+  try {
+    const fresh = await studentService.getById(studentProp.studentId);
+    if (fresh) fullStudent = fresh;
+  } catch { /* use prop as fallback */ }
+
+  const student = fullStudent;
+
+  let recos: any[] = [];
+  try {
+    recos = await recommendationService.getByStudent(student.studentId);
+  } catch { /* ignore */ }
 
   const statusColor = app.status === 'approved' ? '#16a34a' : app.status === 'submitted' ? '#d97706' : '#dc2626';
   const statusLabel = app.status === 'approved' ? 'APPROVED' : app.status === 'submitted' ? 'PENDING APPROVAL' : app.status.toUpperCase();
   const submittedDate = app.submittedDate ? new Date(app.submittedDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A';
   const printDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -738,17 +757,17 @@ const downloadApplication = () => {
       <table class="data-table">
         <tr>
           <td colspan="2">Name: <span style="font-weight:bold;margin-left:5px;">${student.fullName}</span></td>
-          <td style="width:20%;">Age: <span style="font-weight:bold;margin-left:5px;">${(student as any).age || ''}</span></td>
-          <td style="width:30%;">LRN: <span style="font-weight:bold;margin-left:5px;">${(student as any).lrn || ''}</span></td>
+          <td style="width:20%;">Age: <span style="font-weight:bold;margin-left:5px;">${student.age || ''}</span></td>
+          <td style="width:30%;">LRN: <span style="font-weight:bold;margin-left:5px;">${student.lrn || ''}</span></td>
         </tr>
         <tr>
-          <td colspan="4">Present Address: <span style="font-weight:bold;margin-left:5px;">${(student as any).homeAddress || ''}</span></td>
+          <td colspan="4">Present Address: <span style="font-weight:bold;margin-left:5px;">${student.homeAddress || ''}</span></td>
         </tr>
         <tr>
-          <td colspan="4">Home Address: <span style="font-weight:bold;margin-left:5px;">${(student as any).homeAddress || ''}</span></td>
+          <td colspan="4">Home Address: <span style="font-weight:bold;margin-left:5px;">${student.homeAddress || ''}</span></td>
         </tr>
         <tr>
-          <td colspan="4">Contact Number: <span style="font-weight:bold;margin-left:5px;">${(student as any).contactNumber || ''}</span></td>
+          <td colspan="4">Contact Number: <span style="font-weight:bold;margin-left:5px;">${student.contactNumber || ''}</span></td>
         </tr>
         <tr>
           <td colspan="4">Position Applying for: <span style="font-weight:bold;margin-left:5px;">${app.positionApplying}</span></td>
@@ -850,9 +869,9 @@ const downloadApplication = () => {
           <th style="width:50%;">Remarks/Recommendations</th>
           <th style="width:20%;">Signature</th>
         </tr>
-        <tr><td style="height:40px;">1.</td><td></td><td></td></tr>
-        <tr><td style="height:40px;">2.</td><td></td><td></td></tr>
-        <tr><td style="height:40px;">3.</td><td></td><td></td></tr>
+        <tr><td style="height:40px; text-align:left; padding-left:10px;">1. ${recos[0]?.teacherName || ''}</td><td style="text-align:left;">${recos[0]?.remarks || ''}</td><td style="text-align:center; font-style:italic;">${recos[0] ? 'e-signed' : ''}</td></tr>
+        <tr><td style="height:40px; text-align:left; padding-left:10px;">2. ${recos[1]?.teacherName || ''}</td><td style="text-align:left;">${recos[1]?.remarks || ''}</td><td style="text-align:center; font-style:italic;">${recos[1] ? 'e-signed' : ''}</td></tr>
+        <tr><td style="height:40px; text-align:left; padding-left:10px;">3. ${recos[2]?.teacherName || ''}</td><td style="text-align:left;">${recos[2]?.remarks || ''}</td><td style="text-align:center; font-style:italic;">${recos[2] ? 'e-signed' : ''}</td></tr>
       </table>
 
       <div class="notes">

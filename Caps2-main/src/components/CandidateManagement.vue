@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Search, Trash2, X, Award, CheckCircle2, XCircle, AlertCircle, FileText, Clock, CheckCheck, Filter, Eye, ChevronRight, User, Mail, Phone, GraduationCap, TrendingUp, Users, ChevronDown, ChevronUp } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import type { Candidate } from '../App.vue';
@@ -41,6 +41,7 @@ const viewMode = ref<'cards' | 'table'>('cards');
 const showSuccess = ref(false);
 const successMessage = ref('');
 const expandedCandidate = ref<string | null>(null);
+const viewingCandidateNote = ref<string>('');
 // Tracks which candidate IDs have been forwarded to president (candidacy_application.status === 'approved')
 const forwardedToPresidentIds = ref<Set<string>>(new Set());
 
@@ -49,8 +50,26 @@ const loadForwardedIds = async () => {
     const apps = await candidateService.getAllApplications();
     const forwarded = new Set(apps.filter(a => a.status === 'approved').map(a => a.id));
     forwardedToPresidentIds.value = forwarded;
-  } catch { /* silent */ }
+  } catch { forwardedToPresidentIds.value = new Set(); }
 };
+
+// Fetch rejection reason when viewing a rejected candidate
+const fetchViewingCandidateNote = async (candidate: typeof viewingCandidate.value) => {
+  if (!candidate || candidate.status !== 'rejected') { viewingCandidateNote.value = ''; return; }
+  try {
+    const { data } = await supabase
+      .from('candidacy_applications')
+      .select('reviewer_note')
+      .eq('student_id', candidate.studentId)
+      .maybeSingle();
+    viewingCandidateNote.value = data?.reviewer_note || '';
+  } catch { viewingCandidateNote.value = ''; }
+};
+
+watch(viewingCandidate, fetchViewingCandidateNote);
+
+
+
 
 onMounted(() => {
   loadForwardedIds();
@@ -213,6 +232,12 @@ const handleReject = async (candidate: Candidate) => {
 
   try {
     await candidateService.updateCandidateStatus(candidate.id, 'rejected');
+    // Update candidacy_application by both id and student_id to ensure the reason is always saved
+    const reason = rejectComment.value.trim() || undefined;
+    await Promise.allSettled([
+      candidateService.updateApplicationStatus(candidate.id, 'rejected', props.userName, reason),
+      candidateService.updateApplicationStatusByStudentId(candidate.studentId, 'rejected', props.userName, reason),
+    ]);
     emit('update:candidates', updatedCandidates);
     window.dispatchEvent(new Event('candidatesUpdated'));
     showRejectModal.value = null;
@@ -776,7 +801,17 @@ const pendingCount = computed(() => {
             </div>
           </div>
 
-          <!-- Teacher Recommendations -->
+          <!-- Rejection Reason (shown for rejected candidates) -->
+          <div v-if="viewingCandidate.status === 'rejected'" class="rounded-xl overflow-hidden border-2 border-red-200">
+            <div class="bg-gradient-to-r from-red-600 to-red-500 px-4 py-3 flex items-center gap-2">
+              <XCircle class="w-5 h-5 text-white" />
+              <h4 class="text-white font-bold">Rejection Reason</h4>
+            </div>
+            <div class="bg-red-50 p-4">
+              <p v-if="viewingCandidateNote" class="text-red-800 italic text-sm">"{{ viewingCandidateNote }}"</p>
+              <p v-else class="text-gray-500 text-sm italic">No reason provided.</p>
+            </div>
+          </div>
           <div v-if="viewingCandidate.teacherRecommendations && viewingCandidate.teacherRecommendations.length > 0">
             <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
               <FileText class="w-5 h-5" />

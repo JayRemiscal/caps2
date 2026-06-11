@@ -482,11 +482,19 @@ const handleImportCSV = (event: Event) => {
       return result;
     };
 
+    const headerLine = lines[0].trim();
+    const headers = parseCSVLine(headerLine).map(h => h.toLowerCase());
+    const hasStudentId = headers[0] === 'student id';
+
     for (let i = 1; i < lines.length; i++) {
         const line = lines[i].trim();
         if (!line) continue;
 
         const columns = parseCSVLine(line);
+        if (hasStudentId) {
+            columns.shift(); // Remove the Student ID column to match expected format
+        }
+
         while (columns.length < 16) {
           columns.push('');
         }

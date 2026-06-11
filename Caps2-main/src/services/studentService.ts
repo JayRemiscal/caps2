@@ -131,7 +131,7 @@ function toRow(s: Partial<Student> & { id?: string; studentId: string }) {
     has_voted: s.hasVoted ?? false,
     is_candidate: s.isCandidate ?? false,
     // Extended fields
-    age: s.age ?? null,
+    age: s.age ? Number(s.age) : null,
     gender: s.gender || null,
     lrn: s.lrn || null,
     contact_number: s.contactNumber || null,
@@ -221,7 +221,7 @@ export const studentService = {
     if (updates.hasVoted !== undefined) row.has_voted = updates.hasVoted;
     if (updates.isCandidate !== undefined) row.is_candidate = updates.isCandidate;
     // Extended fields
-    if (updates.age !== undefined) row.age = updates.age;
+    if (updates.age !== undefined) row.age = updates.age ? Number(updates.age) : null;
     if (updates.gender !== undefined) row.gender = updates.gender;
     if (updates.lrn !== undefined) row.lrn = updates.lrn;
     if (updates.contactNumber !== undefined) row.contact_number = updates.contactNumber;

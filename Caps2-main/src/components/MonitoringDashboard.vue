@@ -30,10 +30,30 @@ const isLoading = ref(true);
 
 const maxHourlyVotes = computed(() => {
   let max = 0;
-  hourlyData.value.forEach(d => {
-    if(d.votes > max) max = d.votes;
-  });
+  hourlyData.value.forEach(d => { if(d.votes > max) max = d.votes; });
   return max > 0 ? max : 1;
+});
+
+// Pre-computed SVG (x,y) for each data point — handles single-point edge case
+const chartPoints = computed(() => {
+  const data = hourlyData.value;
+  if (data.length === 0) return [];
+  const n = data.length;
+  return data.map((d, i) => {
+    const x = n === 1 ? 298 : 46 + i * (504 / (n - 1));
+    const y = 170 - (d.votes / maxHourlyVotes.value) * 160;
+    return { x, y, votes: d.votes, hour: d.hour };
+  });
+});
+
+// Y-axis tick marks — unique integers only, no duplicates
+const uniqueYTicks = computed(() => {
+  const max = maxHourlyVotes.value;
+  const step = Math.max(1, Math.ceil(max / 5));
+  const ticks: number[] = [];
+  for (let v = 0; v <= max; v += step) ticks.push(v);
+  if (ticks[ticks.length - 1] !== max) ticks.push(max);
+  return ticks;
 });
 
 const loadDashboardData = async () => {
@@ -216,17 +236,17 @@ onMounted(() => {
                 </linearGradient>
               </defs>
 
-              <!-- Y-axis grid lines -->
-              <template v-for="n in [0, 0.25, 0.5, 0.75, 1]" :key="n">
+              <!-- Y-axis grid lines (unique integer ticks) -->
+              <template v-for="tick in uniqueYTicks" :key="tick">
                 <line
-                  :x1="46" :y1="10 + (1 - n) * 160"
-                  :x2="550" :y2="10 + (1 - n) * 160"
+                  :x1="46" :y1="170 - (tick / maxHourlyVotes) * 160"
+                  :x2="550" :y2="170 - (tick / maxHourlyVotes) * 160"
                   stroke="#003399" stroke-opacity="0.08" stroke-width="1"
                 />
                 <text
-                  :x="40" :y="10 + (1 - n) * 160 + 4"
+                  :x="40" :y="170 - (tick / maxHourlyVotes) * 160 + 4"
                   text-anchor="end" font-size="9" fill="#94a3b8"
-                >{{ Math.round(n * maxHourlyVotes) }}</text>
+                >{{ tick }}</text>
               </template>
 
               <!-- X-axis baseline -->
@@ -234,25 +254,19 @@ onMounted(() => {
 
               <!-- Filled area under the line -->
               <polygon
-                :points="[
-                  `46,170`,
-                  ...hourlyData.map((d, i) => {
-                    const x = 46 + i * (504 / Math.max(hourlyData.length - 1, 1));
-                    const y = 170 - (d.votes / maxHourlyVotes) * 160;
-                    return `${x},${y}`;
-                  }),
-                  `${46 + (hourlyData.length - 1) * (504 / Math.max(hourlyData.length - 1, 1))},170`
-                ].join(' ')"
+                v-if="chartPoints.length > 0"
+                :points="chartPoints.length === 1
+                  ? `46,170 ${chartPoints[0].x},${chartPoints[0].y} 550,170`
+                  : [`${chartPoints[0].x},170`, ...chartPoints.map(p => `${p.x},${p.y}`), `${chartPoints[chartPoints.length - 1].x},170`].join(' ')"
                 fill="url(#areaGrad)"
               />
 
               <!-- Line -->
               <polyline
-                :points="hourlyData.map((d, i) => {
-                  const x = 46 + i * (504 / Math.max(hourlyData.length - 1, 1));
-                  const y = 170 - (d.votes / maxHourlyVotes) * 160;
-                  return `${x},${y}`;
-                }).join(' ')"
+                v-if="chartPoints.length > 0"
+                :points="chartPoints.length === 1
+                  ? `46,170 ${chartPoints[0].x},${chartPoints[0].y} 550,170`
+                  : chartPoints.map(p => `${p.x},${p.y}`).join(' ')"
                 fill="none"
                 stroke="#003399"
                 stroke-width="2.5"
@@ -260,26 +274,26 @@ onMounted(() => {
                 stroke-linecap="round"
               />
 
-              <!-- Data point dots + tooltips -->
-              <template v-for="(d, i) in hourlyData" :key="d.hour">
-                <g :transform="`translate(${46 + i * (504 / Math.max(hourlyData.length - 1, 1))}, ${170 - (d.votes / maxHourlyVotes) * 160})`">
-                  <!-- Outer glow ring (only if has votes) -->
-                  <circle v-if="d.votes > 0" r="7" fill="#003399" fill-opacity="0.12"/>
+              <!-- Data point dots + labels -->
+              <template v-for="p in chartPoints" :key="p.hour">
+                <g :transform="`translate(${p.x}, ${p.y})`">
+                  <!-- Outer glow ring -->
+                  <circle v-if="p.votes > 0" r="7" fill="#003399" fill-opacity="0.12"/>
                   <!-- Dot -->
-                  <circle r="4" :fill="d.votes > 0 ? '#003399' : '#cbd5e1'" stroke="white" stroke-width="1.5"/>
-                  <!-- Vote count label above dot (only if > 0) -->
-                  <text v-if="d.votes > 0" y="-10" text-anchor="middle" font-size="9" font-weight="bold" fill="#003399">
-                    {{ d.votes }}
+                  <circle r="4" :fill="p.votes > 0 ? '#003399' : '#cbd5e1'" stroke="white" stroke-width="1.5"/>
+                  <!-- Vote count above dot -->
+                  <text v-if="p.votes > 0" y="-10" text-anchor="middle" font-size="9" font-weight="bold" fill="#003399">
+                    {{ p.votes }}
                   </text>
                 </g>
                 <!-- X-axis hour label -->
                 <text
-                  :x="46 + i * (504 / Math.max(hourlyData.length - 1, 1))"
+                  :x="p.x"
                   y="185"
                   text-anchor="middle"
                   font-size="8.5"
                   fill="#94a3b8"
-                >{{ d.hour }}</text>
+                >{{ p.hour }}</text>
               </template>
             </svg>
           </div>

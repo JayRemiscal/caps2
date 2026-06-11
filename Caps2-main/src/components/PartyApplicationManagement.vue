@@ -79,7 +79,6 @@ const loadApplications = async () => {
 
     const partyApps: PartyApplication[] = allApps
       .filter(a => {
-        if (a.studentId === props.currentStudent.studentId) return false;
         const candidateEntry = getBestCandidateEntry(a.studentId);
         if (!isInParty(a, candidateEntry)) return false;
         // Show if CeSA admin approved via CandidateManagement (a.status === 'approved')
@@ -194,10 +193,12 @@ const handleReject = async (application: PartyApplication) => {
 
   isRejecting.value = true;
   try {
-    // Update candidacy_application to rejected
-    await candidateService.updateApplicationStatus(
-      application.id, 'rejected', props.currentStudent.fullName, rejectNote.value.trim()
-    );
+    const reason = rejectNote.value.trim();
+    // Update candidacy_application by both id and student_id to guarantee the reason is saved
+    await Promise.allSettled([
+      candidateService.updateApplicationStatus(application.id, 'rejected', props.currentStudent.fullName, reason),
+      candidateService.updateApplicationStatusByStudentId(application.studentId, 'rejected', props.currentStudent.fullName, reason),
+    ]);
     // Also update candidates table so student sees rejection
     await candidateService.updateCandidateStatus(application.id, 'rejected');
     if (myPartyId) await partyService.removeMember(myPartyId, application.studentId);
@@ -237,9 +238,28 @@ const handleRemoveMember = async (application: PartyApplication) => {
   }
 };
 
-const filteredApplications = computed(() =>
-  applications.value.filter(app => filterStatus.value === 'all' || app.status === filterStatus.value)
-);
+const positionsOrder = [
+  'President',
+  'Vice President for Religious Affairs',
+  'Vice President for Social Affairs',
+  'Vice President for Records',
+  'Vice President for Business and Finance',
+  'Executive Director for Sports',
+  'Executive Director for Literature, Music and Arts',
+  'Executive Director of Publication'
+];
+
+const filteredApplications = computed(() => {
+  return applications.value
+    .filter(app => filterStatus.value === 'all' || app.status === filterStatus.value)
+    .sort((a, b) => {
+      const posA = positionsOrder.indexOf(a.position || '');
+      const posB = positionsOrder.indexOf(b.position || '');
+      const orderA = posA === -1 ? 999 : posA;
+      const orderB = posB === -1 ? 999 : posB;
+      return orderA - orderB;
+    });
+});
 
 const pendingCount = computed(() => applications.value.filter(a => a.status === 'pending').length);
 const approvedCount = computed(() => applications.value.filter(a => a.status === 'approved').length);
@@ -347,6 +367,7 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
               <div class="flex items-center gap-3 mb-2 flex-wrap">
                 <h3 class="text-lg font-bold text-[#003399]">
                   {{ application.studentName }}
+                  <span v-if="application.studentId === currentStudent.studentId" class="text-gray-500 font-normal">(you)</span>
                 </h3>
                 <span :class="['px-3 py-1 rounded-full text-xs font-bold',
                   application.status === 'pending' 
@@ -386,7 +407,7 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
                 Not a party member
               </span>
               <button
-                v-if="application.status === 'approved'"
+                v-if="application.status === 'approved' && application.studentId !== currentStudent.studentId"
                 @click="handleRemoveMember(application)"
                 class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all flex items-center gap-2"
                 title="Remove member from party"
@@ -395,6 +416,7 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
                 Remove
               </button>
               <button
+                v-if="application.studentId !== currentStudent.studentId"
                 @click="viewingApplication = application"
                 class="px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#0044CC] transition-all flex items-center gap-2"
               >
@@ -428,7 +450,10 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
             <div class="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <span class="text-gray-600">Name:</span>
-                <p class="font-semibold text-[#003399]">{{ viewingApplication.studentName }}</p>
+                <p class="font-semibold text-[#003399]">
+                  {{ viewingApplication.studentName }}
+                  <span v-if="viewingApplication.studentId === currentStudent.studentId" class="text-gray-500 font-normal">(you)</span>
+                </p>
               </div>
               <div>
                 <span class="text-gray-600">Grade & Section:</span>
@@ -525,12 +550,16 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
           <!-- Approved: show Remove Member button -->
           <div v-else-if="viewingApplication.status === 'approved'" class="flex gap-3">
             <button
+              v-if="viewingApplication.studentId !== currentStudent.studentId"
               @click="handleRemoveMember(viewingApplication)"
               class="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-xl transition-all flex items-center justify-center gap-2"
             >
               <Trash2 class="w-5 h-5" />
               Remove Member
             </button>
+            <div v-else class="flex-1 bg-gray-100 text-gray-500 font-bold py-3 px-6 rounded-xl text-center border-2 border-gray-200">
+              Party President (Cannot be removed)
+            </div>
           </div>
           <!-- Rejected: informational notice -->
           <div v-else class="bg-red-50 border-2 border-red-200 rounded-xl p-4">

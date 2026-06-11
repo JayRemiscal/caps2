@@ -222,41 +222,101 @@ onUnmounted(() => {
           </button>
           <template v-if="showNotifications">
             <div class="fixed inset-0 z-20" @click="showNotifications = false" />
-            <div class="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96 max-h-[600px] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden z-30">
-              <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] p-4 flex items-center justify-between">
+            <div class="absolute right-0 mt-2 w-[360px] max-w-[calc(100vw-1rem)] bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-30 flex flex-col" style="max-height: 560px;">
+
+              <!-- Header -->
+              <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-5 py-4 flex items-center justify-between flex-shrink-0">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 bg-white/15 rounded-xl flex items-center justify-center">
+                    <Bell class="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 class="text-white font-bold text-base leading-tight">Notifications</h3>
+                    <p class="text-blue-200 text-xs">{{ notifications.filter(n => !n.read).length }} unread</p>
+                  </div>
+                </div>
                 <div class="flex items-center gap-2">
-                  <Bell class="w-5 h-5 text-white" />
-                  <h3 class="text-white font-bold">Notifications</h3>
-                  <span class="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">{{ notifications.filter(n => !n.read).length }} unread</span>
+                  <button
+                    v-if="notifications.some(n => !n.read)"
+                    @click="notifications.filter(n => !n.read).forEach(n => handleMarkNotificationAsRead(n.id))"
+                    class="text-xs px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-lg transition-colors font-medium"
+                  >
+                    Mark all read
+                  </button>
+                  <button @click="showNotifications = false" class="w-8 h-8 flex items-center justify-center hover:bg-white/20 rounded-lg transition-colors">
+                    <X class="w-4 h-4 text-white" />
+                  </button>
                 </div>
-                <button @click="showNotifications = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5 text-white" /></button>
               </div>
-              <div class="max-h-[500px] overflow-y-auto divide-y divide-gray-100">
-                <div v-if="notifications.length === 0" class="text-center py-12 px-4">
-                  <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3"><Bell class="w-7 h-7 text-gray-400" /></div>
-                  <p class="text-gray-500 font-medium">No notifications</p>
-                  <p class="text-gray-400 text-sm mt-1">You're all caught up!</p>
+
+              <!-- Empty state -->
+              <div v-if="notifications.length === 0" class="flex-1 flex flex-col items-center justify-center py-16 px-6 text-center">
+                <div class="w-16 h-16 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl flex items-center justify-center mb-4 border border-blue-100">
+                  <Bell class="w-8 h-8 text-[#003399]/30" />
                 </div>
-                <div v-for="notif in notifications" :key="notif.id" :class="['p-4 hover:bg-gray-50 transition-colors', !notif.read ? 'bg-amber-50/40' : '']">
+                <p class="text-gray-700 font-semibold">All caught up!</p>
+                <p class="text-gray-400 text-sm mt-1">No new notifications at the moment.</p>
+              </div>
+
+              <!-- Notification list -->
+              <div class="overflow-y-auto flex-1 divide-y divide-gray-50">
+                <div
+                  v-for="notif in notifications"
+                  :key="notif.id"
+                  :class="['group px-4 py-4 transition-colors', !notif.read ? 'bg-blue-50/60 hover:bg-blue-50' : 'bg-white hover:bg-gray-50/80']"
+                >
                   <div class="flex items-start gap-3">
-                    <div :class="['p-2 rounded-lg flex-shrink-0', notif.read ? 'bg-gray-200' : 'bg-[#FFCC33]']">
-                      <Bell :class="['w-4 h-4', notif.read ? 'text-gray-500' : 'text-white']" />
+                    <!-- Icon -->
+                    <div :class="['w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5', !notif.read ? 'bg-[#FFCC33] shadow-sm' : 'bg-gray-100']">
+                      <Bell :class="['w-5 h-5', !notif.read ? 'text-[#003399]' : 'text-gray-400']" />
                     </div>
+
+                    <!-- Content -->
                     <div class="flex-1 min-w-0">
-                      <div class="flex items-start justify-between gap-2 mb-1">
-                        <h4 class="text-[#003399] font-bold text-sm">{{ notif.title }}</h4>
-                        <span v-if="!notif.read" class="w-2 h-2 bg-red-500 rounded-full flex-shrink-0 mt-1.5" />
+                      <div class="flex items-start justify-between gap-2 mb-0.5">
+                        <h4 :class="['text-sm font-bold leading-snug', !notif.read ? 'text-[#003399]' : 'text-gray-700']">{{ notif.title }}</h4>
+                        <span v-if="!notif.read" class="w-2 h-2 bg-red-500 rounded-full flex-shrink-0 mt-1.5 ring-2 ring-white" />
                       </div>
-                      <p class="text-gray-700 text-sm mb-2">{{ notif.message }}</p>
-                      <p class="text-xs text-gray-400 mb-2">From: {{ notif.from }} · {{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}</p>
+                      <p class="text-gray-600 text-sm leading-relaxed mb-2">{{ notif.message }}</p>
+                      <!-- Timestamp -->
+                      <p class="text-[11px] text-gray-400 mb-2">
+                        <span class="font-medium text-gray-500">{{ notif.from }}</span>
+                        <span class="mx-1">·</span>
+                        <span>{{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}</span>
+                      </p>
+                      <!-- Action buttons -->
                       <div class="flex items-center gap-2">
-                        <button v-if="!notif.read" @click="handleMarkNotificationAsRead(notif.id)" class="text-xs px-3 py-1 bg-[#003399] hover:bg-[#002266] text-white rounded-lg transition-colors">Mark Read</button>
-                        <button @click="handleDismissNotification(notif.id)" class="text-xs px-3 py-1 hover:bg-red-100 text-red-600 rounded-lg transition-colors">Dismiss</button>
+                        <button
+                          v-if="!notif.read"
+                          @click="handleMarkNotificationAsRead(notif.id)"
+                          class="text-[11px] px-3 py-1 bg-[#003399] hover:bg-[#002266] text-white rounded-lg transition-colors font-semibold"
+                        >
+                          Mark Read
+                        </button>
+                        <button
+                          @click="handleDismissNotification(notif.id)"
+                          class="text-[11px] px-3 py-1 text-red-500 hover:bg-red-50 border border-red-200 rounded-lg transition-colors font-semibold"
+                        >
+                          Dismiss
+                        </button>
                       </div>
                     </div>
                   </div>
                 </div>
               </div>
+
+              <!-- Footer -->
+              <div v-if="notifications.length > 0" class="flex-shrink-0 px-5 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+                <p class="text-xs text-gray-400">{{ notifications.length }} total notification{{ notifications.length !== 1 ? 's' : '' }}</p>
+                <button
+                  v-if="notifications.some(n => n.read)"
+                  @click="notifications.filter(n => n.read).forEach(n => handleDismissNotification(n.id))"
+                  class="text-xs text-red-500 hover:text-red-700 font-medium transition-colors"
+                >
+                  Clear read
+                </button>
+              </div>
+
             </div>
           </template>
         </div>

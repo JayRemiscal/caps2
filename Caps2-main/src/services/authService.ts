@@ -295,7 +295,8 @@ export const authService = {
       section: admin.section ?? null,
       subject_field: admin.subjectField ?? null,
     };
-    if (admin.password) {
+    // Only hash and update the password if a non-empty new password was provided
+    if (admin.password && admin.password.trim().length > 0) {
       updatePayload.password = await hashPassword(admin.password);
     }
     const { error } = await supabase.from('sub_admins').update(updatePayload).eq('id', id);
