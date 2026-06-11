@@ -304,45 +304,76 @@ const handleImport = (event: Event) => {
       jsonData.forEach((row, index) => {
         const rowNum = index + 2; // Excel row number (accounting for header)
 
+        const fullName = row['Full Name']?.toString().trim();
+        const email = row['Email']?.toString().trim();
+        const password = row['Password']?.toString();
+        const rawRole = row['Role']?.toString().trim().toLowerCase();
+
         // Validate required fields
-        if (!row['Full Name'] || !row['Email'] || !row['Password'] || !row['Role']) {
+        if (!fullName || !email || !password || !rawRole) {
           errors.push(`Row ${rowNum}: Missing required fields`);
           return;
         }
 
         // Validate role
-        if (row['Role'] !== 'teacher' && row['Role'] !== 'principal' && row['Role'] !== 'registrar' && row['Role'] !== 'studentaffair') {
-          errors.push(`Row ${rowNum}: Invalid role "${row['Role']}". Must be "teacher", "principal", "registrar", or "studentaffair"`);
+        if (rawRole !== 'teacher' && rawRole !== 'principal' && rawRole !== 'registrar' && rawRole !== 'studentaffair') {
+          errors.push(`Row ${rowNum}: Invalid role "${rawRole}". Must be "teacher", "principal", "registrar", or "studentaffair"`);
           return;
         }
 
         // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(row['Email'])) {
+        if (!emailRegex.test(email)) {
           errors.push(`Row ${rowNum}: Invalid email format`);
           return;
         }
 
         // Check for duplicate emails
-        if (subAdmins.value.some(admin => admin.email === row['Email'])) {
-          errors.push(`Row ${rowNum}: Email "${row['Email']}" already exists`);
+        if (subAdmins.value.some(admin => admin.email.toLowerCase() === email.toLowerCase())) {
+          errors.push(`Row ${rowNum}: Email "${email}" already exists`);
           return;
+        }
+        if (validSubAdmins.some((admin: any) => admin.email.toLowerCase() === email.toLowerCase())) {
+          errors.push(`Row ${rowNum}: Email "${email}" is duplicated in the import file`);
+          return;
+        }
+
+        let teacherType = rawRole === 'teacher' ? row['Teacher Type']?.toString().trim().toLowerCase() : undefined;
+        let gradeLevel = rawRole === 'teacher' && teacherType === 'adviser' ? row['Grade Level']?.toString().trim() : undefined;
+        let section = rawRole === 'teacher' && teacherType === 'adviser' ? row['Section']?.toString().trim() : undefined;
+        let subjectField = rawRole === 'teacher' && teacherType === 'subject' ? row['Subject Field']?.toString().trim() : undefined;
+
+        if (rawRole === 'teacher') {
+            if (teacherType === 'adviser') {
+                 if (!gradeLevel || !section) {
+                      errors.push(`Row ${rowNum}: Adviser teacher must have Grade Level and Section`);
+                      return;
+                 }
+            } else if (teacherType === 'subject') {
+                 if (!subjectField) {
+                      errors.push(`Row ${rowNum}: Subject teacher must have Subject Field`);
+                      return;
+                 }
+            } else {
+                 errors.push(`Row ${rowNum}: Teacher must have Teacher Type 'adviser' or 'subject'`);
+                 return;
+            }
         }
 
         const adminData: SubAdmin = {
           id: `imported-${Date.now()}-${index}`,
-          fullName: row['Full Name'],
-          email: row['Email'],
-          role: row['Role'] as SubAdminRole,
-          teacherType: row['Role'] === 'teacher' ? row['Teacher Type'] as 'adviser' | 'subject' : undefined,
-          gradeLevel: row['Role'] === 'teacher' && row['Teacher Type'] === 'adviser' ? row['Grade Level'] : undefined,
-          section: row['Role'] === 'teacher' && row['Teacher Type'] === 'adviser' ? row['Section'] : undefined,
-          subjectField: row['Role'] === 'teacher' && row['Teacher Type'] === 'subject' ? row['Subject Field'] : undefined,
+          fullName: fullName,
+          email: email,
+          role: rawRole as SubAdminRole,
+          teacherType: teacherType as 'adviser' | 'subject' | undefined,
+          gradeLevel: gradeLevel,
+          section: section,
+          subjectField: subjectField,
           createdAt: new Date().toISOString(),
           createdBy: props.adminEmail
         };
         // We temporarily cast to any to pass the password along to the authService bulk create
-        (validSubAdmins as any[]).push({ ...adminData, password: row['Password'] });
+        (validSubAdmins as any[]).push({ ...adminData, password: password });
       });
 
       if (errors.length > 0) {
