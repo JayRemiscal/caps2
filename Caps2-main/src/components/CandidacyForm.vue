@@ -72,6 +72,7 @@ const formData = ref({
   positionApplying: '',
   partyAffiliation: '',
   platformStatement: '',
+  reasonForJoining: '',
 });
 
 const positions = ref<Position[]>([]);
@@ -86,6 +87,7 @@ const existingApplicationData = ref<{
   positionApplying: string;
   partyAffiliation?: string;
   platformStatement?: string;
+  reasonForJoining?: string;
   submittedDate?: string;
   reviewedBy?: string;
   reviewerNote?: string;
@@ -137,6 +139,7 @@ const checkForExistingApplication = async () => {
         positionApplying: existing.positionApplying,
         partyAffiliation: existing.partyAffiliation,
         platformStatement: existing.platformStatement,
+        reasonForJoining: existing.reasonForJoining,
         submittedDate: existing.submittedDate,
         reviewedBy: existing.reviewedBy,
         reviewerNote: existing.reviewerNote,
@@ -491,6 +494,9 @@ const handleSubmit = async () => {
   if (!formData.value.platformStatement || formData.value.platformStatement.trim().length < 50) {
     alert('Platform statement must be at least 50 characters'); return;
   }
+  if (!formData.value.reasonForJoining || formData.value.reasonForJoining.trim().length < 10) {
+    alert('Please list three things you think the Central Student Assembly can do'); return;
+  }
 
   const eligibilityResult = checkEligibility();
 
@@ -511,6 +517,7 @@ const handleSubmit = async () => {
     positionApplying: formData.value.positionApplying,
     partyAffiliation: formData.value.partyAffiliation,
     platformStatement: formData.value.platformStatement,
+    reasonForJoining: formData.value.reasonForJoining,
     photoUrl: studentProfilePhoto.value || undefined,
     status: appStatus as any,
     submittedDate: new Date().toISOString(),
@@ -635,89 +642,299 @@ const downloadApplication = () => {
       <meta charset="UTF-8">
       <title>Candidacy Application - ${student.fullName}</title>
       <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Arial', sans-serif; color: #1e293b; background: #fff; padding: 40px; }
-        .header { background: linear-gradient(135deg, #003399, #0044CC); color: white; padding: 28px 32px; border-radius: 12px; margin-bottom: 28px; display: flex; align-items: center; gap: 20px; border-bottom: 4px solid #FFCC33; }
-        .header-text h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
-        .header-text p { font-size: 13px; opacity: 0.8; }
-        .status-badge { display: inline-block; padding: 6px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; letter-spacing: 1px; color: white; background: ${statusColor}; margin-top: 10px; }
-        .section { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 22px 24px; margin-bottom: 20px; }
-        .section-title { font-size: 14px; font-weight: 700; color: #003399; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid #e2e8f0; }
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-        .info-item label { font-size: 10px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 3px; }
-        .info-item span { font-size: 14px; font-weight: 600; color: #1e293b; }
-        .platform-text { font-size: 14px; line-height: 1.7; color: #374151; white-space: pre-wrap; }
-        .signature-row { display: flex; justify-content: space-between; margin-top: 32px; padding-top: 20px; border-top: 1.5px solid #e2e8f0; }
-        .signature-box { text-align: center; width: 40%; }
-        .signature-line { border-top: 1.5px solid #1e293b; margin-bottom: 6px; width: 100%; }
-        .signature-label { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-        .footer { text-align: center; margin-top: 28px; font-size: 11px; color: #94a3b8; }
-        .highlight { background: #EEF2FF; border: 1.5px solid #003399; border-radius: 8px; padding: 14px 18px; }
-        .highlight .info-item span { color: #003399; font-size: 16px; }
-        @media print { body { padding: 20px; } }
+        @page { size: A4; margin: 0.5in 0.6in; }
+        body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: black; background: white; margin: 0; padding: 0; }
+        * { box-sizing: border-box; }
+        .page-break { page-break-after: always; }
+        
+        /* Header */
+        .header { text-align: center; position: relative; margin-bottom: 20px; padding-top: 10px; }
+        .school-logo { position: absolute; left: 10px; top: -10px; width: 1.2in; height: 1.2in; object-fit: contain; }
+        .id-box { position: absolute; right: 0; top: 0; width: 1.5in; height: 1.5in; border: 1px solid black; display: flex; align-items: center; justify-content: center; font-size: 10pt; }
+        .header p { margin: 2px 0; }
+        .school-name { font-size: 14pt; font-weight: bold; }
+        .motto { font-style: italic; font-size: 10pt; }
+        .form-title { font-size: 12pt; font-weight: bold; margin-top: 20px; }
+        
+        /* Data Tables */
+        .data-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        .data-table td { border: 1px solid black; padding: 4px 6px; }
+        
+        /* Declarations */
+        .declarations { font-size: 10pt; margin-top: 10px; }
+        .declarations ol { list-style-type: lower-alpha; margin-top: 5px; margin-bottom: 15px; padding-left: 40px; }
+        .declarations li { margin-bottom: 2px; }
+        
+        .date-line { margin-top: 15px; font-size: 10pt; }
+        .underline { border-bottom: 1px solid black; display: inline-block; min-width: 80px; }
+        
+        /* Questions */
+        .question { margin-top: 20px; font-size: 10pt; }
+        .answer-lines { margin-top: 5px; }
+        .line { border-bottom: 1px solid black; height: 20px; width: 100%; margin-bottom: 5px; }
+        .platform-text { font-family: 'Arial', sans-serif; font-size: 10pt; color: #111; margin: 5px 0 10px 20px; white-space: pre-wrap; font-style: italic; }
+        
+        /* Applicant Signature */
+        .applicant-sign { margin-top: 40px; text-align: center; }
+        .sign-line { border-top: 1px solid black; width: 300px; margin: 0 auto; padding-top: 2px; font-size: 9pt; }
+        
+        /* Certification */
+        .certification { margin-top: 30px; text-align: center; border-top: 3px solid black; padding-top: 15px; }
+        .cert-title { font-weight: bold; font-size: 14pt; letter-spacing: 2px; margin-bottom: 10px; }
+        .cert-text { font-size: 10pt; margin-bottom: 15px; }
+        
+        .remarks-container { text-align: left; font-size: 10pt; margin-bottom: 15px; }
+        .remarks-box { border: 1px solid black; width: 100%; height: 40px; margin-top: 5px; display: flex; }
+        .remarks-left { width: 70%; border-right: 1px solid black; }
+        .remarks-right { width: 30%; text-align: center; font-size: 9pt; padding-top: 5px; display: flex; flex-direction: column; justify-content: center; }
+        .sig-name { font-weight: bold; text-decoration: underline; }
+        
+        .cert-footer-text { font-size: 9pt; margin: 20px 0; text-align: center; }
+        
+        .three-signs { display: flex; justify-content: space-between; margin-top: 40px; text-align: center; font-size: 9pt; }
+        .three-signs > div { width: 30%; }
+        
+        /* Page 2 - Recommendations */
+        .reco-title { font-weight: bold; font-size: 14pt; text-align: center; letter-spacing: 2px; margin-top: 20px; margin-bottom: 15px; }
+        .reco-desc { font-size: 10pt; text-align: center; margin-bottom: 15px; }
+        
+        .reco-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        .reco-table th, .reco-table td { border: 1px solid black; padding: 10px 5px; text-align: center; font-size: 10pt; }
+        .reco-table th { padding: 5px; }
+        
+        .notes { font-size: 9pt; margin-top: 10px; }
+        .notes ol { padding-left: 30px; margin-top: 5px; }
+        .notes li { margin-bottom: 3px; }
+        
+        .noted-by { margin-top: 30px; font-size: 10pt; }
+        .sponsor-head { text-align: center; margin-top: 30px; font-size: 9pt; }
+        
+        .sponsors-grid { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 30px; text-align: center; font-size: 9pt; }
+        .sponsor-block { width: 23%; margin-bottom: 30px; }
+        
+        .approved-by { margin-top: 20px; font-size: 10pt; }
+        .two-signs { display: flex; justify-content: space-around; margin-top: 40px; text-align: center; font-size: 9pt; }
+        
+        .bottom-notes { font-size: 9pt; margin-top: 40px; }
+        .bottom-notes ul { padding-left: 20px; margin-top: 5px; }
+        
+        @media print { body { padding: 0; } }
       </style>
     </head>
     <body>
+      <!-- PAGE 1 -->
       <div class="header">
-        <div class="header-text">
-          <h1>Candidacy Application Form</h1>
-          <p>Mindanao Mission Academy • Student Council Election</p>
-          <div class="status-badge">${statusLabel}</div>
+        <img src="${mmaLogo}" class="school-logo" alt="Logo" />
+        <p>Republic of the Philippines</p>
+        <p class="school-name">MINDANAO MISSION ACADEMY</p>
+        <p class="motto">"The School that Offers Something Better"</p>
+        <p>9024 Manticao, Misamis Oriental</p>
+        
+        <div class="id-box">2x2 ID Photo</div>
+        
+        <p class="form-title">CENTRAL STUDENT ASSEMBLY<br>APPLICATION FOR CANDIDACY</p>
+      </div>
+
+      <table class="data-table">
+        <tr>
+          <td colspan="2">Name: <span style="font-weight:bold;margin-left:5px;">${student.fullName}</span></td>
+          <td style="width:20%;">Age: <span style="font-weight:bold;margin-left:5px;">${(student as any).age || ''}</span></td>
+          <td style="width:30%;">LRN: <span style="font-weight:bold;margin-left:5px;">${(student as any).lrn || ''}</span></td>
+        </tr>
+        <tr>
+          <td colspan="4">Present Address: <span style="font-weight:bold;margin-left:5px;">${(student as any).homeAddress || ''}</span></td>
+        </tr>
+        <tr>
+          <td colspan="4">Home Address: <span style="font-weight:bold;margin-left:5px;">${(student as any).homeAddress || ''}</span></td>
+        </tr>
+        <tr>
+          <td colspan="4">Contact Number: <span style="font-weight:bold;margin-left:5px;">${(student as any).contactNumber || ''}</span></td>
+        </tr>
+        <tr>
+          <td colspan="4">Position Applying for: <span style="font-weight:bold;margin-left:5px;">${app.positionApplying}</span></td>
+        </tr>
+        <tr>
+          <td colspan="4">Political Party Affiliation: <span style="font-weight:bold;margin-left:5px;">${app.partyAffiliation || 'Independent'}</span></td>
+        </tr>
+      </table>
+
+      <div class="declarations">
+        <p>I further declare the following:</p>
+        <ol>
+          <li>I am a bona fide member of the Assembly;</li>
+          <li>I am of good moral and academic standing;</li>
+          <li>I have a conduct grade not lower than B-;</li>
+          <li>I have a grade point average of at least 80% in each subject including Pathfinder and Work Education of the previous school year;</li>
+          <li>For the President and the Vice-President for Religious Affairs: I am a baptized SDA member.</li>
+          <li>For the President, Vice President for Religious Affairs and Vice President for Social Affairs: I am a senior high school student.</li>
+          <li>I have been a student of MMA for at least one school year.</li>
+        </ol>
+      </div>
+
+      <p class="date-line">Signed on this <span class="underline"></span> day of <span class="underline"></span>, 20<span class="underline" style="min-width:30px;"></span>, at Mindanao Mission Academy, Manticao, Misamis Oriental.</p>
+
+      <div class="question">
+        <p>1. I would like to be on the Central Student Assembly because:</p>
+        <div class="platform-text">${app.platformStatement || ''}</div>
+        <div class="answer-lines">
+          <div class="line"></div>
+          <div class="line"></div>
+          <div class="line"></div>
         </div>
       </div>
 
-      <div class="section">
-        <div class="section-title">Student Information</div>
-        <div class="info-grid">
-          <div class="info-item"><label>Full Name</label><span>${student.fullName}</span></div>
-          <div class="info-item"><label>Student ID</label><span>${student.studentId}</span></div>
-          <div class="info-item"><label>Email</label><span>${student.email || 'N/A'}</span></div>
-          <div class="info-item"><label>Grade Level</label><span>${student.gradeLevel}</span></div>
-          <div class="info-item"><label>Section</label><span>${(student as any).currentSection || (student as any).section || 'N/A'}</span></div>
-          <div class="info-item"><label>Age / Gender</label><span>${(student as any).age || 'N/A'} / ${(student as any).gender || 'N/A'}</span></div>
-          <div class="info-item"><label>General Average</label><span>${student.gwa ? student.gwa.toFixed(2) + '%' : 'N/A'}</span></div>
-          <div class="info-item"><label>Behavior Grade</label><span>${student.behaviorGrade || 'N/A'}</span></div>
-          <div class="info-item"><label>Religion / Baptized</label><span>${(student as any).religion || 'N/A'} ${(student as any).isBaptized ? '✓' : ''}</span></div>
+      <div class="question">
+        <p>2. List three things you think the Central Student Assembly can do to help Mindanao Mission Academy and our community.</p>
+        <div class="platform-text" style="white-space: pre-wrap;">${app.reasonForJoining || ''}</div>
+        <div class="answer-lines">
+          <div class="line"></div>
+          <div class="line"></div>
+          <div class="line"></div>
         </div>
       </div>
 
-      <div class="section highlight">
-        <div class="section-title">Application Details</div>
-        <div class="info-grid">
-          <div class="info-item"><label>Position Applied For</label><span>${app.positionApplying}</span></div>
-          <div class="info-item"><label>Party Affiliation</label><span>${app.partyAffiliation || 'N/A'}</span></div>
-          <div class="info-item"><label>Date Submitted</label><span>${submittedDate}</span></div>
+      <div class="applicant-sign">
+        <div style="font-weight:bold; font-size: 12pt; margin-bottom: 2px;">${student.fullName}</div>
+        <div class="sign-line">Applicant's signature above printed name</div>
+      </div>
+
+      <div class="certification">
+        <div class="cert-title">CERTIFICATION</div>
+        <p class="cert-text">The applicant has a good moral character and is currently carrying the normal load prescribed by this institution.</p>
+        
+        <div class="remarks-container">
+          Remarks:
+          <div class="remarks-box">
+            <div class="remarks-left"></div>
+            <div class="remarks-right">
+              <span class="sig-name">Feelyn C. Abesta, LPT</span>
+              <span>JHS School Registrar</span>
+            </div>
+          </div>
+          <div class="remarks-box">
+            <div class="remarks-left"></div>
+            <div class="remarks-right">
+              <span class="sig-name">Darlene C. Dulanas, LPT, MAT</span>
+              <span>SHS School Registrar</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="cert-footer-text">The applicant has not been found guilty of any disciplinary case or any act of moral turpitude, as defined in the Student Behavior Code.</p>
+
+        <div class="three-signs">
+          <div>
+            <div class="sig-name">Ivan Carl Gracianio, LPT</div>
+            <div>Chairperson, CeSA</div>
+          </div>
+          <div>
+            <div class="sig-name">Romel E. Barte, LPT</div>
+            <div>Students Affair Coordinator</div>
+          </div>
+          <div>
+            <div class="sig-name">Jeaneffer L. Blanza, JD</div>
+            <div>School Principal</div>
+          </div>
         </div>
       </div>
 
-      <div class="section">
-        <div class="section-title">Platform / Contribution Statement</div>
-        <p class="platform-text">${app.platformStatement || 'No platform statement provided.'}</p>
+      <div class="page-break"></div>
+
+      <!-- PAGE 2 -->
+      <div class="reco-title">RECOMMENDATIONS</div>
+      <p class="reco-desc">The faculty members have the option to use a separated sheet and place it in a sealed envelope addressed to Mr. Ihsar Dan S. Ompoc, CeSA Chairperson.</p>
+      
+      <table class="reco-table">
+        <tr>
+          <th style="width:30%;">Name of Teacher</th>
+          <th style="width:50%;">Remarks/Recommendations</th>
+          <th style="width:20%;">Signature</th>
+        </tr>
+        <tr><td style="height:40px;">1.</td><td></td><td></td></tr>
+        <tr><td style="height:40px;">2.</td><td></td><td></td></tr>
+        <tr><td style="height:40px;">3.</td><td></td><td></td></tr>
+      </table>
+
+      <div class="notes">
+        <p>Note:</p>
+        <ol>
+          <li>At least three (3) teachers of the candidate must attest to his/her scholastic, character and leadership abilities.</li>
+          <li>Failure on the part of any candidate for any position to comply with any of the requirements specified above shall be ground for his/her disqualification from running in the election.</li>
+          <li>Misrepresentation of facts, or tampering with/falsifying official records will be a basis for disqualification as a candidate and he/she shall be subjected for disciplinary measures.</li>
+          <li>After filing this application, no candidate (except independent) can change party affiliation before or during the election period.</li>
+        </ol>
       </div>
 
-      ${app.reviewerNote ? `
-      <div class="section">
-        <div class="section-title">Reviewer Notes</div>
-        <p class="platform-text">${app.reviewerNote}</p>
-        ${app.reviewedBy ? `<p style="margin-top:8px;font-size:12px;color:#64748b;">Reviewed by: <strong>${app.reviewedBy}</strong></p>` : ''}
-      </div>` : ''}
+      <div class="noted-by">Noted by:</div>
+      <div class="sponsor-head">
+        <div class="sig-name">Ivan Carl Graciano, LPT</div>
+        <div>CeSA Sponsor</div>
+        <div>Head</div>
+      </div>
 
-      <div class="signature-row">
-        <div class="signature-box">
-          <div class="signature-line"></div>
-          <div class="signature-label">Student Applicant's Signature</div>
-          <div style="font-size:12px;color:#374151;margin-top:4px;">${student.fullName}</div>
+      <div class="sponsors-grid">
+        <div class="sponsor-block">
+          <div class="sig-name">Milbert U. Balat, LPT</div>
+          <div>CeSA Sponsor</div>
+          <div>Dean, Boys' Dorm</div>
         </div>
-        <div class="signature-box">
-          <div class="signature-line"></div>
-          <div class="signature-label">CeSA Admin / Authorized Signatory</div>
+        <div class="sponsor-block">
+          <div class="sig-name">Elvera O. Cardente, LPT</div>
+          <div>CeSA Sponsor</div>
+          <div>Dean, Ladies' Hall</div>
+        </div>
+        <div class="sponsor-block">
+          <div class="sig-name">Queenie Ann J. Buhia, LPT</div>
+          <div>CeSA Sponsor</div>
+          <div>Program</div>
+        </div>
+        <div class="sponsor-block">
+          <div class="sig-name">Junna May S. Arado, LPT</div>
+          <div>CeSA Sponsor</div>
+          <div>Records</div>
+        </div>
+        <div class="sponsor-block">
+          <div class="sig-name">Gayle Coleen W. Orbesido, LPT</div>
+          <div>CeSA Sponsor</div>
+          <div>Finance</div>
+        </div>
+        <div class="sponsor-block">
+          <div class="sig-name">Reeman Jayme Marc B. Aligabo</div>
+          <div>CeSA Sponsor</div>
+          <div>Sports</div>
+        </div>
+        <div class="sponsor-block">
+          <div class="sig-name">Bill Ray L. Manua</div>
+          <div>CeSA Sponsor</div>
+          <div>Literary & Music</div>
+        </div>
+        <div class="sponsor-block">
+          <div class="sig-name">Keirven Diehl E. Taotao</div>
+          <div>CeSA Sponsor</div>
+          <div>Graphics Layout</div>
         </div>
       </div>
 
-      <div class="footer">
-        <p>MMA CeSA Election System • This document is computer-generated</p>
-        <p>Printed on: ${printDate}</p>
+      <div class="approved-by">Approved by:</div>
+      <div class="two-signs">
+        <div>
+          <div class="sig-name">Glebech Angelic Elaine C. Setto, LPT</div>
+          <div>Chairperson, COMELEC</div>
+        </div>
+        <div>
+          <div class="sig-name">Scott L. Gaha</div>
+          <div>Co-Chairperson, COMELEC</div>
+        </div>
       </div>
+
+      <div class="bottom-notes">
+        <p>Note:</p>
+        <ul>
+          <li>June 23, 2025 (Monday) at exactly 12:00 noon --- deadline of the submission of this application form. Submit this form to any CeSA Sponsors.</li>
+          <li>June 23, 2025 (Monday) at 5:00 pm --- meeting of all potential candidates who submitted their application for candidacy (venue -- to be announced)</li>
+        </ul>
+      </div>
+
     </body>
     </html>
   `;
@@ -946,6 +1163,15 @@ const downloadApplication = () => {
                 {{ currentStudent?.religion || 'N/A' }} {{ currentStudent?.isBaptized ? '✓' : '' }}
               </p>
             </div>
+            <div>
+              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Transferee Status</p>
+              <p class="text-gray-900 font-semibold text-sm">
+                {{ currentStudent?.isTransferee ? 'Yes' : 'No' }}
+                <span v-if="currentStudent?.isTransferee" class="text-gray-500 font-normal ml-1">
+                  {{ currentStudent.transferDate ? `(Since: ${new Date(currentStudent.transferDate).toLocaleDateString()})` : '(Date not set)' }}
+                </span>
+              </p>
+            </div>
           </div>
         </div>
 
@@ -1006,6 +1232,28 @@ const downloadApplication = () => {
                       At least {{ MINIMUM_RECOMMENDATIONS }} teacher recommendations
                       <span class="font-semibold ml-1">
                         (You have: {{ receivedRecommendations.length }})
+                      </span>
+                    </span>
+                  </li>
+
+                  <!-- Transferee 1-Year Check (Only shows if student is a transferee) -->
+                  <li v-if="currentStudent?.isTransferee" :class="['flex items-start gap-2 text-sm', (() => {
+                    if (!currentStudent?.transferDate) return false;
+                    const d = new Date(currentStudent.transferDate);
+                    d.setFullYear(d.getFullYear() + 1);
+                    return new Date() >= d;
+                  })() ? 'text-green-700' : 'text-red-600']">
+                    <CheckCircle2 v-if="(() => {
+                      if (!currentStudent?.transferDate) return false;
+                      const d = new Date(currentStudent.transferDate);
+                      d.setFullYear(d.getFullYear() + 1);
+                      return new Date() >= d;
+                    })()" class="w-4 h-4 flex-shrink-0 mt-0.5" />
+                    <XCircle v-else class="w-4 h-4 flex-shrink-0 mt-0.5" />
+                    <span>
+                      Transferee: Must have studied at MMA for at least one school year
+                      <span class="font-semibold ml-1">
+                        (Since: {{ currentStudent?.transferDate ? new Date(currentStudent.transferDate).toLocaleDateString() : 'Not Set' }})
                       </span>
                     </span>
                   </li>
@@ -1180,7 +1428,7 @@ const downloadApplication = () => {
         <!-- Platform Statement -->
         <div v-if="formData.positionApplying && formData.partyAffiliation" class="mb-6">
           <label class="block text-[#003399] font-bold mb-2">
-            Platform / Contribution Statement * (Minimum 50 characters)
+            1. I would like to be on the Central Student Assembly because: * (Minimum 50 characters)
           </label>
           <textarea
             v-model="formData.platformStatement"
@@ -1191,6 +1439,19 @@ const downloadApplication = () => {
           <p class="text-gray-500 text-sm mt-1">
             {{ formData.platformStatement.length }} / 50 characters minimum
           </p>
+        </div>
+
+        <!-- Question 2 (Three Things) -->
+        <div v-if="formData.positionApplying && formData.partyAffiliation" class="mb-6">
+          <label class="block text-[#003399] font-bold mb-2">
+            2. List three things you think the Central Student Assembly can do to help Mindanao Mission Academy and our community: *
+          </label>
+          <textarea
+            v-model="formData.reasonForJoining"
+            placeholder="1.&#10;2.&#10;3."
+            rows="5"
+            class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors resize-none"
+          />
         </div>
 
         <!-- Teacher Recommendations Count -->

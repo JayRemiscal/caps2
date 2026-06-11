@@ -18,6 +18,7 @@ export interface Student {
   religion?: string;
   status: 'active' | 'inactive';
   isTransferee?: boolean;
+  transferDate?: string;
   hasVoted: boolean;
   isCandidate: boolean;
   // Extended fields
@@ -93,6 +94,7 @@ function toStudent(row: any): Student {
     religion: row.religion ?? undefined,
     status: row.status,
     isTransferee: row.is_transferee ?? false,
+    transferDate: row.transfer_date ?? undefined,
     hasVoted: row.has_voted ?? false,
     isCandidate: row.is_candidate ?? false,
     // Extended fields
@@ -125,6 +127,7 @@ function toRow(s: Partial<Student> & { id?: string; studentId: string }) {
     religion: s.religion ?? null,
     status: s.status ?? 'active',
     is_transferee: s.isTransferee ?? false,
+    transfer_date: s.transferDate ?? null,
     has_voted: s.hasVoted ?? false,
     is_candidate: s.isCandidate ?? false,
     // Extended fields
@@ -158,7 +161,7 @@ export const studentService = {
     while (true) {
       const { data, error } = await supabase
         .from('students')
-        .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
+        .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, transfer_date, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
         .order('full_name')
         .range(from, from + PAGE_SIZE - 1);
 
@@ -179,7 +182,7 @@ export const studentService = {
   async getById(studentId: string): Promise<Student | null> {
     const { data, error } = await supabase
       .from('students')
-      .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
+      .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, transfer_date, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
       .eq('student_id', studentId)
       .maybeSingle();
     if (error) return null;
@@ -189,7 +192,7 @@ export const studentService = {
   async getByEmail(email: string): Promise<Student | null> {
     const { data, error } = await supabase
       .from('students')
-      .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
+      .select('id, student_id, full_name, email, grade_level, section, current_section, previous_section, gwa, religion, status, is_transferee, transfer_date, has_voted, is_candidate, age, gender, lrn, contact_number, home_address, is_baptized, behavior_grade, profile_photo')
       .eq('email', email)
       .maybeSingle();
     if (error) return null;
@@ -214,6 +217,7 @@ export const studentService = {
     if (updates.religion !== undefined) row.religion = updates.religion;
     if (updates.status !== undefined) row.status = updates.status;
     if (updates.isTransferee !== undefined) row.is_transferee = updates.isTransferee;
+    if (updates.transferDate !== undefined) row.transfer_date = updates.transferDate || null;
     if (updates.hasVoted !== undefined) row.has_voted = updates.hasVoted;
     if (updates.isCandidate !== undefined) row.is_candidate = updates.isCandidate;
     // Extended fields

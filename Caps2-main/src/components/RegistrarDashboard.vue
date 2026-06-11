@@ -1390,6 +1390,23 @@ const handleSyncConnections = async () => {
           <input type="checkbox" v-model="editForm.isTransferee" id="editTransferee" class="w-4 h-4 border-2 border-[#66CCFF] rounded ml-4" />
           <label for="editTransferee" class="text-xs font-semibold text-gray-600">Transferee</label>
         </div>
+        <div v-if="editForm.isTransferee" class="col-span-2 p-3 bg-amber-50 border-2 border-amber-300 rounded-lg">
+          <label class="block text-xs font-semibold text-amber-700 mb-1">
+            📅 Transfer Date <span class="text-red-500">*</span>
+            <span class="text-gray-500 font-normal ml-1">(Required — must be ≥ 1 year ago to be eligible for candidacy)</span>
+          </label>
+          <input
+            v-model="editForm.transferDate"
+            type="date"
+            :max="new Date().toISOString().split('T')[0]"
+            class="w-full border-2 border-amber-400 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-amber-600 bg-white"
+          />
+          <p v-if="editForm.transferDate" class="text-xs mt-1" :class="new Date() >= new Date(new Date(editForm.transferDate).setFullYear(new Date(editForm.transferDate).getFullYear() + 1)) ? 'text-green-600' : 'text-red-500'">
+            {{ new Date() >= new Date(new Date(editForm.transferDate).setFullYear(new Date(editForm.transferDate).getFullYear() + 1))
+              ? '✓ Eligible — has been at MMA for at least 1 year'
+              : '✗ Not yet eligible — needs 1 full year at MMA before running' }}
+          </p>
+        </div>
         <div class="col-span-2">
           <label class="block text-xs font-semibold text-gray-600 mb-1">Home Address</label>
           <input v-model="editForm.homeAddress" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
