@@ -753,7 +753,11 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                   </div>
                   <div class="text-left">
                     <p class="font-semibold text-[#003399]">Section {{ sectionGroup.name }}</p>
-                    <p class="text-gray-500 text-xs">{{ sectionGroup.students.length }} student(s) · {{ sectionGroup.students.filter(s => s.hasVoted).length }} voted</p>
+                    <p class="text-gray-500 text-xs">
+                      <span v-if="getAdviser(sectionGroup.students[0])" class="font-medium text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
+                      <span v-else class="italic">No Adviser &middot; </span>
+                      {{ sectionGroup.students.length }} student(s) · {{ sectionGroup.students.filter(s => s.hasVoted).length }} voted
+                    </p>
                   </div>
                 </div>
                 <div class="flex items-center gap-3">

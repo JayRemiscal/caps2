@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { authService } from '../services/authService';
 import { compressImage } from '../utils/imageUtils';
 import { rbacService } from '../services/rbacService';
@@ -54,7 +54,8 @@ const emit = defineEmits<{
 
 const showUserMenu = ref(false);
 const isMobileMenuOpen = ref(false);
-const activeSettingsView = ref<'menu' | 'profile' | 'edit-profile' | 'change-password' | 'activity' | 'notifications'>('menu');
+const showNotificationsDropdown = ref(false);
+const activeSettingsView = ref<'menu' | 'profile' | 'edit-profile' | 'change-password' | 'password-management' | 'notifications' | 'notifications-list'>('menu');
 
 // Local override for display name — updates immediately after save without waiting for prop cycle
 const localDisplayName = ref('');
@@ -94,11 +95,132 @@ const handlePhotoChange = async (e: Event) => {
   }
 };
 
-// Notification selection — only one active at a time; click active to deselect
-const selectedNotif = ref<'system' | 'email' | 'candidacy' | null>('system');
-const toggleNotif = (key: 'system' | 'email' | 'candidacy') => {
-  selectedNotif.value = selectedNotif.value === key ? null : key;
+import { candidateService } from '../services/candidateService';
+import { studentService } from '../services/studentService';
+
+// Notification preferences — persisted in localStorage
+const notificationPrefs = ref({
+  system: localStorage.getItem('admin_notif_system') !== 'false',
+  email: localStorage.getItem('admin_notif_email') === 'true'
+});
+
+// Password Management state
+const subAdminsList = ref<any[]>([]);
+const studentsList = ref<any[]>([]);
+const isLoadingSubAdmins = ref(false);
+const pwMgmtSearch = ref('');
+const resetTarget = ref<{id: string; name: string; email: string; type: 'subadmin' | 'student'} | null>(null);
+const resetNewPassword = ref('');
+const resetConfirmPassword = ref('');
+const showResetPw = ref(false);
+const isResetting = ref(false);
+
+const filteredSubAdmins = computed(() => {
+  const q = pwMgmtSearch.value.toLowerCase();
+  if (isRegistrar.value) {
+    return studentsList.value.filter(s =>
+      s.fullName.toLowerCase().includes(q) ||
+      s.studentId.toLowerCase().includes(q) ||
+      (s.email || '').toLowerCase().includes(q)
+    );
+  }
+  return subAdminsList.value.filter(s =>
+    s.fullName.toLowerCase().includes(q) || s.email.toLowerCase().includes(q)
+  );
+});
+
+const loadSubAdminsForReset = async () => {
+  isLoadingSubAdmins.value = true;
+  try {
+    if (isRegistrar.value) {
+      const students = await studentService.getAll(true);
+      studentsList.value = students.filter(s => s.status === 'active');
+    } else {
+      subAdminsList.value = await authService.getAllSubAdmins(true);
+    }
+  } catch (e) {
+    console.error('Failed to load accounts:', e);
+  } finally {
+    isLoadingSubAdmins.value = false;
+  }
 };
+
+const handleForceReset = async () => {
+  if (!resetTarget.value) return;
+  if (!resetNewPassword.value || resetNewPassword.value.length < 6) {
+    alert('Password must be at least 6 characters.'); return;
+  }
+  if (resetNewPassword.value !== resetConfirmPassword.value) {
+    alert('Passwords do not match.'); return;
+  }
+  isResetting.value = true;
+  try {
+    if (resetTarget.value.type === 'student') {
+      await authService.forceResetStudentPassword(resetTarget.value.id, resetNewPassword.value);
+    } else {
+      await authService.forceResetSubAdminPassword(resetTarget.value.id, resetNewPassword.value);
+    }
+    alert(`✅ Password for "${resetTarget.value.name}" has been reset successfully!`);
+    resetTarget.value = null;
+    resetNewPassword.value = '';
+    resetConfirmPassword.value = '';
+  } catch (e: any) {
+    alert('❌ Failed to reset password: ' + (e.message || 'Unknown error'));
+  } finally {
+    isResetting.value = false;
+  }
+};
+
+const toggleNotif = (key: 'system' | 'email') => {
+  notificationPrefs.value[key] = !notificationPrefs.value[key];
+  localStorage.setItem(`admin_notif_${key}`, String(notificationPrefs.value[key]));
+};
+
+// Check for pending candidacy applications
+const pendingApps = ref<any[]>([]);
+const lastReadNotifTime = ref(Number(localStorage.getItem('admin_last_read_notif') || 0));
+
+const hasUnreadNotifications = computed(() => {
+  if (!notificationPrefs.value.system) return false;
+  if (pendingApps.value.length === 0) return false;
+  
+  // Find the newest application's submission time
+  const newestAppTime = Math.max(...pendingApps.value.map(app => new Date(app.submittedDate).getTime()));
+  return newestAppTime > lastReadNotifTime.value;
+});
+
+const toggleNotificationsMenu = () => {
+  showNotificationsDropdown.value = !showNotificationsDropdown.value;
+  if (showNotificationsDropdown.value) {
+    lastReadNotifTime.value = Date.now();
+    localStorage.setItem('admin_last_read_notif', String(lastReadNotifTime.value));
+  }
+};
+
+const checkPendingApplications = async () => {
+  try {
+    const apps = await candidateService.getAllApplications();
+    // Sort so newest are first
+    pendingApps.value = apps
+      .filter(app => app.status === 'submitted' || app.status === 'pending')
+      .sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime());
+  } catch (e) {
+    console.error('Failed to check pending applications:', e);
+  }
+};
+
+onMounted(() => {
+  if (isMainAdmin.value) {
+    checkPendingApplications();
+    window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
+    window.addEventListener('candidatesUpdated', checkPendingApplications);
+  }
+});
+
+onUnmounted(() => {
+  window.removeEventListener('partyApplicationsUpdated', checkPendingApplications);
+  window.removeEventListener('candidatesUpdated', checkPendingApplications);
+});
 
 const openSettings = () => {
   activeSettingsView.value = 'menu';
@@ -339,13 +461,86 @@ const changePassword = async () => {
           </div>
         </div>
         
-        <button
-          @click="emit('logout')"
-          class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md"
-        >
-          <LogOut class="w-4 h-4" />
-          Logout
-        </button>
+        <template v-if="isMainAdmin">
+          <div class="relative">
+            <button
+              @click="toggleNotificationsMenu"
+              class="relative flex items-center justify-center w-10 h-10 bg-white hover:bg-orange-50 text-gray-700 hover:text-orange-600 rounded-lg border-2 border-gray-300 hover:border-orange-300 transition-all shadow-md"
+              title="Notifications"
+            >
+              <Bell class="w-5 h-5" />
+              <span v-if="hasUnreadNotifications" class="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+            </button>
+
+            <!-- Notifications Dropdown -->
+            <div v-if="showNotificationsDropdown" style="min-width: 320px; width: 360px; max-width: 90vw;" class="absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col">
+              <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-4 py-3 flex justify-between items-center">
+                <h3 class="text-white font-bold">Notifications</h3>
+                <button @click="showNotificationsDropdown = false" class="text-white/80 hover:text-white transition-colors">
+                  <X class="w-4 h-4" />
+                </button>
+              </div>
+              
+              <div class="p-4 max-h-[60vh] overflow-y-auto">
+                <div v-if="!notificationPrefs.system" class="text-center py-6 text-gray-400">
+                  <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
+                  <p class="text-sm">System notifications disabled.</p>
+                  <button @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true" class="text-[#003399] hover:underline mt-2 text-xs">Enable in Settings</button>
+                </div>
+                <div v-else-if="pendingApps.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
+                  <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
+                  <p class="text-sm">No new notifications</p>
+                </div>
+                <div v-else class="space-y-3">
+                  <!-- Election Phase Notification -->
+                  <div v-if="electionPhase !== 'Election Not Started'" class="flex items-start gap-3 p-3 bg-orange-50 border border-orange-200 rounded-xl relative overflow-hidden">
+                    <div class="absolute left-0 top-0 bottom-0 w-1 bg-orange-500"></div>
+                    <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <Settings class="w-4 h-4 text-orange-600" />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm font-bold text-gray-800 truncate">Election Status Update</p>
+                      <p class="text-xs text-gray-600 mt-0.5 break-words">The current election phase is <strong class="text-orange-700">{{ electionPhase }}</strong>.</p>
+                    </div>
+                  </div>
+
+                  <!-- Candidate Application Notifications -->
+                  <div 
+                    v-for="app in pendingApps" 
+                    :key="app.id"
+                    class="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-xl relative overflow-hidden group cursor-pointer hover:bg-blue-100 transition-colors"
+                    @click="showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
+                  >
+                    <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
+                    <div class="w-8 h-8 bg-white border border-blue-200 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden">
+                      <img v-if="app.photoUrl" :src="app.photoUrl" class="w-full h-full object-cover" />
+                      <User v-else class="w-4 h-4 text-blue-600" />
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <p class="text-sm font-bold text-gray-800 truncate">New Application</p>
+                      <p class="text-xs text-gray-600 mt-0.5 break-words">
+                        <strong class="text-blue-800">{{ app.fullName }}</strong> applied for <strong>{{ app.positionApplying }}</strong>.
+                      </p>
+                      <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider font-semibold">
+                        {{ new Date(app.submittedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                      </p>
+                    </div>
+                    <ChevronRight class="w-4 h-4 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <button
+            @click="emit('logout')"
+            class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md"
+          >
+            <LogOut class="w-4 h-4" />
+            Logout
+          </button>
+        </template>
       </header>
 
       <!-- Content Area -->
@@ -356,7 +551,7 @@ const changePassword = async () => {
 
     <!-- Account Settings Modal -->
     <div v-if="showUserMenu" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-[#66CCFF]/30 overflow-hidden">
+      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-[#66CCFF]/30 overflow-hidden flex flex-col max-h-[90vh]">
         
         <!-- Header -->
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-[#003399] to-[#0044CC]">
@@ -369,13 +564,17 @@ const changePassword = async () => {
                  activeSettingsView === 'profile' ? 'View Profile' :
                  activeSettingsView === 'edit-profile' ? 'Edit Profile' :
                  activeSettingsView === 'change-password' ? 'Change Password' :
-                 activeSettingsView === 'activity' ? 'Activity Logs' : 'Notification Settings' }}
+                 activeSettingsView === 'password-management' ? 'Password Management' :
+                 activeSettingsView === 'notifications-list' ? 'Notifications' : 'Notification Settings' }}
             </h3>
           </div>
           <button @click="closeSettings()" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
             <X class="w-5 h-5 text-white" />
           </button>
         </div>
+
+        <!-- Scrollable content wrapper -->
+        <div class="flex-1 overflow-y-auto">
 
         <!-- MAIN MENU -->
         <div v-if="activeSettingsView === 'menu'" class="p-4">
@@ -426,17 +625,17 @@ const changePassword = async () => {
               <ChevronRight class="w-4 h-4 text-gray-400" />
             </button>
 
-            <button @click="activeSettingsView = 'activity'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
+            <button v-if="isMainAdmin || isRegistrar" @click="activeSettingsView = 'password-management'; loadSubAdminsForReset()" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
               <div class="flex items-center gap-3">
                 <div class="w-9 h-9 bg-purple-50 rounded-lg flex items-center justify-center group-hover:bg-purple-100 transition-colors">
-                  <Activity class="w-4 h-4 text-purple-600" />
+                  <Shield class="w-4 h-4 text-purple-600" />
                 </div>
-                <span class="text-gray-700 font-medium">Activity Logs</span>
+                <span class="text-gray-700 font-medium">Password Management</span>
               </div>
               <ChevronRight class="w-4 h-4 text-gray-400" />
             </button>
 
-            <button @click="activeSettingsView = 'notifications'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
+            <button v-if="isMainAdmin" @click="activeSettingsView = 'notifications'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
               <div class="flex items-center gap-3">
                 <div class="w-9 h-9 bg-orange-50 rounded-lg flex items-center justify-center group-hover:bg-orange-100 transition-colors">
                   <Bell class="w-4 h-4 text-orange-500" />
@@ -581,78 +780,148 @@ const changePassword = async () => {
           </button>
         </div>
 
-        <!-- ACTIVITY LOGS -->
-        <div v-else-if="activeSettingsView === 'activity'" class="p-6">
-          <div class="space-y-3">
-            <div class="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
-              <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                <LogOut class="w-4 h-4 text-blue-600" />
+        <!-- PASSWORD MANAGEMENT -->
+        <div v-else-if="activeSettingsView === 'password-management'" class="p-6 space-y-4">
+          <!-- Reset sub-admin password form -->
+          <div v-if="resetTarget" class="space-y-4">
+            <div class="flex items-center gap-3 p-3 bg-purple-50 border border-purple-200 rounded-xl">
+              <div class="w-9 h-9 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <User class="w-4 h-4 text-purple-700" />
               </div>
               <div>
-                <p class="text-sm font-medium text-gray-700">Logged in</p>
-                <p class="text-xs text-gray-400">Today, {{ new Date().toLocaleTimeString() }}</p>
+                <p class="text-sm font-bold text-gray-800">{{ resetTarget.name }}</p>
+                <p class="text-xs text-gray-500">{{ resetTarget.email }}</p>
               </div>
             </div>
-            <div class="text-center py-8 text-gray-400">
-              <Activity class="w-10 h-10 mx-auto mb-2 opacity-30" />
-              <p class="text-sm">Full activity history coming soon</p>
+            <p class="text-xs text-gray-400">Enter a new password for this account. The user will need to use it to log in.</p>
+            <div>
+              <label class="text-sm font-medium text-gray-600 mb-1 block">New Password</label>
+              <div class="relative">
+                <input v-model="resetNewPassword" :type="showResetPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Min. 6 characters" />
+                <button type="button" @click="showResetPw = !showResetPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <EyeOff v-if="showResetPw" class="w-4 h-4" />
+                  <Eye v-else class="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="text-sm font-medium text-gray-600 mb-1 block">Confirm Password</label>
+              <input v-model="resetConfirmPassword" type="password" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Confirm new password" />
+              <p v-if="resetConfirmPassword && resetNewPassword !== resetConfirmPassword" class="text-xs text-red-500 mt-1">Passwords do not match</p>
+              <p v-else-if="resetConfirmPassword && resetNewPassword === resetConfirmPassword" class="text-xs text-green-600 mt-1 flex items-center gap-1"><CheckCircle class="w-3 h-3" /> Passwords match</p>
+            </div>
+            <div class="flex gap-3">
+              <button @click="resetTarget = null; resetNewPassword = ''; resetConfirmPassword = ''" class="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
+              <button
+                @click="handleForceReset"
+                :disabled="isResetting || !resetNewPassword || resetNewPassword !== resetConfirmPassword"
+                class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold disabled:opacity-50 transition-colors"
+              >
+                <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
+                <Lock v-else class="w-4 h-4" />
+                {{ isResetting ? 'Resetting...' : 'Reset Password' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Sub-admin list -->
+          <div v-else class="space-y-3">
+            <!-- Search bar -->
+            <div class="relative">
+              <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#003399]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              <input
+                v-model="pwMgmtSearch"
+                type="text"
+                class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none text-sm pl-10 bg-[#F0F8FF] placeholder-gray-400 transition-colors"
+                :placeholder="isRegistrar ? 'Search by name or student ID...' : 'Search by name or email...'"
+              />
+            </div>
+
+            <!-- Loading -->
+            <div v-if="isLoadingSubAdmins" class="text-center py-8 text-gray-400">
+              <Loader2 class="w-8 h-8 mx-auto animate-spin text-[#003399] opacity-50" />
+              <p class="text-sm mt-2">Loading accounts...</p>
+            </div>
+
+            <!-- List -->
+            <div v-else class="space-y-2">
+              <div
+                v-for="sa in filteredSubAdmins"
+                :key="sa.id"
+                class="flex items-center justify-between p-3 rounded-xl border-2 border-transparent hover:border-purple-300 hover:bg-purple-50 bg-gray-50 transition-all cursor-pointer group"
+                @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false"
+              >
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 bg-gradient-to-br from-[#003399] to-[#0044CC] group-hover:from-purple-600 group-hover:to-purple-500 rounded-full flex items-center justify-center transition-colors flex-shrink-0">
+                    <User class="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <p class="text-sm font-bold text-gray-800">{{ sa.fullName }}</p>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                      <!-- Registrar view: show student ID + grade -->
+                      <template v-if="isRegistrar">
+                        <span class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-green-100 text-green-700">{{ sa.studentId }}</span>
+                        <span class="text-xs text-gray-400">Grade {{ sa.gradeLevel }} · {{ sa.section }}</span>
+                      </template>
+                      <!-- Admin view: show role + email -->
+                      <template v-else>
+                        <span class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">{{ sa.role }}</span>
+                        <span class="text-xs text-gray-400 truncate max-w-[130px]">{{ sa.email }}</span>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-purple-500 transition-colors flex-shrink-0">
+                  <Lock class="w-4 h-4" />
+                </div>
+              </div>
+              <div v-if="filteredSubAdmins.length === 0" class="text-center py-8 text-gray-400">
+                <Shield class="w-10 h-10 mx-auto mb-2 opacity-20" />
+                <p class="text-sm">{{ isRegistrar ? 'No students found.' : 'No sub-admins found.' }}</p>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- NOTIFICATION SETTINGS -->
         <div v-else-if="activeSettingsView === 'notifications'" class="p-6 space-y-3">
-          <p class="text-xs text-gray-400 mb-1">Select one notification type (tap again to deselect)</p>
+          <p class="text-xs text-gray-400 mb-1">Select notification types to enable or disable</p>
 
           <button
             type="button"
             @click="toggleNotif('system')"
-            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', selectedNotif === 'system' ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
+            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', notificationPrefs.system ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
           >
             <div>
-              <p :class="['text-sm font-medium', selectedNotif === 'system' ? 'text-[#003399]' : 'text-gray-700']">System Notifications</p>
-              <p class="text-xs text-gray-400">Election updates and alerts</p>
+              <p :class="['text-sm font-medium', notificationPrefs.system ? 'text-[#003399]' : 'text-gray-700']">System & Candidacy Alerts</p>
+              <p class="text-xs text-gray-400">Election updates, alerts, and new applications</p>
             </div>
-            <div :class="['w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all', selectedNotif === 'system' ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
+            <div :class="['w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all', notificationPrefs.system ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
             >
-              <div v-if="selectedNotif === 'system'" class="w-2 h-2 bg-white rounded-full"></div>
+              <CheckCircle v-if="notificationPrefs.system" class="w-3 h-3 text-white" />
             </div>
           </button>
 
           <button
             type="button"
             @click="toggleNotif('email')"
-            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', selectedNotif === 'email' ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
+            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', notificationPrefs.email ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
           >
             <div>
-              <p :class="['text-sm font-medium', selectedNotif === 'email' ? 'text-[#003399]' : 'text-gray-700']">Email Notifications</p>
+              <p :class="['text-sm font-medium', notificationPrefs.email ? 'text-[#003399]' : 'text-gray-700']">Email Notifications</p>
               <p class="text-xs text-gray-400">Get notified via email</p>
             </div>
-            <div :class="['w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all', selectedNotif === 'email' ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
+            <div :class="['w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all', notificationPrefs.email ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
             >
-              <div v-if="selectedNotif === 'email'" class="w-2 h-2 bg-white rounded-full"></div>
+              <CheckCircle v-if="notificationPrefs.email" class="w-3 h-3 text-white" />
             </div>
           </button>
+        </div><!-- end notifications settings -->
 
-          <button
-            type="button"
-            @click="toggleNotif('candidacy')"
-            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', selectedNotif === 'candidacy' ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
-          >
-            <div>
-              <p :class="['text-sm font-medium', selectedNotif === 'candidacy' ? 'text-[#003399]' : 'text-gray-700']">Candidacy Alerts</p>
-              <p class="text-xs text-gray-400">New applications submitted</p>
-            </div>
-            <div :class="['w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all', selectedNotif === 'candidacy' ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
-            >
-              <div v-if="selectedNotif === 'candidacy'" class="w-2 h-2 bg-white rounded-full"></div>
-            </div>
-          </button>
-        </div>
+        </div><!-- end scrollable content wrapper -->
 
-      </div>
-    </div>
-  </div>
+      </div><!-- end modal inner -->
+    </div><!-- end modal overlay -->
+  </div><!-- end root -->
 </template>
 
 <style scoped>

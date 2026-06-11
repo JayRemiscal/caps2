@@ -24,6 +24,7 @@ import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
 import { incidentService } from '../services/incidentService';
 import { studentService } from '../services/studentService';
+import { secondaryEmailService } from '../services/secondaryEmailService';
 
 interface Position {
   id: string;
@@ -545,6 +546,21 @@ const handleSubmit = async () => {
     } catch (e) {
       console.error('Failed to register candidate entry:', e);
     }
+    
+    // Trigger admin email alert
+    try {
+      const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      await secondaryEmailService.sendAdminAlert(
+        props.currentStudent.fullName,
+        formData.value.positionApplying,
+        formData.value.partyAffiliation || 'Independent',
+        dateStr
+      );
+    } catch (e: any) {
+      console.error('Failed to send admin email alert:', e);
+      alert('Debug: EmailJS failed to send the notification. Error: ' + (e.message || 'Unknown error'));
+    }
+
     alert('📋 Application submitted! Your application is now under review by the CeSA admin. You will be notified once a decision is made.');
     window.dispatchEvent(new Event('candidatesUpdated'));
 

@@ -321,4 +321,21 @@ export const authService = {
     if (error) throw error;
     subAdminCache = null;
   },
+  /** Force-reset a sub-admin's password (admin only, no current password needed). */
+  async forceResetSubAdminPassword(id: string, newPassword: string): Promise<void> {
+    const hashed = await hashPassword(newPassword);
+    const { error } = await supabase.from('sub_admins').update({ password: hashed }).eq('id', id);
+    if (error) throw new Error(`Failed to reset sub-admin password: ${error.message}`);
+    subAdminCache = null;
+  },
+
+  /** Force-reset a student's password (registrar only, no current password needed). */
+  async forceResetStudentPassword(studentId: string, newPassword: string): Promise<void> {
+    const hashed = await hashPassword(newPassword);
+    const { error } = await supabase
+      .from('students')
+      .update({ password: hashed })
+      .eq('student_id', studentId);
+    if (error) throw new Error(`Failed to reset student password: ${error.message}`);
+  },
 };

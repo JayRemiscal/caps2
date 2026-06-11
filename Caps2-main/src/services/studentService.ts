@@ -42,16 +42,22 @@ function generateUUID() {
   });
 }
 
-/** Parse "LastName, FirstName MiddleName" → { lastName, firstName, middleName } */
+/** Parse "LastName, FirstName MiddleName" → { lastName, firstName, middleName }
+ * Middle name is always the LAST word; first name may be multiple words (e.g. "Mary Jane").
+ */
 function parseName(fullName: string): { lastName: string; firstName: string; middleName: string } {
   if (!fullName) return { lastName: '', firstName: '', middleName: '' };
   if (fullName.includes(', ')) {
     const commaIdx = fullName.indexOf(', ');
     const last = fullName.slice(0, commaIdx).trim();
     const rest = fullName.slice(commaIdx + 2).trim();
-    const spaceIdx = rest.indexOf(' ');
-    const first = spaceIdx === -1 ? rest : rest.slice(0, spaceIdx);
-    const middle = spaceIdx === -1 ? '' : rest.slice(spaceIdx + 1).trim();
+    const spaceIdx = rest.lastIndexOf(' ');
+    if (spaceIdx === -1) {
+      // Only one word after comma — it's the first name, no middle name
+      return { lastName: last, firstName: rest, middleName: '' };
+    }
+    const first = rest.slice(0, spaceIdx).trim();   // Everything before last space
+    const middle = rest.slice(spaceIdx + 1).trim();  // Last word = middle name
     return { lastName: last, firstName: first, middleName: middle };
   }
   // Fallback: no comma — treat whole string as firstName

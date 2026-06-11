@@ -1168,7 +1168,11 @@ const handleSyncConnections = async () => {
                     </div>
                     <div class="text-left">
                       <p class="font-semibold text-[#003399] text-sm">Section {{ sectionGroup.name }}</p>
-                      <p class="text-gray-500 text-xs">{{ sectionGroup.students.length }} student(s)</p>
+                      <p class="text-gray-500 text-xs">
+                        <span v-if="getAdviser(sectionGroup.students[0])" class="font-medium text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
+                        <span v-else class="italic">No Adviser &middot; </span>
+                        {{ sectionGroup.students.length }} student(s)
+                      </p>
                     </div>
                   </div>
                   <ChevronDown class="w-4 h-4 text-[#003399] transition-all duration-300" :style="{ transform: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }" />
