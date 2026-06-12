@@ -481,6 +481,15 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
             <p class="text-gray-800 whitespace-pre-wrap leading-relaxed text-sm italic">"{{ viewingApplication.platform }}"</p>
           </div>
 
+          <!-- Reason For Joining / Three Things -->
+          <div v-if="viewingApplication.reasonForJoining" class="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-[#003399]/30 rounded-xl p-5">
+            <h4 class="text-[#003399] font-bold mb-3 flex items-center gap-2">
+              <Award class="w-5 h-5" />
+              2. List three things you think the Central Student Assembly can do to help Mindanao Mission Academy and our community.
+            </h4>
+            <p class="text-gray-800 whitespace-pre-wrap leading-relaxed text-sm italic">"{{ viewingApplication.reasonForJoining }}"</p>
+          </div>
+
           <!-- Status Badge -->
           <div :class="['p-4 rounded-xl border-2',
             viewingApplication.status === 'pending'

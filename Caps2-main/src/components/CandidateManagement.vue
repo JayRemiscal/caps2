@@ -42,6 +42,7 @@ const showSuccess = ref(false);
 const successMessage = ref('');
 const expandedCandidate = ref<string | null>(null);
 const viewingCandidateNote = ref<string>('');
+const viewingCandidateReason = ref<string>('');
 // Tracks which candidate IDs have been forwarded to president (candidacy_application.status === 'approved')
 const forwardedToPresidentIds = ref<Set<string>>(new Set());
 
@@ -53,17 +54,30 @@ const loadForwardedIds = async () => {
   } catch { forwardedToPresidentIds.value = new Set(); }
 };
 
-// Fetch rejection reason when viewing a rejected candidate
+// Fetch rejection reason and other application details when viewing a candidate
 const fetchViewingCandidateNote = async (candidate: typeof viewingCandidate.value) => {
-  if (!candidate || candidate.status !== 'rejected') { viewingCandidateNote.value = ''; return; }
+  if (!candidate) {
+    viewingCandidateNote.value = '';
+    viewingCandidateReason.value = '';
+    return;
+  }
   try {
     const { data } = await supabase
       .from('candidacy_applications')
-      .select('reviewer_note')
+      .select('reviewer_note, reason_for_joining')
       .eq('student_id', candidate.studentId)
       .maybeSingle();
-    viewingCandidateNote.value = data?.reviewer_note || '';
-  } catch { viewingCandidateNote.value = ''; }
+      
+    if (candidate.status === 'rejected') {
+      viewingCandidateNote.value = data?.reviewer_note || '';
+    } else {
+      viewingCandidateNote.value = '';
+    }
+    viewingCandidateReason.value = data?.reason_for_joining || '';
+  } catch { 
+    viewingCandidateNote.value = ''; 
+    viewingCandidateReason.value = '';
+  }
 };
 
 watch(viewingCandidate, fetchViewingCandidateNote);
@@ -259,19 +273,38 @@ const handleDeleteCandidate = async (id: string) => {
     if (candidateToDelete?.position === 'President') {
       const deletedParty = candidateToDelete.partyAffiliation;
       if (deletedParty) {
-        // Remove all party members' candidates
+        // Find the party record first
+        const { data: partyData } = await supabase
+          .from('parties')
+          .select('id')
+          .eq('party_name', deletedParty)
+          .maybeSingle();
+
+        // Remove all party members' candidates from UI state
         updatedCandidates = updatedCandidates.filter(c => c.partyAffiliation !== deletedParty);
+        
         // Cascade: delete party, members, applications from Supabase
-        await supabase.from('party_members').delete().eq('party_name', deletedParty);
+        if (partyData) {
+          await supabase.from('party_members').delete().eq('party_id', partyData.id);
+          await supabase.from('parties').delete().eq('id', partyData.id);
+        }
         await supabase.from('candidacy_applications').delete().eq('party_affiliation', deletedParty);
-        await supabase.from('parties').delete().eq('name', deletedParty);
         await supabase.from('candidates').delete().eq('party_affiliation', deletedParty);
         window.dispatchEvent(new Event('partyApplicationsUpdated'));
       }
     } else if (candidateToDelete) {
       // Non-presidential: remove their candidacy application and party membership
       await supabase.from('candidacy_applications').delete().eq('student_id', candidateToDelete.studentId);
-      await supabase.from('party_members').delete().eq('student_id', candidateToDelete.studentId);
+      
+      // We need to find their party_id to delete from party_members correctly
+      const { data: memberData } = await supabase
+        .from('party_members')
+        .select('party_id')
+        .eq('student_id', candidateToDelete.studentId)
+        .maybeSingle();
+      if (memberData) {
+        await supabase.from('party_members').delete().eq('party_id', memberData.party_id).eq('student_id', candidateToDelete.studentId);
+      }
     }
 
     await candidateService.deleteCandidate(id);
@@ -797,6 +830,18 @@ const pendingCount = computed(() => {
             <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
               <p class="text-gray-700 whitespace-pre-wrap break-words">
                 {{ viewingCandidate.contributionStatement || viewingCandidate.platform }}
+              </p>
+            </div>
+          </div>
+          
+          <!-- Three Things for MMA / Reason For Joining -->
+          <div v-if="viewingCandidateReason">
+            <h4 class="text-lg font-bold text-[#003399] mb-3">
+              2. List three things you think the Central Student Assembly can do to help Mindanao Mission Academy and our community.
+            </h4>
+            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
+              <p class="text-gray-700 whitespace-pre-wrap break-words">
+                {{ viewingCandidateReason }}
               </p>
             </div>
           </div>

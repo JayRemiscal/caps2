@@ -559,13 +559,16 @@ const handleSubmit = async () => {
     
     // Trigger admin email alert
     try {
-      const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-      await secondaryEmailService.sendAdminAlert(
-        props.currentStudent.fullName,
-        formData.value.positionApplying,
-        formData.value.partyAffiliation || 'Independent',
-        dateStr
-      );
+      const emailEnabled = localStorage.getItem('admin_notif_email') !== 'false';
+      if (emailEnabled) {
+        const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        await secondaryEmailService.sendAdminAlert(
+          props.currentStudent.fullName,
+          formData.value.positionApplying,
+          formData.value.partyAffiliation || 'Independent',
+          dateStr
+        );
+      }
     } catch (e: any) {
       console.error('Failed to send admin email alert:', e);
       alert('Debug: EmailJS failed to send the notification. Error: ' + (e.message || 'Unknown error'));

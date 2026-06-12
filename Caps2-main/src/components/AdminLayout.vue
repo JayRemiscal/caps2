@@ -101,7 +101,7 @@ import { studentService } from '../services/studentService';
 // Notification preferences — persisted in localStorage
 const notificationPrefs = ref({
   system: localStorage.getItem('admin_notif_system') !== 'false',
-  email: localStorage.getItem('admin_notif_email') === 'true'
+  email: localStorage.getItem('admin_notif_email') !== 'false'
 });
 
 // Password Management state
