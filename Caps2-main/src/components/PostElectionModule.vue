@@ -1201,13 +1201,11 @@ const handleCloseArchive = () => {
                             />
                             <div>
                               <div class="font-semibold text-sm" style="color: #003399;">{{ candidate.name }}</div>
-                              <div class="text-[10px] text-slate-500 mt-0.5">
-                                <template v-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation">
+                              <div class="text-[10px] text-slate-500 mt-0.5 flex flex-col gap-0.5">
+                                <span v-if="candidate.partyName" class="font-medium text-slate-600">{{ candidate.partyName }}</span>
+                                <span v-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="text-amber-600">
                                   {{ candidate.percentageOfTotalPopulation }}% of total voters
-                                </template>
-                                <template v-else-if="candidate.partyName">
-                                  {{ candidate.partyName }}
-                                </template>
+                                </span>
                               </div>
                             </div>
                           </div>
