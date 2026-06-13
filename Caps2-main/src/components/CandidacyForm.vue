@@ -28,6 +28,7 @@ import { partyService } from '../services/partyService';
 import { incidentService } from '../services/incidentService';
 import { studentService } from '../services/studentService';
 import { secondaryEmailService } from '../services/secondaryEmailService';
+import { activityLogService } from '../services/activityLogService';
 
 interface Position {
   id: string;
@@ -575,6 +576,13 @@ const handleSubmit = async () => {
     }
 
     alert('📋 Application submitted! Your application is now under review by the CeSA admin. You will be notified once a decision is made.');
+    
+    try {
+      await activityLogService.log(props.currentStudent.fullName, 'student', 'APPLY_CANDIDACY', `Applied for ${formData.value.positionApplying} under ${formData.value.partyAffiliation || 'Independent'}`);
+    } catch (e) {
+      console.error('Failed to log candidacy application:', e);
+    }
+    
     window.dispatchEvent(new Event('candidatesUpdated'));
 
   } else {
@@ -611,15 +619,23 @@ const handleWithdrawCandidacy = async () => {
 
   isSubmitting.value = true;
   try {
+    const withdrawnPosition = existingApplicationData.value.positionApplying || 'Position';
     await candidateService.withdrawCandidacy(props.currentStudent.studentId, party, isPresident);
     
     // Reset state locally
     hasExistingApplication.value = false;
     existingApplicationData.value = null;
     candidateStatus.value = null;
-    formData.value = { positionApplying: '', partyAffiliation: '', platformStatement: '' };
+    formData.value = { positionApplying: '', partyAffiliation: '', platformStatement: '', reasonForJoining: '' };
     
     alert('You have successfully withdrawn your candidacy.');
+    
+    try {
+      await activityLogService.log(props.currentStudent.fullName, 'student', 'WITHDRAW_CANDIDACY', `Withdrew candidacy for ${withdrawnPosition}`);
+    } catch (e) {
+      console.error('Failed to log withdrawal:', e);
+    }
+    
     emit('close');
     window.dispatchEvent(new Event('candidatesUpdated'));
     window.dispatchEvent(new Event('partyApplicationsUpdated'));

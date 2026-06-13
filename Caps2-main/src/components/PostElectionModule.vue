@@ -21,6 +21,7 @@ interface ElectionResult {
     votes: number;
     percentage: number;
     isWinner: boolean;
+    isTied?: boolean;
     isUnopposed: boolean;
     percentageOfTotalPopulation: string | undefined;
   }[];
@@ -52,6 +53,8 @@ const archivedElections = ref<ArchivedElection[]>([]);
 const viewingArchive = ref<ArchivedElection | null>(null);
 const showArchiveModal = ref(false);
 const archiveTitle = ref('');
+const showResolveTieModal = ref(false);
+const resolvingTieCandidate = ref<{ id: string; name: string; position: string } | null>(null);
 const isArchiving = ref(false);
 
 const results = ref<ElectionResult[]>([]);
@@ -181,6 +184,32 @@ const handleUnpublishResults = async () => {
   }
 };
 
+const handleResolveTie = (candidateId: string, candidateName: string, position: string) => {
+  resolvingTieCandidate.value = { id: candidateId, name: candidateName, position };
+  showResolveTieModal.value = true;
+};
+
+const confirmResolveTie = async () => {
+  if (!resolvingTieCandidate.value) return;
+  const { id: candidateId, name: candidateName, position } = resolvingTieCandidate.value;
+  
+  try {
+    await candidateService.resolveTieBreaker(candidateId);
+    activityLogService.log(
+      'CeSA Admin', 'admin', 'PUBLISH_RESULTS',
+      `Resolved tie for ${position}: ${candidateName} declared as winner`
+    );
+    await loadResults();
+    alert(`Tie resolved! ${candidateName} is now the official winner.`);
+  } catch (error) {
+    console.error('Failed to resolve tie:', error);
+    alert('Failed to resolve tie. Please try again.');
+  } finally {
+    showResolveTieModal.value = false;
+    resolvingTieCandidate.value = null;
+  }
+};
+
 const checkPhase = async () => {
   try {
     const config = await electionService.getConfig();
@@ -224,6 +253,7 @@ const loadResults = async () => {
     const activeStudents = allStudents.filter(s => !s.status || s.status === 'active');
     const totalRegisteredVoters = activeStudents.length;
     const totalVotesCast = await voteService.getTotalVoters();
+    const allApplications = await candidateService.getAllApplications();
 
     // Fetch candidate photos and party associations so they display correctly in results
     const allCandidates = await candidateService.getAllCandidates();
@@ -252,10 +282,32 @@ const loadResults = async () => {
       const positionTotalVotes = posItems.reduce((sum, c) => sum + c.totalVotes, 0);
       const isUnopposed = posItems.length === 1;
       const maxVotes = Math.max(...posItems.map(c => c.totalVotes));
+      const tiedCandidates = posItems.filter(c => c.totalVotes === maxVotes && maxVotes > 0);
+      const isTie = tiedCandidates.length > 1;
+
+      let tieBreakerWinnerId: string | null = null;
+      if (isTie) {
+        const tiedAppIds = tiedCandidates.map(c => c.candidateId);
+        const tieBreakerApp = allApplications.find(app => tiedAppIds.includes(app.id) && app.reviewerNote?.includes('[TIE_BREAKER_WINNER]'));
+        if (tieBreakerApp) {
+          tieBreakerWinnerId = tieBreakerApp.id;
+        }
+      }
 
       const candidateResults = posItems.map(item => {
         const pct = positionTotalVotes > 0 ? Math.round((item.totalVotes / positionTotalVotes) * 100) : 0;
         let isWinner = item.totalVotes === maxVotes && item.totalVotes > 0;
+        let isTied = false;
+        
+        if (isTie) {
+          if (tieBreakerWinnerId) {
+            isWinner = item.candidateId === tieBreakerWinnerId;
+          } else {
+            isWinner = false; // No winner yet, wait for admin resolution
+            isTied = item.totalVotes === maxVotes;
+          }
+        }
+
         let pctOfPop: string | undefined = undefined;
         if (isUnopposed && totalRegisteredVoters > 0) {
           const pop = (item.totalVotes / totalRegisteredVoters) * 100;
@@ -270,6 +322,7 @@ const loadResults = async () => {
           votes: item.totalVotes,
           percentage: pct,
           isWinner,
+          isTied,
           isUnopposed,
           percentageOfTotalPopulation: pctOfPop,
         };
@@ -684,6 +737,9 @@ const handleCloseArchive = () => {
                           <Trophy class="w-3 h-3" />
                           Winner
                         </span>
+                        <span v-else-if="candidate.isTied" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0 shadow-sm" style="background: linear-gradient(to right, #facc15, #eab308); color: white;">
+                          Tied
+                        </span>
                         <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0" style="background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">
                           <X class="w-3 h-3" />
                           Did Not Qualify
@@ -694,6 +750,15 @@ const handleCloseArchive = () => {
                       </div>
                       <div class="flex items-center gap-2">
                         <span v-if="candidate.partyName" class="text-xs font-semibold px-2 py-0.5 rounded-md" style="background-color: #f1f5f9; color: #475569;">{{ candidate.partyName }}</span>
+                      </div>
+                      <div v-if="candidate.isTied && canPublishResults" class="mt-3">
+                        <button 
+                          @click="handleResolveTie(candidate.id, candidate.name, result.position)"
+                          class="cursor-pointer px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 text-[10px] font-bold rounded-full shadow-sm hover:shadow-md transition-all flex items-center gap-1 border border-blue-200 hover:border-blue-300 hover:scale-105"
+                        >
+                          <Award class="w-3 h-3" />
+                          Set as Winner
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -1085,7 +1150,7 @@ const handleCloseArchive = () => {
               <!-- Unopposed rule notice -->
               <div v-if="result.candidates.length === 1 && result.candidates[0].percentageOfTotalPopulation" class="mx-6 mt-4 p-3 rounded-lg" style="background-color: #eff6ff; border: 1px solid #bfdbfe;">
                 <p class="text-xs" style="color: #1e40af;">
-                  <strong>Unopposed Candidate Rule:</strong> This candidate is running unopposed and needs {{ result.candidates[0].percentageOfTotalPopulation }}% of total registered voters (85% required) to win.
+                  <strong>Unopposed Candidate Rule:</strong> This candidate is running unopposed and needs 85% of total registered voters to win (Currently has {{ result.candidates[0].percentageOfTotalPopulation }}%).
                 </p>
               </div>
 
@@ -1170,15 +1235,29 @@ const handleCloseArchive = () => {
                         </td>
 
                         <!-- Status -->
-                        <td class="py-4 px-4 align-middle text-center">
-                          <span v-if="candidate.isWinner" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #22c55e; color: #16a34a; background-color: transparent;">
-                            <Trophy class="w-3 h-3" />
-                            Winner
-                          </span>
-                          <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #ef4444; color: #dc2626; background-color: transparent;">
-                            Failed
-                          </span>
-                          <span v-else class="text-xs text-slate-400 font-medium">—</span>
+                        <td class="py-4 px-4 align-middle">
+                          <div class="flex flex-col items-center gap-2">
+                            <span v-if="candidate.isWinner" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #22c55e; color: #16a34a; background-color: transparent;">
+                              <Trophy class="w-3 h-3" />
+                              Winner
+                            </span>
+                            <span v-else-if="candidate.isTied" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #facc15; color: #eab308; background-color: transparent;">
+                              Tied
+                            </span>
+                            <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #ef4444; color: #dc2626; background-color: transparent;">
+                              Failed
+                            </span>
+                            <span v-else class="text-xs text-slate-400 font-medium">—</span>
+
+                            <button 
+                              v-if="candidate.isTied && canPublishResults"
+                              @click="handleResolveTie(candidate.id, candidate.name, result.position)"
+                              class="cursor-pointer px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 text-[10px] font-bold rounded-full shadow-sm hover:shadow-md transition-all flex items-center gap-1 border border-blue-200 hover:border-blue-300 hover:scale-105 whitespace-nowrap"
+                            >
+                              <Award class="w-3 h-3" />
+                              Set as Winner
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     </tbody>
@@ -1292,6 +1371,61 @@ const handleCloseArchive = () => {
               >
                 <Save class="w-4 h-4" />
                 {{ isArchiving ? 'Archiving...' : 'Save & Archive' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resolve Tie Confirmation Modal -->
+        <div v-if="showResolveTieModal && resolvingTieCandidate" class="fixed inset-0 flex items-center justify-center z-50 p-4" style="background-color: rgba(0,0,0,0.5); backdrop-filter: blur(4px);">
+          <div class="bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200" style="width: 90%; max-width: 450px;">
+            <!-- Modal header -->
+            <div class="px-6 py-4 flex items-center justify-between" style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center" style="background-color: #dbeafe;">
+                  <Award class="w-4 h-4" style="color: #2563eb;" />
+                </div>
+                <h3 class="font-bold text-slate-800">Resolve Election Tie</h3>
+              </div>
+              <button
+                @click="showResolveTieModal = false"
+                class="p-1.5 rounded-lg transition-colors text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X class="w-4 h-4" />
+              </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+              <p class="text-sm text-slate-600 leading-relaxed">
+                You are about to declare <strong class="text-slate-900">{{ resolvingTieCandidate.name }}</strong> as the official winner for the <strong>{{ resolvingTieCandidate.position }}</strong> position.
+              </p>
+              
+              <div class="p-3 rounded-xl border" style="background-color: #fffbeb; border-color: #fde68a;">
+                <p class="text-xs" style="color: #92400e;">
+                  <strong>⚠️ Warning:</strong> This action is final and will permanently break the tie in favor of this candidate. The other tied candidates will be marked as lost.
+                </p>
+              </div>
+            </div>
+
+            <div class="px-6 py-4 flex justify-end gap-3 border-t" style="background-color: #f8fafc; border-color: #f1f5f9;">
+              <button
+                @click="showResolveTieModal = false"
+                class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
+                style="color: #475569; background-color: transparent;"
+                onmouseover="this.style.backgroundColor='#e2e8f0';"
+                onmouseout="this.style.backgroundColor='transparent';"
+              >
+                Cancel
+              </button>
+              <button
+                @click="confirmResolveTie"
+                class="flex items-center gap-2 px-4 py-2 rounded-xl font-bold shadow-sm transition-colors text-sm"
+                style="background-color: #2563eb; color: white;"
+                onmouseover="this.style.backgroundColor='#1d4ed8';"
+                onmouseout="this.style.backgroundColor='#2563eb';"
+              >
+                <Award class="w-3.5 h-3.5" />
+                Confirm Winner
               </button>
             </div>
           </div>

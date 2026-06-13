@@ -238,7 +238,7 @@ const handleReject = async (candidate: Candidate) => {
     comments: rejectComment.value,
   };
 
-  const updatedCandidates = props.candidates.map(c =>
+  let updatedCandidates = props.candidates.map(c =>
     c.id === candidate.id
       ? { ...c, approvalHistory: [...history, newHistoryEntry], status: 'rejected' as const }
       : c
@@ -252,11 +252,39 @@ const handleReject = async (candidate: Candidate) => {
       candidateService.updateApplicationStatus(candidate.id, 'rejected', props.userName, reason),
       candidateService.updateApplicationStatusByStudentId(candidate.studentId, 'rejected', props.userName, reason),
     ]);
+
+    if (candidate.position === 'President' && candidate.partyAffiliation) {
+      const deletedParty = candidate.partyAffiliation;
+      const { data: partyData } = await supabase
+        .from('parties')
+        .select('id')
+        .eq('party_name', deletedParty)
+        .maybeSingle();
+
+      if (partyData) {
+        await supabase.from('party_members').delete().eq('party_id', partyData.id);
+        await supabase.from('parties').delete().eq('id', partyData.id);
+      }
+      
+      // Delete other candidates applications under this party so they can re-apply
+      await supabase.from('candidacy_applications').delete().eq('party_affiliation', deletedParty).neq('student_id', candidate.studentId);
+      await supabase.from('candidates').delete().eq('party_affiliation', deletedParty).neq('student_id', candidate.studentId);
+      
+      // Update the UI state to remove the other deleted candidates
+      updatedCandidates = updatedCandidates.filter(c => c.studentId === candidate.studentId || c.partyAffiliation !== deletedParty);
+      
+      window.dispatchEvent(new Event('partyApplicationsUpdated'));
+    }
+
     emit('update:candidates', updatedCandidates);
     window.dispatchEvent(new Event('candidatesUpdated'));
     showRejectModal.value = null;
     rejectComment.value = '';
-    showSuccessNotification('Application rejected');
+    showSuccessNotification(
+      candidate.position === 'President' && candidate.partyAffiliation
+        ? 'Application rejected. The party they created and its members have been removed.'
+        : 'Application rejected'
+    );
   } catch (error) {
     console.error('Failed to reject candidate:', error);
   }

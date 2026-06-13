@@ -4739,3 +4739,6 @@ html {
 
 
 
+
+/* Global cursor rule added by AI */
+button:not(:disabled), a[href], [role='button']:not(:disabled), input[type='button']:not(:disabled), input[type='submit']:not(:disabled), input[type='reset']:not(:disabled), select:not(:disabled), label { cursor: pointer; }

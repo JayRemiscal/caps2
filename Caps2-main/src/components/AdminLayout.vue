@@ -178,27 +178,47 @@ const toggleNotif = (key: 'system' | 'email') => {
 
 // Check for pending candidacy applications
 const pendingApps = ref<any[]>([]);
-const lastReadNotifTime = ref(Number(localStorage.getItem('admin_last_read_notif') || 0));
+const lastSeenPhase = ref(localStorage.getItem('admin_last_seen_phase') || '');
+
+let initialReadNotifs: string[] = [];
+try {
+  const stored = localStorage.getItem('admin_read_notifs');
+  if (stored) {
+    const parsed = JSON.parse(stored);
+    if (Array.isArray(parsed)) {
+      initialReadNotifs = parsed;
+    }
+  }
+} catch(e) {
+  console.error('Failed to parse admin_read_notifs', e);
+}
+const readNotifs = ref<string[]>(initialReadNotifs);
+
+const markAsRead = (id: string) => {
+  if (!id) return;
+  if (!readNotifs.value.includes(id)) {
+    readNotifs.value.push(id);
+    localStorage.setItem('admin_read_notifs', JSON.stringify(readNotifs.value));
+  }
+};
 
 const hasUnreadNotifications = computed(() => {
   if (!notificationPrefs.value.system) return false;
-  if (pendingApps.value.length === 0) return false;
   
-  // Find the newest application's submission time safely
-  const times = pendingApps.value.map(app => {
-    const t = new Date(app.submittedDate || 0).getTime();
-    return isNaN(t) ? 0 : t;
-  });
-  const newestAppTime = times.length > 0 ? Math.max(...times) : 0;
-  
-  return newestAppTime > lastReadNotifTime.value;
+  if (props.electionPhase && props.electionPhase !== 'Election Not Started' && props.electionPhase !== lastSeenPhase.value) {
+    return true;
+  }
+
+  return pendingApps.value.some(app => !readNotifs.value.includes(app.id));
 });
 
 const toggleNotificationsMenu = () => {
   showNotificationsDropdown.value = !showNotificationsDropdown.value;
   if (showNotificationsDropdown.value) {
-    lastReadNotifTime.value = Date.now();
-    localStorage.setItem('admin_last_read_notif', String(lastReadNotifTime.value));
+    if (props.electionPhase) {
+      lastSeenPhase.value = props.electionPhase;
+      localStorage.setItem('admin_last_seen_phase', props.electionPhase);
+    }
   }
 };
 
@@ -208,7 +228,7 @@ const checkPendingApplications = async () => {
     // Sort so newest are first
     pendingApps.value = apps
       .filter(app => app.status === 'submitted' || app.status === 'pending')
-      .sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime());
+      .sort((a, b) => new Date(b.submittedDate || 0).getTime() - new Date(a.submittedDate || 0).getTime());
   } catch (e) {
     console.error('Failed to check pending applications:', e);
   }
@@ -513,10 +533,11 @@ const changePassword = async () => {
                   <div 
                     v-for="app in pendingApps" 
                     :key="app.id"
-                    class="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-xl relative overflow-hidden group cursor-pointer hover:bg-blue-100 transition-colors"
-                    @click="showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
+                    class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
+                    :class="readNotifs.includes(app.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50 border-blue-200 hover:bg-blue-100'"
+                    @click="markAsRead(app.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
                   >
-                    <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
+                    <div v-if="!readNotifs.includes(app.id)" class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
                     <div class="w-8 h-8 bg-white border border-blue-200 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden">
                       <img v-if="app.photoUrl" :src="app.photoUrl" class="w-full h-full object-cover" />
                       <User v-else class="w-4 h-4 text-blue-600" />

@@ -295,7 +295,7 @@ const getPhaseInfo = () => {
               ]"
             >
               <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'pre-election' ? 'text-amber-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Candidacy Period:</span>
+                <span :class="currentPhase === 'pre-election' ? 'text-amber-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Filing of Candidacy</span>
                 <span v-if="currentPhase === 'pre-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-white animate-pulse">Current Phase</span>
               </div>
               <span :class="['text-sm', currentPhase === 'pre-election' ? 'text-amber-700 font-semibold' : 'text-[#003399]']">

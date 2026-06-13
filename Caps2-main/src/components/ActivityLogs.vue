@@ -40,6 +40,7 @@ const actionMeta: Record<ActivityAction, { label: string; color: string; icon: a
   LOGOUT:                 { label: 'Logout',              color: 'bg-gray-100 text-gray-600 border-gray-300',       icon: LogOut },
   // Sub-admin
   CREATE_SUBADMIN:        { label: 'Create Account',      color: 'bg-blue-100 text-blue-700 border-blue-300',       icon: UserPlus },
+  EDIT_SUBADMIN:          { label: 'Edit Account',        color: 'bg-sky-100 text-sky-700 border-sky-300',          icon: Settings },
   DELETE_SUBADMIN:        { label: 'Delete Account',      color: 'bg-red-100 text-red-700 border-red-300',          icon: Trash2 },
   // Student CRUD
   ADD_STUDENT:            { label: 'Add Student',         color: 'bg-emerald-100 text-emerald-700 border-emerald-300', icon: UserPlus },

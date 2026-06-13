@@ -145,6 +145,25 @@ export const candidateService = {
     applicationsCache = null;
   },
 
+  async resolveTieBreaker(applicationId: string): Promise<void> {
+    const { data: app, error: fetchError } = await supabase
+      .from('candidacy_applications')
+      .select('reviewer_note')
+      .eq('id', applicationId)
+      .single();
+      
+    if (fetchError) throw fetchError;
+    
+    const note = app?.reviewer_note || '';
+    if (!note.includes('[TIE_BREAKER_WINNER]')) {
+      const { error: updateError } = await supabase.from('candidacy_applications').update({
+        reviewer_note: note ? `${note} [TIE_BREAKER_WINNER]` : '[TIE_BREAKER_WINNER]'
+      }).eq('id', applicationId);
+      if (updateError) throw updateError;
+      applicationsCache = null;
+    }
+  },
+
   // Update by student_id — more reliable for cases where the candidacy_application ID may differ
   async updateApplicationStatusByStudentId(
     studentId: string,
