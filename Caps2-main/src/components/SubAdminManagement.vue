@@ -254,7 +254,18 @@ const handleDownloadTemplate = () => {
       'Role': 'teacher',
       'Teacher Type': 'adviser',
       'Grade Level': '10',
-      'Section': 'A'
+      'Section': 'A',
+      'Subject Field': ''
+    },
+    {
+      'Full Name': 'Mark Smith',
+      'Email': 'mark.smith@school.edu',
+      'Password': 'password321',
+      'Role': 'teacher',
+      'Teacher Type': 'subject',
+      'Grade Level': '',
+      'Section': '',
+      'Subject Field': 'Science'
     },
     {
       'Full Name': 'Jane Smith',
@@ -341,7 +352,7 @@ const handleImport = (event: Event) => {
         let teacherType = rawRole === 'teacher' ? row['Teacher Type']?.toString().trim().toLowerCase() : undefined;
         let gradeLevel = rawRole === 'teacher' && teacherType === 'adviser' ? row['Grade Level']?.toString().trim() : undefined;
         let section = rawRole === 'teacher' && teacherType === 'adviser' ? row['Section']?.toString().trim() : undefined;
-        let subjectField = rawRole === 'teacher' && teacherType === 'subject' ? row['Subject Field']?.toString().trim() : undefined;
+        let subjectField = rawRole === 'teacher' && teacherType === 'subject' ? (row['Subject Field'] || row['Subject'])?.toString().trim() : undefined;
 
         if (rawRole === 'teacher') {
             if (teacherType === 'adviser') {
@@ -509,7 +520,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
       </div>
       <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
         <p class="text-xs text-blue-900">
-          <strong>Template Format:</strong> The Excel file should have columns: Full Name, Email, Password, Role (teacher/principal/registrar/studentaffair)
+          <strong>Template Format:</strong> The Excel file should have columns: Full Name, Email, Password, Role (teacher/principal/registrar/studentaffair), Teacher Type (adviser/subject), Grade Level, Section, Subject Field
         </p>
       </div>
     </div>

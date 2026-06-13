@@ -295,8 +295,8 @@ const getPhaseInfo = () => {
               ]"
             >
               <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'pre-election' ? 'text-amber-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Filing of Candidacy</span>
-                <span v-if="currentPhase === 'pre-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-white animate-pulse">Current Phase</span>
+                <span :class="currentPhase === 'pre-election' ? 'text-amber-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Filing of Candidacy:</span>
+                <span v-if="currentPhase === 'pre-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-white animate-pulse"></span>
               </div>
               <span :class="['text-sm', currentPhase === 'pre-election' ? 'text-amber-700 font-semibold' : 'text-[#003399]']">
                 {{ new Date(electionConfig.preElectionStart).toLocaleDateString() }} – {{ new Date(electionConfig.preElectionEnd).toLocaleDateString() }}
@@ -313,7 +313,7 @@ const getPhaseInfo = () => {
             >
               <div class="flex items-center gap-2">
                 <span :class="currentPhase === 'voting' ? 'text-indigo-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Voting Process:</span>
-                <span v-if="currentPhase === 'voting'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-500 text-white animate-pulse">Current Phase</span>
+                <span v-if="currentPhase === 'voting'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-500 text-white animate-pulse"></span>
               </div>
               <span :class="['text-sm', currentPhase === 'voting' ? 'text-indigo-700 font-semibold' : 'text-[#003399]']">
                 {{ new Date(electionConfig.votingStart).toLocaleDateString() }} – {{ new Date(electionConfig.votingEnd).toLocaleDateString() }}
@@ -330,7 +330,7 @@ const getPhaseInfo = () => {
             >
               <div class="flex items-center gap-2">
                 <span :class="currentPhase === 'post-election' ? 'text-green-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Results Announcement:</span>
-                <span v-if="currentPhase === 'post-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-500 text-white animate-pulse">Current Phase</span>
+                <span v-if="currentPhase === 'post-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-500 text-white animate-pulse"></span>
               </div>
               <span :class="['text-sm', currentPhase === 'post-election' ? 'text-green-700 font-semibold' : 'text-[#003399]']">
                 {{ new Date(electionConfig.postElectionStart).toLocaleDateString() }}

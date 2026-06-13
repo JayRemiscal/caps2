@@ -678,7 +678,7 @@ const downloadApplication = async () => {
     <html>
     <head>
       <meta charset="UTF-8">
-      <title>Candidacy Application - ${student.fullName}</title>
+      <!--<title>Candidacy Application - ${student.fullName}</title>-->
       <style>
         @page { size: A4; margin: 0.5in 0.6in; }
         body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: black; background: white; margin: 0; padding: 0; }

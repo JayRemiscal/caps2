@@ -173,24 +173,24 @@ const handleSave = async () => {
     alert('Invalid date format. Please check your dates and try again.');
     return;
   }
-
-  // if (preElectionStartDate < now && preElectionStartDate.toDateString() !== now.toDateString()) {
-  //   alert('Candidacy Start Date cannot be in the past');
+// dari sogud
+//  if (preElectionStartDate < now && preElectionStartDate.toDateString() !== now.toDateString()) {
+  //  alert('Candidacy Start Date cannot be in the past');
   //   return;
   // }
-  // if (preElectionEndDate < now && preElectionEndDate.toDateString() !== now.toDateString()) {
-  //   alert('Candidacy End Date cannot be in the past');
-  //   return;
-  // }
-  // if (votingStartDate < now && votingStartDate.toDateString() !== now.toDateString()) {
-  //   alert('Voting Start Date cannot be in the past');
-  //   return;
-  // }
-  // if (votingEndDate < now && votingEndDate.toDateString() !== now.toDateString()) {
-  //   alert('Voting End Date cannot be in the past');
-  //   return;
-  // }
-
+  //if (preElectionEndDate < now && preElectionEndDate.toDateString() !== now.toDateString()) {
+  //  alert('Candidacy End Date cannot be in the past');
+  //  return;
+ // }
+ // if (votingStartDate < now && votingStartDate.toDateString() !== now.toDateString()) {
+ //   alert('Voting Start Date cannot be in the past');
+//    return;
+ // }
+ // if (votingEndDate < now && votingEndDate.toDateString() !== now.toDateString()) {
+ //   alert('Voting End Date cannot be in the past');
+ //   return;
+//  }
+// dari taman
   if (preElectionEndDate <= preElectionStartDate) {
     alert('Candidacy End Date must be after Candidacy Start Date');
     return;
@@ -604,7 +604,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     <!-- Post-Election Period -->
                     <div class="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border-2 border-purple-300/50 mt-4">
                       <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
-                        <span class="text-purple-800 font-bold text-sm uppercase tracking-wide">🏆 Post-Election Period</span>
+                        <span class="text-purple-800 font-bold text-sm uppercase tracking-wide">🏆 Result</span>
                         <span class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full font-semibold">Results Display (30 Days)</span>
                       </div>
                       <div class="text-sm">

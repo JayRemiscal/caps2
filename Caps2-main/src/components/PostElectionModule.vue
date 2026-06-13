@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { Trophy, Download, Users, TrendingUp, Award, Archive, Calendar, Eye, X, Save } from 'lucide-vue-next';
+import { Trophy, Download, Users, UserX, TrendingUp, Award, Archive, Calendar, Eye, X, Save } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import { voteService } from '../services/voteService';
 import { candidateService } from '../services/candidateService';
@@ -22,6 +22,7 @@ interface ElectionResult {
     percentage: number;
     isWinner: boolean;
     isTied?: boolean;
+    isTieLoser?: boolean;
     isUnopposed: boolean;
     percentageOfTotalPopulation: string | undefined;
   }[];
@@ -61,6 +62,7 @@ const results = ref<ElectionResult[]>([]);
 const totalVotes = ref(0);
 const validVotes = ref(0);
 const invalidVotes = ref(0);
+const notVoted = ref(0);
 const turnoutRate = ref('0.0%');
 const isVotingEnded = ref(false);
 const currentPhase = ref<string>('none');
@@ -267,6 +269,7 @@ const loadResults = async () => {
     totalVotes.value = totalVotesCast;
     validVotes.value = totalVotesCast;
     invalidVotes.value = 0;
+    notVoted.value = totalRegisteredVoters > 0 ? totalRegisteredVoters - totalVotesCast : 0;
     turnoutRate.value = totalRegisteredVoters > 0
       ? ((totalVotesCast / totalRegisteredVoters) * 100).toFixed(1) + '%'
       : '0.0%';
@@ -298,10 +301,14 @@ const loadResults = async () => {
         const pct = positionTotalVotes > 0 ? Math.round((item.totalVotes / positionTotalVotes) * 100) : 0;
         let isWinner = item.totalVotes === maxVotes && item.totalVotes > 0;
         let isTied = false;
+        let isTieLoser = false;
         
         if (isTie) {
           if (tieBreakerWinnerId) {
             isWinner = item.candidateId === tieBreakerWinnerId;
+            if (!isWinner && item.totalVotes === maxVotes) {
+              isTieLoser = true;
+            }
           } else {
             isWinner = false; // No winner yet, wait for admin resolution
             isTied = item.totalVotes === maxVotes;
@@ -323,6 +330,7 @@ const loadResults = async () => {
           percentage: pct,
           isWinner,
           isTied,
+          isTieLoser,
           isUnopposed,
           percentageOfTotalPopulation: pctOfPop,
         };
@@ -348,6 +356,7 @@ const loadResults = async () => {
     totalVotes.value = 0;
     validVotes.value = 0;
     invalidVotes.value = 0;
+    notVoted.value = 0;
     turnoutRate.value = '0.0%';
   }
 };
@@ -633,22 +642,31 @@ const handleCloseArchive = () => {
             </div>
             <p class="break-all sm:break-normal" style="color: #99DDFF;">{{ viewingArchive.academicYear }} • {{ viewingArchive.date }}</p>
             
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Total Votes Cast</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ viewingArchive.totalVotes }}</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+              <div class="bg-white/10 backdrop-blur-md rounded-xl p-6 border border-white/20 shadow-lg hover:bg-white/15 transition-all">
+                <div class="flex items-center gap-3 mb-2">
+                  <Users class="w-5 h-5 text-blue-200" />
+                  <p class="text-white/80 text-sm font-semibold uppercase tracking-wider">Total Votes Cast</p>
+                </div>
+                <p class="text-white mt-2 text-3xl font-black">{{ viewingArchive.totalVotes }}</p>
               </div>
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Valid Votes</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ viewingArchive.validVotes }}</p>
+              <div class="bg-white/10 backdrop-blur-md rounded-xl p-6 border border-white/20 shadow-lg hover:bg-white/15 transition-all">
+                <div class="flex items-center gap-3 mb-2">
+                  <UserX class="w-5 h-5 text-slate-300" />
+                  <p class="text-white/80 text-sm font-semibold uppercase tracking-wider">Not Voted</p>
+                </div>
+                <p class="text-white mt-2 text-3xl font-black">{{ 
+                  parseFloat(viewingArchive.turnoutRate) > 0 
+                    ? Math.round(viewingArchive.totalVotes / (parseFloat(viewingArchive.turnoutRate) / 100)) - viewingArchive.totalVotes 
+                    : 0 
+                }}</p>
               </div>
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Invalid Votes</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ viewingArchive.invalidVotes }}</p>
-              </div>
-              <div class="bg-white/10 backdrop-blur rounded-lg p-4 border border-white/20">
-                <p class="text-white/80 text-sm font-semibold uppercase tracking-wide">Turnout Rate</p>
-                <p class="text-white mt-1 text-2xl font-bold">{{ viewingArchive.turnoutRate }}</p>
+              <div class="bg-white/10 backdrop-blur-md rounded-xl p-6 border border-white/20 shadow-lg hover:bg-white/15 transition-all">
+                <div class="flex items-center gap-3 mb-2">
+                  <Award class="w-5 h-5 text-yellow-300" />
+                  <p class="text-white/80 text-sm font-semibold uppercase tracking-wider">Turnout Rate</p>
+                </div>
+                <p class="text-white mt-2 text-3xl font-black">{{ viewingArchive.turnoutRate }}</p>
               </div>
             </div>
           </div>
@@ -954,46 +972,36 @@ const handleCloseArchive = () => {
                 </div>
               </div>
               
-              <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mt-4">
                 <!-- Total Votes -->
-                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2);">
-                  <div class="flex items-center gap-2 mb-2">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(153,187,255,0.3);">
-                      <Users class="w-4 h-4" style="color: #cce0ff;" />
+                <div class="rounded-2xl p-6 border transition-all duration-300 hover:scale-105 shadow-lg" style="background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05)); border-color: rgba(255,255,255,0.2);">
+                  <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-inner" style="background-color: rgba(153,187,255,0.2);">
+                      <Users class="w-5 h-5" style="color: #cce0ff;" />
                     </div>
-                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #99bbff;">Total Votes</p>
+                    <p class="text-sm font-bold uppercase tracking-widest" style="color: #99bbff;">Total Votes</p>
                   </div>
-                  <p class="text-white text-3xl font-black">{{ totalVotes }}</p>
+                  <p class="text-white text-4xl font-black tracking-tight">{{ totalVotes }}</p>
                 </div>
-                <!-- Valid Votes -->
-                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2);">
-                  <div class="flex items-center gap-2 mb-2">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(51,204,153,0.3);">
-                      <TrendingUp class="w-4 h-4" style="color: #99e6cc;" />
+                <!-- Not Voted -->
+                <div class="rounded-2xl p-6 border transition-all duration-300 hover:scale-105 shadow-lg" style="background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05)); border-color: rgba(255,255,255,0.2);">
+                  <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-inner" style="background-color: rgba(200,200,200,0.2);">
+                      <UserX class="w-5 h-5" style="color: #e2e8f0;" />
                     </div>
-                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #99bbff;">Valid Votes</p>
+                    <p class="text-sm font-bold uppercase tracking-widest" style="color: #cbd5e1;">Not Voted</p>
                   </div>
-                  <p class="text-white text-3xl font-black">{{ validVotes }}</p>
-                </div>
-                <!-- Invalid Votes -->
-                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2);">
-                  <div class="flex items-center gap-2 mb-2">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(255,102,102,0.3);">
-                      <X class="w-4 h-4" style="color: #ffcccc;" />
-                    </div>
-                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #99bbff;">Invalid Votes</p>
-                  </div>
-                  <p class="text-white text-3xl font-black">{{ invalidVotes }}</p>
+                  <p class="text-white text-4xl font-black tracking-tight">{{ notVoted }}</p>
                 </div>
                 <!-- Turnout Rate -->
-                <div class="rounded-xl p-4 border transition-colors" style="background-color: rgba(255,204,51,0.15); border-color: rgba(255,204,51,0.3);">
-                  <div class="flex items-center gap-2 mb-2">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background-color: rgba(255,204,51,0.3);">
-                      <Award class="w-4 h-4" style="color: #FFCC33;" />
+                <div class="rounded-2xl p-6 border transition-all duration-300 hover:scale-105 shadow-lg" style="background: linear-gradient(135deg, rgba(255,204,51,0.15), rgba(255,204,51,0.05)); border-color: rgba(255,204,51,0.3);">
+                  <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shadow-inner" style="background-color: rgba(255,204,51,0.2);">
+                      <Award class="w-5 h-5" style="color: #FFCC33;" />
                     </div>
-                    <p class="text-xs font-semibold uppercase tracking-wider" style="color: #ffee99;">Turnout Rate</p>
+                    <p class="text-sm font-bold uppercase tracking-widest" style="color: #ffee99;">Turnout Rate</p>
                   </div>
-                  <p class="text-3xl font-black" style="color: #ffdd55;">{{ turnoutRate }}</p>
+                  <p class="text-4xl font-black tracking-tight" style="color: #ffdd55;">{{ turnoutRate }}</p>
                 </div>
               </div>
             </div>
@@ -1242,13 +1250,16 @@ const handleCloseArchive = () => {
                             <span v-else-if="candidate.isTied" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #facc15; color: #eab308; background-color: transparent;">
                               Tied
                             </span>
+                            <span v-else-if="candidate.isTieLoser" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #ef4444; color: #dc2626; background-color: transparent;">
+                              Lose
+                            </span>
                             <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #ef4444; color: #dc2626; background-color: transparent;">
                               Failed
                             </span>
                             <span v-else class="text-xs text-slate-400 font-medium">—</span>
 
                             <button 
-                              v-if="candidate.isTied && canPublishResults"
+                              v-if="candidate.isTied && canPublishResults && currentPhase === 'post-election'"
                               @click="handleResolveTie(candidate.id, candidate.name, result.position)"
                               class="cursor-pointer px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 text-[10px] font-bold rounded-full shadow-sm hover:shadow-md transition-all flex items-center gap-1 border border-blue-200 hover:border-blue-300 hover:scale-105 whitespace-nowrap"
                             >
