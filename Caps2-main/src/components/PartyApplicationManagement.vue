@@ -190,6 +190,8 @@ const handleApprove = async (application: PartyApplication) => {
 const handleReject = async (application: PartyApplication) => {
   if (isRejecting.value) return;
   if (!rejectNote.value.trim()) { alert('Please provide a reason for rejection'); return; }
+  
+  if (!await (window as any).$confirm(`Are you sure you want to reject ${application.studentName}'s application for ${application.partyName}?`)) return;
 
   isRejecting.value = true;
   try {

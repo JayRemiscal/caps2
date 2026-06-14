@@ -14,6 +14,7 @@ interface ReportCandidate {
   isWinner: boolean;
   isUnopposed: boolean;
   percentageOfTotalPopulation?: string;
+  partyName?: string;
 }
 
 interface ReportResult {
@@ -26,8 +27,7 @@ export function generateReportHTML(
   date: string,
   academicYear: string,
   totalV: number,
-  validV: number,
-  invalidV: number,
+  notVoted: number,
   turnout: string,
   electionResults: ReportResult[]
 ): string {
@@ -36,7 +36,7 @@ export function generateReportHTML(
   );
 
   const positionRows = electionResults.map(r => {
-    const sorted = [...r.candidates].sort((a, b) => b.votes - a.votes);
+    const sorted = [...r.candidates].sort((a, b) => (a.isWinner === b.isWinner ? b.votes - a.votes : a.isWinner ? -1 : 1));
     const rows = sorted.map((c, i) => [
       '<tr style="background:' + (c.isWinner ? '#e8f5e8' : i % 2 === 0 ? '#f9f9f9' : '#fff') + '">',
       '  <td style="padding:8px 12px;border-bottom:1px solid #ddd;text-align:center;font-weight:bold">' + (i + 1) + '</td>',
@@ -67,23 +67,40 @@ export function generateReportHTML(
   }).join('\n');
 
   const winnerCards = winners.map(w => [
-    '<div style="display:inline-block;width:180px;margin:8px;padding:16px;background:#f0f8ff;border:2px solid #66ccff;border-radius:12px;text-align:center;vertical-align:top">',
-    '  <div style="width:48px;height:48px;background:#003399;border-radius:50%;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;color:#FFCC33;font-size:20px">&#9733;</div>',
-    '  <p style="font-weight:bold;color:#003399;margin:0 0 4px;font-size:14px">' + w.name + '</p>',
-    '  <p style="color:#555;font-size:12px;margin:0 0 4px">' + w.position + '</p>',
-    '  <p style="color:#1a7a1a;font-weight:bold;font-size:13px;margin:0">' + w.votes + ' votes (' + w.percentage + '%)</p>',
+    '<div style="display:flex;flex-direction:column;width:240px;padding:20px;background:#f0f8ff;border:2px solid #66ccff;border-radius:12px;text-align:center;box-shadow:0 4px 6px rgba(0,0,0,0.05)">',
+    '  <div style="width:56px;height:56px;background:#003399;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;color:#FFCC33;font-size:24px">&#9733;</div>',
+    '  <p style="font-weight:bold;color:#003399;margin:0 0 4px;font-size:15px;line-height:1.3">' + w.name + '</p>',
+    w.partyName ? '  <p style="color:#666;font-size:11px;margin:0 0 6px;text-transform:uppercase;letter-spacing:0.5px">' + w.partyName + '</p>' : '',
+    '  <p style="color:#555;font-size:13px;margin:0 0 auto;line-height:1.4">' + w.position + '</p>',
+    '  <div style="background:#e8f5e8;color:#1a7a1a;font-weight:bold;font-size:14px;margin:16px 0 0 0;padding:8px;border-radius:8px">' + w.votes + ' votes (' + w.percentage + '%)</div>',
     '</div>',
-  ].join('\n')).join('\n');
+  ].filter(Boolean).join('\n')).join('\n');
 
-  const statsGrid = [
-    ['Total Votes', String(totalV)],
-    ['Valid Votes', String(validV)],
-    ['Invalid Votes', String(invalidV)],
-    ['Turnout', turnout],
-  ].map(([label, val]) => [
-    '<div style="background:#f0f8ff;border:1px solid #c5e0ff;border-radius:10px;padding:16px;text-align:center">',
-    '  <p style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:1px;font-weight:600">' + label + '</p>',
-    '  <p style="font-size:24px;font-weight:900;color:#003399;margin-top:4px">' + val + '</p>',
+  const statsGridData = [
+    {
+      label: 'Total Votes',
+      val: String(totalV),
+      icon: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#bfdbfe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>'
+    },
+    {
+      label: 'Not Voted',
+      val: String(notVoted),
+      icon: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="17" y1="8" x2="22" y2="13"></line><line x1="22" y1="8" x2="17" y2="13"></line></svg>'
+    },
+    {
+      label: 'Turnout Rate',
+      val: turnout,
+      icon: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>'
+    }
+  ];
+
+  const statsGrid = statsGridData.map(({ label, val, icon }) => [
+    '<div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:12px;padding:24px;flex:1;box-shadow: 0 4px 6px rgba(0,0,0,0.05)">',
+    '  <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">',
+    '    ' + icon,
+    '    <p style="font-size:14px;color:rgba(255,255,255,0.8);text-transform:uppercase;letter-spacing:1px;font-weight:600;margin:0">' + label + '</p>',
+    '  </div>',
+    '  <p style="font-size:30px;font-weight:900;color:#fff;margin:8px 0 0 0">' + val + '</p>',
     '</div>',
   ].join('\n')).join('\n');
 
@@ -101,28 +118,25 @@ export function generateReportHTML(
     '</head>',
     '<body style="padding:32px;max-width:900px;margin:0 auto">',
 
-    '  <!-- Header -->',
+    '  <!-- Header & Stats -->',
     '  <div style="background:linear-gradient(135deg,#003399,#0044cc);color:#fff;padding:32px;border-radius:12px;margin-bottom:28px;border-bottom:4px solid #FFCC33">',
-    '    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">',
+    '    <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">',
     '      <span style="font-size:28px">&#127942;</span>',
     '      <div>',
-    '        <h1 style="font-size:24px;font-weight:900;letter-spacing:-0.5px">' + title + '</h1>',
-    '        <p style="color:#99ddff;font-size:14px;margin-top:4px">Mindanao Mission Academy &#8212; CeSA Official Election Report</p>',
+    '        <h1 style="font-size:24px;font-weight:900;letter-spacing:-0.5px;margin:0">' + title + '</h1>',
+    '        <p style="color:#99ddff;font-size:14px;margin:4px 0 0 0">Mindanao Mission Academy &#8212; CeSA Official Election Report &middot; ' + academicYear + ' &middot; ' + date + '</p>',
     '      </div>',
     '    </div>',
-    '    <p style="color:#cce5ff;font-size:13px;margin-top:8px">' + academicYear + ' &middot; ' + date + '</p>',
-    '  </div>',
-
-    '  <!-- Stats -->',
-    '  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px">',
+    '    <div style="display:flex;gap:16px;">',
     statsGrid,
+    '    </div>',
     '  </div>',
 
     '  <!-- Winners -->',
     '  <div style="margin-bottom:28px">',
     '    <h2 style="color:#003399;font-size:18px;font-weight:800;margin-bottom:16px;padding-bottom:8px;border-bottom:2px solid #FFCC33">&#127894; Elected Student Council Members</h2>',
-    '    <div style="text-align:center">',
-    winnerCards || '<p style="color:#666">No winners determined yet.</p>',
+    '    <div style="display:flex;flex-wrap:wrap;gap:20px;justify-content:center;">',
+    winnerCards || '<p style="color:#666;text-align:center;width:100%;">No winners determined yet.</p>',
     '    </div>',
     '  </div>',
 

@@ -17,7 +17,7 @@ const widthClasses = {
 </script>
 
 <template>
-  <div :class="[widthClasses[maxWidth], 'mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:pb-8 pt-3 sm:pt-4 w-full h-full', className]">
+  <div :class="[widthClasses[maxWidth], 'mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:pb-8 pt-8 sm:pt-10 w-full h-full', className]">
     <slot></slot>
   </div>
 </template>

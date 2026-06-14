@@ -367,8 +367,7 @@ const handleDownloadReport = () => {
     new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
     currentAcademicYear.value,
     totalVotes.value,
-    validVotes.value,
-    invalidVotes.value,
+    notVoted.value,
     turnoutRate.value,
     results.value
   );
@@ -377,13 +376,17 @@ const handleDownloadReport = () => {
 
 const handleDownloadArchiveReport = (archive: typeof viewingArchive.value) => {
   if (!archive) return;
+  const parsedTurnout = parseFloat(archive.turnoutRate);
+  const notVotedCalc = parsedTurnout > 0 
+    ? Math.round(archive.totalVotes / (parsedTurnout / 100)) - archive.totalVotes 
+    : 0;
+
   const html = generateReportHTML(
     archive.title,
     archive.date,
     archive.academicYear,
     archive.totalVotes,
-    archive.validVotes,
-    archive.invalidVotes,
+    notVotedCalc,
     archive.turnoutRate,
     archive.results
   );
@@ -701,7 +704,7 @@ const handleCloseArchive = () => {
                       </div>
                       <div class="text-center">
                         <p class="text-xl font-bold" style="color: #33AA33;">{{ winner.percentage }}%</p>
-                        <p class="text-xs text-gray-600">Share</p>
+                        <p class="text-xs text-gray-600">Percentage</p>
                       </div>
                     </div>
                   </div>
@@ -716,7 +719,7 @@ const handleCloseArchive = () => {
             <!-- Candidate rows styling mirroring the active election view -->
             <div class="space-y-3">
               <div
-                v-for="(candidate, index) in [...result.candidates].sort((a, b) => b.votes - a.votes)"
+                v-for="(candidate, index) in [...result.candidates].sort((a, b) => (a.isWinner === b.isWinner ? b.votes - a.votes : a.isWinner ? -1 : 1))"
                 :key="candidate.id"
                 class="group relative flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl transition-all duration-300 hover:bg-slate-50 border border-transparent"
                 :style="candidate.isWinner ? 'background: linear-gradient(to right, rgba(34,197,94,0.03), transparent); border-color: rgba(34,197,94,0.2); box-shadow: 0 4px 15px -3px rgba(34,197,94,0.1);' : 'hover:border-slate-200'"
@@ -763,7 +766,7 @@ const handleCloseArchive = () => {
                           Did Not Qualify
                         </span>
                         <span v-else-if="!candidate.isUnopposed" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0" style="background-color: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;">
-                          Lost
+                          Lose
                         </span>
                       </div>
                       <div class="flex items-center gap-2">
@@ -1133,7 +1136,7 @@ const handleCloseArchive = () => {
                       <div class="w-px h-8" style="background-color: #e2e8f0;" />
                       <div class="flex-1 text-center">
                         <p class="text-xl font-black" style="color: #16a34a;">{{ winner.percentage }}%</p>
-                        <p class="text-xs font-medium" style="color: #64748b;">Share</p>
+                        <p class="text-xs font-medium" style="color: #64748b;">Percentage</p>
                       </div>
                     </div>
                   </div>
@@ -1177,7 +1180,7 @@ const handleCloseArchive = () => {
                     </thead>
                     <tbody>
                       <tr
-                        v-for="(candidate, index) in [...result.candidates].sort((a, b) => b.votes - a.votes)"
+                        v-for="(candidate, index) in [...result.candidates].sort((a, b) => (a.isWinner === b.isWinner ? b.votes - a.votes : a.isWinner ? -1 : 1))"
                         :key="candidate.id"
                         class="border-b transition-colors"
                         :style="candidate.isWinner ? 'background-color: #eef8f0; border-color: #e2e8f0;' : 'background-color: #f8fafc; border-color: #e2e8f0;'"

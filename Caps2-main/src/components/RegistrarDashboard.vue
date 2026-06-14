@@ -76,6 +76,8 @@ const showExportFilter = ref(false);
 const exportGrade = ref('');
 const exportSection = ref('');
 const showDeleteAllConfirm = ref(false);
+const deleteGrade = ref('');
+const deleteSection = ref('');
 const isDeletingAll = ref(false);
 const deleteProgress = ref({ deleted: 0, total: 0 });
 const isImporting = ref(false);
@@ -413,24 +415,36 @@ const handleDeleteAll = () => {
 };
 
 const confirmDeleteAll = async () => {
-  const total = students.value.length;
+  let toDelete = students.value;
+  if (deleteGrade.value) toDelete = toDelete.filter(s => s.gradeLevel === deleteGrade.value);
+  if (deleteSection.value) toDelete = toDelete.filter(s => (s.currentSection || s.section) === deleteSection.value);
+
+  if (toDelete.length === 0) {
+    alert('No records to delete');
+    return;
+  }
+
+  const total = toDelete.length;
   isDeletingAll.value = true;
   deleteProgress.value = { deleted: 0, total };
 
   try {
     const BATCH = 50;
-    const ids = students.value.map(s => s.id);
+    const ids = toDelete.map(s => s.id);
     for (let i = 0; i < ids.length; i += BATCH) {
       await Promise.all(ids.slice(i, i + BATCH).map(id => studentService.delete(id)));
       deleteProgress.value.deleted = Math.min(i + BATCH, total);
     }
-    students.value = [];
+    const idSet = new Set(ids);
+    students.value = students.value.filter(s => !idSet.has(s.id));
     isDeletingAll.value = false;
     showDeleteAllConfirm.value = false;
-    alert(`All ${total} students have been permanently deleted from the database`);
+    deleteGrade.value = '';
+    deleteSection.value = '';
+    alert(`Successfully deleted ${total} student(s)`);
     window.dispatchEvent(new Event('studentsUpdated'));
   } catch (error) {
-    console.error('Failed to delete all students:', error);
+    console.error('Failed to delete students:', error);
     isDeletingAll.value = false;
     showDeleteAllConfirm.value = false;
     alert('Failed to delete students. Please try again.');
@@ -639,6 +653,11 @@ const exportSections = computed(() => {
   return [...new Set(students.value.filter(s => s.gradeLevel === exportGrade.value).map(s => s.currentSection || s.section || ''))].filter(Boolean).sort();
 });
 
+const deleteSections = computed(() => {
+  if (!deleteGrade.value) return [];
+  return [...new Set(students.value.filter(s => s.gradeLevel === deleteGrade.value).map(s => s.currentSection || s.section || ''))].filter(Boolean).sort();
+});
+
 const handleExportAll = () => {
   showExportFilter.value = false;
   let toExport = students.value;
@@ -781,7 +800,7 @@ const handleSyncConnections = async () => {
               class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-md"
             >
               <Trash2 class="w-4 h-4" />
-              Delete All
+              Delete
             </button>
           </div>
         </div>
@@ -1431,12 +1450,12 @@ const handleSyncConnections = async () => {
 
   <!-- ── Delete All Confirmation Modal ─────────────── -->
   <div v-if="showDeleteAllConfirm" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-xl shadow-2xl w-80 overflow-hidden">
+    <div class="bg-white rounded-xl shadow-2xl w-72 overflow-hidden">
 
       <!-- Header -->
       <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 flex items-center justify-between">
         <h3 class="font-bold text-sm flex items-center gap-1.5">
-          <Trash2 class="w-4 h-4" /> Delete All Records
+          <Trash2 class="w-4 h-4" /> {{ deleteGrade ? 'Delete Records' : 'Delete All Records' }}
         </h3>
         <button v-if="!isDeletingAll" @click="showDeleteAllConfirm = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors">
           <X class="w-4 h-4" />
@@ -1478,14 +1497,29 @@ const handleSyncConnections = async () => {
 
       <!-- Confirm State -->
       <div v-else class="p-4 space-y-3">
-        <div class="bg-red-50 border border-red-200 rounded-lg p-3">
-          <p class="text-red-800 text-xs font-semibold">⚠️ This will permanently delete all <strong>{{ students.length.toLocaleString() }} student(s)</strong> from the database.</p>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
+          <select v-model="deleteGrade" @change="deleteSection = ''" class="w-full border-2 border-red-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-red-600">
+            <option value="">All Grades</option>
+            <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Section</label>
+          <select v-model="deleteSection" :disabled="!deleteGrade" class="w-full border-2 border-red-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-red-600 disabled:opacity-50">
+            <option value="">All Sections</option>
+            <option v-for="s in deleteSections" :key="s" :value="s">Section {{ s }}</option>
+          </select>
+        </div>
+
+        <div class="bg-red-50 border border-red-200 rounded-lg p-3 mt-2 min-h-[5.5rem] flex flex-col justify-center">
+          <p class="text-red-800 text-xs font-semibold">⚠️ This will permanently delete <strong>{{ deleteGrade ? (deleteSection ? `Section ${deleteSection}` : deleteGrade) : 'All' }} ({{ (deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length.toLocaleString() }} student(s))</strong> from the database.</p>
           <p class="text-red-600 text-xs mt-1">This action cannot be undone.</p>
         </div>
         <p class="text-xs text-gray-600">Are you sure you want to continue?</p>
         <div class="flex gap-2">
-          <button @click="confirmDeleteAll" class="flex-1 flex items-center justify-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg transition-all text-sm">
-            <Trash2 class="w-3.5 h-3.5" /> Delete All
+          <button @click="confirmDeleteAll" :disabled="(deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length === 0" class="flex-1 flex items-center justify-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300 disabled:cursor-not-allowed">
+            <Trash2 class="w-3.5 h-3.5" /> Delete
           </button>
           <button @click="showDeleteAllConfirm = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
         </div>

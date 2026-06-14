@@ -27,7 +27,7 @@ const getBadgeColor = (variant: string = 'blue') => {
 </script>
 
 <template>
-  <div class="mb-8">
+  <div class="mb-8 mt-6 sm:mt-8">
     <div class="flex items-start justify-between gap-4">
       <div class="flex-1">
         <div class="flex items-center gap-4 sm:gap-5 md:gap-6 mb-2">
