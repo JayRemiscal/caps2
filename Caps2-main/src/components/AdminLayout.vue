@@ -403,7 +403,7 @@ const changePassword = async () => {
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-gradient-to-br from-white to-[#F0F8FF]">
+  <div class="flex h-screen overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]">
     
     <!-- Mobile Overlay -->
     <div 

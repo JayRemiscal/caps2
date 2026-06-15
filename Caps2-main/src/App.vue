@@ -628,7 +628,7 @@ const setActiveModule = (module: Module | string) => {
   </div>
 
   <template v-else>
-    <div class="flex min-h-screen bg-gradient-to-br from-white to-[#F0F8FF]">
+    <div class="flex h-screen overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]">
       
       <!-- Mobile Overlay -->
       <div 

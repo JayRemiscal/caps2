@@ -1259,6 +1259,9 @@ const handleCloseArchive = () => {
                             <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #ef4444; color: #dc2626; background-color: transparent;">
                               Failed
                             </span>
+                            <span v-else-if="!candidate.isUnopposed" class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold" style="border: 1px solid #e2e8f0; color: #64748b; background-color: #f1f5f9;">
+                              Lose
+                            </span>
                             <span v-else class="text-xs text-slate-400 font-medium">—</span>
 
                             <button 

@@ -239,11 +239,11 @@ onUnmounted(() => {
                   <button
                     v-if="notifications.some(n => !n.read)"
                     @click="notifications.filter(n => !n.read).forEach(n => handleMarkNotificationAsRead(n.id))"
-                    class="text-xs px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-lg transition-colors font-medium"
+                    class="text-xs px-3 py-1.5 bg-white/15 hover:bg-white/25 text-white rounded-lg transition-colors font-medium whitespace-nowrap"
                   >
                     Mark all read
                   </button>
-                  <button @click="showNotifications = false" class="w-8 h-8 flex items-center justify-center hover:bg-white/20 rounded-lg transition-colors">
+                  <button @click="showNotifications = false" class="w-8 h-8 flex items-center justify-center hover:bg-white/20 rounded-lg transition-colors flex-shrink-0">
                     <X class="w-4 h-4 text-white" />
                   </button>
                 </div>
@@ -279,25 +279,29 @@ onUnmounted(() => {
                       </div>
                       <p class="text-gray-600 text-sm leading-relaxed mb-2">{{ notif.message }}</p>
                       <!-- Timestamp -->
-                      <p class="text-[11px] text-gray-400 mb-2">
-                        <span class="font-medium text-gray-500">{{ notif.from }}</span>
-                        <span class="mx-1">·</span>
-                        <span>{{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}</span>
-                      </p>
+                      <div class="flex items-center flex-wrap gap-2 text-[11px] mb-3 mt-2">
+                        <span class="font-semibold text-[#003399] bg-blue-50 px-2 py-0.5 rounded text-[10px] uppercase tracking-wide border border-blue-100">
+                          {{ notif.from }}
+                        </span>
+                        <div class="flex items-center gap-1 text-gray-500">
+                          <Clock class="w-3 h-3" />
+                          <span>{{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}</span>
+                        </div>
+                      </div>
                       <!-- Action buttons -->
                       <div class="flex items-center gap-2">
                         <button
                           v-if="!notif.read"
                           @click="handleMarkNotificationAsRead(notif.id)"
-                          class="text-[11px] px-3 py-1 bg-[#003399] hover:bg-[#002266] text-white rounded-lg transition-colors font-semibold"
+                          class="flex-1 text-[11px] px-2 py-1.5 bg-[#003399] hover:bg-[#002266] text-white rounded-lg transition-colors font-semibold flex items-center justify-center gap-1 whitespace-nowrap"
                         >
-                          Mark Read
+                          <CheckCircle2 class="w-3.5 h-3.5 flex-shrink-0" /> Mark Read
                         </button>
                         <button
                           @click="handleDismissNotification(notif.id)"
-                          class="text-[11px] px-3 py-1 text-red-500 hover:bg-red-50 border border-red-200 rounded-lg transition-colors font-semibold"
+                          class="flex-1 text-[11px] px-2 py-1.5 text-red-500 hover:bg-red-50 border border-red-200 rounded-lg transition-colors font-semibold flex items-center justify-center gap-1 whitespace-nowrap"
                         >
-                          Dismiss
+                          <X class="w-3.5 h-3.5 flex-shrink-0" /> Dismiss
                         </button>
                       </div>
                     </div>
