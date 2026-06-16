@@ -1166,7 +1166,8 @@ const handleSyncConnections = async () => {
 
           <!-- Grade Expanded Content -->
           <div class="grid transition-all duration-500 ease-in-out bg-white" :style="{ gridTemplateRows: expandedRGrades.has(gradeGroup.grade) ? '1fr' : '0fr', opacity: expandedRGrades.has(gradeGroup.grade) ? 1 : 0 }">
-            <div class="overflow-hidden min-h-0">
+            <div class="overflow-hidden min-h-0 min-w-0">
+              <div class="max-h-[60vh] overflow-y-auto">
               <!-- Per-grade search -->
               <div class="px-5 py-3 border-b border-[#66CCFF]/30">
                 <div class="relative">
@@ -1207,7 +1208,7 @@ const handleSyncConnections = async () => {
 
                 <!-- Student Table -->
                 <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
-                  <div class="overflow-hidden min-h-0">
+                  <div class="overflow-hidden min-h-0 min-w-0">
                     <div class="overflow-x-auto" v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
                   <table class="w-full">
                     <thead>
@@ -1272,9 +1273,11 @@ const handleSyncConnections = async () => {
 
               </div>
             </div>
+            <!-- end max-h scroll container -->
               </div>
             </div>
           </div>
+        </div>
         </div>
       </Card>
     </div>

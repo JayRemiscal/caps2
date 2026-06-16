@@ -549,16 +549,16 @@ const pendingCount = computed(() => {
               <div class="flex items-center gap-4">
                 <div class="relative w-12 h-12 bg-gradient-to-br from-[#003399]/10 to-[#0044CC]/5 rounded-xl flex items-center justify-center shadow-sm border border-[#003399]/20 group-hover:scale-105 transition-transform">
                   <Users class="w-6 h-6 text-[#003399]" />
-                  <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="absolute -top-1.5 -right-1.5 flex h-4 w-4">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-80"></span>
-                    <span class="relative inline-flex rounded-full h-4 w-4 bg-amber-500 border-2 border-white shadow-sm"></span>
+                  <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="absolute flex h-4 w-4" style="top: 0px; right: 0px;">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80"></span>
+                    <span class="relative inline-flex rounded-full h-4 w-4 bg-red-500 border-2 border-white shadow-sm"></span>
                   </span>
                 </div>
                 <div class="flex flex-col">
                   <div class="flex items-center gap-3">
                     <h3 class="font-extrabold text-xl text-gray-900 tracking-tight">{{ party }}</h3>
-                    <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="px-3 py-1 bg-amber-50 text-amber-700 text-xs font-bold rounded-full flex items-center gap-1.5 border border-amber-200 shadow-sm">
-                      <Clock class="w-3.5 h-3.5 text-amber-500" />
+                    <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="px-3 py-1 bg-red-50 text-red-700 text-xs font-bold rounded-full flex items-center gap-1.5 border border-red-200 shadow-sm">
+                      <Clock class="w-3.5 h-3.5 text-red-500" />
                       Needs Review
                     </span>
                   </div>

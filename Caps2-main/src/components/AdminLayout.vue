@@ -202,23 +202,30 @@ const markAsRead = (id: string) => {
   }
 };
 
-const hasUnreadNotifications = computed(() => {
-  if (!notificationPrefs.value.system) return false;
-  
+// Single source of truth — badge only shows when count > 0
+const unreadNotifCount = computed(() => {
+  if (!notificationPrefs.value.system) return 0;
+  let count = 0;
   if (props.electionPhase && props.electionPhase !== 'Election Not Started' && props.electionPhase !== lastSeenPhase.value) {
-    return true;
+    count += 1;
   }
-
-  return pendingApps.value.some(app => !readNotifs.value.includes(app.id));
+  count += pendingApps.value.filter(app => !readNotifs.value.includes(app.id)).length;
+  return count;
 });
+
+const hasUnreadNotifications = computed(() => unreadNotifCount.value > 0);
 
 const toggleNotificationsMenu = () => {
   showNotificationsDropdown.value = !showNotificationsDropdown.value;
   if (showNotificationsDropdown.value) {
+    // Dismiss phase notification by marking current phase as seen
     if (props.electionPhase) {
       lastSeenPhase.value = props.electionPhase;
       localStorage.setItem('admin_last_seen_phase', props.electionPhase);
     }
+    // Mark all pending apps as seen — mirrors student profile red-dot behavior
+    // where opening the notification panel clears the unread indicator
+    pendingApps.value.forEach(app => markAsRead(app.id));
   }
 };
 
@@ -490,11 +497,14 @@ const changePassword = async () => {
           <div class="relative">
             <button
               @click="toggleNotificationsMenu"
-              class="relative flex items-center justify-center w-10 h-10 bg-white hover:bg-orange-50 text-gray-700 hover:text-orange-600 rounded-lg border-2 border-gray-300 hover:border-orange-300 transition-all shadow-md"
-              title="Notifications"
+              class="relative p-3 hover:bg-gray-100 rounded-full transition-colors"
+              :title="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
             >
-              <Bell class="w-5 h-5" />
-              <span v-if="hasUnreadNotifications" class="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white"></span>
+              <Bell class="w-6 h-6 text-[#003399]" />
+              <span
+                v-if="unreadNotifCount > 0"
+                class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
+              >{{ unreadNotifCount }}</span>
             </button>
 
             <!-- Notifications Dropdown -->

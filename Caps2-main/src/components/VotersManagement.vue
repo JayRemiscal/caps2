@@ -719,149 +719,158 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                 <p class="text-white/70 text-xs">{{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)</p>
               </div>
             </div>
-            <ChevronDown class="w-5 h-5 transition-all duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
+            <ChevronDown class="w-5 h-5 transition-transform duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
           </button>
 
           <!-- Grade Expanded Content -->
           <div class="grid transition-all duration-500 ease-in-out bg-white" :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }">
-            <div class="overflow-hidden min-h-0">
-              <!-- Per-grade search bar -->
-              <div class="px-6 py-3 border-b border-[#66CCFF]/30">
-                <div class="relative">
-                  <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                  <input
-                    :value="gradeSearchTerms[gradeGroup.grade]"
-                    @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
-                    :placeholder="`Search in ${gradeGroup.grade}...`"
-                    class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
-                  />
-                </div>
+            <div class="overflow-hidden min-h-0 min-w-0">
+              <div class="max-h-[60vh] overflow-y-auto">
+            <div class="px-6 py-3 border-b border-[#66CCFF]/30">
+              <div class="relative">
+                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <input
+                  :value="gradeSearchTerms[gradeGroup.grade]"
+                  @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
+                  :placeholder="`Search in ${gradeGroup.grade}...`"
+                  class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                />
               </div>
+            </div>
 
-              <!-- Sections under this Grade -->
-              <div class="divide-y divide-gray-100">
-            <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
-              
-              <!-- Section Header -->
-              <button
-                @click="toggleSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
-                class="w-full flex items-center justify-between px-6 py-3 bg-[#F0F8FF] hover:bg-[#E0F0FF] transition-colors"
-              >
-                <div class="flex items-center gap-3">
-                  <div class="w-7 h-7 bg-[#003399]/10 rounded-lg flex items-center justify-center">
-                    <Users class="w-3.5 h-3.5 text-[#003399]" />
+            <!-- Sections under this Grade -->
+            <div class="divide-y divide-gray-100">
+              <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
+                
+                <!-- Section Header -->
+                <button
+                  @click="toggleSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
+                  class="w-full flex items-center justify-between px-6 py-3 bg-[#F0F8FF] hover:bg-[#E0F0FF] transition-colors"
+                >
+                  <div class="flex items-center gap-3">
+                    <div class="w-7 h-7 bg-[#003399]/10 rounded-lg flex items-center justify-center">
+                      <Users class="w-3.5 h-3.5 text-[#003399]" />
+                    </div>
+                    <div class="text-left">
+                      <p class="font-semibold text-[#003399]">Section {{ sectionGroup.name }}</p>
+                      <p class="text-gray-500 text-xs">
+                        <span v-if="getAdviser(sectionGroup.students[0])" class="font-medium text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
+                        <span v-else class="italic">No Adviser &middot; </span>
+                        {{ sectionGroup.students.length }} student(s) · {{ sectionGroup.students.filter(s => s.hasVoted).length }} voted
+                      </p>
+                    </div>
                   </div>
-                  <div class="text-left">
-                    <p class="font-semibold text-[#003399]">Section {{ sectionGroup.name }}</p>
-                    <p class="text-gray-500 text-xs">
-                      <span v-if="getAdviser(sectionGroup.students[0])" class="font-medium text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
-                      <span v-else class="italic">No Adviser &middot; </span>
-                      {{ sectionGroup.students.length }} student(s) · {{ sectionGroup.students.filter(s => s.hasVoted).length }} voted
-                    </p>
+                  <div class="flex items-center gap-3">
+                    <span class="text-xs bg-[#003399]/10 text-[#003399] px-2 py-1 rounded-full font-medium">
+                      {{ Math.round((sectionGroup.students.filter(s => s.hasVoted).length / sectionGroup.students.length) * 100) }}% turnout
+                    </span>
+                    <ChevronDown class="w-4 h-4 text-[#003399] transition-transform duration-300" :style="{ transform: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }" />
                   </div>
-                </div>
-                <div class="flex items-center gap-3">
-                  <span class="text-xs bg-[#003399]/10 text-[#003399] px-2 py-1 rounded-full font-medium">
-                    {{ Math.round((sectionGroup.students.filter(s => s.hasVoted).length / sectionGroup.students.length) * 100) }}% turnout
-                  </span>
-                  <ChevronDown class="w-4 h-4 text-[#003399] transition-all duration-300" :style="{ transform: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }" />
-                </div>
-              </button>
+                </button>
 
-              <!-- Student Table -->
-              <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
-                <div class="overflow-hidden min-h-0">
-                  <div class="overflow-x-auto" v-if="isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`)">
-                <table class="w-full">
-                  <thead>
-                    <tr class="bg-gray-50 border-b border-gray-200">
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Full Name</th>
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Age</th>
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Contact No.</th>
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Religion</th>
-                      <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Baptized</th>
-                      <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">LRN</th>
-                      <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Transferee</th>
-                      <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Voting Status</th>
-                      <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="(student, idx) in sectionGroup.students"
-                      :key="student.id"
-                      :class="['border-b border-gray-100 hover:bg-[#66CCFF]/10 transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
-                    >
-                      <td class="py-3 px-4">
-                        <span class="font-semibold text-[#003399] text-sm">{{ student.studentId }}</span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <span class="text-gray-900 text-sm font-medium">{{ student.fullName }}</span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <span class="text-gray-700 text-sm">{{ student.email }}</span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <span class="text-gray-700 text-sm">{{ student.age || '-' }}</span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <span class="text-gray-700 text-sm">{{ student.gender || '-' }}</span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <span class="text-gray-700 text-sm whitespace-nowrap">{{ student.contactNumber || '-' }}</span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <span class="text-gray-700 text-sm">{{ student.religion || '-' }}</span>
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <span :class="student.isBaptized ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-                          {{ student.isBaptized ? 'Yes' : 'No' }}
-                        </span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <span class="text-gray-700 text-sm font-mono">{{ student.lrn || '-' }}</span>
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <span :class="student.isTransferee ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-                          {{ student.isTransferee ? 'Transferee' : 'Regular' }}
-                        </span>
-                      </td>
-                      <td class="py-3 px-4 text-center">
-                        <div v-if="student.hasVoted" class="inline-flex items-center gap-1.5 bg-green-50 border border-green-300 text-green-700 px-3 py-1 rounded-lg text-xs font-bold">
-                          <Check class="w-3 h-3" /> Voted
-                        </div>
-                        <span v-else class="text-gray-400 text-xs">Not Voted</span>
-                      </td>
-                      <td class="py-3 px-4">
-                        <div class="flex gap-1.5 justify-center">
-                          <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
-                            <Eye class="w-4 h-4" />
-                          </button>
-                          <template v-if="canEdit">
-                            <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
-                              <Edit class="w-4 h-4" />
+                <!-- Student Table -->
+                <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
+                  <div class="overflow-hidden min-h-0 min-w-0">
+                    <div class="overflow-x-auto" v-if="isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`)">
+                    <table class="w-full">
+                    <thead>
+                      <tr class="bg-gray-50 border-b border-gray-200">
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Full Name</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Age</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Contact No.</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Religion</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Baptized</th>
+                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">LRN</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Transferee</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Voting Status</th>
+                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(student, idx) in sectionGroup.students"
+                        :key="student.id"
+                        :class="['border-b border-gray-100 hover:bg-[#66CCFF]/10 transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
+                      >
+                        <td class="py-3 px-4">
+                          <span class="font-semibold text-[#003399] text-sm">{{ student.studentId }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <span class="text-gray-900 text-sm font-medium">{{ student.fullName }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <span class="text-gray-700 text-sm">{{ student.email }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <span class="text-gray-700 text-sm">{{ student.age || '-' }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <span class="text-gray-700 text-sm">{{ student.gender || '-' }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <span class="text-gray-700 text-sm whitespace-nowrap">{{ student.contactNumber || '-' }}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <span class="text-gray-700 text-sm">{{ student.religion || '-' }}</span>
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                          <span :class="student.isBaptized ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+                            {{ student.isBaptized ? 'Yes' : 'No' }}
+                          </span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <span class="text-gray-700 text-sm font-mono">{{ student.lrn || '-' }}</span>
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                          <span :class="student.isTransferee ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+                            {{ student.isTransferee ? 'Transferee' : 'Regular' }}
+                          </span>
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                          <div v-if="student.hasVoted" class="inline-flex items-center gap-1.5 bg-green-50 border border-green-300 text-green-700 px-3 py-1 rounded-lg text-xs font-bold">
+                            <Check class="w-3 h-3" /> Voted
+                          </div>
+                          <span v-else class="text-gray-400 text-xs">Not Voted</span>
+                        </td>
+                        <td class="py-3 px-4">
+                          <div class="flex gap-1.5 justify-center">
+                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
+                              <Eye class="w-4 h-4" />
                             </button>
-                            <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
-                              <Trash2 class="w-4 h-4" />
-                            </button>
-                          </template>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                            <template v-if="canEdit">
+                              <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                                <Edit class="w-4 h-4" />
+                              </button>
+                              <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
+                                <Trash2 class="w-4 h-4" />
+                              </button>
+                            </template>
+                          </div>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                    </div>
                   </div>
                 </div>
+                <!-- end Student Table -->
+
               </div>
+            </div>
+            <!-- end Sections -->
 
             </div>
-          </div>
+            <!-- end max-h scroll container -->
             </div>
           </div>
+          <!-- end Grade Expanded Content -->
+
         </div>
+        <!-- end Grade v-for -->
+
       </div>
     </div>
     </template>
