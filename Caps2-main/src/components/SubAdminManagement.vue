@@ -271,19 +271,31 @@ const handleDownloadTemplate = () => {
       'Full Name': 'Jane Smith',
       'Email': 'jane.smith@school.edu',
       'Password': 'password456',
-      'Role': 'principal'
+      'Role': 'principal',
+      'Teacher Type': '',
+      'Grade Level': '',
+      'Section': '',
+      'Subject Field': ''
     },
     {
       'Full Name': 'Alice Johnson',
       'Email': 'alice.johnson@school.edu',
       'Password': 'password789',
-      'Role': 'registrar'
+      'Role': 'registrar',
+      'Teacher Type': '',
+      'Grade Level': '',
+      'Section': '',
+      'Subject Field': ''
     },
     {
       'Full Name': 'Bob Brown',
       'Email': 'bob.brown@school.edu',
       'Password': 'password101',
-      'Role': 'studentaffair'
+      'Role': 'studentaffair',
+      'Teacher Type': '',
+      'Grade Level': '',
+      'Section': '',
+      'Subject Field': ''
     }
   ];
 
@@ -317,12 +329,17 @@ const handleImport = (event: Event) => {
 
         const fullName = row['Full Name']?.toString().trim();
         const email = row['Email']?.toString().trim();
-        const password = row['Password']?.toString();
+        const password = row['Password'] != null ? row['Password'].toString().trim() : undefined;
         const rawRole = row['Role']?.toString().trim().toLowerCase();
 
-        // Validate required fields
-        if (!fullName || !email || !password || !rawRole) {
-          errors.push(`Row ${rowNum}: Missing required fields`);
+        // Validate required fields — report exactly which ones are missing
+        const missingFields: string[] = [];
+        if (!fullName) missingFields.push('Full Name');
+        if (!email) missingFields.push('Email');
+        if (!password) missingFields.push('Password');
+        if (!rawRole) missingFields.push('Role');
+        if (missingFields.length > 0) {
+          errors.push(`Row ${rowNum}: Missing required fields: ${missingFields.join(', ')}`);
           return;
         }
 
