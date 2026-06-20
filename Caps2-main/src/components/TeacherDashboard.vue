@@ -16,6 +16,7 @@ import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { candidateService } from '../services/candidateService';
 import { notificationService } from '../services/notificationService';
+import BaseModal from './common/BaseModal.vue';
 
 interface Student {
   id: string;
@@ -1496,10 +1497,7 @@ onUnmounted(() => {
       </div>
     </Card>
     <!-- View Recommendation Modal -->
-    <div v-if="showViewModal && activeViewRec" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <div class="absolute inset-0 bg-blue-900/40 backdrop-blur-sm" @click="showViewModal = false" />
-      <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden">
-        
+    <BaseModal :open="showViewModal && !!activeViewRec" @update:open="!$event && (showViewModal = false)" maxWidth="md" contentClass="flex flex-col">
         <!-- Header -->
         <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-6 py-4 relative overflow-hidden">
           <div class="absolute top-0 right-0 -mr-6 -mt-6 w-24 h-24 rounded-full border-4 border-white/10 opacity-50"></div>
@@ -1518,7 +1516,7 @@ onUnmounted(() => {
         </div>
 
         <!-- Content -->
-        <div class="p-6 space-y-5 flex-1 overflow-y-auto">
+        <div class="p-6 space-y-5 flex-1 overflow-y-auto" v-if="activeViewRec">
           
           <!-- Student Info -->
           <div class="flex items-start gap-4 p-4 bg-[#F0F8FF] border border-[#CCEEFF] rounded-xl shadow-sm">
@@ -1560,21 +1558,17 @@ onUnmounted(() => {
             Close
           </button>
         </div>
-
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Delete Confirmation Modal -->
-    <div v-if="showDeleteConfirm && pendingDeleteRec" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div class="absolute inset-0 bg-black/40" @click="showDeleteConfirm = false; pendingDeleteRec = null" />
-      <div class="relative bg-white rounded-xl shadow-xl w-full max-w-xs overflow-hidden">
+    <BaseModal :open="showDeleteConfirm && !!pendingDeleteRec" @update:open="!$event && (showDeleteConfirm = false, pendingDeleteRec = null)" maxWidth="sm">
         <div class="p-5 text-center">
           <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">
             <Trash2 class="w-6 h-6 text-red-600" />
           </div>
           <h3 class="text-gray-900 font-bold text-base mb-1">Delete Recommendation?</h3>
           <p class="text-gray-500 text-sm">You are about to delete the recommendation for</p>
-          <p class="text-[#003399] font-semibold text-sm mt-1 mb-3">{{ pendingDeleteRec.studentName }}</p>
+          <p class="text-[#003399] font-semibold text-sm mt-1 mb-3">{{ pendingDeleteRec?.studentName }}</p>
           <p class="text-gray-400 text-xs mb-4">This action cannot be undone.</p>
           <div class="flex gap-2">
             <button
@@ -1587,7 +1581,6 @@ onUnmounted(() => {
             >Delete</button>
           </div>
         </div>
-      </div>
-    </div>
+    </BaseModal>
   </PageContainer>
 </template>

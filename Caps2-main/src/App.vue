@@ -28,6 +28,7 @@ import CandidateManagement from './components/CandidateManagement.vue';
 import AdminLayout from './components/AdminLayout.vue';
 import LoginPage from './components/LoginPage.vue';
 import SubAdminManagement from './components/SubAdminManagement.vue';
+import PasswordManagement from './components/PasswordManagement.vue';
 import StudentProfile from './components/StudentProfile.vue';
 import DashboardModule from './components/DashboardModule.vue';
 import ElectionSetup from './components/ElectionSetup.vue';
@@ -44,7 +45,7 @@ import RegistrarDashboard from './components/RegistrarDashboard.vue';
 import StudentAffairDashboard from './components/StudentAffairDashboard.vue';
 import ActivityLogs from './components/ActivityLogs.vue';
 
-type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'studentaffair-dashboard' | 'activity-logs';
+type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'password-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'studentaffair-dashboard' | 'activity-logs';
 type UserRole = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair' | null;
 
 export type ApprovalHistoryEntry = {
@@ -600,6 +601,11 @@ const setActiveModule = (module: Module | string) => {
         :adminEmail="currentStudentEmail" 
         :userRole="(userRole as any)" 
       />
+
+      <PasswordManagement 
+        v-if="activeModule === 'password-management' && rbacService.canAccessModule(userRole, 'password-management')"
+        :userRole="(userRole as any)" 
+      />
       
       <TeacherDashboard 
         v-if="activeModule === 'teacher-dashboard' && rbacService.canAccessModule(userRole, 'teacher-dashboard')"
@@ -755,7 +761,8 @@ const setActiveModule = (module: Module | string) => {
             <VotingModule 
               v-if="activeModule === 'voting'" 
               :currentStudentId="currentStudentId" 
-              :currentStudentEmail="currentStudentEmail" 
+              :currentStudentEmail="currentStudentEmail"
+              @navigate="setActiveModule"
             />
             
             <PostElectionModule 

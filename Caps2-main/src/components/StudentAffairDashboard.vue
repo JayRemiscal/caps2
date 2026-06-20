@@ -17,6 +17,7 @@ import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
 import { Card } from './ui/card';
 import ActionButton from './ui/action-button.vue';
+import BaseModal from './common/BaseModal.vue';
 
 interface Props {
   studentAffairName: string;
@@ -398,9 +399,8 @@ const handleDeleteAllRecords = async () => {
       </Card>
 
       <!-- Add Behavior Record Modal -->
-      <div v-if="showAddModal" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">
-        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full border-2 border-[#66CCFF]/30">
-          <div class="flex items-center justify-between p-6 border-b-2 border-[#66CCFF]">
+      <BaseModal v-model:open="showAddModal" maxWidth="md">
+          <div class="flex items-center justify-between p-6 border-b-2 border-[#66CCFF] rounded-t-2xl">
             <h3 class="text-[#003399] text-xl font-bold">Add Behavior Record</h3>
             <button
               @click="showAddModal = false; newRecord = { studentId: '', studentName: '', reason: '' }; studentSearch = ''; showStudentDropdown = false"
@@ -412,9 +412,7 @@ const handleDeleteAllRecords = async () => {
 
           <div class="p-6 space-y-4">
             <div class="relative">
-              <label class="block text-sm font-semibold text-[#003399] mb-2">
-                Select Student *
-              </label>
+              <label class="block text-sm font-semibold text-[#003399] mb-2">Select Student *</label>
               <div class="relative">
                 <input
                   v-model="studentSearch"
@@ -455,7 +453,6 @@ const handleDeleteAllRecords = async () => {
               >
                 No students found.
               </div>
-              <!-- Close dropdown on outside click -->
               <div
                 v-if="showStudentDropdown"
                 class="fixed inset-0 z-0"
@@ -464,9 +461,7 @@ const handleDeleteAllRecords = async () => {
             </div>
 
             <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">
-                Reason / Details *
-              </label>
+              <label class="block text-sm font-semibold text-[#003399] mb-2">Reason / Details *</label>
               <textarea
                 v-model="newRecord.reason"
                 placeholder="e.g., Did not observe the disciplinary records"
@@ -490,8 +485,7 @@ const handleDeleteAllRecords = async () => {
               Add Record
             </button>
           </div>
-        </div>
-      </div>
+      </BaseModal>
     </div>
   </PageContainer>
 </template>

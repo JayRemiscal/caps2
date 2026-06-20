@@ -729,16 +729,12 @@ const downloadApplication = async () => {
                     <span :class="['px-3 py-1 rounded-full text-xs font-semibold',
                       candidateApprovalStatus === 'approved'
                         ? 'bg-green-100 border-2 border-green-500 text-green-700'
-                        : candidateApprovalStatus === 'rejected'
-                        ? 'bg-red-100 border-2 border-red-500 text-red-700'
                         : candidateApprovalStatus === 'pending_president_approval'
                         ? 'bg-purple-100 border-2 border-purple-500 text-purple-700'
                         : 'bg-amber-100 border-2 border-amber-500 text-amber-700'
                     ]">
                       {{ candidateApprovalStatus === 'approved' 
                         ? 'APPROVED' 
-                        : candidateApprovalStatus === 'rejected'
-                        ? 'REJECTED'
                         : candidateApprovalStatus === 'pending_president_approval'
                         ? 'PENDING PRESIDENT APPROVAL'
                         : 'PENDING REVIEW' }}
@@ -759,17 +755,7 @@ const downloadApplication = async () => {
                   </p>
                 </div>
 
-                <div v-if="candidateApprovalStatus === 'rejected'" class="p-4 bg-gradient-to-r from-red-50 to-white border-2 border-red-200 rounded-lg space-y-2">
-                  <p class="text-sm text-red-700 font-semibold flex items-center gap-2">
-                    <XCircle class="w-4 h-4" />
-                    Unfortunately, your application was not approved by the CeSA Admin.
-                  </p>
-                  <div v-if="rejectionReason" class="mt-2 bg-white border border-red-200 rounded-lg px-4 py-3">
-                    <p class="text-xs text-red-500 font-bold uppercase tracking-wide mb-1">Reason:</p>
-                    <p class="text-sm text-red-800 italic">"{{ rejectionReason }}"</p>
-                  </div>
-                  <p class="text-xs text-gray-500 mt-1">You may not reapply. Please contact the administration for further assistance.</p>
-                </div>
+
 
                 <p v-if="candidateApprovalStatus === 'pending'" class="text-sm text-gray-600 pt-2">
                   The administration will review your application and notify you of the decision. Good luck!
@@ -789,7 +775,7 @@ const downloadApplication = async () => {
                 <!-- Action Buttons -->
                 <div class="pt-4 border-t border-gray-100 mt-4 flex flex-col sm:flex-row gap-3">
                   <button
-                    v-if="currentPhase === 'pre-election' && candidateApprovalStatus !== 'rejected'"
+                    v-if="currentPhase === 'pre-election'"
                     @click="handleWithdrawCandidacy"
                     class="w-full sm:w-1/2 flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg"
                   >

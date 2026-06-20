@@ -13,6 +13,7 @@ import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
 import Skeleton from './ui/skeleton.vue';
+import BaseModal from './common/BaseModal.vue';
 
 interface ElectionConfig {
   status: 'pre-election' | 'voting' | 'post-election';
@@ -353,11 +354,9 @@ const getPhaseInfo = () => {
     </div>
 
     <!-- Account Settings Modal -->
-    <div v-if="showAccountSettings" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-[#003399]/20 overflow-hidden">
-
+    <BaseModal v-model:open="showAccountSettings" @close="closeSettings" maxWidth="md">
         <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-[#003399] to-[#0044CC]">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-2xl">
           <div class="flex items-center gap-2">
             <button v-if="activeSettingsView !== 'menu'" @click="goBack()" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors mr-1">
               <ArrowLeft class="w-4 h-4 text-white" />
@@ -477,31 +476,23 @@ const getPhaseInfo = () => {
 
         <!-- EDIT PROFILE -->
         <div v-else-if="activeSettingsView === 'edit-profile'" class="p-6 space-y-4">
-          <!-- Photo Upload -->
           <div class="flex flex-col items-center gap-3">
             <div class="relative w-24 h-24 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
               <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
               <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
                 <User class="w-12 h-12 text-white" />
               </div>
-              <button
-                @click="photoInput?.click()"
-                class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity rounded-full"
-              >
+              <button @click="photoInput?.click()" class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity rounded-full">
                 <Camera class="w-7 h-7 text-white" />
               </button>
             </div>
             <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
-            <button
-              @click="photoInput?.click()"
-              class="flex items-center gap-2 px-4 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold"
-            >
+            <button @click="photoInput?.click()" class="flex items-center gap-2 px-4 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold">
               <Upload class="w-4 h-4" />
               {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
             </button>
             <p class="text-xs text-gray-400">Max 2 MB · JPG, PNG, or WEBP</p>
           </div>
-
           <div class="space-y-3">
             <div>
               <label class="text-sm font-medium text-gray-600 mb-1 block">Display Name</label>
@@ -513,11 +504,7 @@ const getPhaseInfo = () => {
               <p class="text-xs text-gray-400 mt-1">Email cannot be changed here</p>
             </div>
           </div>
-          <button
-            @click="handleSaveProfile"
-            :disabled="isSavingPhoto"
-            class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-          >
+          <button @click="handleSaveProfile" :disabled="isSavingPhoto" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
             <Save class="w-4 h-4" />
             {{ isSavingPhoto ? 'Saving...' : 'Save Changes' }}
           </button>
@@ -530,18 +517,14 @@ const getPhaseInfo = () => {
               <label class="text-sm font-medium text-gray-600 mb-1 block">Current Password</label>
               <div class="relative">
                 <input v-model="currentPassword" :type="showCurrentPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Enter current password" />
-                <button @click="showCurrentPw = !showCurrentPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  <Eye class="w-4 h-4" />
-                </button>
+                <button @click="showCurrentPw = !showCurrentPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><Eye class="w-4 h-4" /></button>
               </div>
             </div>
             <div>
               <label class="text-sm font-medium text-gray-600 mb-1 block">New Password</label>
               <div class="relative">
                 <input v-model="newPassword" :type="showNewPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Enter new password" />
-                <button @click="showNewPw = !showNewPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  <Eye class="w-4 h-4" />
-                </button>
+                <button @click="showNewPw = !showNewPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><Eye class="w-4 h-4" /></button>
               </div>
             </div>
             <div>
@@ -549,11 +532,7 @@ const getPhaseInfo = () => {
               <input v-model="confirmPassword" type="password" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Confirm new password" />
             </div>
           </div>
-          <button
-            @click="handleChangePassword"
-            :disabled="isSavingPassword"
-            class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-          >
+          <button @click="handleChangePassword" :disabled="isSavingPassword" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
             <Lock class="w-4 h-4" />
             {{ isSavingPassword ? 'Updating...' : 'Update Password' }}
           </button>
@@ -611,7 +590,6 @@ const getPhaseInfo = () => {
           </div>
         </div>
 
-      </div>
-    </div>
+    </BaseModal>
   </PageContainer>
 </template>

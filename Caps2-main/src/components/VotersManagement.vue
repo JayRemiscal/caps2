@@ -8,6 +8,7 @@ import { candidateService } from '../services/candidateService';
 import { incidentService } from '../services/incidentService';
 import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
+import BaseModal from './common/BaseModal.vue';
 import { authService, type SubAdmin } from '../services/authService';
 import {
   Dialog,
@@ -879,8 +880,8 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     <Dialog :open="showAddDialog" @update:open="showAddDialog = $event">
 
     <!-- ── View Student Modal ─────────────────────────── -->
-    <div v-if="viewingStudent" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="viewingStudent = null">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <BaseModal :open="!!viewingStudent" @update:open="!$event && (viewingStudent = null)" maxWidth="2xl">
+      <template v-if="viewingStudent">
         <!-- Header -->
         <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
           <div class="flex items-center gap-3">
@@ -944,12 +945,12 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
             </button>
           </div>
         </div>
-      </div>
-    </div>
+      </template>
+    </BaseModal>
+
 
     <!-- ── Export Filter Modal ────────────────────────── -->
-    <div v-if="showExportFilter" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showExportFilter = false">
-      <div class="bg-white rounded-xl shadow-2xl w-72">
+    <BaseModal v-model:open="showExportFilter" contentClass="w-72">
         <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 rounded-t-xl flex items-center justify-between">
           <h3 class="font-bold text-sm">Export Options</h3>
           <button @click="showExportFilter = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
@@ -980,8 +981,8 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
             <button @click="showExportFilter = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
           </div>
         </div>
-      </div>
-    </div>
+    </BaseModal>
+
 
       <DialogContent class="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>

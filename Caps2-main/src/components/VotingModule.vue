@@ -14,6 +14,7 @@ import { studentService } from '../services/studentService';
 import { electionService } from '../services/electionService';
 import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
+import BaseModal from './common/BaseModal.vue';
 
 interface Candidate {
   id: string;
@@ -29,6 +30,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const emit = defineEmits<{ (e: 'navigate', module: string): void }>();
 
 const isAuthenticated = ref(false);
 const hasVoted = ref(false);
@@ -284,7 +286,11 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
         </p>
         <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-xl p-4">
           <p class="text-sm text-[#003399]">
-            Election results are now available. Please check the <strong>View Results</strong> section.
+            Election results are now available. Please check the
+            <button
+              @click="emit('navigate', 'post-election')"
+              class="font-bold underline text-[#003399] hover:text-[#0044CC] transition-colors cursor-pointer"
+            >View Results</button> section.
           </p>
         </div>
       </InfoCard>
@@ -313,11 +319,16 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
           {{ currentPhase === 'pre-election' ? votingInfoText : 'The voting period has concluded. Thank you for participating in the Student Council Election.' }}
         </p>
         <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-xl p-4">
-          <p class="text-sm text-[#003399]">
-            {{ currentPhase === 'pre-election' 
-              ? 'Please come back during the voting process to cast your vote.' 
-              : 'Election results are now available. Please check the View Results section.' }}
-          </p>
+          <p v-if="currentPhase === 'pre-election'" class="text-sm text-[#003399]">
+              Please come back during the voting process to cast your vote.
+            </p>
+            <p v-else class="text-sm text-[#003399]">
+              Election results are now available. Please check the
+              <button
+                @click="emit('navigate', 'post-election')"
+                class="font-bold underline text-[#003399] hover:text-[#0044CC] transition-colors cursor-pointer"
+              >View Results</button> section.
+            </p>
         </div>
       </InfoCard>
     </div>
@@ -406,11 +417,7 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
           </InfoCard>
         </div>
 
-        <div class="mt-4">
-          <InfoCard variant="warning">
-            Each student can vote only once. Duplicate voting attempts will be detected and flagged.
-          </InfoCard>
-        </div>
+
       </Card>
     </div>
 
@@ -494,8 +501,7 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
       </Card>
       
       <!-- Verification Modal -->
-      <div v-if="showVerificationModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <Card class="bg-white max-w-md w-full p-6 rounded-lg shadow-2xl border border-gray-300 relative">
+      <BaseModal v-model:open="showVerificationModal" maxWidth="md" contentClass="p-6 relative border border-gray-300">
           <!-- Close Button -->
           <button
             @click="showVerificationModal = false"
@@ -559,8 +565,7 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
               I confirm that my vote is final and cannot be changed. Submit my vote.
             </button>
           </form>
-        </Card>
-      </div>
+      </BaseModal>
     </div>
     </template>
   </PageContainer>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, CheckCircle2, XCircle, Clock, GraduationCap, AlertTriangle, Eye, Trash2, Award } from 'lucide-vue-next';
+import BaseModal from './common/BaseModal.vue';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 
@@ -432,8 +433,7 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
     </div>
 
     <!-- View Application Modal -->
-    <div v-if="viewingApplication" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <BaseModal :open="!!viewingApplication" @update:open="!$event && (viewingApplication = null, rejectNote = '')" maxWidth="2xl" :maxHeight="true">
         <!-- Modal Header -->
         <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
           <h3 class="text-xl font-bold">Application Details</h3>
@@ -445,7 +445,7 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
           </button>
         </div>
 
-        <div class="p-6 space-y-5">
+        <div v-if="viewingApplication" class="p-6 space-y-5">
           <!-- Student Info -->
           <div class="bg-[#F0F8FF] border-2 border-[#66CCFF] rounded-xl p-5">
             <h4 class="text-[#003399] font-bold mb-3">Student Information</h4>
@@ -586,7 +586,6 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </BaseModal>
   </div>
 </template>

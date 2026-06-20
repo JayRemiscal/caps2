@@ -7,6 +7,7 @@ import { activityLogService } from '../services/activityLogService';
 import { recommendationService } from '../services/recommendationService';
 import { secondaryEmailService } from '../services/secondaryEmailService';
 import Skeleton from './ui/skeleton.vue';
+import BaseModal from './common/BaseModal.vue';
 
 export type SubAdminRole = 'principal' | 'teacher' | 'registrar' | 'studentaffair';
 
@@ -671,9 +672,8 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     </template>
 
     <!-- Add Sub-Admin Modal -->
-    <div v-if="showAddModal" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">
-      <div class="bg-white rounded-2xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-        <div class="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+    <BaseModal v-model:open="showAddModal" maxWidth="md">
+        <div class="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between rounded-t-2xl">
           <h2 class="text-slate-900">Add New Sub-Admin</h2>
           <button
             @click="showAddModal = false"
@@ -826,12 +826,12 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             Create Account
           </button>
         </div>
-      </div>
-    </div>
+    </BaseModal>
 
 
-    <div v-if="showDetailsModal && selectedAdmin" class="fixed inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center z-50">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <!-- Details Modal -->
+    <BaseModal :open="showDetailsModal && !!selectedAdmin" @update:open="!$event && (showDetailsModal = false, selectedAdmin = null)" maxWidth="2xl">
+      <template v-if="selectedAdmin">
         <!-- Header -->
         <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl">
           <div class="flex items-center gap-3">
@@ -1046,12 +1046,12 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             Close
           </button>
         </div>
-      </div>
-    </div>
+      </template>
+    </BaseModal>
 
     <!-- Edit Sub-Admin Modal -->
-    <div v-if="showEditModal && editingAdmin" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showEditModal = false">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+    <BaseModal :open="showEditModal && !!editingAdmin" @update:open="!$event && (showEditModal = false)" maxWidth="md">
+      <template v-if="editingAdmin">
         <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
@@ -1125,7 +1125,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             <Save class="w-4 h-4" /> Save Changes
           </button>
         </div>
-      </div>
-    </div>
+      </template>
+    </BaseModal>
   </div>
 </template>

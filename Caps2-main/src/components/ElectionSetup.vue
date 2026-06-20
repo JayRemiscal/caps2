@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock, X } from 'lucide-vue-next';
+import { ref, onMounted, computed, onUnmounted } from 'vue';
+import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock, X, Lock } from 'lucide-vue-next';
+import BaseModal from './common/BaseModal.vue';
 import { electionService } from '../services/electionService';
 import { supabase } from '../lib/supabase';
 import { activityLogService } from '../services/activityLogService';
@@ -50,6 +51,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const isPrincipal = props.userRole === 'principal';
+
 const showCancelDialog = ref(false);
 const currentTab = ref('setup');
 const isLoading = ref(true);
@@ -69,6 +71,9 @@ const config = ref<ElectionConfig>({
 });
 
 const electionConfigId = ref<number | undefined>(undefined);
+const savedVotingStart = ref<Date | undefined>(undefined);
+const currentTime = ref(new Date());
+let timer: ReturnType<typeof setInterval>;
 
 onMounted(async () => {
   try {
@@ -86,12 +91,21 @@ onMounted(async () => {
         title: saved.electionName || 'Student Council Election 2024',
         description: saved.description || 'Annual student council election',
       };
+      savedVotingStart.value = parseLocalDateTime(config.value.votingStart);
     }
   } catch (error) {
     console.error('Failed to load election config:', error);
   } finally {
     isLoading.value = false;
   }
+  
+  timer = setInterval(() => {
+    currentTime.value = new Date();
+  }, 5000);
+});
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer);
 });
 
 const parseLocalDateTime = (datetimeLocal: string): Date | undefined => {
@@ -109,6 +123,13 @@ const parseLocalDateTime = (datetimeLocal: string): Date | undefined => {
     return undefined;
   }
 };
+
+const isSetupLocked = computed(() => {
+  if (!savedVotingStart.value) return false;
+  return currentTime.value >= savedVotingStart.value;
+});
+
+const isFormDisabled = computed(() => isPrincipal || isSetupLocked.value);
 
 const parseToDateValue = (datetimeLocal: string): DateValue | undefined => {
   if (!datetimeLocal) return undefined;
@@ -224,6 +245,7 @@ const handleSave = async () => {
     // Re-fetch to get the assigned ID if this was an insert
     const freshConfig = await electionService.getConfig();
     if (freshConfig?.id) electionConfigId.value = freshConfig.id;
+    savedVotingStart.value = parseLocalDateTime(config.value.votingStart);
 
     Promise.resolve().then(() => window.dispatchEvent(new CustomEvent('ballotSetupChanged')));
     activityLogService.log(
@@ -257,6 +279,7 @@ const handleForceCancel = async () => {
     await supabase.from('students').update({ has_voted: false, is_candidate: false }).eq('status', 'active');
 
     electionConfigId.value = undefined;
+    savedVotingStart.value = undefined;
     config.value = {
       status: 'pre-election',
       preElectionStart: '',
@@ -309,13 +332,23 @@ const getPhaseDescription = (phase: ElectionPhase) => {
         </div>
       </div>
 
-      <!-- View-Only Banner for Principal -->
       <div v-if="isPrincipal" class="mb-6 p-4 bg-gradient-to-r from-orange-50 to-yellow-50 border-2 border-orange-300 rounded-xl">
         <div class="flex items-center gap-3">
           <Info class="w-5 h-5 text-orange-600 flex-shrink-0" />
           <div>
             <p class="text-orange-900 font-semibold">View-Only Access</p>
             <p class="text-orange-700 text-sm">You can view election settings but cannot make changes. Contact CeSA Admin to modify settings.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Locked Banner for Admin when Voting has started -->
+      <div v-else-if="isSetupLocked" class="mb-6 p-4 bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-300 rounded-xl">
+        <div class="flex items-center gap-3">
+          <Lock class="w-5 h-5 text-red-600 flex-shrink-0" />
+          <div>
+            <p class="text-red-900 font-semibold">Setup Locked</p>
+            <p class="text-red-700 text-sm">The election timeline and dates cannot be edited because the Voting phase has already started.</p>
           </div>
         </div>
       </div>
@@ -361,7 +394,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     v-model="config.title"
                     class="bg-white border-2 border-[#66CCFF] text-gray-900 h-12 focus:ring-4 focus:ring-[#66CCFF]/30 focus:border-[#003399] rounded-lg"
                     placeholder="Enter election title"
-                    :disabled="isPrincipal"
+                    :disabled="isFormDisabled"
                   />
                   <p class="text-gray-500 text-sm">The main title for this election</p>
                 </div>
@@ -371,20 +404,19 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Candidacy Start Date & Time</Label>
                     <DateTimePicker
                       v-model="config.preElectionStart"
-                      :disabled="isPrincipal"
+                      :disabled="isFormDisabled"
                       :disablePastDates="false"
                     />
-                    <p class="text-gray-500 text-sm flex items-center gap-1">
-                      <Info class="w-4 h-4" />
-                    </p>
                   </div>
 
                   <div class="space-y-3">
                     <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Candidacy End Date & Time</Label>
                     <DateTimePicker
                       v-model="config.preElectionEnd"
-                      :disabled="isPrincipal"
+                      :disabled="isFormDisabled"
                       :disablePastDates="false"
+                      :minDate="config.preElectionStart"
+                      :excludeMinDate="false"
                     />
                   </div>
                 </div>
@@ -397,7 +429,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                         <Button
                           variant="outline"
                           class="w-full justify-start text-left h-12 bg-white border-2 border-[#66CCFF] hover:border-[#003399] focus:ring-4 focus:ring-[#66CCFF]/30 rounded-lg flex items-center"
-                          :disabled="isPrincipal"
+                          :disabled="isFormDisabled"
                         >
                           <CalendarIcon class="mr-2 h-5 w-5 flex-shrink-0 text-[#003399]" />
                           <span v-if="config.votingStart" class="text-gray-900 font-medium truncate">
@@ -441,20 +473,11 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                           }"
                           :is-date-disabled="(date: any) => {
                             const d = date as DateValue;
-                            const currentToday = today(getLocalTimeZone());
-                            
-                            // Prevent picking a date in the past
-                            // if (d.compare(currentToday) < 0) return true;
                             
                             if (config.preElectionStart && config.preElectionEnd) {
-                              const candidacyStart = parseToDateValue(config.preElectionStart);
                               const candidacyEnd = parseToDateValue(config.preElectionEnd);
-                              
-                              if (candidacyStart && candidacyEnd) {
-                                // Prevent picking a voting date that happens ON or BEFORE the end of the candidacy period
-                                if (d.compare(candidacyEnd) <= 0) {
-                                  return true;
-                                }
+                              if (candidacyEnd && d.compare(candidacyEnd) <= 0) {
+                                return true;
                               }
                             }
                             return false;
@@ -477,7 +500,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                             config.votingStart = `${dateStr}T${time}`;
                           }
                         }"
-                        :disabled="isPrincipal || !config.votingStart"
+                        :disabled="isFormDisabled || !config.votingStart"
                         placeholder="Select start time"
                       />
                     </div>
@@ -505,7 +528,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                             config.postElectionEnd = formatDateTimeLocal(postElectionEndDate);
                           }
                         }"
-                        :disabled="isPrincipal || !config.votingStart"
+                        :disabled="isFormDisabled || !config.votingStart"
                         placeholder="Select end time"
                       />
                     </div>
@@ -518,7 +541,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                   </div>
                 </div>
 
-                <div v-if="!isPrincipal" class="pt-6">
+                <div v-if="!isFormDisabled" class="pt-6">
                   <Button
                     @click="handleSave"
                     :disabled="isSaving"
@@ -636,9 +659,9 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                         <div class="text-sm text-yellow-800">
                           <p class="font-semibold mb-1">Timeline Summary</p>
                           <p>
-                            The election follows a 3-phase workflow: <strong>Pre-Election</strong> (candidacy applications), 
+                            The election follows a 3-phase workflow: <strong>Filing of Candidacy</strong> (candidacy applications), 
                             <strong> Voting Day</strong> (single day voting period), and <strong>Post-Election</strong> (30-day results display). 
-                            Results are automatically posted when voting ends.
+                          
                           </p>
                         </div>
                       </div>
@@ -705,15 +728,10 @@ const getPhaseDescription = (phase: ElectionPhase) => {
     </Card>
 
     <!-- Emergency Cancellation Confirmation Dialog -->
-    <Teleport to="body">
-      <div v-if="showCancelDialog" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <!-- Backdrop -->
-        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="showCancelDialog = false" />
-
-        <!-- Panel -->
-        <div class="relative z-10 w-full max-w-md bg-white border-2 border-red-500/50 rounded-2xl shadow-2xl overflow-hidden">
+    <!-- Emergency Cancellation Confirmation Dialog -->
+    <BaseModal v-model:open="showCancelDialog" maxWidth="md" :preventClose="isCancelling">
           <!-- Header -->
-          <div class="px-6 pt-6 pb-4 bg-red-50 border-b border-red-100">
+          <div class="px-6 pt-6 pb-4 bg-red-50 border-b border-red-100 rounded-t-2xl">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 bg-red-500/10 rounded-lg flex items-center justify-center border border-red-200 shadow-sm flex-shrink-0">
                 <AlertTriangle class="w-5 h-5 text-red-600" />
@@ -746,7 +764,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
           </div>
 
           <!-- Footer -->
-          <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 rounded-b-2xl">
             <button
               @click="showCancelDialog = false"
               class="px-4 py-2 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border-2 border-gray-200 font-semibold transition-colors"
@@ -761,8 +779,6 @@ const getPhaseDescription = (phase: ElectionPhase) => {
               {{ isCancelling ? 'Cancelling…' : 'Yes, Force Cancel Election' }}
             </button>
           </div>
-        </div>
-      </div>
-    </Teleport>
+    </BaseModal>
   </div>
 </template>

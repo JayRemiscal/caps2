@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { activityLogService } from '../services/activityLogService';
 import { generateReportHTML, openReportBlob } from '../utils/reportGenerator';
 import Skeleton from './ui/skeleton.vue';
+import BaseModal from './common/BaseModal.vue';
 
 interface ElectionResult {
   position: string;
@@ -491,7 +492,7 @@ const handleViewArchive = (archive: ArchivedElection) => {
 
 const handleCloseArchive = () => {
   viewingArchive.value = null;
-  showArchive.value = false;
+  showArchive.value = true; // go back to archive list, not current results
 };
 
 </script>
@@ -1326,10 +1327,9 @@ const handleCloseArchive = () => {
         </div>
 
         <!-- Archive Modal -->
-        <div v-if="showArchiveModal" class="fixed inset-0 flex items-center justify-center z-50 p-4" style="background-color: rgba(0,0,0,0.5); backdrop-filter: blur(4px);">
-          <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <BaseModal v-model:open="showArchiveModal" maxWidth="md" :preventClose="isArchiving">
             <!-- Modal header -->
-            <div class="px-6 py-5 flex items-center justify-between" style="background-color: #003399;">
+            <div class="px-6 py-5 flex items-center justify-between rounded-t-2xl" style="background-color: #003399;">
               <div class="flex items-center gap-3">
                 <Archive class="w-5 h-5 text-white" />
                 <h3 class="text-white font-bold text-lg">Archive Election</h3>
@@ -1388,14 +1388,12 @@ const handleCloseArchive = () => {
                 {{ isArchiving ? 'Archiving...' : 'Save & Archive' }}
               </button>
             </div>
-          </div>
-        </div>
+        </BaseModal>
 
         <!-- Resolve Tie Confirmation Modal -->
-        <div v-if="showResolveTieModal && resolvingTieCandidate" class="fixed inset-0 flex items-center justify-center z-50 p-4" style="background-color: rgba(0,0,0,0.5); backdrop-filter: blur(4px);">
-          <div class="bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200" style="width: 90%; max-width: 450px;">
+        <BaseModal :open="showResolveTieModal && !!resolvingTieCandidate" @update:open="!$event && (showResolveTieModal = false)" maxWidth="md">
             <!-- Modal header -->
-            <div class="px-6 py-4 flex items-center justify-between" style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+            <div class="px-6 py-4 flex items-center justify-between rounded-t-2xl" style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
               <div class="flex items-center gap-3">
                 <div class="w-8 h-8 rounded-full flex items-center justify-center" style="background-color: #dbeafe;">
                   <Award class="w-4 h-4" style="color: #2563eb;" />
@@ -1410,7 +1408,7 @@ const handleCloseArchive = () => {
               </button>
             </div>
 
-            <div class="p-6 space-y-4">
+            <div v-if="resolvingTieCandidate" class="p-6 space-y-4">
               <p class="text-sm text-slate-600 leading-relaxed">
                 You are about to declare <strong class="text-slate-900">{{ resolvingTieCandidate.name }}</strong> as the official winner for the <strong>{{ resolvingTieCandidate.position }}</strong> position.
               </p>
@@ -1443,8 +1441,7 @@ const handleCloseArchive = () => {
                 Confirm Winner
               </button>
             </div>
-          </div>
-        </div>
+        </BaseModal>
       </template>
     </div>
   </div>

@@ -13,6 +13,7 @@ import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
 import { Card } from './ui/card';
 import ActionButton from './ui/action-button.vue';
+import BaseModal from './common/BaseModal.vue';
 
 interface Student {
   id: string;
@@ -1284,19 +1285,18 @@ const handleSyncConnections = async () => {
   </PageContainer>
 
   <!-- ── View Student Modal ─────────────────────────── -->
-  <div v-if="viewingStudent" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="viewingStudent = null">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+  <BaseModal :open="!!viewingStudent" @update:open="!$event && (viewingStudent = null)" maxWidth="2xl" :maxHeight="true">
       <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><User class="w-5 h-5" /></div>
-          <div>
+          <div v-if="viewingStudent">
             <h2 class="text-lg font-bold">{{ viewingStudent.lastName }}, {{ viewingStudent.firstName }} {{ viewingStudent.middleName }}</h2>
             <p class="text-blue-200 text-xs">Student ID: {{ viewingStudent.studentId }}</p>
           </div>
         </div>
         <button @click="viewingStudent = null" class="p-2 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
       </div>
-      <div class="p-6 space-y-5">
+      <div v-if="viewingStudent" class="p-6 space-y-5">
         <div class="bg-gradient-to-r from-[#003399]/5 to-[#66CCFF]/10 border-2 border-[#66CCFF]/40 rounded-xl p-4">
           <p class="text-xs font-bold text-[#003399] uppercase tracking-wide mb-2 flex items-center gap-1.5">
             <Users class="w-3.5 h-3.5" /> Class Adviser / Teacher
@@ -1339,23 +1339,21 @@ const handleSyncConnections = async () => {
           </button>
         </div>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 
   <!-- ── Edit Student Modal ─────────────────────────── -->
-  <div v-if="editingStudent" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="editingStudent = null">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+  <BaseModal :open="!!editingStudent" @update:open="!$event && (editingStudent = null)" maxWidth="2xl" :maxHeight="true">
       <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><Edit class="w-4 h-4" /></div>
-          <div>
+          <div v-if="editingStudent">
             <h2 class="font-bold">Edit Student</h2>
         <p class="text-blue-200 text-xs">{{ editingStudent.lastName }}, {{ editingStudent.firstName }} {{ editingStudent.middleName }} · ID: {{ editingStudent.studentId }}</p>
           </div>
         </div>
         <button @click="editingStudent = null" class="p-2 hover:bg-white/20 rounded-lg"><X class="w-5 h-5" /></button>
       </div>
-      <div class="p-5 grid grid-cols-2 gap-3">
+      <div v-if="editingStudent" class="p-5 grid grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-gray-600 mb-1">Last Name</label>
           <input v-model="editForm.lastName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
@@ -1448,15 +1446,12 @@ const handleSyncConnections = async () => {
           <button @click="editingStudent = null" class="px-5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
         </div>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 
   <!-- ── Delete All Confirmation Modal ─────────────── -->
-  <div v-if="showDeleteAllConfirm" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-xl shadow-2xl w-72 overflow-hidden">
-
+  <BaseModal v-model:open="showDeleteAllConfirm" maxWidth="sm" :preventClose="isDeletingAll">
       <!-- Header -->
-      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 flex items-center justify-between">
+      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 flex items-center justify-between rounded-t-2xl">
         <h3 class="font-bold text-sm flex items-center gap-1.5">
           <Trash2 class="w-4 h-4" /> {{ deleteGrade ? 'Delete Records' : 'Delete All Records' }}
         </h3>
@@ -1527,16 +1522,12 @@ const handleSyncConnections = async () => {
           <button @click="showDeleteAllConfirm = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
         </div>
       </div>
-
-    </div>
-  </div>
+  </BaseModal>
 
   <!-- ── Import Progress Modal ──────────────────────── -->
-  <div v-if="isImporting" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-xl shadow-2xl w-80 overflow-hidden">
-
+  <BaseModal v-model:open="isImporting" maxWidth="sm" :preventClose="true">
       <!-- Header -->
-      <div class="bg-gradient-to-r from-[#33AA33] to-[#2A8A2A] text-white px-4 py-3 flex items-center gap-2">
+      <div class="bg-gradient-to-r from-[#33AA33] to-[#2A8A2A] text-white px-4 py-3 flex items-center gap-2 rounded-t-2xl">
         <Upload class="w-4 h-4" />
         <h3 class="font-bold text-sm">Importing Students</h3>
       </div>
@@ -1573,14 +1564,11 @@ const handleSyncConnections = async () => {
         </div>
         <p class="text-xs text-gray-400">Please do not close this window</p>
       </div>
-
-    </div>
-  </div>
+  </BaseModal>
 
   <!-- ── Export Filter Modal ────────────────────────── -->
-  <div v-if="showExportFilter" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" @click.self="showExportFilter = false">
-    <div class="bg-white rounded-xl shadow-2xl w-72">
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 rounded-t-xl flex items-center justify-between">
+  <BaseModal v-model:open="showExportFilter" maxWidth="sm">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 rounded-t-2xl flex items-center justify-between">
         <h3 class="font-bold text-sm">Export Options</h3>
         <button @click="showExportFilter = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
       </div>
@@ -1610,7 +1598,6 @@ const handleSyncConnections = async () => {
           <button @click="showExportFilter = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
         </div>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 
 </template>

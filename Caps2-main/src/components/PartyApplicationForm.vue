@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { X, Users, Send, AlertTriangle, CheckCircle2 } from 'lucide-vue-next';
+import BaseModal from './common/BaseModal.vue';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 
@@ -65,7 +66,7 @@ const handleSubmit = async () => {
     // Check if student is a presidential candidate
     const candidacyApp = await candidateService.getApplicationByStudent(props.currentStudent.studentId);
     if (candidacyApp?.positionApplying === 'President' && candidacyApp.status === 'approved') {
-      alert('âŒ Presidential candidates cannot join parties. You can only create and lead your own party.', { duration: 6000 });
+      alert('â Œ Presidential candidates cannot join parties. You can only create and lead your own party.');
       return;
     }
     
@@ -97,8 +98,7 @@ const handleSubmit = async () => {
 </script>
 
 <template>
-  <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto overflow-x-hidden">
+  <BaseModal :open="true" @update:open="!$event && $emit('close')" maxWidth="2xl" :maxHeight="true">
       <!-- Header -->
       <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-4 sm:px-8 sm:py-6 rounded-t-3xl flex items-center justify-between gap-2">
         <div class="flex items-center gap-3 min-w-0">
@@ -248,8 +248,6 @@ const handleSubmit = async () => {
           </div>
         </div>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 </template>
 
-this the student are only approve by the admin and the president need to approve before you show the party to the applicant

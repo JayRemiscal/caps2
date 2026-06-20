@@ -29,6 +29,7 @@ import {
   Upload,
   Camera
 } from 'lucide-vue-next';
+import BaseModal from './common/BaseModal.vue';
 
 interface Props {
   activeModule: string;
@@ -55,7 +56,7 @@ const emit = defineEmits<{
 const showUserMenu = ref(false);
 const isMobileMenuOpen = ref(false);
 const showNotificationsDropdown = ref(false);
-const activeSettingsView = ref<'menu' | 'profile' | 'edit-profile' | 'change-password' | 'password-management' | 'notifications' | 'notifications-list'>('menu');
+const activeSettingsView = ref<'menu' | 'profile' | 'edit-profile' | 'change-password' | 'notifications' | 'notifications-list'>('menu');
 
 // Local override for display name — updates immediately after save without waiting for prop cycle
 const localDisplayName = ref('');
@@ -293,9 +294,9 @@ const phaseColor = computed(() => {
 /** All possible admin sidebar items — filtered by RBAC at runtime. */
 const ALL_MENU_ITEMS = [
   // Role-specific dashboards — appear first for their respective roles
-  { id: 'teacher-dashboard',        label: 'Teacher Dashboard',             icon: LayoutDashboard },
-  { id: 'registrar-dashboard',      label: 'Registrar Dashboard',           icon: LayoutDashboard },
-  { id: 'studentaffair-dashboard',  label: 'Student Affairs Dashboard',     icon: LayoutDashboard },
+  { id: 'teacher-dashboard',        label: 'Dashboard',             icon: LayoutDashboard },
+  { id: 'registrar-dashboard',      label: 'Dashboard',             icon: LayoutDashboard },
+  { id: 'studentaffair-dashboard',  label: 'Dashboard',             icon: LayoutDashboard },
   { id: 'core-header',              label: 'CORE',        isHeader: true },
   { id: 'dashboard',                label: 'Dashboard',            icon: LayoutDashboard },
   { id: 'election',                 label: 'Election Setup',        icon: Settings },
@@ -304,6 +305,7 @@ const ALL_MENU_ITEMS = [
   { id: 'student-management',       label: 'Students',              icon: UserCheck },
   { id: 'management-header',        label: 'MANAGEMENT', isHeader: true },
   { id: 'sub-admin-management',     label: 'Sub-Admins',            icon: Shield },
+  { id: 'password-management',      label: 'Passwords',             icon: Lock },
   { id: 'monitoring-header',        label: 'MONITORING', isHeader: true },
   { id: 'monitoring',               label: 'Live Dashboard',        icon: BarChart3 },
   { id: 'post-election',            label: 'Results',               icon: BarChart3 },
@@ -337,6 +339,11 @@ const menuItems = computed(() => {
     const next = filtered[i + 1];
     return next && !next.isHeader;
   });
+});
+
+const pageTitle = computed(() => {
+  const current = menuItems.value.find(item => item.id === props.activeModule);
+  return current ? current.label : props.organizationName;
 });
 
 // ── Save profile name ──────────────────────────────────────────────
@@ -426,8 +433,9 @@ const changePassword = async () => {
       isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide lg:translate-x-0'
     ]">
       <!-- Logo -->
-      <div class="h-20 flex items-center justify-between lg:justify-center border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-2">
-        <h1 class="text-white font-bold text-sm sm:text-lg leading-tight flex-1">CeSA Election System</h1>
+      <div class="h-20 flex items-center justify-between lg:justify-center border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-3">
+        <img src="../assets/logo.png" alt="MMA Logo" class="w-10 h-10 object-contain drop-shadow-md" />
+        <h1 class="text-white font-extrabold text-[15px] leading-tight flex-1 tracking-tight">Mindanao Mission Academy</h1>
         <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="lg:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
           <X class="w-7 h-7 pointer-events-none" />
         </button>
@@ -449,7 +457,7 @@ const changePassword = async () => {
               ]"
             >
               <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
-              <span>{{ item.label }}</span>
+              <span class="truncate">{{ item.label }}</span>
             </button>
           </li>
         </ul>
@@ -484,7 +492,7 @@ const changePassword = async () => {
             <Menu class="w-6 h-6" />
           </button>
           <div>
-            <h2 class="text-[#003399] text-lg md:text-2xl font-bold line-clamp-1">{{ organizationName }}</h2>
+            <h2 class="text-[#003399] text-lg md:text-2xl font-bold line-clamp-1">{{ pageTitle }}</h2>
             <div class="flex items-center gap-2 mt-1">
               <span :class="['px-3 py-1 rounded-full text-xs font-semibold', phaseColor]">
                 {{ electionPhase }}
@@ -586,8 +594,7 @@ const changePassword = async () => {
     </div>
 
     <!-- Account Settings Modal -->
-    <div v-if="showUserMenu" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-[#66CCFF]/30 overflow-hidden flex flex-col max-h-[90vh]">
+    <BaseModal v-model:open="showUserMenu" maxWidth="md" contentClass="border border-[#66CCFF]/30">
         
         <!-- Header -->
         <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-[#003399] to-[#0044CC]">
@@ -600,7 +607,6 @@ const changePassword = async () => {
                  activeSettingsView === 'profile' ? 'View Profile' :
                  activeSettingsView === 'edit-profile' ? 'Edit Profile' :
                  activeSettingsView === 'change-password' ? 'Change Password' :
-                 activeSettingsView === 'password-management' ? 'Password Management' :
                  activeSettingsView === 'notifications-list' ? 'Notifications' : 'Notification Settings' }}
             </h3>
           </div>
@@ -661,15 +667,6 @@ const changePassword = async () => {
               <ChevronRight class="w-4 h-4 text-gray-400" />
             </button>
 
-            <button v-if="isMainAdmin || isRegistrar" @click="activeSettingsView = 'password-management'; loadSubAdminsForReset()" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-purple-50 rounded-lg flex items-center justify-center group-hover:bg-purple-100 transition-colors">
-                  <Shield class="w-4 h-4 text-purple-600" />
-                </div>
-                <span class="text-gray-700 font-medium">Password Management</span>
-              </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
-            </button>
 
             <button v-if="isMainAdmin" @click="activeSettingsView = 'notifications'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
               <div class="flex items-center gap-3">
@@ -816,108 +813,6 @@ const changePassword = async () => {
           </button>
         </div>
 
-        <!-- PASSWORD MANAGEMENT -->
-        <div v-else-if="activeSettingsView === 'password-management'" class="p-6 space-y-4">
-          <!-- Reset sub-admin password form -->
-          <div v-if="resetTarget" class="space-y-4">
-            <div class="flex items-center gap-3 p-3 bg-purple-50 border border-purple-200 rounded-xl">
-              <div class="w-9 h-9 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <User class="w-4 h-4 text-purple-700" />
-              </div>
-              <div>
-                <p class="text-sm font-bold text-gray-800">{{ resetTarget.name }}</p>
-                <p class="text-xs text-gray-500">{{ resetTarget.email }}</p>
-              </div>
-            </div>
-            <p class="text-xs text-gray-400">Enter a new password for this account. The user will need to use it to log in.</p>
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">New Password</label>
-              <div class="relative">
-                <input v-model="resetNewPassword" :type="showResetPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Min. 6 characters" />
-                <button type="button" @click="showResetPw = !showResetPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showResetPw" class="w-4 h-4" />
-                  <Eye v-else class="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Confirm Password</label>
-              <input v-model="resetConfirmPassword" type="password" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Confirm new password" />
-              <p v-if="resetConfirmPassword && resetNewPassword !== resetConfirmPassword" class="text-xs text-red-500 mt-1">Passwords do not match</p>
-              <p v-else-if="resetConfirmPassword && resetNewPassword === resetConfirmPassword" class="text-xs text-green-600 mt-1 flex items-center gap-1"><CheckCircle class="w-3 h-3" /> Passwords match</p>
-            </div>
-            <div class="flex gap-3">
-              <button @click="resetTarget = null; resetNewPassword = ''; resetConfirmPassword = ''" class="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
-              <button
-                @click="handleForceReset"
-                :disabled="isResetting || !resetNewPassword || resetNewPassword !== resetConfirmPassword"
-                class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold disabled:opacity-50 transition-colors"
-              >
-                <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
-                <Lock v-else class="w-4 h-4" />
-                {{ isResetting ? 'Resetting...' : 'Reset Password' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- Sub-admin list -->
-          <div v-else class="space-y-3">
-            <!-- Search bar -->
-            <div class="relative">
-              <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#003399]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-              <input
-                v-model="pwMgmtSearch"
-                type="text"
-                class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none text-sm pl-10 bg-[#F0F8FF] placeholder-gray-400 transition-colors"
-                :placeholder="isRegistrar ? 'Search by name or student ID...' : 'Search by name or email...'"
-              />
-            </div>
-
-            <!-- Loading -->
-            <div v-if="isLoadingSubAdmins" class="text-center py-8 text-gray-400">
-              <Loader2 class="w-8 h-8 mx-auto animate-spin text-[#003399] opacity-50" />
-              <p class="text-sm mt-2">Loading accounts...</p>
-            </div>
-
-            <!-- List -->
-            <div v-else class="space-y-2">
-              <div
-                v-for="sa in filteredSubAdmins"
-                :key="sa.id"
-                class="flex items-center justify-between p-3 rounded-xl border-2 border-transparent hover:border-purple-300 hover:bg-purple-50 bg-gray-50 transition-all cursor-pointer group"
-                @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false"
-              >
-                <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 bg-gradient-to-br from-[#003399] to-[#0044CC] group-hover:from-purple-600 group-hover:to-purple-500 rounded-full flex items-center justify-center transition-colors flex-shrink-0">
-                    <User class="w-4 h-4 text-white" />
-                  </div>
-                  <div>
-                    <p class="text-sm font-bold text-gray-800">{{ sa.fullName }}</p>
-                    <div class="flex items-center gap-1.5 mt-0.5">
-                      <!-- Registrar view: show student ID + grade -->
-                      <template v-if="isRegistrar">
-                        <span class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-green-100 text-green-700">{{ sa.studentId }}</span>
-                        <span class="text-xs text-gray-400">Grade {{ sa.gradeLevel }} · {{ sa.section }}</span>
-                      </template>
-                      <!-- Admin view: show role + email -->
-                      <template v-else>
-                        <span class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700">{{ sa.role }}</span>
-                        <span class="text-xs text-gray-400 truncate max-w-[130px]">{{ sa.email }}</span>
-                      </template>
-                    </div>
-                  </div>
-                </div>
-                <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-purple-500 transition-colors flex-shrink-0">
-                  <Lock class="w-4 h-4" />
-                </div>
-              </div>
-              <div v-if="filteredSubAdmins.length === 0" class="text-center py-8 text-gray-400">
-                <Shield class="w-10 h-10 mx-auto mb-2 opacity-20" />
-                <p class="text-sm">{{ isRegistrar ? 'No students found.' : 'No sub-admins found.' }}</p>
-              </div>
-            </div>
-          </div>
-        </div>
 
         <div v-else-if="activeSettingsView === 'notifications'" class="p-6 space-y-3">
           <p class="text-xs text-gray-400 mb-1">Select notification types to enable or disable</p>
@@ -955,8 +850,7 @@ const changePassword = async () => {
 
         </div><!-- end scrollable content wrapper -->
 
-      </div><!-- end modal inner -->
-    </div><!-- end modal overlay -->
+      </BaseModal><!-- end Account Settings Modal -->
   </div><!-- end root -->
 </template>
 

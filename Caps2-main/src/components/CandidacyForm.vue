@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { X, CheckCircle2, XCircle, AlertTriangle, Shield, Users, Award, Info, Clock, AlertCircle, Send, User, Download, FileText } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
+import BaseModal from './common/BaseModal.vue';
 interface Student {
   studentId: string;
   fullName: string;
@@ -991,10 +992,9 @@ const downloadApplication = async () => {
 </script>
 
 <template>
-  <div v-if="hasExistingApplication" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+  <BaseModal v-if="hasExistingApplication" :open="true" @update:open="!$event && $emit('close')" maxWidth="lg">
       <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 border-b-4 border-[#FFCC33]">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 border-b-4 border-[#FFCC33] rounded-t-2xl">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
             <FileText class="w-5 h-5 text-white" />
@@ -1116,13 +1116,11 @@ const downloadApplication = async () => {
           Close
         </button>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 
-  <div v-else class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[92vh] overflow-hidden flex flex-col overflow-x-hidden">
+  <BaseModal v-else :open="true" @update:open="!$event && handleClose()" maxWidth="5xl" :maxHeight="true">
       <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-8 py-4 sm:py-6 relative flex-shrink-0 border-b-4 border-[#FFCC33]">
+      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-8 py-4 sm:py-6 relative flex-shrink-0 border-b-4 border-[#FFCC33] rounded-t-2xl z-10">
         <button
           @click="handleClose"
           class="absolute top-4 right-4 text-white/80 hover:text-white hover:bg-white/20 rounded-lg p-2 transition-all"
@@ -1516,6 +1514,5 @@ const downloadApplication = async () => {
           </button>
         </div>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 </template>

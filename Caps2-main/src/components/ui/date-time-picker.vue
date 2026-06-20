@@ -11,12 +11,15 @@ interface Props {
   modelValue?: string; // ISO datetime-local string e.g. "2024-05-20T08:00"
   disabled?: boolean;
   disablePastDates?: boolean;
+  minDate?: string; // Disable dates strictly before this date
+  excludeMinDate?: boolean; // If true, also disable the exact minDate itself
   placeholder?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   disablePastDates: true,
+  excludeMinDate: false,
   placeholder: 'Pick date & time',
 });
 
@@ -72,9 +75,25 @@ const onTimeChange = (time: string) => {
 };
 
 const isDateDisabled = (date: DateValue): boolean => {
-  if (!props.disablePastDates) return false;
-  const todayVal = today(getLocalTimeZone());
-  return date.compare(todayVal) < 0;
+  if (props.disablePastDates) {
+    const todayVal = today(getLocalTimeZone());
+    if (date.compare(todayVal) < 0) return true;
+  }
+  if (props.minDate) {
+    try {
+      const datePart = props.minDate.split('T')[0];
+      if (datePart) {
+        const [y, m, d] = datePart.split('-').map(Number);
+        const minDateVal = new CalendarDate(y, m, d);
+        if (props.excludeMinDate) {
+          if (date.compare(minDateVal) <= 0) return true;
+        } else {
+          if (date.compare(minDateVal) < 0) return true;
+        }
+      }
+    } catch {}
+  }
+  return false;
 };
 </script>
 

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Search, Trash2, X, Award, CheckCircle2, XCircle, AlertCircle, FileText, Clock, CheckCheck, Filter, Eye, ChevronRight, User, Mail, Phone, GraduationCap, TrendingUp, Users, ChevronDown, ChevronUp } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
+import BaseModal from './common/BaseModal.vue';
 import type { Candidate } from '../App.vue';
 import { candidateService } from '../services/candidateService';
 import { supabase } from '../lib/supabase';
@@ -755,13 +756,9 @@ const pendingCount = computed(() => {
             </div>
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- View Candidate Modal -->
-    <div v-if="viewingCandidate" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
+          <!-- View Candidate Modal -->
+    <BaseModal :open="!!viewingCandidate" @update:open="!$event && (viewingCandidate = null)" maxWidth="3xl" :maxHeight="true">
+        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
           <h2 class="text-2xl font-bold">Candidate Details</h2>
           <button
             @click="viewingCandidate = null"
@@ -771,7 +768,7 @@ const pendingCount = computed(() => {
           </button>
         </div>
 
-        <div class="p-6 space-y-6">
+        <div v-if="viewingCandidate" class="p-6 space-y-6">
           <!-- Photo and Basic Info -->
           <div class="flex flex-col md:flex-row items-start gap-6">
             <ImageWithFallback v-if="viewingCandidate.photo"
@@ -846,7 +843,7 @@ const pendingCount = computed(() => {
           <div v-if="viewingCandidate.reasonForApplying">
             <h4 class="text-lg font-bold text-[#003399] mb-3">Reason for Applying</h4>
             <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
-              <p class="text-gray-700 whitespace-pre-wrap break-words">{{ viewingCandidate.reasonForApplying }}</p>
+               <p class="text-gray-700 whitespace-pre-wrap break-words">{{ viewingCandidate.reasonForApplying }}</p>
             </div>
           </div>
 
@@ -999,12 +996,11 @@ const pendingCount = computed(() => {
             </div>
           </div>
         </div>
-      </div>
+    </BaseModal>    </div>
     </div>
 
     <!-- Reject Modal -->
-    <div v-if="showRejectModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+    <BaseModal :open="!!showRejectModal" @update:open="!$event && (showRejectModal = null, rejectComment = '')" maxWidth="md">
         <div class="bg-red-600 text-white px-6 py-4 rounded-t-2xl">
           <h3 class="text-xl font-bold">Reject Application</h3>
         </div>
@@ -1035,7 +1031,6 @@ const pendingCount = computed(() => {
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </BaseModal>
   </div>
 </template>
