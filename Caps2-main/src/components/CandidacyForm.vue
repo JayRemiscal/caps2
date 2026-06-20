@@ -1140,7 +1140,7 @@ const downloadApplication = async () => {
         </div>
       </div>
 
-      <div class="px-4 sm:px-8 py-4 sm:py-6 overflow-y-auto flex-1 bg-gradient-to-b from-gray-50/30 to-white">
+      <div class="px-4 sm:px-8 py-4 sm:py-6 bg-gradient-to-b from-gray-50/30 to-white">
         <!-- Student Info - Compact Grid -->
         <div class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/40 rounded-xl p-6 mb-6 shadow-sm">
           <div class="flex items-center gap-3 mb-4 pb-3 border-b-2 border-[#66CCFF]/20">
@@ -1503,7 +1503,7 @@ const downloadApplication = async () => {
         </div>
 
         <!-- Action Buttons -->
-        <div class="mt-8 bg-white border-t-2 border-gray-100 pt-6 pb-4">
+        <div class="mt-8 bg-white border-t-2 border-gray-100 pt-6 pb-8">
           <button
             @click="handleSubmit"
             :disabled="!formData.positionApplying || !formData.partyAffiliation || formData.platformStatement.length < 50 || isSubmitting"

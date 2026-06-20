@@ -433,9 +433,11 @@ const changePassword = async () => {
       isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide lg:translate-x-0'
     ]">
       <!-- Logo -->
-      <div class="h-20 flex items-center justify-between lg:justify-center border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-3">
-        <img src="../assets/logo.png" alt="MMA Logo" class="w-10 h-10 object-contain drop-shadow-md" />
-        <h1 class="text-white font-extrabold text-[15px] leading-tight flex-1 tracking-tight">Mindanao Mission Academy</h1>
+      <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <img src="../assets/logo.png" alt="MMA Logo" class="w-10 h-10 object-contain drop-shadow-md flex-shrink-0" />
+          <h1 class="text-white font-extrabold text-[15px] leading-tight tracking-tight flex-1">Mindanao Mission Academy</h1>
+        </div>
         <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="lg:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
           <X class="w-7 h-7 pointer-events-none" />
         </button>

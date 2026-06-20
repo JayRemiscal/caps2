@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue';
 import { 
   Vote, 
   User, 
@@ -543,6 +543,12 @@ const setActiveModule = (module: Module | string) => {
   }
   activeModule.value = module as Module;
 };
+
+const studentPageTitle = computed(() => {
+  if (activeModule.value === 'profile') return 'Student Profile';
+  const item = getNavigationItems().find(i => i.id === activeModule.value);
+  return item ? item.label : 'Student Portal';
+});
 </script>
 
 <template>
@@ -649,8 +655,11 @@ const setActiveModule = (module: Module | string) => {
         'fixed lg:static inset-y-0 left-0 z-50 h-screen w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-y-auto transition-transform duration-300 ease-in-out',
         isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide lg:translate-x-0'
       ]">
-        <div class="h-20 flex items-center justify-between lg:justify-center border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-2">
-          <h1 class="text-white text-center font-bold text-lg flex-1">Student Portal</h1>
+        <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-3">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <img src="./assets/logo.png" alt="MMA Logo" class="w-10 h-10 object-contain drop-shadow-md flex-shrink-0" />
+            <h1 class="text-white font-extrabold text-[15px] leading-tight tracking-tight flex-1">Mindanao Mission Academy</h1>
+          </div>
           <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="lg:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
             <X class="w-7 h-7 pointer-events-none" />
           </button>
@@ -716,7 +725,7 @@ const setActiveModule = (module: Module | string) => {
               <Menu class="w-6 h-6" />
             </button>
             <div>
-              <h2 class="text-[#003399] text-lg md:text-2xl font-bold line-clamp-1">Mindanao Mission Academy</h2>
+              <h2 class="text-[#003399] text-lg md:text-2xl font-bold line-clamp-1">{{ studentPageTitle }}</h2>
               <div class="flex items-center gap-2 mt-1">
                 <span :class="`px-3 py-1 rounded-full text-xs font-semibold ${getStudentPhaseColor()}`">
                   {{ electionPhase }}

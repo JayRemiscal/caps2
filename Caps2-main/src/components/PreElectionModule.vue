@@ -829,7 +829,7 @@ const downloadApplication = async () => {
           </div>
 
           <div
-            v-if="currentPhase === 'pre-election' && (isPresidentialCandidate || (existingApplication && (existingApplication as any).positionApplying === 'President')) && currentStudent"
+            v-if="currentPhase === 'pre-election' && candidateApprovalStatus !== 'rejected' && (isPresidentialCandidate || (existingApplication && (existingApplication as any).positionApplying === 'President')) && currentStudent"
             class="max-w-4xl mx-auto mt-8"
           >
             <PartyApplicationManagement :currentStudent="currentStudent" />
