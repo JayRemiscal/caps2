@@ -29,6 +29,7 @@ import { partyService } from '../services/partyService';
 import { incidentService } from '../services/incidentService';
 import { studentService } from '../services/studentService';
 import { secondaryEmailService } from '../services/secondaryEmailService';
+import { registrarEmailService } from '../services/registrarEmailService';
 import { activityLogService } from '../services/activityLogService';
 import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
 import { Lock, ClipboardList } from 'lucide-vue-next';
@@ -132,6 +133,20 @@ const handleSubmitRequest = async () => {
       section: props.currentStudent.currentSection || props.currentStudent.section || '',
       notes: requestNotes.value,
     });
+
+    // Notify the registrar via EmailJS
+    try {
+      await registrarEmailService.sendRegistrarAlert(
+        props.currentStudent.fullName,
+        props.currentStudent.studentId,
+        props.currentStudent.gradeLevel,
+        props.currentStudent.currentSection || props.currentStudent.section || '',
+        requestNotes.value
+      );
+    } catch (emailError) {
+      console.warn('Failed to send email alert to registrar:', emailError);
+    }
+
     await checkInfoRequest();
     showRequestModal.value = false;
   } catch (e: any) {
@@ -1468,11 +1483,11 @@ const downloadApplication = async () => {
           
           <div v-if="formData.positionApplying === 'President'">
             <p class="text-gray-600 text-sm mb-3">
-              As a Presidential candidate, you must create your own party. You cannot join existing parties.
+              As a Presidential candidate, you can create your own party or run as Independent.
             </p>
 
             <!-- Party already created — show success state -->
-            <div v-if="formData.partyAffiliation && !showCreateParty" class="bg-green-50 border-2 border-[#33AA33] rounded-xl p-5">
+            <div v-if="formData.partyAffiliation && formData.partyAffiliation !== 'Independent' && !showCreateParty" class="bg-green-50 border-2 border-[#33AA33] rounded-xl p-5">
               <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                   <CheckCircle2 class="w-7 h-7 text-[#33AA33] flex-shrink-0" />
@@ -1491,15 +1506,43 @@ const downloadApplication = async () => {
               </div>
             </div>
 
+            <!-- Independent selected -->
+            <div v-else-if="formData.partyAffiliation === 'Independent' && !showCreateParty" class="bg-gray-50 border-2 border-gray-300 rounded-xl p-5">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <User class="w-7 h-7 text-gray-500 flex-shrink-0" />
+                  <div>
+                    <p class="text-gray-700 font-bold text-base">Running as Independent</p>
+                    <p class="text-gray-500 text-xs mt-0.5">You will not be affiliated with any party.</p>
+                  </div>
+                </div>
+                <button
+                  @click="formData.partyAffiliation = ''"
+                  class="text-xs text-gray-500 hover:text-red-600 underline flex-shrink-0 transition-colors"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+
             <!-- Not yet created and not showing form -->
             <div v-else-if="!showCreateParty">
-              <button
-                @click="showCreateParty = true"
-                class="w-full bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold px-6 py-4 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
-              >
-                <Users class="w-5 h-5" />
-                Create New Party
-              </button>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <button
+                  @click="showCreateParty = true"
+                  class="flex-1 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold px-6 py-4 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
+                >
+                  <Users class="w-5 h-5" />
+                  Create New Party
+                </button>
+                <button
+                  @click="formData.partyAffiliation = 'Independent'"
+                  class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-6 py-4 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 border-2 border-gray-200"
+                >
+                  <User class="w-5 h-5" />
+                  Run as Independent
+                </button>
+              </div>
             </div>
 
             <!-- Create party form -->
@@ -1527,16 +1570,66 @@ const downloadApplication = async () => {
             </div>
           </div>
           <div v-else>
-            <p class="text-gray-600 text-sm mb-3">
-              Select a party to join. You can apply to join any existing party.
-            </p>
-            <select
-              v-model="formData.partyAffiliation"
-              class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors"
-            >
-              <option value="">Select a party</option>
-              <option v-for="party in availableParties" :key="party" :value="party">{{ party }}</option>
-            </select>
+            <!-- Independent selected -->
+            <div v-if="formData.partyAffiliation === 'Independent'" class="bg-gray-50 border-2 border-gray-300 rounded-xl p-5 mb-4">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <User class="w-7 h-7 text-gray-500 flex-shrink-0" />
+                  <div>
+                    <p class="text-gray-700 font-bold text-base">Running as Independent</p>
+                    <p class="text-gray-500 text-xs mt-0.5">You will not be affiliated with any party.</p>
+                  </div>
+                </div>
+                <button
+                  @click="formData.partyAffiliation = ''"
+                  class="text-xs text-gray-500 hover:text-red-600 underline flex-shrink-0 transition-colors"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+
+            <!-- Party selected (not independent) -->
+            <div v-else-if="formData.partyAffiliation" class="bg-blue-50 border-2 border-[#003399] rounded-xl p-5 mb-4">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <Users class="w-7 h-7 text-[#003399] flex-shrink-0" />
+                  <div>
+                    <p class="text-[#003399] font-bold text-base">Applying to Join Party</p>
+                    <p class="text-gray-700 font-semibold text-lg">{{ formData.partyAffiliation }}</p>
+                  </div>
+                </div>
+                <button
+                  @click="formData.partyAffiliation = ''"
+                  class="text-xs text-gray-500 hover:text-red-600 underline flex-shrink-0 transition-colors"
+                >
+                  Change
+                </button>
+              </div>
+            </div>
+
+            <!-- Nothing selected yet -->
+            <div v-else>
+              <p class="text-gray-600 text-sm mb-3">
+                Select a party to join, or choose to run as an independent candidate.
+              </p>
+              <div class="flex flex-col sm:flex-row gap-3">
+                <select
+                  v-model="formData.partyAffiliation"
+                  class="flex-1 bg-white border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors font-bold text-gray-700"
+                >
+                  <option value="" disabled selected>Select an existing party</option>
+                  <option v-for="party in availableParties" :key="party" :value="party">{{ party }}</option>
+                </select>
+                <button
+                  @click="formData.partyAffiliation = 'Independent'"
+                  class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-6 py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 border-2 border-gray-200"
+                >
+                  <User class="w-5 h-5" />
+                  Run as Independent
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 

@@ -753,19 +753,12 @@ const pendingCount = computed(() => {
               <!-- Contact Information -->
               <div class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
                 <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide">Contact Information</h4>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                <div class="grid grid-cols-1 gap-3 text-sm">
                   <div class="flex items-center gap-2">
                     <Mail class="w-4 h-4 text-gray-500" />
                     <div>
                       <p class="text-xs text-gray-500">Email</p>
                       <p class="font-semibold text-gray-900">{{ candidate.email }}</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <Phone class="w-4 h-4 text-gray-500" />
-                    <div>
-                      <p class="text-xs text-gray-500">Phone</p>
-                      <p class="font-semibold text-gray-900">{{ candidate.phone }}</p>
                     </div>
                   </div>
                 </div>
@@ -919,14 +912,7 @@ const pendingCount = computed(() => {
                   <span class="text-gray-600">Email:</span>
                   <p class="font-semibold text-[#003399]">{{ viewingCandidate.email }}</p>
                 </div>
-                <div>
-                  <span class="text-gray-600">Phone:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.phone }}</p>
-                </div>
-                <div v-if="viewingCandidate.homeAddress" class="col-span-2">
-                  <span class="text-gray-600">Home Address:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.homeAddress }}</p>
-                </div>
+
                 <div v-if="viewingCandidate.religion">
                   <span class="text-gray-600">Religion:</span>
                   <p class="font-semibold text-[#003399]">{{ viewingCandidate.religion }}</p>
