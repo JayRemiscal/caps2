@@ -96,6 +96,23 @@ const formData = ref({
   isTransferee: 'false'
 });
 
+const GRADE_SECTIONS: Record<string, string[]> = {
+  'Grade 7': ['Onyx', 'Sapphire', 'Emerald'],
+  'Grade 8': ['Chrysolite', 'Garnet', 'Amethyst', 'Alexandrite'],
+  'Grade 9': ['Sardonyx', 'Beryl', 'Carnelian'],
+  'Grade 10': ['Jacinth', 'Aquamarine'],
+  'Grade 11': ['Citrine', 'Hyacinth', 'Opal', 'Ruby', 'Quartz', 'Flourite', 'Pearl', 'Topaz'],
+  'Grade 12': ['Turquoise', 'Jasper', 'Moonstone', 'Azurite', 'Diamond', 'Ivory', 'Morion', 'Obsidian', 'Cobalt', 'Gold']
+};
+
+const getPreviousGrade = (currentGrade: string) => {
+  const match = currentGrade.match(/\d+/);
+  if (!match) return '';
+  const num = parseInt(match[0]);
+  if (num <= 7) return '';
+  return `Grade ${num - 1}`;
+};
+
 // Generate next Student ID
 const generateNextStudentId = () => {
   if (students.value.length === 0) {
@@ -286,10 +303,11 @@ const handleDeleteStudent = async (id: string) => {
     await studentService.delete(id);
     students.value = students.value.filter(s => s.id !== id);
 
-    // Delete recommendations
+    // Delete recommendations and connections
     try { await recommendationService.deleteByTeacher(''); } catch (_) {}
     const recs = await recommendationService.getByStudent(studentToDelete.studentId);
     for (const r of recs) await recommendationService.delete(r.id);
+    try { await recommendationService.deleteConnectionsByStudent(studentToDelete.studentId); } catch (_) {}
 
     // Delete party they created
     const party = await partyService.getPartyByCreator(studentToDelete.studentId);
@@ -348,21 +366,14 @@ const handleImport = (e: Event) => {
       const nameIdx = headers.findIndex(h => h.includes('name') && !h.includes('full'));
       const fullNameIdx = headers.findIndex(h => h.includes('full') && h.includes('name'));
       const emailIdx = headers.findIndex(h => h.includes('email'));
-      const ageIdx = headers.findIndex(h => h.includes('age'));
       const gradeLevelIdx = headers.findIndex(h => h.includes('grade') || h.includes('year'));
-      const sectionIdx = headers.findIndex(h => h.includes('section'));
-      const contactIdx = headers.findIndex(h => h.includes('contact'));
-      const religionIdx = headers.findIndex(h => h.includes('religion'));
-      const lrnIdx = headers.findIndex(h => h.includes('lrn'));
-      const homeAddressIdx = headers.findIndex(h => h.includes('home') && h.includes('address'));
-      const transfereeIdx = headers.findIndex(h => h.includes('transferee'));
+      const sectionIdx = headers.findIndex(h => h.includes('section') && !h.includes('previous') && !h.includes('prev'));
+      const previousSectionIdx = headers.findIndex(h => h.includes('prev'));
 
       const actualNameIdx = fullNameIdx !== -1 ? fullNameIdx : nameIdx;
 
-      if (actualNameIdx === -1 || emailIdx === -1 || ageIdx === -1 || gradeLevelIdx === -1 || 
-          sectionIdx === -1 || contactIdx === -1 || religionIdx === -1 || 
-          lrnIdx === -1 || homeAddressIdx === -1 || transfereeIdx === -1) {
-        alert('CSV must have ALL required columns: Full Name, Email, Age, Grade Level, Section, Contact No., Religion, LRN, Home Address, Transferee');
+      if (actualNameIdx === -1 || emailIdx === -1 || gradeLevelIdx === -1 || sectionIdx === -1) {
+        alert('CSV must have ALL required columns: Full Name, Email, Grade Level, Section');
         return;
       }
 
@@ -371,12 +382,9 @@ const handleImport = (e: Event) => {
       let skippedRows = 0;
       
       for (let i = 1; i < lines.length; i++) {
-        // Simple CSV parsing that respects quotes could be used here, but split is used in original
         const values = lines[i].split(',').map(v => v.trim());
         
-        if (values[actualNameIdx] && values[emailIdx] && values[ageIdx] && values[gradeLevelIdx] && 
-            values[sectionIdx] && values[contactIdx] && values[religionIdx] && 
-            values[lrnIdx] && values[homeAddressIdx] && values[transfereeIdx]) {
+        if (values[actualNameIdx] && values[emailIdx] && values[gradeLevelIdx] && values[sectionIdx]) {
           const studentId = currentId.toString();
           importedStudents.push({
             id: generateUUID(),
@@ -384,15 +392,9 @@ const handleImport = (e: Event) => {
             fullName: values[actualNameIdx],
             email: values[emailIdx],
             password: studentId,
-            age: parseInt(values[ageIdx]),
             gradeLevel: values[gradeLevelIdx],
             section: values[sectionIdx],
-            contactNumber: values[contactIdx],
-            religion: values[religionIdx],
-            isBaptized: false,
-            lrn: values[lrnIdx],
-            homeAddress: values[homeAddressIdx],
-            isTransferee: values[transfereeIdx].toLowerCase() === 'yes',
+            previousSection: previousSectionIdx !== -1 ? values[previousSectionIdx] : '',
             hasVoted: false,
             status: 'active'
           });
@@ -458,9 +460,9 @@ const handleExport = () => {
     ? `${exportGrade.value.replace(' ', '_')}${exportSection.value ? '_Sec' + exportSection.value : '_AllSections'}`
     : 'all';
   const csv = [
-    'Full Name,Email,Student ID,Age,Grade Level,Section,Contact No.,Religion,LRN,Home Address,Transferee,Has Voted',
+    'Full Name,Email,Student ID,Grade Level,Section,Previous Section,Has Voted',
     ...toExport.map(s =>
-      `"${s.fullName || ''}","${s.email || ''}","${s.studentId || ''}","${s.age || ''}","${s.gradeLevel || ''}","${s.section || ''}","${s.contactNumber || ''}","${s.religion || ''}","${s.lrn || ''}","${s.homeAddress || ''}","${s.isTransferee ? 'Yes' : 'No'}","${s.hasVoted ? 'Yes' : 'No'}"`
+      `"${s.fullName || ''}","${s.email || ''}","${s.studentId || ''}","${s.gradeLevel || ''}","${s.section || ''}","${s.previousSection || ''}","${s.hasVoted ? 'Yes' : 'No'}"`
     )
   ].join('\n');
   const blob = new Blob([csv], { type: 'text/csv' });
@@ -475,7 +477,7 @@ const handleExport = () => {
 };
 
 const handleDownloadTemplate = () => {
-  const csv = 'Full Name,Email,Age,Grade Level,Section,Contact No.,Religion,LRN,Home Address,Transferee\nJohn Doe,john@school.edu,17,Grade 11,A,+63 912 345 6789,Catholic,123456789012,123 Main St City,No\nJane Smith,jane@school.edu,16,Grade 10,B,+63 923 456 7890,Protestant,987654321098,456 Home St Town,Yes';
+  const csv = 'Full Name,Email,Grade Level,Section,Previous Section\nJohn Doe,john@school.edu,Grade 11,Citrine,Sardonyx\nJane Smith,jane@school.edu,Grade 10,Jacinth,Beryl';
   const blob = new Blob([csv], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -779,13 +781,6 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Full Name</th>
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Age</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Contact No.</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Religion</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Baptized</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">LRN</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Transferee</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Voting Status</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Actions</th>
                       </tr>
@@ -804,31 +799,6 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                         </td>
                         <td class="py-3 px-4">
                           <span class="text-gray-700 text-sm">{{ student.email }}</span>
-                        </td>
-                        <td class="py-3 px-4">
-                          <span class="text-gray-700 text-sm">{{ student.age || '-' }}</span>
-                        </td>
-                        <td class="py-3 px-4">
-                          <span class="text-gray-700 text-sm">{{ student.gender || '-' }}</span>
-                        </td>
-                        <td class="py-3 px-4">
-                          <span class="text-gray-700 text-sm whitespace-nowrap">{{ student.contactNumber || '-' }}</span>
-                        </td>
-                        <td class="py-3 px-4">
-                          <span class="text-gray-700 text-sm">{{ student.religion || '-' }}</span>
-                        </td>
-                        <td class="py-3 px-4 text-center">
-                          <span :class="student.isBaptized ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-                            {{ student.isBaptized ? 'Yes' : 'No' }}
-                          </span>
-                        </td>
-                        <td class="py-3 px-4">
-                          <span class="text-gray-700 text-sm font-mono">{{ student.lrn || '-' }}</span>
-                        </td>
-                        <td class="py-3 px-4 text-center">
-                          <span :class="student.isTransferee ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
-                            {{ student.isTransferee ? 'Transferee' : 'Regular' }}
-                          </span>
                         </td>
                         <td class="py-3 px-4 text-center">
                           <div v-if="student.hasVoted" class="inline-flex items-center gap-1.5 bg-green-50 border border-green-300 text-green-700 px-3 py-1 rounded-lg text-xs font-bold">
@@ -917,15 +887,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
             <div v-for="(item, i) in [
               { label: 'Grade Level', value: viewingStudent.gradeLevel },
               { label: 'Section', value: viewingStudent.section },
-              { label: 'Age', value: viewingStudent.age },
-              { label: 'Gender', value: viewingStudent.gender },
               { label: 'Email', value: viewingStudent.email },
-              { label: 'Contact No.', value: viewingStudent.contactNumber },
-              { label: 'Religion', value: viewingStudent.religion },
-              { label: 'Baptized', value: viewingStudent.isBaptized ? 'Yes' : 'No' },
-              { label: 'LRN', value: viewingStudent.lrn },
-              { label: 'Home Address', value: viewingStudent.homeAddress },
-              { label: 'Transferee', value: viewingStudent.isTransferee ? 'Yes' : 'No' },
               { label: 'Voting Status', value: viewingStudent.hasVoted ? '✓ Voted' : 'Not Voted' },
             ]" :key="i" class="bg-gray-50 rounded-xl p-3 border border-gray-100">
               <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">{{ item.label }}</p>
@@ -1027,33 +989,6 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
             />
           </div>
 
-          <div>
-            <label for="age" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Age *</label>
-            <input
-              id="age"
-              type="number"
-              min="10"
-              max="30"
-              v-model="formData.age"
-              placeholder="16"
-              class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            />
-          </div>
-
-          <div>
-            <label for="gender" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Gender *</label>
-            <select
-              id="gender"
-              v-model="formData.gender"
-              class="w-full border-2 border-[#66CCFF] rounded-md px-3 py-2 focus:outline-none focus:border-[#003399]"
-            >
-              <option value="">Select Gender</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </select>
-            <p class="text-gray-500 text-xs mt-1">Select the student's gender</p>
-          </div>
-
           <div class="grid grid-cols-3 gap-4">
             <div>
               <label for="gradeLevel" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Grade Level *</label>
@@ -1073,92 +1008,35 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
             </div>
             <div>
               <label for="section" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Section *</label>
-              <input
+              <select
                 id="section"
                 v-model="formData.section"
-                placeholder="A"
-                class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              />
+                :disabled="!formData.gradeLevel"
+                class="w-full border-2 border-[#66CCFF] rounded-md px-3 py-2 focus:outline-none focus:border-[#003399]"
+              >
+                <option value="">Select Section</option>
+                <option v-for="sec in GRADE_SECTIONS[formData.gradeLevel] || []" :key="sec" :value="sec">
+                  {{ sec }}
+                </option>
+              </select>
             </div>
             <div>
               <label for="previousSection" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                 Previous Section <span v-if="formData.gradeLevel !== 'Grade 7'">*</span>
               </label>
-              <input
+              <select
                 id="previousSection"
                 v-model="formData.previousSection"
-                placeholder="Previous section"
-                :disabled="formData.gradeLevel === 'Grade 7'"
-                :class="`flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${formData.gradeLevel === 'Grade 7' ? 'bg-gray-100 cursor-not-allowed opacity-50' : ''}`"
-              />
+                :disabled="formData.gradeLevel === 'Grade 7' || !formData.gradeLevel"
+                :class="`w-full border-2 border-[#66CCFF] rounded-md px-3 py-2 focus:outline-none focus:border-[#003399] ${formData.gradeLevel === 'Grade 7' ? 'bg-gray-100 cursor-not-allowed opacity-50' : ''}`"
+              >
+                <option value="">Select Previous Section</option>
+                <option v-for="sec in GRADE_SECTIONS[getPreviousGrade(formData.gradeLevel)] || []" :key="sec" :value="sec">
+                  {{ sec }}
+                </option>
+              </select>
               <p v-if="formData.gradeLevel === 'Grade 7'" class="text-gray-500 text-xs mt-1">Not required for Grade 7</p>
             </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label for="contactNumber" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Contact Number *</label>
-              <input
-                id="contactNumber"
-                v-model="formData.contactNumber"
-                placeholder="+63 912 345 6789"
-                class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              />
-            </div>
-            <div>
-              <label for="religion" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Religion *</label>
-              <input
-                id="religion"
-                v-model="formData.religion"
-                placeholder="Catholic"
-                class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              />
-              <!-- Baptized Checkbox -->
-              <div class="flex items-center gap-2 mt-2">
-                <input
-                  type="checkbox"
-                  id="isBaptized"
-                  :checked="formData.isBaptized === 'true'"
-                  @change="(e) => formData.isBaptized = (e.target as HTMLInputElement).checked ? 'true' : 'false'"
-                  class="w-4 h-4 text-[#003399] border-2 border-[#66CCFF] rounded focus:ring-2 focus:ring-[#003399] cursor-pointer"
-                />
-                <label for="isBaptized" class="cursor-pointer text-sm text-gray-700">
-                  Baptized in this religion
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label for="lrn" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">LRN *</label>
-            <input
-              id="lrn"
-              v-model="formData.lrn"
-              placeholder="Learner Reference Number"
-              class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            />
-          </div>
-
-          <div>
-            <label for="homeAddress" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Home Address *</label>
-            <input
-              id="homeAddress"
-              v-model="formData.homeAddress"
-              placeholder="456 Home St, City"
-              class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            />
-          </div>
-
-          <div>
-            <label for="isTransferee" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Transferee Status *</label>
-            <select
-              id="isTransferee"
-              v-model="formData.isTransferee"
-              class="w-full border-2 border-[#66CCFF] rounded-md px-3 py-2 focus:outline-none focus:border-[#003399]"
-            >
-              <option value="true">Transferee</option>
-              <option value="false">Not Transferee</option>
-            </select>
           </div>
         </div>
 

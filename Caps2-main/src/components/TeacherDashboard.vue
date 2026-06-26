@@ -16,6 +16,8 @@ import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { candidateService } from '../services/candidateService';
 import { notificationService } from '../services/notificationService';
+import { electionService } from '../services/electionService';
+import { infoRequestService } from '../services/infoRequestService';
 import BaseModal from './common/BaseModal.vue';
 
 interface Student {
@@ -73,6 +75,7 @@ const previousStudents = ref<Student[]>([]);
 const currentStudents = ref<Student[]>([]);
 const otherStudents = ref<Student[]>([]);
 const recommendableStudents = ref<Student[]>([]);
+const pendingRequestStudentIds = ref<Set<string>>(new Set());
 const recommendations = ref<TeacherRecommendation[]>([]);
 const selectedStudents = ref<Student[]>([]);
 const remarks = ref('');
@@ -98,6 +101,7 @@ const showCurrentStudents = ref(false);
 const showPreviousStudents = ref(false);
 const currentStudentSearch = ref('');
 const previousStudentSearch = ref('');
+const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
 
 const filteredCurrentStudents = computed(() => {
   const q = currentStudentSearch.value.trim().toLowerCase();
@@ -201,7 +205,31 @@ const sortByBehavior = (arr: any[]): any[] =>
 const loadStudents = async () => {
   try {
     const allStudents = await studentService.getAll();
-    const activeStudents = allStudents.filter(s => s.status === 'active');
+    const infoRequests = await infoRequestService.getAll();
+
+    // Map of studentId -> latest fulfilled request
+    const latestFulfilledRequests = new Map<string, any>();
+    // Set of studentIds with a pending (unfulfilled) request
+    const pendingIds = new Set<string>();
+    infoRequests.forEach(req => {
+      if (req.status === 'fulfilled') {
+        if (!latestFulfilledRequests.has(req.studentId)) {
+          latestFulfilledRequests.set(req.studentId, req);
+        }
+      } else if (req.status === 'pending') {
+        pendingIds.add(req.studentId);
+      }
+    });
+    pendingRequestStudentIds.value = pendingIds;
+
+    const activeStudents = allStudents.filter(s => s.status === 'active').map(student => {
+      const fulfilledReq = latestFulfilledRequests.get(student.studentId);
+      return {
+        ...student,
+        gwa: fulfilledReq?.gwa ?? undefined,
+        behaviorGrade: fulfilledReq?.behaviorGrade ?? undefined
+      };
+    });
     students.value = activeStudents as any[];
 
     if (props.teacherGradeLevel && props.teacherSection) {
@@ -232,10 +260,7 @@ const loadStudents = async () => {
         ...prevStudents.map(s => s.studentId),
       ]);
 
-      // Advisers can only recommend previous students (not current — bias rule)
-      const recommendable = prevStudents;
-
-      // Others: students NOT already in my groups but in a higher grade (school-wide eligible)
+      // Others: students NOT already in my groups but in a higher grade
       const otherStud = activeStudents.filter(s =>
         !myStudentIds.has(s.studentId) &&
         getGradeNumber(s.gradeLevel) > teacherGradeNum
@@ -245,23 +270,29 @@ const loadStudents = async () => {
       previousStudents.value  = sortByBehavior(prevStudents);
       otherStudents.value     = sortByBehavior(otherStud);
       connectedStudents.value = sortByBehavior([...currStudents, ...prevStudents]) as any[];
-      // Advisers can only recommend previous students — no "other" students
-      recommendableStudents.value = sortByBehavior(recommendable);
+      
+      // All teachers can recommend any student who meets grade requirements
+      recommendableStudents.value = sortByBehavior(activeStudents as any[]);
 
     } else if (props.teacherGradeLevel && !props.teacherSection) {
       // ── Subject Teacher with a grade level: match by grade only ──
       const teacherGrade = props.teacherGradeLevel.trim().toLowerCase();
+      const teacherGradeNum = getGradeNumber(props.teacherGradeLevel);
 
       const myStudents = activeStudents.filter(s =>
         s.gradeLevel.trim().toLowerCase() === teacherGrade
       ) as any[];
 
-      // Subject Teachers can recommend any of their students
+      const otherStud = activeStudents.filter(s =>
+        s.gradeLevel.trim().toLowerCase() !== teacherGrade
+      ) as any[];
+
+      // All teachers can recommend any student who meets grade requirements
       currentStudents.value   = sortByBehavior(myStudents);
       previousStudents.value  = [];
-      otherStudents.value     = [];
+      otherStudents.value     = sortByBehavior(otherStud);
       connectedStudents.value = sortByBehavior(myStudents);
-      recommendableStudents.value = sortByBehavior(myStudents);
+      recommendableStudents.value = sortByBehavior(activeStudents as any[]);
 
     } else {
       // ── Subject Teacher without grade/section: can recommend anyone ──
@@ -314,6 +345,10 @@ const handleDismissNotification = async (notificationId: string) => {
 
 const handleSubmitRecommendation = async () => {
   if (isSubmitting.value) return; // prevent duplicate submissions
+  if (currentPhase.value !== 'pre-election') {
+    alert('Recommendations can only be submitted during the Filing of Candidacy phase.');
+    return;
+  }
   if (selectedStudents.value.length === 0) {
     alert('Please select at least one student'); return;
   }
@@ -444,8 +479,10 @@ const confirmDelete = async () => {
 
 const filteredRecommendableStudents = computed(() => {
   const filtered = recommendableStudents.value.filter(student =>
-    student.fullName.toLowerCase().includes(searchTerm.value.toLowerCase()) ||
-    student.studentId.toLowerCase().includes(searchTerm.value.toLowerCase())
+    getStudentRecStatus(student) !== 'Not Yet Requested' &&
+    getStudentRecStatus(student) !== 'Pending Request' &&
+    (student.fullName.toLowerCase().includes(searchTerm.value.toLowerCase()) ||
+     student.studentId.toLowerCase().includes(searchTerm.value.toLowerCase()))
   );
 
   // Combined score: GWA (0-2 pts) + Behavior (0-2 pts) = max 4
@@ -504,12 +541,17 @@ const getBehaviorRating = (grade: string | undefined): 'Highly Recommended' | 'R
 // Highly + Recommended (or vice versa) → Highly Recommended
 // Recommended + Recommended → Recommended
 // Any Needs Improvement → Not Eligible
-// Any Not Set → Not Set
-const getStudentRecStatus = (student: Student): 'Highly Recommended' | 'Recommended' | 'Not Eligible' | 'Not Set' => {
+// Any Not Set + no pending request → Not Yet Requested
+// Any Not Set + has pending request → Pending Request
+const getStudentRecStatus = (student: Student): 'Highly Recommended' | 'Recommended' | 'Not Eligible' | 'Not Yet Requested' | 'Pending Request' => {
   const gwaRating = getGwaRating(student.gwa);
   const behaviorRating = getBehaviorRating(student.behaviorGrade);
 
-  if (gwaRating === 'Not Set' || behaviorRating === 'Not Set') return 'Not Set';
+  if (gwaRating === 'Not Set' || behaviorRating === 'Not Set') {
+    return pendingRequestStudentIds.value.has(student.studentId)
+      ? 'Pending Request'
+      : 'Not Yet Requested';
+  }
   if (gwaRating === 'Needs Improvement' || behaviorRating === 'Needs Improvement') return 'Not Eligible';
   if (gwaRating === 'Highly Recommended' && behaviorRating === 'Highly Recommended') return 'Highly Recommended';
   if (gwaRating === 'Highly Recommended' || behaviorRating === 'Highly Recommended') return 'Highly Recommended';
@@ -542,10 +584,36 @@ const sortedRecommendations = computed(() =>
 const handleStudentsUpdated = () => loadStudents();
 const handleNotificationsUpdated = () => loadNotifications();
 
+const loadElectionPhase = async () => {
+  try {
+    const config = await electionService.getConfig();
+    if (!config) { currentPhase.value = 'none'; return; }
+    const now = new Date();
+    const preStart = new Date(config.preElectionStart);
+    const preEnd = new Date(config.preElectionEnd);
+    const votingStart = new Date(config.votingStart);
+    const votingEnd = new Date(config.votingEnd);
+    const postStart = new Date(config.postElectionStart);
+    if (now >= preStart && now <= preEnd) {
+      currentPhase.value = 'pre-election';
+    } else if (now >= votingStart && now <= votingEnd) {
+      currentPhase.value = 'voting';
+    } else if (now >= postStart) {
+      currentPhase.value = 'post-election';
+    } else {
+      currentPhase.value = 'none';
+    }
+  } catch (e) {
+    console.error('Failed to load election phase:', e);
+    currentPhase.value = 'none';
+  }
+};
+
 onMounted(async () => {
   await loadStudents();
   await loadRecommendations();
   await loadNotifications();
+  await loadElectionPhase();
   window.addEventListener('studentsUpdated', handleStudentsUpdated);
   window.addEventListener('notificationsUpdated', handleNotificationsUpdated);
 });
@@ -640,11 +708,11 @@ onUnmounted(() => {
                     </div>
                   </div>
                   
-                  <div v-if="!teacherGradeLevel" class="flex items-start gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
+                  <div class="flex items-start gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
                     <BookOpen class="w-5 h-5 text-green-600 mt-0.5" />
                     <div class="flex-1">
                       <p class="text-xs text-green-700 font-medium">
-                        ✨ You can recommend ANY student with no restrictions.
+                        ✨ You can recommend ANY student who meets the GWA and Behavior grade requirements.
                       </p>
                     </div>
                   </div>
@@ -682,7 +750,7 @@ onUnmounted(() => {
                 <div v-else class="grid grid-cols-2 gap-2">
                   <div class="text-center p-3 bg-green-50 rounded-lg border border-green-200">
                     <p class="text-2xl font-bold text-green-700">{{ recommendableStudents.length }}</p>
-                    <p class="text-xs text-green-600 font-medium">Eligible Students</p>
+                    <p class="text-xs text-green-600 font-medium">Enrolled Students</p>
                   </div>
                   <div class="text-center p-3 bg-purple-50 rounded-lg border border-purple-200">
                     <p class="text-2xl font-bold text-purple-700">{{ submittedCount }}</p>
@@ -704,12 +772,12 @@ onUnmounted(() => {
     </div>
 
     <div v-if="teacherGradeLevel" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-      <StatsCard title="Previous Students" :value="previousStudents.length" subtitle="Can recommend" color="green" :icon="CheckCircle2" />
-      <StatsCard title="Current Students" :value="currentStudents.length" subtitle="Cannot recommend" color="blue" :icon="Users" />
+      <StatsCard title="My Students" :value="currentStudents.length" subtitle="In your class" color="blue" :icon="Users" />
+      <StatsCard title="Enrolled Students" :value="recommendableStudents.length" subtitle="Grades may vary" color="green" :icon="CheckCircle2" />
       <StatsCard title="Recommendations Made" :value="submittedCount" subtitle="Total submitted" color="purple" :icon="Send" />
     </div>
     <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-      <StatsCard title="Recommendable Students" :value="recommendableStudents.length" subtitle="All students available" color="green" :icon="Users" />
+      <StatsCard title="Enrolled Students" :value="recommendableStudents.length" subtitle="Grades may vary" color="green" :icon="Users" />
       <StatsCard title="Recommendations Made" :value="submittedCount" subtitle="Total submitted" color="purple" :icon="Send" />
     </div>
 
@@ -1020,6 +1088,15 @@ onUnmounted(() => {
                         <span v-if="recommendations.some(r => r.studentId === student.studentId)" class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-200 text-gray-700">
                           <CheckCircle2 class="w-3 h-3" /> Recommended
                         </span>
+                        <span v-else-if="getStudentRecStatus(student) === 'Not Yet Requested'" class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                          <Clock class="w-3 h-3" /> Not Yet Requested
+                        </span>
+                        <span v-else-if="getStudentRecStatus(student) === 'Pending Request'" class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                          <Clock class="w-3 h-3" /> Pending Request
+                        </span>
+                        <span v-else-if="getStudentRecStatus(student) === 'Not Eligible'" class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-700">
+                          <XCircle class="w-3 h-3" /> Not Eligible
+                        </span>
                         <span v-else class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
                           <CheckCircle2 class="w-3 h-3" /> Can Recommend
                         </span>
@@ -1158,9 +1235,17 @@ onUnmounted(() => {
                                   class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-200 text-gray-600">
                                   <CheckCircle2 class="w-3 h-3" /> Recommended
                                 </span>
-                                <span v-else-if="isEligibleForRecommendation(student)"
+                                <span v-else-if="getStudentRecStatus(student) === 'Highly Recommended' || getStudentRecStatus(student) === 'Recommended'"
                                   class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
                                   <CheckCircle2 class="w-3 h-3" /> Can Recommend
+                                </span>
+                                <span v-else-if="getStudentRecStatus(student) === 'Not Yet Requested'"
+                                  class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                                  <Clock class="w-3 h-3" /> Not Yet Requested
+                                </span>
+                                <span v-else-if="getStudentRecStatus(student) === 'Pending Request'"
+                                  class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                                  <Clock class="w-3 h-3" /> Pending Request
                                 </span>
                                 <span v-else
                                   class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-600">
@@ -1207,7 +1292,25 @@ onUnmounted(() => {
       </div>
 
       <div class="p-6">
-        <div v-if="recommendableStudents.length === 0" class="text-center py-12">
+        <!-- Phase restriction banner -->
+        <div v-if="currentPhase !== 'pre-election'" class="mb-6 rounded-xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50 p-6 flex items-start gap-4">
+          <div class="flex-shrink-0 w-12 h-12 rounded-full bg-amber-100 border-2 border-amber-300 flex items-center justify-center">
+            <svg class="w-6 h-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>
+          </div>
+          <div class="flex-1">
+            <h4 class="text-amber-800 font-bold text-base mb-1">Recommendations Closed</h4>
+            <p class="text-amber-700 text-sm leading-relaxed">
+              Teacher recommendations can only be submitted during the
+              <strong>Filing of Candidacy</strong> phase (pre-election period).
+              <span v-if="currentPhase === 'voting'" class="block mt-1">The election is currently in the <strong>Voting Phase</strong>.</span>
+              <span v-else-if="currentPhase === 'post-election'" class="block mt-1">The election has already concluded (<strong>Post-Election</strong>).</span>
+              <span v-else class="block mt-1">No active election period is currently configured.</span>
+            </p>
+            <p class="text-amber-600 text-xs mt-2">Please check back when the Filing of Candidacy phase opens to submit new recommendations.</p>
+          </div>
+        </div>
+
+        <div v-if="recommendableStudents.length === 0 && currentPhase === 'pre-election'" class="text-center py-12">
           <div class="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
             <Users class="w-8 h-8 text-gray-400" />
           </div>
@@ -1216,7 +1319,7 @@ onUnmounted(() => {
             {{ teacherGradeLevel ? `As a Grade ${getGradeNumber(teacherGradeLevel)} adviser, you can only recommend students in Grade ${getGradeNumber(teacherGradeLevel) + 1} and above.` : 'No students found in the system.' }}
           </p>
         </div>
-        <template v-else>
+        <template v-else-if="currentPhase === 'pre-election'">
           <div class="flex items-center justify-between mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
             <p class="text-sm text-blue-700 font-medium">
               {{ recommendableStudents.filter(s => !recommendations.some(r => r.studentId === s.studentId) && isEligibleForRecommendation(s)).length }} eligible student(s) — click a row to select
@@ -1252,13 +1355,12 @@ onUnmounted(() => {
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Section</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">GWA</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Behavior Grade</th>
-                  <th class="px-4 py-3 text-left text-sm font-semibold text-white">Connection</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold text-white">Record Status</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-200">
                 <tr v-if="filteredRecommendableStudents.length === 0">
-                  <td colspan="8" class="px-4 py-8 text-center text-gray-500">
+                  <td colspan="7" class="px-4 py-8 text-center text-gray-500">
                     No students found matching your search.
                   </td>
                 </tr>
@@ -1317,11 +1419,6 @@ onUnmounted(() => {
                     </span>
                     <span v-else class="text-gray-400 italic">Not set</span>
                   </td>
-                  <td class="px-4 py-4 text-sm">
-                    <span :class="['inline-flex items-center px-2 py-1 rounded-full text-xs font-medium', previousStudents.some(s => s.studentId === student.studentId) ? 'bg-green-100 text-green-800' : currentStudents.some(s => s.studentId === student.studentId) ? 'bg-blue-100 text-blue-800' : 'bg-yellow-100 text-yellow-800']">
-                      {{ previousStudents.some(s => s.studentId === student.studentId) ? 'Previous' : currentStudents.some(s => s.studentId === student.studentId) ? 'Current' : 'Other' }}
-                    </span>
-                  </td>
                   <!-- Rec Status using combined rating -->
                   <td class="px-4 py-4 text-sm">
                     <template v-if="recommendations.some(r => r.studentId === student.studentId)">
@@ -1330,18 +1427,21 @@ onUnmounted(() => {
                       </span>
                     </template>
                     <template v-else>
-                      <span
-                        :class="[
-                          'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium',
-                          getStudentRecStatus(student) === 'Highly Recommended' ? 'bg-purple-100 text-purple-800' :
-                          getStudentRecStatus(student) === 'Recommended'         ? 'bg-green-100 text-green-700' :
-                          'bg-red-100 text-red-700'
-                        ]"
-                      >
-                        <CheckCircle2 v-if="getStudentRecStatus(student) !== 'Not Eligible' && getStudentRecStatus(student) !== 'Not Set'" class="w-3 h-3" />
-                        <XCircle v-else class="w-3 h-3" />
-                        {{ getStudentRecStatus(student) }}
-                      </span>
+                        <span
+                          :class="[
+                            'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium',
+                            getStudentRecStatus(student) === 'Highly Recommended' ? 'bg-purple-100 text-purple-800' :
+                            getStudentRecStatus(student) === 'Recommended'         ? 'bg-green-100 text-green-700' :
+                            getStudentRecStatus(student) === 'Not Yet Requested'   ? 'bg-amber-100 text-amber-700' :
+                            getStudentRecStatus(student) === 'Pending Request'     ? 'bg-blue-100 text-blue-700' :
+                            'bg-red-100 text-red-700'
+                          ]"
+                        >
+                          <CheckCircle2 v-if="getStudentRecStatus(student) === 'Recommended' || getStudentRecStatus(student) === 'Highly Recommended'" class="w-3 h-3" />
+                          <Clock v-else-if="getStudentRecStatus(student) === 'Not Yet Requested' || getStudentRecStatus(student) === 'Pending Request'" class="w-3 h-3" />
+                          <XCircle v-else class="w-3 h-3" />
+                          {{ getStudentRecStatus(student) }}
+                        </span>
                     </template>
                   </td>
                 </tr>

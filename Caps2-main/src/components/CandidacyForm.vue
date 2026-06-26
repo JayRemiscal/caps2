@@ -30,6 +30,8 @@ import { incidentService } from '../services/incidentService';
 import { studentService } from '../services/studentService';
 import { secondaryEmailService } from '../services/secondaryEmailService';
 import { activityLogService } from '../services/activityLogService';
+import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
+import { Lock, ClipboardList } from 'lucide-vue-next';
 
 interface Position {
   id: string;
@@ -105,6 +107,40 @@ const affairIncidentStudentIds = ref<string[]>([]);
 const studentProfilePhoto = ref(''); // profile photo loaded from students table
 const isSubmitting = ref(false);
 const candidateStatus = ref<'pending' | 'submitted' | 'pending_president_approval' | 'approved' | 'rejected' | null>(null);
+
+const latestRequest = ref<InfoRequest | null>(null);
+const showRequestModal = ref(false);
+const requestNotes = ref('');
+const isSubmittingRequest = ref(false);
+
+const checkInfoRequest = async () => {
+  if (!props.currentStudent) return;
+  try {
+    const requests = await infoRequestService.getByStudentId(props.currentStudent.studentId);
+    latestRequest.value = requests.length > 0 ? requests[0] : null;
+  } catch (e) { console.error('Failed to get info request', e); }
+};
+
+const handleSubmitRequest = async () => {
+  if (!props.currentStudent || isSubmittingRequest.value) return;
+  isSubmittingRequest.value = true;
+  try {
+    await infoRequestService.create({
+      studentId: props.currentStudent.studentId,
+      studentName: props.currentStudent.fullName,
+      gradeLevel: props.currentStudent.gradeLevel,
+      section: props.currentStudent.currentSection || props.currentStudent.section || '',
+      notes: requestNotes.value,
+    });
+    await checkInfoRequest();
+    showRequestModal.value = false;
+  } catch (e: any) {
+    console.error('Info Request Error:', e);
+    alert('Failed to send request: ' + (e?.message || 'Unknown error. Check console.'));
+  } finally {
+    isSubmittingRequest.value = false;
+  }
+};
 
 const MINIMUM_RECOMMENDATIONS = 3;
 
@@ -469,6 +505,7 @@ onMounted(async () => {
     loadPartyList(),
     checkForExistingApplication(),
     checkPartyMembershipStatus(),
+    checkInfoRequest(),
   ]);
   try {
     const incidents = await incidentService.getAll();
@@ -1118,8 +1155,9 @@ const downloadApplication = async () => {
       </div>
   </BaseModal>
 
-  <BaseModal v-else :open="true" @update:open="!$event && handleClose()" maxWidth="5xl" :maxHeight="true">
-      <!-- Header -->
+  <BaseModal v-else :open="true" @update:open="!$event && handleClose()" :maxWidth="latestRequest?.status !== 'fulfilled' ? '2xl' : '5xl'" :maxHeight="true">
+      <template #header>
+        <!-- Header -->
       <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-8 py-4 sm:py-6 relative flex-shrink-0 border-b-4 border-[#FFCC33] rounded-t-2xl z-10">
         <button
           @click="handleClose"
@@ -1138,9 +1176,43 @@ const downloadApplication = async () => {
             <p class="text-[#66CCFF] text-sm">Student Council Election • Automatic Eligibility Verification</p>
           </div>
         </div>
-      </div>
+        </div>
+      </template>
 
       <div class="px-4 sm:px-8 py-4 sm:py-6 bg-gradient-to-b from-gray-50/30 to-white">
+        
+        <!-- BLOCK FORM IF NOT FULFILLED -->
+        <template v-if="latestRequest?.status !== 'fulfilled'">
+          <div class="max-w-md mx-auto py-6 sm:py-10 text-center">
+              <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-5">
+                <ClipboardList class="w-8 h-8 text-[#003399]" />
+              </div>
+              <h3 class="text-xl font-extrabold text-[#003399] mb-3">Information Update Required</h3>
+              <p class="text-gray-600 mb-8 max-w-lg mx-auto">Before you can apply for candidacy, the registrar needs to fill in your supplementary information (GWA, Behaviour Grade, Religion, etc.) to verify your eligibility.</p>
+              
+              <div v-if="latestRequest?.status === 'pending'" class="bg-amber-50 border-2 border-amber-200 rounded-xl p-5 inline-flex flex-col sm:flex-row items-center gap-4 max-w-md mx-auto text-left w-full">
+                <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Clock class="w-6 h-6 text-amber-600" />
+                </div>
+                <div>
+                  <p class="text-amber-800 font-bold text-base">Request is Pending</p>
+                  <p class="text-amber-700 text-sm mt-1">Submitted on {{ new Date(latestRequest.createdAt).toLocaleDateString() }}</p>
+                  <p class="text-amber-600 text-xs mt-1.5">Please wait for the registrar to review and fill in your records.</p>
+                </div>
+              </div>
+              
+              <button
+                v-else
+                @click="showRequestModal = true"
+                class="inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white rounded-xl font-bold transition-all shadow-md hover:shadow-lg w-full sm:w-auto"
+              >
+                <Send class="w-5 h-5" />
+                Send Request to Registrar
+              </button>
+          </div>
+        </template>
+
+        <template v-else>
         <!-- Student Info - Compact Grid -->
         <div class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/40 rounded-xl p-6 mb-6 shadow-sm">
           <div class="flex items-center gap-3 mb-4 pb-3 border-b-2 border-[#66CCFF]/20">
@@ -1150,39 +1222,37 @@ const downloadApplication = async () => {
             <h3 class="text-[#003399] font-bold text-lg">Student Information</h3>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-4">
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Full Name</p>
-              <p class="text-gray-900 font-semibold">{{ currentStudent?.fullName }}</p>
+            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Full Name</p>
+              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.fullName }}</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Student ID</p>
-              <p class="text-gray-900 font-semibold font-mono text-sm">{{ currentStudent?.studentId }}</p>
+            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Student ID</p>
+              <p class="font-semibold text-gray-900 font-mono text-sm break-words">{{ currentStudent?.studentId }}</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Email</p>
-              <p class="text-gray-900 font-semibold text-sm truncate" :title="currentStudent?.email">{{ currentStudent?.email }}</p>
+            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Email</p>
+              <p class="font-semibold text-gray-900 text-sm break-words truncate" :title="currentStudent?.email">{{ currentStudent?.email }}</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Grade Level</p>
-              <p class="text-gray-900 font-semibold">{{ currentStudent?.gradeLevel }}</p>
+            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Grade Level</p>
+              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.gradeLevel }}</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Current Section</p>
-              <p class="text-gray-900 font-semibold">{{ currentStudent?.currentSection || currentStudent?.section || 'Not set' }}</p>
+            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Current Section</p>
+              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.currentSection || currentStudent?.section || 'Not set' }}</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Age / Gender</p>
-              <p class="text-gray-900 font-semibold">{{ currentStudent?.age || 'N/A' }} / {{ currentStudent?.gender || 'N/A' }}</p>
+
+            <!-- Read-only Registrar fields -->
+            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
+              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> General Average (GWA %)</p>
+              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.gwa ? currentStudent.gwa.toFixed(2) + '%' : 'Not set' }}</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">General Average</p>
-              <p class="text-gray-900 font-semibold">{{ currentStudent?.gwa ? currentStudent.gwa.toFixed(2) + '%' : 'Not set' }}</p>
-            </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Behavior Grade</p>
+            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
+              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> Behavior Grade</p>
               <template v-if="currentStudent?.behaviorGrade">
                 <span :class="[
-                  'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold',
+                  'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold mt-0.5',
                   currentStudent.behaviorGrade === 'A' ? 'bg-green-100 text-green-800' :
                   currentStudent.behaviorGrade === 'B' ? 'bg-blue-100 text-blue-800' :
                   currentStudent.behaviorGrade === 'C' ? 'bg-yellow-100 text-yellow-800' :
@@ -1193,20 +1263,29 @@ const downloadApplication = async () => {
               </template>
               <p v-else class="text-gray-500 text-sm">Not set</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Religion / Baptized</p>
-              <p class="text-gray-900 font-semibold text-sm">
-                {{ currentStudent?.religion || 'N/A' }} {{ currentStudent?.isBaptized ? '✓' : '' }}
-              </p>
+            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
+              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> Religion</p>
+              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.religion || 'Not set' }}</p>
             </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Transferee Status</p>
-              <p class="text-gray-900 font-semibold text-sm">
-                {{ currentStudent?.isTransferee ? 'Yes' : 'No' }}
-                <span v-if="currentStudent?.isTransferee" class="text-gray-500 font-normal ml-1">
-                  {{ currentStudent.transferDate ? `(Since: ${new Date(currentStudent.transferDate).toLocaleDateString()})` : '(Date not set)' }}
-                </span>
-              </p>
+
+            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100 flex flex-col justify-center">
+              <div class="flex items-center gap-2 mb-2">
+                <div class="w-4 h-4 rounded border flex items-center justify-center bg-gray-100 border-gray-300">
+                  <CheckCircle2 v-if="currentStudent?.isBaptized" class="w-3 h-3 text-[#003399]" />
+                </div>
+                <span class="text-xs font-semibold text-blue-800 flex items-center gap-1.5">Baptized? <Lock class="w-3 h-3 text-blue-400" /></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="w-4 h-4 rounded border flex items-center justify-center bg-gray-100 border-gray-300">
+                  <CheckCircle2 v-if="currentStudent?.isTransferee" class="w-3 h-3 text-[#003399]" />
+                </div>
+                <span class="text-xs font-semibold text-blue-800 flex items-center gap-1.5">Transferee? <Lock class="w-3 h-3 text-blue-400" /></span>
+              </div>
+            </div>
+
+            <div v-if="currentStudent?.isTransferee" class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
+              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> Transfer Date</p>
+              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent.transferDate ? new Date(currentStudent.transferDate).toLocaleDateString() : 'Not set' }}</p>
             </div>
           </div>
         </div>
@@ -1513,6 +1592,79 @@ const downloadApplication = async () => {
             {{ isSubmitting ? 'Submitting…' : 'Submit Application' }}
           </button>
         </div>
+        </template>
       </div>
   </BaseModal>
+
+  <!-- Request Info Modal -->
+  <BaseModal v-model:open="showRequestModal" maxWidth="md">
+    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 flex items-center justify-between shadow-sm relative overflow-hidden">
+      <!-- Abstract pattern for header -->
+      <div class="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
+      <div class="relative z-10 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm shadow-inner">
+          <ClipboardList class="w-5 h-5 text-white" />
+        </div>
+        <div>
+          <h3 class="font-extrabold text-lg tracking-wide leading-tight">Request Info Update</h3>
+          <p class="text-blue-200 text-xs mt-0.5">Registrar Verification</p>
+        </div>
+      </div>
+      <button @click="showRequestModal = false" class="relative z-10 p-2 hover:bg-white/20 rounded-full transition-colors"><X class="w-5 h-5" /></button>
+    </div>
+
+    <div class="p-6 sm:p-8 space-y-7 bg-[#F8FAFC]">
+      <p class="text-gray-600 text-sm text-center leading-relaxed max-w-[420px] mx-auto">
+        The registrar will securely verify your records and fill in the following details for your application. 
+        <span class="block mt-2 text-amber-700 bg-amber-50 rounded-lg p-2 font-medium border border-amber-200 shadow-sm">
+          Note: Your GWA and Behaviour will be based on your grades from the last school year.
+        </span>
+      </p>
+      
+      <!-- Premium Boxes -->
+      <div class="flex flex-wrap justify-center gap-3 sm:gap-4">
+        <div v-for="field in ['GWA', 'Behaviour', 'Religion', 'Baptized', 'Transferee']" :key="field"
+          class="group relative flex flex-col items-center justify-center w-[100px] h-[90px] bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1 cursor-default overflow-hidden">
+          <!-- Subtle glow -->
+          <div class="absolute inset-0 bg-gradient-to-br from-[#003399]/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+          
+          <div class="relative z-10 w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform duration-300 shadow-inner">
+            <CheckCircle2 class="w-5 h-5 text-[#003399]" />
+          </div>
+          <span class="relative z-10 text-[11px] font-extrabold text-gray-700 group-hover:text-[#003399] transition-colors leading-tight px-1 text-center">
+            {{ field }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Notes field -->
+      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden focus-within:border-[#003399] focus-within:ring-1 focus-within:ring-[#003399] transition-all">
+        <div class="px-4 py-2 bg-gray-50/50 border-b border-gray-100">
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">Additional Notes <span class="font-normal normal-case opacity-70">(optional)</span></label>
+        </div>
+        <textarea
+          v-model="requestNotes"
+          rows="2"
+          placeholder="e.g. I am a transferee from ABC School..."
+          class="w-full bg-transparent border-0 focus:ring-0 text-sm px-4 py-3 outline-none resize-none placeholder-gray-400"
+        />
+      </div>
+
+      <!-- Buttons -->
+      <div class="flex flex-col-reverse sm:flex-row items-center gap-3 pt-2">
+        <button @click="showRequestModal = false" class="w-full sm:w-1/3 py-3 rounded-xl text-gray-500 font-bold hover:bg-gray-200 hover:text-gray-700 transition-all text-sm">
+          Cancel
+        </button>
+        <button
+          @click="handleSubmitRequest"
+          :disabled="isSubmittingRequest"
+          class="w-full sm:flex-1 py-3 rounded-xl bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold transition-all text-sm disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-md hover:shadow-lg hover:-translate-y-0.5"
+        >
+          <Send class="w-4 h-4" />
+          {{ isSubmittingRequest ? 'Submitting...' : 'Submit Request' }}
+        </button>
+      </div>
+    </div>
+  </BaseModal>
+
 </template>

@@ -2,12 +2,13 @@
 import { ref, reactive, onMounted, onUnmounted, computed, nextTick, watch } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
-  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown
+  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle
 } from 'lucide-vue-next';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
 import { emailService } from '../services/emailService';
+import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
 
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -85,6 +86,85 @@ const isImporting = ref(false);
 const importProgress = ref({ done: 0, total: 0 });
 const globalSearch = ref('');
 
+// ── Info Requests ──────────────────────────────────────────────────────────
+const showRequestsPanel = ref(false);
+const pendingRequests = ref<InfoRequest[]>([]);
+const pendingCount = computed(() => pendingRequests.value.length);
+const fulfillingRequest = ref<InfoRequest | null>(null);
+const fulfillForm = ref({ gwa: '' as string | number, behaviorGrade: '', religion: '', isBaptized: false, isTransferee: false, transferDate: '' });
+const isFulfilling = ref(false);
+
+const loadPendingRequests = async () => {
+  try {
+    pendingRequests.value = await infoRequestService.getPending();
+  } catch { /* ignore */ }
+};
+
+const RELIGIONS_LIST = [
+  'Roman Catholic', 'Born Again Christian', 'Iglesia ni Cristo (INC)',
+  'Seventh-day Adventist', "Jehovah's Witnesses", 'Aglipayan (Philippine Independent Church)',
+  'Jesus Is Lord (JIL)', 'Baptist', 'Methodist', 'Sunni Islam', 'Shia Islam',
+  'Buddhism', 'Hinduism', 'Judaism', 'Atheist', 'Agnostic', 'Others/Not Specified'
+];
+
+const openFulfillModal = (req: InfoRequest) => {
+  fulfillingRequest.value = req;
+  // Pre-populate with the student's existing DB data so the registrar
+  // can see current values and deliberately clear or update them.
+  const existingStudent = students.value.find(s => s.studentId === req.studentId);
+  fulfillForm.value = {
+    gwa: existingStudent?.gwa ?? '',
+    behaviorGrade: existingStudent?.behaviorGrade ?? '',
+    religion: existingStudent?.religion ?? '',
+    isBaptized: existingStudent?.isBaptized ?? false,
+    isTransferee: existingStudent?.isTransferee ?? false,
+    transferDate: existingStudent?.transferDate ?? '',
+  };
+};
+
+const handleFulfillRequest = async () => {
+  if (!fulfillingRequest.value) return;
+  if (isFulfilling.value) return;
+  isFulfilling.value = true;
+  try {
+    // Always write all fields — including null/empty to allow the registrar
+    // to deliberately clear previously-set values.
+    const fillData = {
+      gwa: fulfillForm.value.gwa !== '' ? Number(fulfillForm.value.gwa) : null,
+      behaviorGrade: (fulfillForm.value.behaviorGrade as any) || null,
+      religion: fulfillForm.value.religion || null,
+      isBaptized: fulfillForm.value.isBaptized,
+      isTransferee: fulfillForm.value.isTransferee,
+      transferDate: fulfillForm.value.isTransferee && fulfillForm.value.transferDate ? fulfillForm.value.transferDate : null,
+    };
+    // Save to request record
+    await infoRequestService.fulfill(fulfillingRequest.value.id, fillData);
+    // Also update the student record directly — always write every field so
+    // clearing a value (e.g. setting GWA to blank) actually clears it in the DB.
+    const student = students.value.find(s => s.studentId === fulfillingRequest.value!.studentId);
+    if (student) {
+      const updatePayload: any = {
+        gwa: fillData.gwa,
+        behaviorGrade: fillData.behaviorGrade,
+        religion: fillData.religion,
+        isBaptized: fillData.isBaptized,
+        isTransferee: fillData.isTransferee,
+        transferDate: fillData.transferDate,
+      };
+      await studentService.update(student.id, updatePayload);
+      students.value = students.value.map(s => s.id === student.id ? { ...s, ...updatePayload } : s);
+    }
+    await loadPendingRequests();
+    fulfillingRequest.value = null;
+    alert('Student info updated and request fulfilled!');
+  } catch (err) {
+    console.error(err);
+    alert('Failed to fulfill request.');
+  } finally {
+    isFulfilling.value = false;
+  }
+};
+
 // Grade Level → Section grouping
 const GRADE_ORDER = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
 const groupedStudents = computed(() => {
@@ -149,6 +229,10 @@ const openEditModal = (student: Student) => {
 
 const handleUpdateStudent = async () => {
   if (!editingStudent.value) return;
+  if (!editForm.value.firstName || !editForm.value.lastName || !editForm.value.email || !editForm.value.gradeLevel || !editForm.value.currentSection || !editForm.value.gender) {
+    alert('Please fill in all required fields (Last Name, First Name, Email, Grade Level, Section, Gender)');
+    return;
+  }
   try {
     // Rebuild fullName from the edited name parts
     const last = (editForm.value.lastName ?? '').trim();
@@ -269,15 +353,18 @@ const filteredReligions = computed(() => {
   })).filter(group => group.options.length > 0);
 });
 
+const GRADE_SECTIONS: Record<string, string[]> = {
+  'Grade 7': ['Onyx', 'Sapphire', 'Emerald'],
+  'Grade 8': ['Chrysolite', 'Garnet', 'Amethyst', 'Alexandrite'],
+  'Grade 9': ['Sardonyx', 'Beryl', 'Carnelian'],
+  'Grade 10': ['Jacinth', 'Aquamarine'],
+  'Grade 11': ['Citrine', 'Hyacinth', 'Opal', 'Ruby', 'Quartz', 'Flourite', 'Pearl', 'Topaz'],
+  'Grade 12': ['Turquoise', 'Jasper', 'Moonstone', 'Azurite', 'Diamond', 'Ivory', 'Morion', 'Obsidian', 'Cobalt', 'Gold']
+};
+
 const getAvailableSectionsForGrade = (grade: string): string[] => {
   if (!grade) return [];
-  const normalizedTargetGrade = grade.replace(/^Grade\s*/i, '').trim();
-  const availableTeachers = teachers.value.filter(t => {
-    const tGrade = t.gradeLevel?.replace(/^Grade\s*/i, '').trim();
-    return tGrade === normalizedTargetGrade && t.section;
-  });
-  const sections = new Set(availableTeachers.map(t => t.section));
-  return Array.from(sections).sort();
+  return GRADE_SECTIONS[grade] || [];
 };
 
 const loadData = async () => {
@@ -304,12 +391,17 @@ const loadData = async () => {
 
 onMounted(async () => {
   await loadData();
+  await loadPendingRequests();
   newStudent.value.studentId = generateStudentId();
 
   window.addEventListener('studentsUpdated', loadData);
   window.addEventListener('connectionsUpdated', loadData);
   window.addEventListener('subAdminsUpdated', loadData);
   document.addEventListener('mousedown', handleClickOutside);
+
+  // Poll for new requests every 30 seconds
+  const reqInterval = setInterval(loadPendingRequests, 30000);
+  onUnmounted(() => clearInterval(reqInterval));
 });
 
 onUnmounted(() => {
@@ -326,37 +418,12 @@ const handleClickOutside = (event: MouseEvent) => {
 };
 
 const handleAddStudent = async () => {
-  if (!newStudent.value.firstName || !newStudent.value.lastName || !newStudent.value.email || !newStudent.value.gradeLevel || !newStudent.value.currentSection) {
-    alert('Please fill in all required fields (Last Name, First Name, Email, Grade Level, Section)');
-    return;
-  }
-
-  if (newStudent.value.gradeLevel !== 'Grade 7' && !newStudent.value.previousSection) {
-    alert('Previous section is required for Grade 8 and above');
-    return;
-  }
-
-  if (newStudent.value.isTransferee && !newStudent.value.transferDate) {
-    alert('Transfer date is required for transferees');
-    return;
-  }
-
-  if (newStudent.value.gwa !== undefined && newStudent.value.gwa !== null) {
-    const gwaVal = Number(newStudent.value.gwa);
-    if (isNaN(gwaVal) || gwaVal < 0 || gwaVal > 100) {
-      alert('GWA must be a number between 0 and 100');
-      return;
-    }
-  }
-
-  if (!newStudent.value.behaviorGrade) {
-    alert('Previous Behavior Grade is required');
+  if (!newStudent.value.firstName || !newStudent.value.lastName || !newStudent.value.email || !newStudent.value.gradeLevel || !newStudent.value.currentSection || !newStudent.value.gender) {
+    alert('Please fill in all required fields (Last Name, First Name, Email, Grade Level, Section, Gender)');
     return;
   }
 
   // Build fullName from parts before saving
-  const builtFullName = [newStudent.value.lastName, newStudent.value.firstName, newStudent.value.middleName]
-    .map(p => p?.trim()).filter(Boolean);
   const combinedFullName = newStudent.value.lastName
     ? `${newStudent.value.lastName}, ${newStudent.value.firstName}${newStudent.value.middleName ? ' ' + newStudent.value.middleName : ''}`
     : newStudent.value.firstName;
@@ -366,7 +433,6 @@ const handleAddStudent = async () => {
     fullName: combinedFullName,
     id: `student_${Date.now()}`,
     status: 'active',
-    gwa: newStudent.value.gwa ? Math.round(Number(newStudent.value.gwa) * 100) / 100 : undefined
   };
 
   try {
@@ -431,11 +497,18 @@ const confirmDeleteAll = async () => {
 
   try {
     const BATCH = 50;
-    const ids = toDelete.map(s => s.id);
-    for (let i = 0; i < ids.length; i += BATCH) {
-      await Promise.all(ids.slice(i, i + BATCH).map(id => studentService.delete(id)));
+    for (let i = 0; i < toDelete.length; i += BATCH) {
+      const batch = toDelete.slice(i, i + BATCH);
+      await Promise.all(batch.map(s => studentService.delete(s.id)));
+      
+      // Cleanup connections
+      await Promise.all(batch.map(async (s) => {
+        try { await recommendationService.deleteConnectionsByStudent(s.studentId); } catch (_) {}
+      }));
+      
       deleteProgress.value.deleted = Math.min(i + BATCH, total);
     }
+    const ids = toDelete.map(s => s.id);
     const idSet = new Set(ids);
     students.value = students.value.filter(s => !idSet.has(s.id));
     isDeletingAll.value = false;
@@ -622,21 +695,76 @@ const handleImportCSV = (event: Event) => {
 };
 
 const handleDownloadSampleCSV = () => {
+    // Column order must match the CSV parser in handleImportCSV:
+    // [lastName, firstName, middleName, email, age, gender, gradeLevel, previousSection,
+    //  currentSection, contactNumber, religion, isBaptizedStr, lrn,
+    //  homeAddress, isTransfereeStr, transferDate, behaviorGrade, gwaStr]
     const headers = [
-      "Last Name", "First Name", "Middle Name", "Email", "Age", "Gender", "Grade Level",
-      "Previous Section", "Current Section", "Contact Number", "Religion",
-      "Baptized in Religion (Yes/No)", "LRN", "Home Address", "Transferee (Yes/No)",
-      "Transfer Date (YYYY-MM-DD)", "Previous Behavior Grade (A/B/C/D)", "Previous General Percentage"
+      "Last Name",
+      "First Name",
+      "Middle Name (optional)",
+      "Email",
+      "Age (optional)",
+      "Gender",
+      "Grade Level",
+      "Previous Section (filled by student)",
+      "Current Section",
+      "Contact Number (optional)",
+      "Religion (filled by student)",
+      "Baptized (Yes/No - filled by student)",
+      "LRN (optional)",
+      "Home Address (optional)",
+      "Transferee (Yes/No - filled by student)",
+      "Transfer Date YYYY-MM-DD (if transferee)",
+      "Behavior Grade A/B/C/D (filled by student)",
+      "General Weighted Average (filled by student)"
     ].join(",");
 
-    const sampleRow = [
-      "Dela Cruz", "Juan", "Santos", "juan@example.com", "16", "Male", "Grade 10", "A",
-      "B", "09123456789", "Roman Catholic", "Yes",
-      "123456789012", "123 Main St City", "No", "",
-      "A", "92.5"
+    // Sample row 1: Regular student — only registrar-required fields filled
+    const sampleRow1 = [
+      "Dela Cruz",        // Last Name
+      "Juan",             // First Name
+      "Santos",           // Middle Name
+      "juan@example.com", // Email
+      "16",               // Age (optional)
+      "Male",             // Gender
+      "Grade 10",         // Grade Level
+      "",                 // Previous Section (student fills during candidacy)
+      "St. Mark",         // Current Section
+      "",                 // Contact Number (optional)
+      "",                 // Religion (student fills during candidacy)
+      "",                 // Baptized (student fills during candidacy)
+      "",                 // LRN (optional)
+      "",                 // Home Address (optional)
+      "",                 // Transferee (student fills during candidacy)
+      "",                 // Transfer Date
+      "",                 // Behavior Grade (student fills during candidacy)
+      ""                  // GWA (student fills during candidacy)
     ].join(",");
 
-    const sampleCSV = `${headers}\n${sampleRow}`;
+    // Sample row 2: Female student with Grade 11
+    const sampleRow2 = [
+      "Reyes",              // Last Name
+      "Maria",              // First Name
+      "Lim",                // Middle Name
+      "maria@example.com",  // Email
+      "17",                 // Age
+      "Female",             // Gender
+      "Grade 11",           // Grade Level
+      "",                   // Previous Section (student fills during candidacy)
+      "St. Luke",           // Current Section
+      "",                   // Contact Number
+      "",                   // Religion
+      "",                   // Baptized
+      "",                   // LRN
+      "",                   // Home Address
+      "",                   // Transferee
+      "",                   // Transfer Date
+      "",                   // Behavior Grade
+      ""                    // GWA
+    ].join(",");
+
+    const sampleCSV = [headers, sampleRow1, sampleRow2].join("\n");
 
     const blob = new Blob([sampleCSV], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
@@ -746,7 +874,26 @@ const handleSyncConnections = async () => {
         title="Registrar Dashboard"
         description="Manage student records and teacher-student relationships"
         :icon="GraduationCap"
-      />
+      >
+        <template #actions>
+          <!-- Notification Bell -->
+          <div class="relative inline-flex">
+            <button
+              @click="showRequestsPanel = true"
+              class="p-2.5 hover:bg-blue-50 rounded-full transition-colors group flex items-center justify-center"
+              title="Pending Info Requests"
+            >
+              <Bell class="w-8 h-8 text-[#003399] group-hover:scale-110 transition-transform duration-200" />
+            </button>
+            <span
+              v-if="pendingCount > 0"
+              class="pointer-events-none absolute top-0 right-0 z-10 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white shadow-sm"
+            >
+              {{ pendingCount > 99 ? '99+' : pendingCount }}
+            </span>
+          </div>
+        </template>
+      </PageHeader>
 
       <!-- Student Records Management -->
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
@@ -838,11 +985,11 @@ const handleSyncConnections = async () => {
               />
             </div>
             <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Middle Name <span class="text-gray-400 font-normal text-xs">(optional)</span></label>
+              <label class="block text-sm font-semibold text-[#003399] mb-2">MI or Middle Initial <span class="text-gray-400 font-normal text-xs">(optional)</span></label>
               <input
                 type="text"
                 v-model="newStudent.middleName"
-                placeholder="e.g., Santos"
+                placeholder="e.g., S."
                 class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
               />
             </div>
@@ -852,15 +999,6 @@ const handleSyncConnections = async () => {
                 type="email"
                 v-model="newStudent.email"
                 placeholder="e.g., juan.delacruz@example.com"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Age *</label>
-              <input
-                type="number"
-                v-model="newStudent.age"
-                placeholder="e.g., 16"
                 class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
               />
             </div>
@@ -885,7 +1023,6 @@ const handleSyncConnections = async () => {
                   const valid = avail.includes(newStudent.currentSection);
                   newStudent.currentSection = valid ? newStudent.currentSection : '';
                   newStudent.section = valid ? newStudent.currentSection : '';
-                  if (val === 'Grade 7') newStudent.previousSection = '';
                 }"
                 class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
               >
@@ -899,22 +1036,7 @@ const handleSyncConnections = async () => {
               </select>
             </div>
             <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">
-                Previous Section <span v-if="newStudent.gradeLevel !== 'Grade 7'">*</span>
-              </label>
-              <input
-                type="text"
-                v-model="newStudent.previousSection"
-                placeholder="e.g., A, B, C"
-                :disabled="newStudent.gradeLevel === 'Grade 7'"
-                :class="['w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]', newStudent.gradeLevel === 'Grade 7' ? 'bg-gray-100 cursor-not-allowed opacity-50' : '']"
-              />
-              <p class="text-xs text-gray-500 mt-1">
-                {{ newStudent.gradeLevel === 'Grade 7' ? 'Not required for Grade 7' : 'Enter the student\'s previous section' }}
-              </p>
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Current Section *</label>
+              <label class="block text-sm font-semibold text-[#003399] mb-2">Section *</label>
               <select
                 v-model="newStudent.currentSection"
                 @change="(e) => newStudent.section = (e.target as HTMLSelectElement).value"
@@ -922,168 +1044,12 @@ const handleSyncConnections = async () => {
                 :disabled="!newStudent.gradeLevel"
               >
                 <option value="">
-                  {{ !newStudent.gradeLevel ? 'Select Grade Level First' : getAvailableSectionsForGrade(newStudent.gradeLevel).length === 0 ? 'No Sections Available for this Grade' : 'Select Current Section' }}
+                  {{ !newStudent.gradeLevel ? 'Select Grade Level First' : 'Select Section' }}
                 </option>
                 <option v-for="sec in getAvailableSectionsForGrade(newStudent.gradeLevel)" :key="sec" :value="sec">{{ sec }}</option>
               </select>
               <p class="text-xs text-gray-500 mt-1">
-                {{ !newStudent.gradeLevel ? 'Please select a grade level first' : getAvailableSectionsForGrade(newStudent.gradeLevel).length === 0 ? '⚠️ No teachers assigned to this grade level' : `Available sections with teachers: ${getAvailableSectionsForGrade(newStudent.gradeLevel).join(', ')}` }}
-              </p>
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Contact Number *</label>
-              <input
-                type="text"
-                v-model="newStudent.contactNumber"
-                placeholder="e.g., 09123456789"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Religion *</label>
-              <div class="relative" ref="religionDropdownRef">
-                <div class="relative">
-                  <input
-                    type="text"
-                    :value="showReligionDropdown ? religionSearch : (newStudent.religion || '')"
-                    @input="(e) => {
-                      religionSearch = (e.target as HTMLInputElement).value;
-                      showReligionDropdown = true;
-                    }"
-                    @focus="() => {
-                      religionSearch = '';
-                      showReligionDropdown = true;
-                    }"
-                    :placeholder="newStudent.religion || 'Search or select religion...'"
-                    class="w-full px-4 py-2 pr-10 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-                  />
-                  <div class="absolute right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-1 pointer-events-none">
-                    <Search class="w-4 h-4 text-gray-400" />
-                    <ChevronDown class="w-4 h-4 text-gray-400" />
-                  </div>
-                </div>
-
-                <div v-if="showReligionDropdown" class="absolute z-50 w-full mt-1 bg-white border-2 border-[#66CCFF] rounded-lg shadow-lg max-h-80 overflow-y-auto">
-                  <template v-if="filteredReligions.length > 0">
-                    <div v-for="(group, idx) in filteredReligions" :key="idx">
-                      <div class="px-3 py-2 bg-[#F0F8FF] text-[#003399] text-xs font-bold uppercase tracking-wide sticky top-0">
-                        {{ group.category }}
-                      </div>
-                      <button
-                        v-for="(option, oIdx) in group.options"
-                        :key="oIdx"
-                        type="button"
-                        @click="() => {
-                          newStudent.religion = option;
-                          religionSearch = '';
-                          showReligionDropdown = false;
-                        }"
-                        :class="['w-full text-left px-4 py-2 hover:bg-[#66CCFF]/20 transition-colors', newStudent.religion === option ? 'bg-[#66CCFF]/30 font-semibold text-[#003399]' : 'text-gray-700']"
-                      >
-                        {{ option }}
-                      </button>
-                    </div>
-                  </template>
-                  <div v-else class="px-4 py-3 text-gray-500 text-center text-sm">
-                    No religions found matching "{{ religionSearch }}"
-                  </div>
-                </div>
-              </div>
-              
-              <div v-if="newStudent.religion && !showReligionDropdown" class="mt-2 text-sm text-gray-600">
-                Selected: <span class="font-semibold text-[#003399]">{{ newStudent.religion }}</span>
-              </div>
-              
-              <div class="flex items-center gap-2 mt-2">
-                <input
-                  type="checkbox"
-                  id="isBaptized"
-                  v-model="newStudent.isBaptized"
-                  class="w-4 h-4 text-[#003399] border-2 border-[#66CCFF] rounded focus:ring-2 focus:ring-[#003399] cursor-pointer"
-                />
-                <label for="isBaptized" class="cursor-pointer text-sm text-gray-700">
-                  Baptized in this religion
-                </label>
-              </div>
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">LRN *</label>
-              <input
-                type="text"
-                v-model="newStudent.lrn"
-                placeholder="e.g., 123456789012"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Home Address *</label>
-              <textarea
-                v-model="newStudent.homeAddress"
-                placeholder="e.g., 123 Main St, Brgy. Example, City, Province"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-                rows="2"
-              ></textarea>
-            </div>
-            <div class="md:col-span-2">
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  v-model="newStudent.isTransferee"
-                  class="w-5 h-5 border-2 border-[#66CCFF] rounded focus:ring-2 focus:ring-[#003399]"
-                />
-                <span class="text-sm font-semibold text-[#003399]">Transferee Student</span>
-              </label>
-            </div>
-            
-            <div v-if="newStudent.isTransferee" class="md:col-span-2 p-4 bg-[#F0F8FF] border-2 border-[#66CCFF] rounded-lg">
-              <label class="block text-sm font-semibold text-[#003399] mb-2">
-                Transfer Date * <span class="text-[#FF8C00]">(Required for transferees)</span>
-              </label>
-              <input
-                type="date"
-                v-model="newStudent.transferDate"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-                :max="new Date().toISOString().split('T')[0]"
-              />
-              <p class="text-xs text-[#FF8C00] mt-2">
-                📅 Please enter the date when the student transferred to this school.
-              </p>
-            </div>
-            
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">
-                📊 Previous General Percentage *
-              </label>
-              <input
-                type="number"
-                v-model="newStudent.gwa"
-                placeholder="Enter percentage (0-100)"
-                min="0"
-                max="100"
-                step="0.01"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
-            </div>
-            
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">
-                📋 Previous Behavior Grade *
-              </label>
-              <select
-                v-model="newStudent.behaviorGrade"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] bg-white"
-              >
-                <option :value="undefined">Select Behavior Grade</option>
-                <option value="A">A - Outstanding</option>
-                <option value="B">B - Above Average</option>
-                <option value="C">C - Average</option>
-                <option value="D">D - Needs Improvement</option>
-              </select>
-            </div>
-            
-            <div class="md:col-span-2 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <p class="text-sm text-blue-900">
-                <strong>Note:</strong> Only the Registrar can input Previous General Percentage and Previous Behavior Grade. Teachers cannot modify these values.
+                {{ !newStudent.gradeLevel ? 'Please select a grade level first' : `Available sections: ${getAvailableSectionsForGrade(newStudent.gradeLevel).join(', ')}` }}
               </p>
             </div>
           </div>
@@ -1219,10 +1185,8 @@ const handleSyncConnections = async () => {
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">First Name</th>
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Middle Name</th>
                         <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Age</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Current Section</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Prev. GWA</th>
                         <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Action</th>
                       </tr>
                     </thead>
@@ -1237,7 +1201,6 @@ const handleSyncConnections = async () => {
                         <td class="py-3 px-4 whitespace-nowrap">{{ student.firstName || '—' }}</td>
                         <td class="py-3 px-4 text-gray-500 whitespace-nowrap">{{ student.middleName || '—' }}</td>
                         <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.email }}</td>
-                        <td class="py-3 px-4 text-gray-600 text-center">{{ student.age || '-' }}</td>
                         <td class="py-3 px-4 text-center">
                           <span v-if="student.gender" :class="`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${student.gender === 'Male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}`">
                             {{ student.gender }}
@@ -1248,9 +1211,6 @@ const handleSyncConnections = async () => {
                           <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                             {{ student.currentSection || student.section || '-' }}
                           </span>
-                        </td>
-                        <td class="py-3 px-4 text-gray-600 text-center font-semibold">
-                          {{ student.gwa !== undefined ? Number(student.gwa).toFixed(2) : '-' }}
                         </td>
                         <td class="py-3 px-4 text-center">
                           <div class="flex gap-1.5 justify-center">
@@ -1315,19 +1275,7 @@ const handleSyncConnections = async () => {
             { label: 'Middle Name', value: viewingStudent.middleName },
             { label: 'Grade Level', value: viewingStudent.gradeLevel },
             { label: 'Current Section', value: viewingStudent.currentSection || viewingStudent.section },
-            { label: 'Previous Section', value: viewingStudent.previousSection },
-            { label: 'Age', value: String(viewingStudent.age || '') },
-            { label: 'Gender', value: viewingStudent.gender },
             { label: 'Email', value: viewingStudent.email },
-            { label: 'Contact No.', value: viewingStudent.contactNumber },
-            { label: 'Religion', value: viewingStudent.religion },
-            { label: 'Baptized', value: viewingStudent.isBaptized ? 'Yes' : 'No' },
-            { label: 'LRN', value: viewingStudent.lrn },
-            { label: 'Home Address', value: viewingStudent.homeAddress },
-            { label: 'Transferee', value: viewingStudent.isTransferee ? 'Yes' : 'No' },
-            { label: 'Transfer Date', value: viewingStudent.transferDate },
-            { label: 'Behavior Grade', value: viewingStudent.behaviorGrade },
-            { label: 'Prev. GWA', value: viewingStudent.gwa !== undefined ? String(viewingStudent.gwa) : '' },
           ]" :key="i" class="bg-gray-50 rounded-xl p-3 border border-gray-100">
             <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">{{ item.label }}</p>
             <p class="font-semibold text-gray-900 text-sm break-words">{{ item.value || '—' }}</p>
@@ -1355,89 +1303,33 @@ const handleSyncConnections = async () => {
       </div>
       <div v-if="editingStudent" class="p-5 grid grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Last Name</label>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Last Name *</label>
           <input v-model="editForm.lastName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">First Name</label>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">First Name *</label>
           <input v-model="editForm.firstName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Middle Name</label>
-          <input v-model="editForm.middleName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+          <label class="block text-xs font-semibold text-gray-600 mb-1">MI or Middle Initial <span class="text-gray-400 font-normal text-xs">(optional)</span></label>
+          <input v-model="editForm.middleName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" placeholder="e.g., S." />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Email</label>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Email *</label>
           <input v-model="editForm.email" type="email" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Age</label>
-          <input v-model="editForm.age" type="number" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Gender</label>
-          <select v-model="editForm.gender" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
-            <option value="">Select</option><option>Male</option><option>Female</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level *</label>
           <select v-model="editForm.gradeLevel" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
             <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g">{{ g }}</option>
           </select>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Current Section</label>
-          <input v-model="editForm.currentSection" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Previous Section</label>
-          <input v-model="editForm.previousSection" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Contact Number</label>
-          <input v-model="editForm.contactNumber" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">LRN</label>
-          <input v-model="editForm.lrn" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Behavior Grade</label>
-          <select v-model="editForm.behaviorGrade" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
-            <option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Prev. GWA</label>
-          <input v-model="editForm.gwa" type="number" step="0.01" min="0" max="100" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div class="flex items-center gap-2 mt-2">
-          <input type="checkbox" v-model="editForm.isBaptized" id="editBaptized" class="w-4 h-4 border-2 border-[#66CCFF] rounded" />
-          <label for="editBaptized" class="text-xs font-semibold text-gray-600">Baptized</label>
-          <input type="checkbox" v-model="editForm.isTransferee" id="editTransferee" class="w-4 h-4 border-2 border-[#66CCFF] rounded ml-4" />
-          <label for="editTransferee" class="text-xs font-semibold text-gray-600">Transferee</label>
-        </div>
-        <div v-if="editForm.isTransferee" class="col-span-2 p-3 bg-amber-50 border-2 border-amber-300 rounded-lg">
-          <label class="block text-xs font-semibold text-amber-700 mb-1">
-            📅 Transfer Date <span class="text-red-500">*</span>
-            <span class="text-gray-500 font-normal ml-1">(Required — must be ≥ 1 year ago to be eligible for candidacy)</span>
-          </label>
-          <input
-            v-model="editForm.transferDate"
-            type="date"
-            :max="new Date().toISOString().split('T')[0]"
-            class="w-full border-2 border-amber-400 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-amber-600 bg-white"
-          />
-          <p v-if="editForm.transferDate" class="text-xs mt-1" :class="new Date() >= new Date(new Date(editForm.transferDate).setFullYear(new Date(editForm.transferDate).getFullYear() + 1)) ? 'text-green-600' : 'text-red-500'">
-            {{ new Date() >= new Date(new Date(editForm.transferDate).setFullYear(new Date(editForm.transferDate).getFullYear() + 1))
-              ? '✓ Eligible — has been at MMA for at least 1 year'
-              : '✗ Not yet eligible — needs 1 full year at MMA before running' }}
-          </p>
-        </div>
         <div class="col-span-2">
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Home Address</label>
-          <input v-model="editForm.homeAddress" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Section *</label>
+          <select v-model="editForm.currentSection" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
+            <option value="">Select Section</option>
+            <option v-for="sec in getAvailableSectionsForGrade(editForm.gradeLevel || '')" :key="sec" :value="sec">{{ sec }}</option>
+          </select>
         </div>
         <div class="col-span-2 flex gap-3 pt-1">
           <button @click="handleUpdateStudent" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
@@ -1449,19 +1341,22 @@ const handleSyncConnections = async () => {
   </BaseModal>
 
   <!-- ── Delete All Confirmation Modal ─────────────── -->
-  <BaseModal v-model:open="showDeleteAllConfirm" maxWidth="sm" :preventClose="isDeletingAll">
+  <BaseModal v-model:open="showDeleteAllConfirm" contentClass="w-full sm:w-96 mx-auto" :preventClose="isDeletingAll">
+    <template #header>
       <!-- Header -->
-      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 flex items-center justify-between rounded-t-2xl">
-        <h3 class="font-bold text-sm flex items-center gap-1.5">
-          <Trash2 class="w-4 h-4" /> {{ deleteGrade ? 'Delete Records' : 'Delete All Records' }}
+      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-5 py-4 flex items-center justify-between z-10">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <Trash2 class="w-5 h-5" /> {{ deleteGrade ? 'Delete Records' : 'Delete All Records' }}
         </h3>
-        <button v-if="!isDeletingAll" @click="showDeleteAllConfirm = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors">
-          <X class="w-4 h-4" />
+        <button v-if="!isDeletingAll" @click="showDeleteAllConfirm = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors">
+          <X class="w-5 h-5" />
         </button>
       </div>
+    </template>
 
+    <template #default>
       <!-- Loading / Progress State -->
-      <div v-if="isDeletingAll" class="p-6 flex flex-col items-center gap-4">
+      <div v-if="isDeletingAll" class="p-8 flex flex-col items-center gap-5">
         <!-- Spinner -->
         <div class="relative w-16 h-16">
           <svg class="w-16 h-16 animate-spin text-red-600" viewBox="0 0 64 64" fill="none">
@@ -1477,55 +1372,68 @@ const handleSyncConnections = async () => {
 
         <!-- Counter -->
         <div class="text-center">
-          <p class="text-gray-800 font-bold text-base">Deleting...</p>
-          <p class="text-gray-500 text-sm mt-0.5">
+          <p class="text-gray-800 font-bold text-lg">Deleting...</p>
+          <p class="text-gray-500 text-sm mt-1">
             {{ deleteProgress.deleted.toLocaleString() }} / {{ deleteProgress.total.toLocaleString() }} students
           </p>
         </div>
 
         <!-- Progress bar -->
-        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden shadow-inner mt-2">
           <div
             class="h-full bg-gradient-to-r from-red-500 to-red-600 rounded-full transition-all duration-300"
             :style="{ width: deleteProgress.total > 0 ? (deleteProgress.deleted / deleteProgress.total * 100) + '%' : '0%' }"
           />
         </div>
-        <p class="text-xs text-gray-400">Please do not close this window</p>
+        <p class="text-xs text-gray-400 font-medium">Please do not close this window</p>
       </div>
 
       <!-- Confirm State -->
-      <div v-else class="p-4 space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
-          <select v-model="deleteGrade" @change="deleteSection = ''" class="w-full border-2 border-red-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-red-600">
-            <option value="">All Grades</option>
-            <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Section</label>
-          <select v-model="deleteSection" :disabled="!deleteGrade" class="w-full border-2 border-red-200 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-red-600 disabled:opacity-50">
-            <option value="">All Sections</option>
-            <option v-for="s in deleteSections" :key="s" :value="s">Section {{ s }}</option>
-          </select>
+      <div v-else class="p-5 space-y-4 bg-gray-50/30">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Grade Level</label>
+            <select v-model="deleteGrade" @change="deleteSection = ''" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-red-500 hover:border-red-300 transition-colors shadow-sm bg-white">
+              <option value="">All Grades</option>
+              <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Section</label>
+            <select v-model="deleteSection" :disabled="!deleteGrade" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-red-500 hover:border-red-300 transition-colors shadow-sm bg-white disabled:opacity-60 disabled:bg-gray-100">
+              <option value="">All Sections</option>
+              <option v-for="s in deleteSections" :key="s" :value="s">Section {{ s }}</option>
+            </select>
+          </div>
         </div>
 
-        <div class="bg-red-50 border border-red-200 rounded-lg p-3 mt-2 min-h-[5.5rem] flex flex-col justify-center">
-          <p class="text-red-800 text-xs font-semibold">⚠️ This will permanently delete <strong>{{ deleteGrade ? (deleteSection ? `Section ${deleteSection}` : deleteGrade) : 'All' }} ({{ (deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length.toLocaleString() }} student(s))</strong> from the database.</p>
-          <p class="text-red-600 text-xs mt-1">This action cannot be undone.</p>
+        <div class="bg-red-50 border border-red-200 rounded-xl p-4 flex gap-3 items-start shadow-sm mt-4">
+          <AlertTriangle class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+          <div>
+            <p class="text-red-900 text-xs font-semibold leading-relaxed">
+              This will permanently delete <strong>{{ deleteGrade ? (deleteSection ? `Section ${deleteSection}` : deleteGrade) : 'All' }} ({{ (deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length.toLocaleString() }} student(s))</strong> from the database.
+            </p>
+            <p class="text-red-600 text-xs mt-1.5 font-medium">This action cannot be undone.</p>
+          </div>
         </div>
-        <p class="text-xs text-gray-600">Are you sure you want to continue?</p>
-        <div class="flex gap-2">
-          <button @click="confirmDeleteAll" :disabled="(deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length === 0" class="flex-1 flex items-center justify-center gap-1.5 bg-red-600 hover:bg-red-700 text-white font-bold py-2 rounded-lg transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300 disabled:cursor-not-allowed">
-            <Trash2 class="w-3.5 h-3.5" /> Delete
-          </button>
-          <button @click="showDeleteAllConfirm = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
+        
+        <div class="pt-3 border-t border-gray-100 mt-2">
+          <p class="text-xs text-gray-500 mb-3 font-medium text-center">Are you sure you want to continue?</p>
+          <div class="flex gap-3">
+            <button @click="showDeleteAllConfirm = false" class="flex-1 px-4 py-2.5 bg-white border-2 border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-gray-700 font-bold rounded-xl text-sm transition-all shadow-sm">
+              Cancel
+            </button>
+            <button @click="confirmDeleteAll" :disabled="(deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length === 0" class="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300 disabled:cursor-not-allowed shadow-md hover:shadow-lg">
+              <Trash2 class="w-4 h-4" /> Delete
+            </button>
+          </div>
         </div>
       </div>
+    </template>
   </BaseModal>
 
   <!-- ── Import Progress Modal ──────────────────────── -->
-  <BaseModal v-model:open="isImporting" maxWidth="sm" :preventClose="true">
+  <BaseModal v-model:open="isImporting" contentClass="w-full sm:w-96 mx-auto" :preventClose="true">
       <!-- Header -->
       <div class="bg-gradient-to-r from-[#33AA33] to-[#2A8A2A] text-white px-4 py-3 flex items-center gap-2 rounded-t-2xl">
         <Upload class="w-4 h-4" />
@@ -1567,37 +1475,250 @@ const handleSyncConnections = async () => {
   </BaseModal>
 
   <!-- ── Export Filter Modal ────────────────────────── -->
-  <BaseModal v-model:open="showExportFilter" maxWidth="sm">
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 rounded-t-2xl flex items-center justify-between">
-        <h3 class="font-bold text-sm">Export Options</h3>
-        <button @click="showExportFilter = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
+  <BaseModal v-model:open="showExportFilter" contentClass="w-full sm:w-96 mx-auto">
+    <template #header>
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-5 py-4 flex items-center justify-between z-10">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <FileDown class="w-5 h-5" /> Export Options
+        </h3>
+        <button @click="showExportFilter = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors">
+          <X class="w-5 h-5" />
+        </button>
       </div>
-      <div class="p-4 space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
-          <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
-            <option value="">All Grades</option>
-            <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
-          </select>
+    </template>
+    
+    <template #default>
+      <div class="p-5 space-y-4 bg-gray-50/30">
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Grade Level</label>
+            <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#003399] hover:border-blue-300 transition-colors shadow-sm bg-white">
+              <option value="">All Grades</option>
+              <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Section</label>
+            <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#003399] hover:border-blue-300 transition-colors shadow-sm bg-white disabled:opacity-60 disabled:bg-gray-100">
+              <option value="">All Sections</option>
+              <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Section</label>
-          <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399] disabled:opacity-50">
-            <option value="">All Sections</option>
-            <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
-          </select>
+        
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-center gap-3 shadow-sm mt-4">
+          <div class="w-10 h-10 bg-blue-100 text-[#003399] rounded-xl flex items-center justify-center flex-shrink-0">
+            <Users class="w-5 h-5" />
+          </div>
+          <div>
+            <p class="text-blue-900 text-xs font-bold leading-tight">{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All Records' }}</p>
+            <p class="text-blue-700 text-[11px] mt-1 font-medium">{{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || (s.currentSection || s.section) === exportSection)) : students).length.toLocaleString() }} student(s) selected</p>
+          </div>
         </div>
-        <p class="text-xs text-gray-500">
-          <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All' }}</strong>
-          · {{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || (s.currentSection || s.section) === exportSection)) : students).length }} records
-        </p>
-        <div class="flex gap-2">
-          <button @click="handleExportAll" class="flex-1 flex items-center justify-center gap-1.5 bg-[#003399] text-white font-bold py-2 rounded-lg hover:bg-[#002266] transition-all text-sm">
-            <FileDown class="w-3.5 h-3.5" /> Export CSV
+        
+        <div class="pt-3 border-t border-gray-100 mt-2">
+          <div class="flex gap-3">
+            <button @click="showExportFilter = false" class="flex-1 px-4 py-2.5 bg-white border-2 border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-gray-700 font-bold rounded-xl text-sm transition-all shadow-sm">
+              Cancel
+            </button>
+            <button @click="handleExportAll" class="flex-1 flex items-center justify-center gap-2 bg-[#003399] hover:bg-[#002266] text-white font-bold py-2.5 rounded-xl transition-all text-sm shadow-md hover:shadow-lg">
+              <FileDown class="w-4 h-4" /> Export CSV
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
+  </BaseModal>
+
+  <!-- ── Info Requests Panel ─────────────────────────── -->
+  <!-- Backdrop -->
+  <Teleport to="body">
+    <Transition name="fade">
+      <div v-if="showRequestsPanel" class="fixed inset-0 bg-black/40 z-40" @click="showRequestsPanel = false" />
+    </Transition>
+    <!-- Slide-in panel -->
+    <Transition name="slide-right">
+      <div v-if="showRequestsPanel" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 flex flex-col">
+        <!-- Panel Header -->
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-5 py-4 flex items-center justify-between flex-shrink-0 border-b-4 border-[#FFCC33]">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
+              <ClipboardList class="w-5 h-5" />
+            </div>
+            <div>
+              <h3 class="font-bold text-lg">Info Requests</h3>
+              <p class="text-blue-200 text-xs">{{ pendingCount }} pending</p>
+            </div>
+          </div>
+          <button @click="showRequestsPanel = false" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
+            <X class="w-5 h-5" />
           </button>
-          <button @click="showExportFilter = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
+        </div>
+
+        <!-- Panel Body -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-3">
+          <div v-if="pendingRequests.length === 0" class="flex flex-col items-center justify-center h-full text-center py-16">
+            <div class="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
+              <CheckCircle class="w-8 h-8 text-green-400" />
+            </div>
+            <p class="text-gray-700 font-semibold">All caught up!</p>
+            <p class="text-gray-400 text-sm mt-1">No pending info requests from students.</p>
+          </div>
+
+          <div
+            v-for="req in pendingRequests"
+            :key="req.id"
+            class="bg-white border-2 border-[#66CCFF]/50 hover:border-[#003399]/50 rounded-xl p-4 transition-all shadow-sm hover:shadow-md cursor-pointer"
+            @click="openFulfillModal(req)"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-full flex items-center justify-center flex-shrink-0">
+                  <User class="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p class="font-bold text-gray-900 text-sm">{{ req.studentName }}</p>
+                  <p class="text-gray-500 text-xs">ID: {{ req.studentId }}</p>
+                  <p v-if="req.gradeLevel || req.section" class="text-[#003399] text-xs font-medium mt-0.5">
+                    {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
+                  </p>
+                </div>
+              </div>
+              <div class="text-right flex-shrink-0">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
+                  <Clock class="w-3 h-3" /> Pending
+                </span>
+                <p class="text-gray-400 text-xs mt-1">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
+              </div>
+            </div>
+            <div v-if="req.notes" class="mt-2 bg-gray-50 rounded-lg px-3 py-2 text-xs text-gray-600 italic">
+              "{{ req.notes }}"
+            </div>
+            <div class="mt-3 pt-2 border-t border-gray-100">
+              <button
+                @click.stop="openFulfillModal(req)"
+                class="w-full py-1.5 text-xs font-bold text-[#003399] bg-blue-50 hover:bg-[#003399] hover:text-white rounded-lg transition-all"
+              >
+                Fill In Info →
+              </button>
+            </div>
+          </div>
         </div>
       </div>
+    </Transition>
+  </Teleport>
+
+  <!-- ── Fulfill Request Modal ───────────────────────── -->
+  <BaseModal :open="!!fulfillingRequest" @update:open="!$event && (fulfillingRequest = null)" maxWidth="md">
+    <template #header>
+    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><ClipboardList class="w-5 h-5" /></div>
+        <div>
+          <h3 class="font-bold">Fill In Student Info</h3>
+          <p v-if="fulfillingRequest" class="text-blue-200 text-xs">{{ fulfillingRequest.studentName }} · ID: {{ fulfillingRequest.studentId }}</p>
+        </div>
+      </div>
+      <button @click="fulfillingRequest = null" class="p-2 hover:bg-white/20 rounded-lg"><X class="w-5 h-5" /></button>
+    </div>
+    </template>
+    <div v-if="fulfillingRequest" class="p-5 space-y-4">
+      <!-- Instruction Note -->
+      <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+        <p class="text-xs text-amber-800 font-medium">
+          <strong>Note:</strong> GWA and Behaviour Grade must be based on the student's records from the <strong>last school year</strong>.
+        </p>
+      </div>
+      <!-- GWA -->
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">GWA <span class="text-gray-400 font-normal">(e.g. 90)</span></label>
+          <input
+            v-model="fulfillForm.gwa"
+            type="number" step="0.01" min="1" max="5"
+            placeholder="e.g. 90"
+            class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-lg px-3 py-2 text-sm outline-none transition-colors"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">Behaviour Grade</label>
+          <select v-model="fulfillForm.behaviorGrade" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-lg px-3 py-2 text-sm outline-none transition-colors">
+            <option value="">Select</option>
+            <option value="A">A — Excellent</option>
+            <option value="B">B — Good</option>
+            <option value="C">C — Fair</option>
+            <option value="D">D — Needs Improvement</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Religion -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Religion</label>
+        <select v-model="fulfillForm.religion" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-lg px-3 py-2 text-sm outline-none transition-colors">
+          <option value="">Select Religion</option>
+          <option v-for="r in RELIGIONS_LIST" :key="r" :value="r">{{ r }}</option>
+        </select>
+      </div>
+
+      <!-- Baptized & Transferee -->
+      <div class="grid grid-cols-2 gap-4">
+        <div class="flex items-center gap-3 bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3">
+          <input type="checkbox" id="fulfillBaptized" v-model="fulfillForm.isBaptized" class="w-4 h-4 text-[#003399] border-2 border-[#66CCFF] rounded cursor-pointer" />
+          <label for="fulfillBaptized" class="text-sm font-semibold text-gray-700 cursor-pointer">Baptized</label>
+        </div>
+        <div class="flex items-center gap-3 bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3">
+          <input type="checkbox" id="fulfillTransferee" v-model="fulfillForm.isTransferee" class="w-4 h-4 text-[#003399] border-2 border-[#66CCFF] rounded cursor-pointer" />
+          <label for="fulfillTransferee" class="text-sm font-semibold text-gray-700 cursor-pointer">Transferee</label>
+        </div>
+      </div>
+
+      <!-- Transfer Date (shown only when Transferee is checked) -->
+      <transition name="slide-down">
+        <div v-if="fulfillForm.isTransferee" class="flex flex-col gap-1.5">
+          <label for="fulfillTransferDate" class="text-xs font-semibold text-gray-600 flex items-center gap-1">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-[#003399]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            Transfer Date
+            <span class="text-[#003399]">(date student transferred in)</span>
+          </label>
+          <input
+            type="date"
+            id="fulfillTransferDate"
+            v-model="fulfillForm.transferDate"
+            class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all bg-white"
+          />
+        </div>
+      </transition>
+
+      <!-- Notes (read-only) -->
+      <div v-if="fulfillingRequest.notes" class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+        <p class="text-xs font-semibold text-amber-700 mb-1">Student's Note:</p>
+        <p class="text-sm text-amber-800 italic">"{{ fulfillingRequest.notes }}"</p>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex gap-3 pt-2">
+        <button @click="fulfillingRequest = null" class="flex-1 py-2.5 rounded-xl border-2 border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-colors text-sm">Cancel</button>
+        <button
+          @click="handleFulfillRequest"
+          :disabled="isFulfilling || !fulfillForm.gwa || !fulfillForm.behaviorGrade || !fulfillForm.religion || (fulfillForm.isTransferee && !fulfillForm.transferDate)"
+          class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-semibold transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        >
+          <CheckCircle class="w-4 h-4" />
+          {{ isFulfilling ? 'Saving...' : 'Save & Fulfill' }}
+        </button>
+      </div>
+    </div>
   </BaseModal>
 
 </template>
+
+<style scoped>
+.fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+.slide-right-enter-active, .slide-right-leave-active { transition: transform 0.3s ease; }
+.slide-right-enter-from, .slide-right-leave-to { transform: translateX(100%); }
+.slide-down-enter-active, .slide-down-leave-active { transition: all 0.25s ease; overflow: hidden; }
+.slide-down-enter-from, .slide-down-leave-to { opacity: 0; transform: translateY(-6px); max-height: 0; }
+.slide-down-enter-to, .slide-down-leave-from { opacity: 1; transform: translateY(0); max-height: 120px; }
+</style>

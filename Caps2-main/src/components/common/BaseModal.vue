@@ -22,10 +22,14 @@
         appear
       >
         <div 
-          class="bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] overflow-y-auto flex flex-col"
+          class="bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
           :class="[maxWidthClass, contentClass]"
         >
-          <slot></slot>
+          <slot name="header"></slot>
+          <div class="modal-scroll-body overflow-y-auto flex-1 min-h-0 flex flex-col">
+            <slot></slot>
+          </div>
+          <slot name="footer"></slot>
         </div>
       </Transition>
     </div>
@@ -74,3 +78,36 @@ const maxWidthClass = computed(() => {
   }
 });
 </script>
+
+<style scoped>
+/* Custom scrollbar — floating and inset */
+.modal-scroll-body {
+}
+
+.modal-scroll-body::-webkit-scrollbar {
+  width: 14px; /* Width including the transparent border gap */
+}
+
+.modal-scroll-body::-webkit-scrollbar-track {
+  background: transparent;
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.modal-scroll-body::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border: 4px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+
+.modal-scroll-body::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+/* Firefox */
+.modal-scroll-body {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+</style>

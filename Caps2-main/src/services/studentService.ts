@@ -213,22 +213,22 @@ export const studentService = {
     if (updates.section !== undefined) row.section = updates.section;
     if (updates.currentSection !== undefined) row.current_section = updates.currentSection;
     if (updates.previousSection !== undefined) row.previous_section = updates.previousSection;
-    if (updates.gwa !== undefined) row.gwa = updates.gwa;
-    if (updates.religion !== undefined) row.religion = updates.religion;
+    if (updates.gwa !== undefined) row.gwa = updates.gwa ?? null;
+    if (updates.religion !== undefined) row.religion = updates.religion || null;
     if (updates.status !== undefined) row.status = updates.status;
-    if (updates.isTransferee !== undefined) row.is_transferee = updates.isTransferee;
+    if (updates.isTransferee !== undefined) row.is_transferee = updates.isTransferee ?? false;
     if (updates.transferDate !== undefined) row.transfer_date = updates.transferDate || null;
     if (updates.hasVoted !== undefined) row.has_voted = updates.hasVoted;
     if (updates.isCandidate !== undefined) row.is_candidate = updates.isCandidate;
     // Extended fields
     if (updates.age !== undefined) row.age = updates.age ? Number(updates.age) : null;
-    if (updates.gender !== undefined) row.gender = updates.gender;
-    if (updates.lrn !== undefined) row.lrn = updates.lrn;
-    if (updates.contactNumber !== undefined) row.contact_number = updates.contactNumber;
-    if (updates.homeAddress !== undefined) row.home_address = updates.homeAddress;
-    if (updates.isBaptized !== undefined) row.is_baptized = updates.isBaptized;
-    if (updates.password !== undefined) row.password = updates.password;
-    if (updates.behaviorGrade !== undefined) row.behavior_grade = updates.behaviorGrade;
+    if (updates.gender !== undefined) row.gender = updates.gender || null;
+    if (updates.lrn !== undefined) row.lrn = updates.lrn || null;
+    if (updates.contactNumber !== undefined) row.contact_number = updates.contactNumber || null;
+    if (updates.homeAddress !== undefined) row.home_address = updates.homeAddress || null;
+    if (updates.isBaptized !== undefined) row.is_baptized = updates.isBaptized ?? null;
+    if (updates.password !== undefined) row.password = updates.password || null;
+    if (updates.behaviorGrade !== undefined) row.behavior_grade = updates.behaviorGrade || null;
     if (updates.profilePhoto !== undefined) row.profile_photo = updates.profilePhoto;
     const { error } = await supabase.from('students').update(row).eq('id', id);
     if (error) throw error;
@@ -275,6 +275,24 @@ export const studentService = {
   },
 
   async delete(id: string): Promise<void> {
+    // Retrieve student_id first for cascading deletes
+    const { data: student } = await supabase.from('students').select('student_id').eq('id', id).maybeSingle();
+    
+    if (student?.student_id) {
+      const studentId = student.student_id;
+      
+      // Cascade delete related records
+      await Promise.all([
+        supabase.from('candidacy_applications').delete().eq('student_id', studentId),
+        supabase.from('candidates').delete().eq('student_id', studentId),
+        supabase.from('party_members').delete().eq('student_id', studentId),
+        supabase.from('parties').delete().eq('creator_student_id', studentId),
+        supabase.from('teacher_student_connections').delete().eq('student_id', studentId),
+        supabase.from('teacher_recommendations').delete().eq('student_id', studentId),
+        supabase.from('votes').delete().eq('voter_id', studentId)
+      ]);
+    }
+
     const { error } = await supabase.from('students').delete().eq('id', id);
     if (error) throw error;
     studentCache = null;

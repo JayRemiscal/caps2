@@ -22,6 +22,7 @@ import { studentService } from './services/studentService';
 import { electionService } from './services/electionService';
 import { rbacService } from './services/rbacService';
 import { activityLogService } from './services/activityLogService';
+import { authService } from './services/authService';
 
 import MonitoringDashboard from './components/MonitoringDashboard.vue';
 import CandidateManagement from './components/CandidateManagement.vue';
@@ -135,6 +136,21 @@ function restoreSession() {
     if (session.userRole === 'voter' && session.currentStudentId) {
       studentService.getById(session.currentStudentId).then(s => {
         if (s) currentStudentPhoto.value = (s as any).profilePhoto || '';
+      }).catch(() => {});
+    }
+    // Re-fetch sub-admin profile from Supabase so direct DB edits
+    // (e.g. grade level changed in Supabase) are reflected immediately.
+    const subAdminRoles = ['teacher', 'principal', 'registrar', 'studentaffair'];
+    if (subAdminRoles.includes(session.userRole) && session.currentUserId) {
+      authService.getAllSubAdmins(true).then(admins => {
+        const me = admins.find(a => a.id === session.currentUserId);
+        if (me) {
+          userGradeLevel.value = me.gradeLevel || '';
+          userSection.value = me.section || '';
+          userSubject.value = me.subjectField || '';
+          userName.value = me.fullName || userName.value;
+          saveSession();
+        }
       }).catch(() => {});
     }
   } catch {

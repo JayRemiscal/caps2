@@ -76,4 +76,9 @@ export const recommendationService = {
     const { error } = await supabase.from('teacher_student_connections').delete().eq('teacher_email', teacherEmail);
     if (error) throw error;
   },
+
+  async deleteConnectionsByStudent(studentId: string): Promise<void> {
+    const { error } = await supabase.from('teacher_student_connections').delete().eq('student_id', studentId);
+    if (error) throw error;
+  },
 };

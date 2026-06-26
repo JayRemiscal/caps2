@@ -5,6 +5,9 @@ import ImageWithFallback from './common/ImageWithFallback.vue';
 import BaseModal from './common/BaseModal.vue';
 import type { Candidate } from '../App.vue';
 import { candidateService } from '../services/candidateService';
+import { studentService } from '../services/studentService';
+import { incidentService } from '../services/incidentService';
+import { recommendationService } from '../services/recommendationService';
 import { supabase } from '../lib/supabase';
 
 interface ApprovalHistoryEntry {
@@ -44,6 +47,9 @@ const successMessage = ref('');
 const expandedCandidate = ref<string | null>(null);
 const viewingCandidateNote = ref<string>('');
 const viewingCandidateReason = ref<string>('');
+const viewingStudentProfile = ref<any>(null);
+const viewingStudentIncidentCount = ref(0);
+const viewingStudentRecommendations = ref<any[]>([]);
 // Tracks which candidate IDs have been forwarded to president (candidacy_application.status === 'approved')
 const forwardedToPresidentIds = ref<Set<string>>(new Set());
 
@@ -55,11 +61,95 @@ const loadForwardedIds = async () => {
   } catch { forwardedToPresidentIds.value = new Set(); }
 };
 
+// Computed eligibility checks
+const eligibilityChecks = computed(() => {
+  if (!viewingCandidate.value || !viewingStudentProfile.value) return [];
+  const checks = [];
+  const student = viewingStudentProfile.value;
+  const position = viewingCandidate.value.position;
+
+  // 1. General Average
+  const hasGWA = student.gwa !== undefined && student.gwa !== null;
+  const gwaCheck = hasGWA && student.gwa >= 80;
+  checks.push({
+    met: gwaCheck,
+    label: `General Average ≥ 80% (Current: ${hasGWA ? Number(student.gwa).toFixed(2) + '%' : 'Not Set'})`
+  });
+
+  // 2. Behavior Records
+  const hasRecord = viewingStudentIncidentCount.value > 0;
+  checks.push({
+    met: !hasRecord,
+    label: 'No behavior records in Student Affairs'
+  });
+
+  // 3. Behavior Grade
+  const hasBehaviorGrade = student.behaviorGrade !== undefined && student.behaviorGrade !== null;
+  const behaviorGradeCheck = hasBehaviorGrade && (student.behaviorGrade === 'A' || student.behaviorGrade === 'B');
+  checks.push({
+    met: behaviorGradeCheck,
+    label: `Behavior Grade A or B (Current: ${hasBehaviorGrade ? student.behaviorGrade : 'Not Set'})`
+  });
+
+  // 4. SDA (if Pres/VP Rel)
+  const requiresSDA = position === 'President' || position === 'Vice President for Religious Affairs';
+  if (requiresSDA) {
+    const religionCheck = student.religion?.toLowerCase().includes('adventist') || student.religion?.toLowerCase() === 'sda';
+    const baptizedCheck = student.isBaptized === true || String(student.isBaptized).toLowerCase() === 'true';
+    checks.push({
+      met: religionCheck && baptizedCheck,
+      label: 'Must be SDA Baptized (Required for this position)'
+    });
+  }
+
+  // 5. Senior High (if Pres/VP)
+  const requiresSeniorHigh = requiresSDA || position.includes('Vice President');
+  if (requiresSeniorHigh) {
+    const isSeniorHigh = student.gradeLevel === 'Grade 11' || student.gradeLevel === 'Grade 12';
+    checks.push({
+      met: isSeniorHigh,
+      label: `Must be Senior High School student (Current: ${student.gradeLevel})`
+    });
+  }
+
+  // 6. Transferee
+  if (student.isTransferee) {
+    let hasStudiedOneYear = false;
+    if (student.transferDate) {
+      const transferDate = new Date(student.transferDate);
+      const oneYearLater = new Date(transferDate);
+      oneYearLater.setFullYear(oneYearLater.getFullYear() + 1);
+      hasStudiedOneYear = new Date() >= oneYearLater;
+    }
+    checks.push({
+      met: hasStudiedOneYear,
+      label: `Transferee: Must have studied at MMA for at least 1 year (Since: ${student.transferDate ? new Date(student.transferDate).toLocaleDateString() : 'Not Set'})`
+    });
+  } else {
+    checks.push({
+      met: true,
+      label: 'Non-transferee student'
+    });
+  }
+
+  // 7. Teacher Recommendations
+  const recCount = viewingStudentRecommendations.value.length || 0;
+  checks.push({
+    met: recCount >= 3,
+    label: `Teacher Recommendations (Target 3 / Current: ${recCount})`
+  });
+
+  return checks;
+});
+
 // Fetch rejection reason and other application details when viewing a candidate
 const fetchViewingCandidateNote = async (candidate: typeof viewingCandidate.value) => {
   if (!candidate) {
     viewingCandidateNote.value = '';
     viewingCandidateReason.value = '';
+    viewingStudentProfile.value = null;
+    viewingStudentIncidentCount.value = 0;
+    viewingStudentRecommendations.value = [];
     return;
   }
   try {
@@ -75,9 +165,23 @@ const fetchViewingCandidateNote = async (candidate: typeof viewingCandidate.valu
       viewingCandidateNote.value = '';
     }
     viewingCandidateReason.value = data?.reason_for_joining || '';
+
+    try {
+      const student = await studentService.getById(candidate.studentId);
+      viewingStudentProfile.value = student;
+      const incidents = await incidentService.getByStudent(candidate.studentId);
+      viewingStudentIncidentCount.value = incidents.filter(i => i.recordType === 'incident').length;
+      
+      const recs = await recommendationService.getByStudent(candidate.studentId);
+      viewingStudentRecommendations.value = recs;
+    } catch (e) { console.error('Failed to load extra profile data', e); }
+
   } catch { 
     viewingCandidateNote.value = ''; 
     viewingCandidateReason.value = '';
+    viewingStudentProfile.value = null;
+    viewingStudentIncidentCount.value = 0;
+    viewingStudentRecommendations.value = [];
   }
 };
 
@@ -758,7 +862,8 @@ const pendingCount = computed(() => {
         </div>
           <!-- View Candidate Modal -->
     <BaseModal :open="!!viewingCandidate" @update:open="!$event && (viewingCandidate = null)" maxWidth="3xl" :maxHeight="true">
-        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
+      <template #header>
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
           <h2 class="text-2xl font-bold">Candidate Details</h2>
           <button
             @click="viewingCandidate = null"
@@ -767,6 +872,7 @@ const pendingCount = computed(() => {
             <X class="w-6 h-6" />
           </button>
         </div>
+      </template>
 
         <div v-if="viewingCandidate" class="p-6 space-y-6">
           <!-- Photo and Basic Info -->
@@ -839,6 +945,24 @@ const pendingCount = computed(() => {
             </div>
           </div>
 
+          <!-- Eligibility Verification Checklist -->
+          <div v-if="viewingStudentProfile" class="mt-8 border-t-2 border-gray-100 pt-6">
+            <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
+              <CheckCheck class="w-5 h-5" />
+              Eligibility Verification
+            </h4>
+            <div class="bg-gradient-to-br from-gray-50 to-white border-2 border-gray-200 rounded-xl p-5">
+              <ul class="space-y-3">
+                <li v-for="(check, index) in eligibilityChecks" :key="index"
+                    :class="['flex items-start gap-3 p-3 rounded-lg border', check.met ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800']">
+                  <CheckCircle2 v-if="check.met" class="w-5 h-5 flex-shrink-0 mt-0.5" />
+                  <XCircle v-else class="w-5 h-5 flex-shrink-0 mt-0.5" />
+                  <span class="font-medium text-sm">{{ check.label }}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
           <!-- Reason for Applying -->
           <div v-if="viewingCandidate.reasonForApplying">
             <h4 class="text-lg font-bold text-[#003399] mb-3">Reason for Applying</h4>
@@ -882,14 +1006,14 @@ const pendingCount = computed(() => {
               <p v-else class="text-gray-500 text-sm italic">No reason provided.</p>
             </div>
           </div>
-          <div v-if="viewingCandidate.teacherRecommendations && viewingCandidate.teacherRecommendations.length > 0">
+          <div v-if="viewingStudentRecommendations && viewingStudentRecommendations.length > 0">
             <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
               <FileText class="w-5 h-5" />
-              Teacher Recommendations ({{ viewingCandidate.teacherRecommendations.length }})
+              Teacher Recommendations ({{ viewingStudentRecommendations.length }})
             </h4>
             <div class="space-y-3">
               <div
-                v-for="rec in viewingCandidate.teacherRecommendations"
+                v-for="rec in viewingStudentRecommendations"
                 :key="rec.id"
                 class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-lg p-4"
               >

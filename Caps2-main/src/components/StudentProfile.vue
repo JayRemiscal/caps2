@@ -28,7 +28,6 @@ interface Student {
   fullName: string;
   email: string;
   password: string;
-  age?: number;
   gradeLevel: string;
   section?: string;
   previousSection?: string;
@@ -40,9 +39,6 @@ interface Student {
   candidateStatus?: string;
   religion?: string;
   isBaptized?: boolean;
-  lrn?: string;
-  contactNumber?: string;
-  homeAddress?: string;
   isTransferee?: boolean;
   enrolledDate?: string;
   votedAt?: string;
@@ -62,7 +58,6 @@ interface TeacherRecommendation {
 
 const student = ref<Student | null>(null);
 const formData = ref({
-  contactNumber: '',
   currentPassword: '',
   newPassword: '',
   confirmPassword: '',
@@ -129,10 +124,8 @@ const handleUpdateProfile = async () => {
   if (!student.value) return;
   try {
     await studentService.update(student.value.id!, {
-      contactNumber: formData.value.contactNumber,
       ...(profilePhoto.value ? { profilePhoto: profilePhoto.value } : {}),
     });
-    student.value = { ...student.value, contactNumber: formData.value.contactNumber };
     window.dispatchEvent(new Event('studentsUpdated'));
     alert('Profile updated successfully!');
   } catch (e) {
@@ -187,7 +180,6 @@ onMounted(async () => {
         candidatePosition: candidateEntry?.position ?? (currentStudent as any).candidatePosition,
         candidateStatus: candidateEntry?.status ?? (currentStudent as any).candidateStatus,
       } as any;
-      formData.value.contactNumber = currentStudent.contactNumber || '';
       profilePhoto.value = (currentStudent as any).profilePhoto || '';
     }
   } catch (e) {
@@ -398,18 +390,7 @@ onUnmounted(() => {
               <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><User class="w-3.5 h-3.5 text-blue-400 group-hover:text-blue-600 transition-colors" /> Student ID</p>
               <p class="font-extrabold text-lg text-gray-900 font-mono">{{ student.studentId }}</p>
             </div>
-            <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
-              <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><FileText class="w-3.5 h-3.5 text-blue-400 group-hover:text-blue-600 transition-colors" /> LRN</p>
-              <p class="font-extrabold text-lg text-gray-900 font-mono">{{ student.lrn || '—' }}</p>
-            </div>
-            <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
-              <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><Calendar class="w-3.5 h-3.5 text-purple-400 group-hover:text-purple-600 transition-colors" /> Age</p>
-              <p class="font-extrabold text-lg text-gray-900">{{ student.age || '—' }}</p>
-            </div>
-            <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
-              <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><Phone class="w-3.5 h-3.5 text-emerald-400 group-hover:text-emerald-600 transition-colors" /> Contact Number</p>
-              <p class="font-extrabold text-lg text-gray-900">{{ student.contactNumber || '—' }}</p>
-            </div>
+
             <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
               <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><Cross class="w-3.5 h-3.5 text-amber-400 group-hover:text-amber-600 transition-colors" /> Religion</p>
               <p class="font-extrabold text-lg text-gray-900">{{ student.religion || '—' }}</p>
@@ -418,10 +399,7 @@ onUnmounted(() => {
               <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><BookOpen class="w-3.5 h-3.5 text-indigo-400 group-hover:text-indigo-600 transition-colors" /> Section</p>
               <p class="font-extrabold text-lg text-gray-900">{{ student.currentSection || student.section || '—' }}</p>
             </div>
-            <div class="sm:col-span-2 lg:col-span-3 bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
-              <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><Home class="w-3.5 h-3.5 text-rose-400 group-hover:text-rose-600 transition-colors" /> Home Address</p>
-              <p class="font-extrabold text-lg text-gray-900">{{ student.homeAddress || '—' }}</p>
-            </div>
+
           </div>
         </div>
 
@@ -434,7 +412,7 @@ onUnmounted(() => {
             </button>
             <p class="text-xs text-gray-400">Compressed automatically · Max 5 MB</p>
           </div>
-          <FormInput label="Contact Number" type="text" :icon="Phone" v-model="formData.contactNumber" placeholder="Enter your contact number" />
+
           <div class="flex justify-end pt-2">
             <ActionButton @click="handleUpdateProfile" variant="primary" :icon="Save">Save Changes</ActionButton>
           </div>

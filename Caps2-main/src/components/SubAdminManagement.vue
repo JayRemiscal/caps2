@@ -95,6 +95,15 @@ const formData = ref({
   subjectField: ''
 });
 
+const GRADE_SECTIONS: Record<string, string[]> = {
+  '7': ['Onyx', 'Sapphire', 'Emerald'],
+  '8': ['Chrysolite', 'Garnet', 'Amethyst', 'Alexandrite'],
+  '9': ['Sardonyx', 'Beryl', 'Carnelian'],
+  '10': ['Jacinth', 'Aquamarine'],
+  '11': ['Citrine', 'Hyacinth', 'Opal', 'Ruby', 'Quartz', 'Flourite', 'Pearl', 'Topaz'],
+  '12': ['Turquoise', 'Jasper', 'Moonstone', 'Azurite', 'Diamond', 'Ivory', 'Morion', 'Obsidian', 'Cobalt', 'Gold']
+};
+
 // Load sub-admins from Supabase
 onMounted(async () => {
   try {
@@ -782,12 +791,16 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                 <label class="block text-sm text-slate-700 mb-2">
                   Section
                 </label>
-                <input
-                  type="text"
+                <select
                   v-model="formData.section"
-                  class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  placeholder="Enter section"
-                />
+                  :disabled="!formData.gradeLevel"
+                  class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
+                >
+                  <option value="">Select section</option>
+                  <option v-for="sec in GRADE_SECTIONS[formData.gradeLevel.replace('Grade ', '')] || []" :key="sec" :value="sec">
+                    {{ sec }}
+                  </option>
+                </select>
               </div>
             </template>
 
@@ -831,9 +844,9 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 
     <!-- Details Modal -->
     <BaseModal :open="showDetailsModal && !!selectedAdmin" @update:open="!$event && (showDetailsModal = false, selectedAdmin = null)" maxWidth="2xl">
-      <template v-if="selectedAdmin">
+      <template #header v-if="selectedAdmin">
         <!-- Header -->
-        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl">
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="w-12 h-12 bg-white/20 backdrop-blur rounded-full flex items-center justify-center">
               <User class="w-6 h-6 text-white" />
@@ -850,7 +863,9 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             <X class="w-5 h-5 text-white" />
           </button>
         </div>
+      </template>
 
+      <template #default v-if="selectedAdmin">
         <!-- Body -->
         <div class="p-6 space-y-6">
           <!-- Profile Section -->
@@ -1037,8 +1052,11 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
           </div>
         </div>
 
+      </template>
+
+      <template #footer v-if="selectedAdmin">
         <!-- Footer -->
-        <div class="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-4 flex justify-end gap-3 rounded-b-2xl">
+        <div class="bg-white border-t border-slate-200 px-6 py-4 flex justify-end gap-3">
           <button
             @click="showDetailsModal = false; selectedAdmin = null;"
             class="px-6 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#002266] transition-colors font-semibold"
@@ -1104,8 +1122,12 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
               </div>
               <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Section</label>
-                <input v-model="editForm.section" type="text" placeholder="Section"
-                  class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
+                <select v-model="editForm.section" :disabled="!editForm.gradeLevel" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
+                  <option value="">Select section</option>
+                  <option v-for="sec in GRADE_SECTIONS[(editForm.gradeLevel || '').replace('Grade ', '')] || []" :key="sec" :value="sec">
+                    {{ sec }}
+                  </option>
+                </select>
               </div>
             </template>
             <div v-if="editForm.teacherType === 'subject'">

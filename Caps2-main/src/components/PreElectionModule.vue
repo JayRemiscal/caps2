@@ -54,6 +54,13 @@ const loadStudentData = async () => {
   }
 };
 
+// Always re-fetch fresh student data from Supabase before opening the form
+// so eligibility fields (GWA, behavior grade, religion) reflect the true DB state.
+const openCandidacyForm = async () => {
+  await loadStudentData();
+  showCandidacyForm.value = true;
+};
+
 const loadApplicationData = async () => {
   if (!currentStudent.value) return;
   try {
@@ -672,7 +679,7 @@ const downloadApplication = async () => {
                 You have a saved draft. Click below to continue where you left off and complete your candidacy application.
               </p>
               <ActionButton
-                @click="showCandidacyForm = true"
+                @click="openCandidacyForm"
                 variant="primary"
                 :icon="FileText"
                 size="lg"
@@ -692,7 +699,7 @@ const downloadApplication = async () => {
                 Apply as a candidate for the Student Council Election. Complete the application form to get started.
               </p>
               <ActionButton
-                @click="showCandidacyForm = true"
+                @click="openCandidacyForm"
                 variant="primary"
                 :icon="FileText"
                 size="lg"
