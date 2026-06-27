@@ -236,7 +236,9 @@ const handleApprove = async (app: ApprovalEntry) => {
     const existingCandidates = await candidateService.getAllCandidates();
     const existing = existingCandidates.find(c => c.studentId === app.studentId);
 
-    const nextStatus = app.partyAffiliation === 'Independent' ? 'approved' : 'pending_president_approval';
+    // null/empty partyAffiliation also means Independent
+    const isIndependent = !app.partyAffiliation || app.partyAffiliation.trim().toLowerCase() === 'independent';
+    const nextStatus = isIndependent ? 'approved' : 'pending_president_approval';
 
     if (existing) {
       // Update the existing record's status
@@ -652,7 +654,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
               class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold rounded-lg transition-all shadow-lg"
             >
               <CheckCircle2 class="w-4 h-4" />
-              {{ candidate.partyAffiliation === 'Independent' ? 'Approve Application' : 'Approve → Send to President' }}
+              {{ (!candidate.partyAffiliation || candidate.partyAffiliation.trim().toLowerCase() === 'independent') ? 'Approve Application' : 'Approve → Send to President' }}
             </button>
           </div>
 

@@ -476,6 +476,10 @@ const handleDeleteCandidate = async (id: string) => {
   }
 };
 
+// Normalize party affiliation: null/undefined/empty/'Independent' all become 'Independent'
+const normalizeParty = (p?: string) =>
+  (!p || p.trim().toLowerCase() === 'independent') ? 'Independent' : p.trim();
+
 // Filter and Sort candidates
 const filteredCandidates = computed(() => {
   return props.candidates.filter(candidate => {
@@ -489,10 +493,13 @@ const filteredCandidates = computed(() => {
     
     return matchesSearch && matchesPosition && matchesStage;
   }).sort((a, b) => {
-    // 1. Sort by Party (Group by party)
-    const partyA = a.partyAffiliation || 'ZZZ Initial'; // Independents go to the end
-    const partyB = b.partyAffiliation || 'ZZZ Initial';
-    const partyCompare = partyA.localeCompare(partyB);
+    // 1. Sort by Party — Independents always go to the end
+    const partyA = normalizeParty(a.partyAffiliation);
+    const partyB = normalizeParty(b.partyAffiliation);
+    // Push 'Independent' after all named parties
+    const sortKeyA = partyA === 'Independent' ? 'ZZZ_Independent' : partyA;
+    const sortKeyB = partyB === 'Independent' ? 'ZZZ_Independent' : partyB;
+    const partyCompare = sortKeyA.localeCompare(sortKeyB);
     if (partyCompare !== 0) return partyCompare;
 
     // 2. Sort by Position order (President at top)
@@ -509,7 +516,8 @@ const filteredCandidates = computed(() => {
 const groupedCandidatesByParty = computed(() => {
   const groups: Record<string, Candidate[]> = {};
   filteredCandidates.value.forEach(candidate => {
-    const party = candidate.partyAffiliation || 'Independent';
+    // Use the same normalizer so null/undefined/'Independent' all land in the same bucket
+    const party = normalizeParty(candidate.partyAffiliation);
     if (!groups[party]) {
       groups[party] = [];
     }
@@ -666,16 +674,32 @@ const pendingCount = computed(() => {
           <div 
             v-for="(partyCandidates, party) in groupedCandidatesByParty" 
             :key="party"
-            class="bg-white border-2 border-gray-100 rounded-2xl overflow-hidden shadow-sm"
+            :class="[
+              'border-2 rounded-2xl overflow-hidden shadow-sm',
+              party === 'Independent'
+                ? 'bg-amber-50/30 border-amber-200'
+                : 'bg-white border-gray-100'
+            ]"
           >
-            <!-- Party Header -->
+            <!-- Party/Independent Header -->
             <div 
               @click="toggleParty(party)"
-              class="flex items-center justify-between p-5 bg-gradient-to-r from-white to-gray-50 cursor-pointer hover:bg-blue-50/30 transition-all border-b-2 border-transparent hover:border-blue-100 group"
+              :class="[
+                'flex items-center justify-between p-5 cursor-pointer transition-all border-b-2 border-transparent group',
+                party === 'Independent'
+                  ? 'bg-gradient-to-r from-amber-50 to-yellow-50 hover:bg-amber-100/50 hover:border-amber-200'
+                  : 'bg-gradient-to-r from-white to-gray-50 hover:bg-blue-50/30 hover:border-blue-100'
+              ]"
             >
               <div class="flex items-center gap-4">
-                <div class="relative w-12 h-12 bg-gradient-to-br from-[#003399]/10 to-[#0044CC]/5 rounded-xl flex items-center justify-center shadow-sm border border-[#003399]/20 group-hover:scale-105 transition-transform">
-                  <Users class="w-6 h-6 text-[#003399]" />
+                <div :class="[
+                  'relative w-12 h-12 rounded-xl flex items-center justify-center shadow-sm border group-hover:scale-105 transition-transform',
+                  party === 'Independent'
+                    ? 'bg-gradient-to-br from-amber-100 to-yellow-50 border-amber-300'
+                    : 'bg-gradient-to-br from-[#003399]/10 to-[#0044CC]/5 border-[#003399]/20'
+                ]">
+                  <User v-if="party === 'Independent'" class="w-6 h-6 text-amber-600" />
+                  <Users v-else class="w-6 h-6 text-[#003399]" />
                   <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="absolute flex h-4 w-4" style="top: 0px; right: 0px;">
                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80"></span>
                     <span class="relative inline-flex rounded-full h-4 w-4 bg-red-500 border-2 border-white shadow-sm"></span>
@@ -683,7 +707,15 @@ const pendingCount = computed(() => {
                 </div>
                 <div class="flex flex-col">
                   <div class="flex items-center gap-3">
-                    <h3 class="font-extrabold text-xl text-gray-900 tracking-tight">{{ party }}</h3>
+                    <h3 :class="[
+                      'font-extrabold text-xl tracking-tight',
+                      party === 'Independent' ? 'text-amber-700' : 'text-gray-900'
+                    ]">{{ party }}</h3>
+                    <!-- Independent badge -->
+                    <span v-if="party === 'Independent'" class="px-2.5 py-0.5 bg-amber-100 text-amber-700 text-xs font-bold rounded-full border border-amber-300 flex items-center gap-1">
+                      <User class="w-3 h-3" /> No Party
+                    </span>
+                    <!-- Needs Review badge -->
                     <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="px-3 py-1 bg-red-50 text-red-700 text-xs font-bold rounded-full flex items-center gap-1.5 border border-red-200 shadow-sm">
                       <Clock class="w-3.5 h-3.5 text-red-500" />
                       Needs Review
@@ -692,8 +724,14 @@ const pendingCount = computed(() => {
                   <p class="text-sm text-gray-500 font-medium mt-0.5">{{ partyCandidates.length }} candidate{{ partyCandidates.length !== 1 ? 's' : '' }}</p>
                 </div>
               </div>
-              <div class="w-10 h-10 flex items-center justify-center rounded-lg group-hover:bg-blue-50 transition-colors">
-                <ChevronDown class="w-5 h-5 text-gray-400 group-hover:text-[#003399] transition-all duration-300" :style="{ transform: isPartyExpanded(party) ? 'rotate(180deg)' : 'none' }" />
+              <div :class="[
+                'w-10 h-10 flex items-center justify-center rounded-lg transition-colors',
+                party === 'Independent' ? 'group-hover:bg-amber-100' : 'group-hover:bg-blue-50'
+              ]">
+                <ChevronDown :class="[
+                  'w-5 h-5 transition-all duration-300',
+                  party === 'Independent' ? 'text-amber-400 group-hover:text-amber-600' : 'text-gray-400 group-hover:text-[#003399]'
+                ]" :style="{ transform: isPartyExpanded(party) ? 'rotate(180deg)' : 'none' }" />
               </div>
             </div>
 
