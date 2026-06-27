@@ -138,7 +138,7 @@ const loadApplicationData = async () => {
       } catch { receivedRecommendations.value = []; }
 
       // Party members ONLY shown when president has fully approved (both admin + president)
-      if (candidateApprovalStatus.value === 'approved' && app.partyAffiliation) {
+      if (candidateApprovalStatus.value === 'approved' && app.partyAffiliation && app.partyAffiliation !== 'Independent') {
         try {
           const positionOrder = ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs', 'Vice President for Records', 'Vice President for Business and Finance', 'Executive Director for Sports', 'Executive Director for Literature, Music and Arts', 'Executive Director of Publication'];
           partyMates.value = allCandidates

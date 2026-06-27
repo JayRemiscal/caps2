@@ -236,9 +236,11 @@ const handleApprove = async (app: ApprovalEntry) => {
     const existingCandidates = await candidateService.getAllCandidates();
     const existing = existingCandidates.find(c => c.studentId === app.studentId);
 
+    const nextStatus = app.partyAffiliation === 'Independent' ? 'approved' : 'pending_president_approval';
+
     if (existing) {
       // Update the existing record's status
-      await candidateService.updateCandidateStatus(existing.id, 'pending_president_approval');
+      await candidateService.updateCandidateStatus(existing.id, nextStatus);
     } else {
       // No existing record — create one using the application data
       await candidateService.upsertCandidate({
@@ -251,14 +253,14 @@ const handleApprove = async (app: ApprovalEntry) => {
         platform: app.platformStatement,
         photoUrl: app.photoUrl,
         partyAffiliation: app.partyAffiliation,
-        status: 'pending_president_approval',
+        status: nextStatus,
         applicationDate: app.submittedDate ?? new Date().toISOString(),
       });
     }
 
     // Reflect in local state
     candidates.value = candidates.value.map(c =>
-      c.id === app.id ? { ...c, candidateStatus: 'pending_president_approval' } : c
+      c.id === app.id ? { ...c, candidateStatus: nextStatus } : c
     );
     setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
   } catch (error) {
@@ -650,7 +652,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
               class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold rounded-lg transition-all shadow-lg"
             >
               <CheckCircle2 class="w-4 h-4" />
-              Approve → Send to President
+              {{ candidate.partyAffiliation === 'Independent' ? 'Approve Application' : 'Approve → Send to President' }}
             </button>
           </div>
 

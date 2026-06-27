@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Users, ChevronDown, ChevronUp, Award } from 'lucide-vue-next';
+import { Users, ChevronDown, ChevronUp, Award, User, BookOpen } from 'lucide-vue-next';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 
@@ -29,7 +29,9 @@ const props = defineProps<{
 }>();
 
 const parties = ref<Party[]>([]);
+const independentCandidates = ref<Candidate[]>([]);
 const expandedParty = ref<string | null>(null);
+const expandedIndependent = ref<string | null>(null);
 
 const loadParties = async () => {
   try {
@@ -47,10 +49,16 @@ const loadParties = async () => {
 
     // Group candidates by party affiliation
     const partyMap = new Map<string, Candidate[]>();
+    const indeps: Candidate[] = [];
+
     candidates.forEach(c => {
       const key = c.partyAffiliation || 'Independent';
-      if (!partyMap.has(key)) partyMap.set(key, []);
-      partyMap.get(key)!.push(c as unknown as Candidate);
+      if (key === 'Independent') {
+        indeps.push(c as unknown as Candidate);
+      } else {
+        if (!partyMap.has(key)) partyMap.set(key, []);
+        partyMap.get(key)!.push(c as unknown as Candidate);
+      }
     });
 
     const partyList: Party[] = [];
@@ -68,7 +76,7 @@ const loadParties = async () => {
       }
     });
 
-    // Add remaining (Independent / unapproved parties still with candidates)
+    // Add remaining unapproved parties still with candidates
     partyMap.forEach((members, name) => {
       partyList.push({
         name,
@@ -79,6 +87,7 @@ const loadParties = async () => {
 
     partyList.sort((a, b) => b.members.length - a.members.length);
     parties.value = partyList;
+    independentCandidates.value = indeps;
   } catch (error) {
     console.error('Failed to load parties:', error);
     parties.value = [];
@@ -98,6 +107,10 @@ onUnmounted(() => {
 
 const toggleParty = (partyName: string) => {
   expandedParty.value = expandedParty.value === partyName ? null : partyName;
+};
+
+const toggleIndependent = (candidateId: string) => {
+  expandedIndependent.value = expandedIndependent.value === candidateId ? null : candidateId;
 };
 
 const getPositionBadgeColor = (position: string) => {
@@ -142,10 +155,11 @@ const sortMembers = (members: Candidate[]) => {
 </script>
 
 <template>
-  <div v-if="parties.length === 0" class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/30 p-8 rounded-xl shadow-md">
-    <div class="text-center py-8">
+  <div class="space-y-8 pb-4">
+    <div v-if="parties.length === 0 && independentCandidates.length === 0" class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/30 p-8 rounded-xl shadow-md">
+      <div class="text-center py-8">
       <Users class="w-16 h-16 text-gray-300 mx-auto mb-4" />
-      <p class="text-gray-500 text-lg">No parties created yet</p>
+      <p class="text-gray-500 text-lg">No candidates or parties created yet</p>
       <p class="text-gray-400 text-sm mt-2">
         {{ showOnlyApproved 
           ? 'Parties will appear here once candidates are approved'
@@ -262,6 +276,107 @@ const sortMembers = (members: Candidate[]) => {
       </div>
     </div>
   </div>
+    </div>
+  </div>
+
+  <!-- Independent Candidates Section -->
+    <div v-if="independentCandidates.length > 0" class="space-y-4 pt-4 border-t border-gray-100">
+      <div class="flex items-center gap-2 mb-4">
+        <div class="w-7 h-7 bg-[#003399]/10 rounded-lg flex items-center justify-center">
+          <User class="w-4 h-4 text-[#003399]" />
+        </div>
+        <h3 class="text-[#003399] font-bold text-base">
+          Independent Candidates
+        </h3>
+      </div>
+    <div class="space-y-4">
+      <div 
+        v-for="candidate in sortMembers(independentCandidates)" 
+        :key="candidate.id"
+        class="bg-white border-2 border-[#66CCFF]/30 overflow-hidden shadow-md hover:shadow-xl transition-all rounded-xl"
+      >
+        <!-- Independent Header (Accordion Toggle) -->
+        <button
+          @click="toggleIndependent(candidate.id)"
+          class="w-full p-4 sm:p-6 flex items-center justify-between hover:bg-[#F0F8FF] transition-colors focus:outline-none gap-3"
+        >
+          <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <!-- Avatar -->
+            <div class="flex-shrink-0">
+              <img
+                v-if="candidate.photoUrl"
+                :src="candidate.photoUrl"
+                :alt="candidate.fullName"
+                class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover border-2 border-[#66CCFF]"
+              />
+              <div v-else class="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center shadow-md">
+                <span class="text-white text-lg font-bold">
+                  {{ candidate.fullName.charAt(0) }}
+                </span>
+              </div>
+            </div>
+            
+            <div class="text-left min-w-0">
+              <h3 class="text-base sm:text-xl font-bold text-[#003399] break-words">{{ candidate.fullName }}</h3>
+              <p class="text-xs sm:text-sm text-gray-600">
+                Running for <span class="font-semibold text-[#003399]">{{ candidate.position }}</span>
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <span :class="['text-xs sm:text-sm font-semibold px-2 sm:px-3 py-1 rounded-full shadow-sm hidden sm:inline-block',
+              candidate.status === 'approved' ? 'bg-green-100 text-green-700' :
+              candidate.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+              'bg-red-100 text-red-700'
+            ]">
+              {{ candidate.status.charAt(0).toUpperCase() + candidate.status.slice(1) }}
+            </span>
+            <ChevronUp v-if="expandedIndependent === candidate.id" class="w-5 h-5 text-[#003399]" />
+            <ChevronDown v-else class="w-5 h-5 text-[#003399]" />
+          </div>
+        </button>
+
+        <!-- Independent Details List (Expanded Content) -->
+        <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedIndependent === candidate.id ? '1fr' : '0fr', opacity: expandedIndependent === candidate.id ? 1 : 0 }">
+          <div class="overflow-hidden min-h-0">
+            <div class="border-t-2 border-[#66CCFF]/30 bg-gradient-to-br from-[#F0F8FF] to-white p-6">
+              
+              <div class="flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mb-4">
+                  <div>
+                    <span class="text-gray-500">Student ID:</span>
+                    <span class="text-gray-700 font-semibold ml-2">{{ candidate.studentId }}</span>
+                  </div>
+                  <div>
+                    <span class="text-gray-500">Grade Level:</span>
+                    <span class="text-gray-700 font-semibold ml-2">{{ candidate.gradeLevel }}</span>
+                  </div>
+                  <!-- Mobile status (visible only on small screens since it's hidden in the header) -->
+                  <div class="sm:hidden">
+                    <span class="text-gray-500">Status:</span>
+                    <span :class="['ml-2 font-semibold',
+                      candidate.status === 'approved' ? 'text-green-600' :
+                      candidate.status === 'pending' ? 'text-yellow-600' :
+                      'text-red-600'
+                    ]">
+                      {{ candidate.status.charAt(0).toUpperCase() + candidate.status.slice(1) }}
+                    </span>
+                  </div>
+                </div>
+
+                <div v-if="!hidePlatform && candidate.platform" class="mt-2 p-4 bg-white rounded-lg border border-[#66CCFF]/30 shadow-sm">
+                  <p class="text-xs text-[#003399] uppercase font-bold mb-2 flex items-center gap-2">
+                    <BookOpen class="w-4 h-4" /> Platform
+                  </p>
+                  <p class="text-sm text-gray-700 whitespace-pre-wrap">{{ candidate.platform }}</p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+      </div>
     </div>
   </div>
 </template>
