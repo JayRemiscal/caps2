@@ -208,7 +208,14 @@ const getApprovalStage = (candidate: Candidate): ApprovalStage => {
   if (candidate.status === 'approved') return 'approved';
   if (candidate.status === 'rejected') return 'rejected';
   // If candidacy_application is already 'approved' (forwarded to president)
-  if (forwardedToPresidentIds.value.has(candidate.id)) return 'waiting-president';
+  if (forwardedToPresidentIds.value.has(candidate.id)) {
+    // Independent candidates do not have a party president.
+    // If they got stuck in this state, revert to pending-admin so admin can fully approve them.
+    if (candidate.partyAffiliation === 'Independent' || !candidate.partyAffiliation) {
+      return 'pending-admin';
+    }
+    return 'waiting-president';
+  }
   return 'pending-admin';
 };
 
@@ -311,18 +318,33 @@ const handleApprove = async (candidate: Candidate) => {
       showSuccessNotification('Presidential candidate approved! Their party is now active and on the ballot.');
 
     } else {
-      // Non-president: only forward to party president
-      // Update candidacy_application to 'approved' — no candidates table change needed
-      await candidateService.updateApplicationStatus(
-        candidate.id, 'approved', props.userName || 'CeSA Admin'
-      );
-      // Mark locally as forwarded
-      forwardedToPresidentIds.value = new Set([...forwardedToPresidentIds.value, candidate.id]);
-      const updatedCandidates = props.candidates.map(c =>
-        c.id === candidate.id ? { ...c } : c
-      );
-      emit('update:candidates', updatedCandidates);
-      showSuccessNotification('Application forwarded to party president for final approval.');
+      if (candidate.partyAffiliation === 'Independent' || !candidate.partyAffiliation) {
+        // Independent candidate: fully approve them immediately
+        await candidateService.updateCandidateStatus(candidate.id, 'approved');
+        await candidateService.updateApplicationStatus(
+          candidate.id, 'approved', props.userName || 'CeSA Admin'
+        );
+        const updatedCandidates = props.candidates.map(c =>
+          c.id === candidate.id
+            ? { ...c, approvalHistory: [...history, newHistoryEntry], status: 'approved' as const }
+            : c
+        );
+        emit('update:candidates', updatedCandidates);
+        showSuccessNotification('Independent candidate fully approved! They are now on the ballot.');
+      } else {
+        // Non-president, party member: only forward to party president
+        // Update candidacy_application to 'approved' — no candidates table change needed
+        await candidateService.updateApplicationStatus(
+          candidate.id, 'approved', props.userName || 'CeSA Admin'
+        );
+        // Mark locally as forwarded
+        forwardedToPresidentIds.value = new Set([...forwardedToPresidentIds.value, candidate.id]);
+        const updatedCandidates = props.candidates.map(c =>
+          c.id === candidate.id ? { ...c } : c
+        );
+        emit('update:candidates', updatedCandidates);
+        showSuccessNotification('Application forwarded to party president for final approval.');
+      }
     }
 
     window.dispatchEvent(new Event('candidatesUpdated'));
