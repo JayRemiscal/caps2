@@ -54,9 +54,11 @@ interface Connection {
 
 interface Props {
   registrarName: string;
+  activeView?: string; // 'registrar-dashboard' | 'info-requests'
 }
 
 const props = defineProps<Props>();
+const currentView = computed(() => props.activeView ?? 'registrar-dashboard');
 
 const students = ref<Student[]>([]);
 const connections = ref<Connection[]>([]);
@@ -89,14 +91,35 @@ const globalSearch = ref('');
 // ── Info Requests ──────────────────────────────────────────────────────────
 const showRequestsPanel = ref(false);
 const pendingRequests = ref<InfoRequest[]>([]);
+const fulfilledRequests = ref<InfoRequest[]>([]);
 const pendingCount = computed(() => pendingRequests.value.length);
 const fulfillingRequest = ref<InfoRequest | null>(null);
 const fulfillForm = ref({ gwa: '' as string | number, behaviorGrade: '', religion: '', isBaptized: false, isTransferee: false, transferDate: '' });
 const isFulfilling = ref(false);
+const isEditMode = ref(false); // true when editing an already-fulfilled request
+const infoRequestSearch = ref('');
+
+const filteredPendingRequests = computed(() => {
+  const q = infoRequestSearch.value.toLowerCase().trim();
+  if (!q) return pendingRequests.value;
+  return pendingRequests.value.filter(req => 
+    req.studentName.toLowerCase().includes(q) || req.studentId.toLowerCase().includes(q)
+  );
+});
+
+const filteredFulfilledRequests = computed(() => {
+  const q = infoRequestSearch.value.toLowerCase().trim();
+  if (!q) return fulfilledRequests.value;
+  return fulfilledRequests.value.filter(req => 
+    req.studentName.toLowerCase().includes(q) || req.studentId.toLowerCase().includes(q)
+  );
+});
 
 const loadPendingRequests = async () => {
   try {
     pendingRequests.value = await infoRequestService.getPending();
+    const all = await infoRequestService.getAll();
+    fulfilledRequests.value = all.filter(r => r.status === 'fulfilled');
   } catch { /* ignore */ }
 };
 
@@ -109,6 +132,7 @@ const RELIGIONS_LIST = [
 
 const openFulfillModal = (req: InfoRequest) => {
   fulfillingRequest.value = req;
+  isEditMode.value = false;
   // Pre-populate with the student's existing DB data so the registrar
   // can see current values and deliberately clear or update them.
   const existingStudent = students.value.find(s => s.studentId === req.studentId);
@@ -122,13 +146,25 @@ const openFulfillModal = (req: InfoRequest) => {
   };
 };
 
+const openEditFulfilledModal = (req: InfoRequest) => {
+  fulfillingRequest.value = req;
+  isEditMode.value = true;
+  // Pre-fill from the fulfilled request's saved data (not the live student record)
+  fulfillForm.value = {
+    gwa: req.gwa ?? '',
+    behaviorGrade: req.behaviorGrade ?? '',
+    religion: req.religion ?? '',
+    isBaptized: req.isBaptized ?? false,
+    isTransferee: req.isTransferee ?? false,
+    transferDate: (req as any).transferDate ?? '',
+  };
+};
+
 const handleFulfillRequest = async () => {
   if (!fulfillingRequest.value) return;
   if (isFulfilling.value) return;
   isFulfilling.value = true;
   try {
-    // Always write all fields — including null/empty to allow the registrar
-    // to deliberately clear previously-set values.
     const fillData = {
       gwa: fulfillForm.value.gwa !== '' ? Number(fulfillForm.value.gwa) : null,
       behaviorGrade: (fulfillForm.value.behaviorGrade as any) || null,
@@ -137,10 +173,16 @@ const handleFulfillRequest = async () => {
       isTransferee: fulfillForm.value.isTransferee,
       transferDate: fulfillForm.value.isTransferee && fulfillForm.value.transferDate ? fulfillForm.value.transferDate : null,
     };
-    // Save to request record
-    await infoRequestService.fulfill(fulfillingRequest.value.id, fillData);
-    // Also update the student record directly — always write every field so
-    // clearing a value (e.g. setting GWA to blank) actually clears it in the DB.
+
+    if (isEditMode.value) {
+      // Edit an already-fulfilled request — update fields but keep status as fulfilled
+      await infoRequestService.updateFulfilled(fulfillingRequest.value.id, fillData);
+    } else {
+      // First time fulfilling — mark as fulfilled
+      await infoRequestService.fulfill(fulfillingRequest.value.id, fillData);
+    }
+
+    // Also update the student record directly
     const student = students.value.find(s => s.studentId === fulfillingRequest.value!.studentId);
     if (student) {
       const updatePayload: any = {
@@ -156,10 +198,10 @@ const handleFulfillRequest = async () => {
     }
     await loadPendingRequests();
     fulfillingRequest.value = null;
-    alert('Student info updated and request fulfilled!');
+    alert(isEditMode.value ? 'Student info updated successfully!' : 'Student info updated and request fulfilled!');
   } catch (err) {
     console.error(err);
-    alert('Failed to fulfill request.');
+    alert('Failed to save changes.');
   } finally {
     isFulfilling.value = false;
   }
@@ -875,11 +917,138 @@ const handleSyncConnections = async () => {
 <template>
   <PageContainer>
     <div class="space-y-8">
-      <PageHeader
-        title="Registrar Dashboard"
-        description="Manage student records and teacher-student relationships"
-        :icon="GraduationCap"
-      />
+
+      <!-- ── Info Requests Full Page ── -->
+      <template v-if="currentView === 'info-requests'">
+        <PageHeader
+          title="Student Info Requests"
+          description="Review and fulfill or edit submitted student information requests"
+          :icon="ClipboardList"
+        />
+
+        <!-- Summary stats -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-amber-50 border-2 border-amber-200 rounded-xl p-5 flex items-center gap-4 shadow-sm">
+            <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0 border border-amber-200">
+              <Clock class="w-6 h-6 text-amber-600" />
+            </div>
+            <div>
+              <p class="text-2xl font-bold text-amber-700">{{ pendingRequests.length }}</p>
+              <p class="text-sm text-amber-600 font-medium">Pending Requests</p>
+            </div>
+          </div>
+          <div class="bg-green-50 border-2 border-green-200 rounded-xl p-5 flex items-center gap-4 shadow-sm">
+            <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 border border-green-200">
+              <CheckCircle class="w-6 h-6 text-green-600" />
+            </div>
+            <div>
+              <p class="text-2xl font-bold text-green-700">{{ fulfilledRequests.length }}</p>
+              <p class="text-sm text-green-600 font-medium">Fulfilled Requests</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="relative">
+          <Search class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            v-model="infoRequestSearch"
+            type="text"
+            placeholder="Search requests by student name or ID..."
+            class="w-full pl-10 pr-4 py-3 bg-white border-2 border-[#003399]/20 focus:border-[#003399] rounded-xl outline-none transition-all shadow-sm focus:shadow-md"
+          />
+        </div>
+
+        <!-- Pending Requests Table -->
+        <div class="bg-white border-2 border-amber-200 rounded-xl shadow overflow-hidden">
+          <div class="bg-gradient-to-r from-amber-400 to-amber-500 px-6 py-4 flex items-center gap-3">
+            <Clock class="w-5 h-5 text-white" />
+            <h3 class="text-white font-bold text-lg">Pending Requests</h3>
+            <span class="ml-auto bg-white/20 text-white text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredPendingRequests.length }}</span>
+          </div>
+          <div v-if="filteredPendingRequests.length === 0" class="text-center py-12 text-gray-400">
+            <CheckCircle class="w-12 h-12 mx-auto mb-3 text-green-300" />
+            <p class="font-semibold">{{ infoRequestSearch ? 'No matching pending requests' : 'No pending requests' }}</p>
+          </div>
+          <table v-else class="w-full">
+            <thead class="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Student</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Grade / Section</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Date Requested</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Notes</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              <tr v-for="req in filteredPendingRequests" :key="req.id" class="hover:bg-amber-50 transition-colors">
+                <td class="px-4 py-3">
+                  <p class="font-semibold text-gray-900 text-sm">{{ req.studentName }}</p>
+                  <p class="text-xs text-gray-500">{{ req.studentId }}</p>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-700">{{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500 italic max-w-xs truncate">{{ req.notes || '—' }}</td>
+                <td class="px-4 py-3">
+                  <button @click="openFulfillModal(req)" class="px-3 py-1.5 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-colors">
+                    Fill In Info
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Fulfilled Requests Table -->
+        <div class="bg-white border-2 border-green-200 rounded-xl shadow overflow-hidden">
+          <div class="bg-gradient-to-r from-green-500 to-green-600 px-6 py-4 flex items-center gap-3">
+            <CheckCircle class="w-5 h-5 text-white" />
+            <h3 class="text-white font-bold text-lg">Fulfilled Requests</h3>
+            <span class="ml-auto bg-white/20 text-white text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredFulfilledRequests.length }}</span>
+          </div>
+          <div v-if="filteredFulfilledRequests.length === 0" class="text-center py-12 text-gray-400">
+            <Clock class="w-12 h-12 mx-auto mb-3 text-gray-300" />
+            <p class="font-semibold">{{ infoRequestSearch ? 'No matching fulfilled requests' : 'No fulfilled requests yet' }}</p>
+          </div>
+          <table v-else class="w-full">
+            <thead class="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Student</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Grade / Section</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">GWA</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Behavior</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Date</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+              <tr v-for="req in filteredFulfilledRequests" :key="req.id" class="hover:bg-green-50 transition-colors">
+                <td class="px-4 py-3">
+                  <p class="font-semibold text-gray-900 text-sm">{{ req.studentName }}</p>
+                  <p class="text-xs text-gray-500">{{ req.studentId }}</p>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-700">{{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</td>
+                <td class="px-4 py-3 text-sm font-semibold text-gray-900">{{ req.gwa ?? '—' }}</td>
+                <td class="px-4 py-3 text-sm text-gray-700">{{ req.behaviorGrade ?? '—' }}</td>
+                <td class="px-4 py-3 text-sm text-gray-500">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
+                <td class="px-4 py-3">
+                  <button @click="openEditFulfilledModal(req)" class="px-3 py-1.5 text-xs font-bold text-green-700 border-2 border-green-400 hover:bg-green-500 hover:text-white rounded-lg transition-colors">
+                    ✎ Edit
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+
+      <!-- ── Main Registrar Dashboard ── -->
+      <template v-else>
+        <PageHeader
+          title="Registrar Dashboard"
+          description="Manage student records and teacher-student relationships"
+          :icon="GraduationCap"
+        />
 
       <!-- Student Records Management -->
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
@@ -1227,6 +1396,7 @@ const handleSyncConnections = async () => {
         </div>
         </div>
       </Card>
+      </template>
     </div>
   </PageContainer>
 
@@ -1589,6 +1759,46 @@ const handleSyncConnections = async () => {
               </button>
             </div>
           </div>
+
+          <!-- Fulfilled Requests Section -->
+          <div v-if="fulfilledRequests.length > 0" class="mt-4">
+            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider px-1 mb-2">Already Fulfilled — Click to Edit</p>
+            <div
+              v-for="req in fulfilledRequests"
+              :key="req.id"
+              class="bg-green-50 border-2 border-green-200 hover:border-green-400 rounded-xl p-4 transition-all shadow-sm hover:shadow-md cursor-pointer"
+              @click="openEditFulfilledModal(req)"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center flex-shrink-0">
+                    <CheckCircle class="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <p class="font-bold text-gray-900 text-sm">{{ req.studentName }}</p>
+                    <p class="text-gray-500 text-xs">ID: {{ req.studentId }}</p>
+                    <p v-if="req.gradeLevel || req.section" class="text-green-700 text-xs font-medium mt-0.5">
+                      {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
+                    <CheckCircle class="w-3 h-3" /> Fulfilled
+                  </span>
+                  <p class="text-gray-400 text-xs mt-1">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
+                </div>
+              </div>
+              <div class="mt-3 pt-2 border-t border-green-100">
+                <button
+                  @click.stop="openEditFulfilledModal(req)"
+                  class="w-full py-1.5 text-xs font-bold text-green-700 bg-green-100 hover:bg-green-600 hover:text-white rounded-lg transition-all"
+                >
+                  ✎ Edit Submitted Info
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </Transition>
@@ -1601,7 +1811,7 @@ const handleSyncConnections = async () => {
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><ClipboardList class="w-5 h-5" /></div>
         <div>
-          <h3 class="font-bold">Fill In Student Info</h3>
+          <h3 class="font-bold">{{ isEditMode ? 'Edit Submitted Info' : 'Fill In Student Info' }}</h3>
           <p v-if="fulfillingRequest" class="text-blue-200 text-xs">{{ fulfillingRequest.studentName }} · ID: {{ fulfillingRequest.studentId }}</p>
         </div>
       </div>
@@ -1691,7 +1901,7 @@ const handleSyncConnections = async () => {
           class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-semibold transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           <CheckCircle class="w-4 h-4" />
-          {{ isFulfilling ? 'Saving...' : 'Save & Fulfill' }}
+          {{ isFulfilling ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Save & Fulfill') }}
         </button>
       </div>
     </div>

@@ -27,7 +27,8 @@ import {
   CheckCircle,
   Loader2,
   Upload,
-  Camera
+  Camera,
+  FileText
 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
 
@@ -296,6 +297,7 @@ const ALL_MENU_ITEMS = [
   // Role-specific dashboards — appear first for their respective roles
   { id: 'teacher-dashboard',        label: 'Dashboard',             icon: LayoutDashboard },
   { id: 'registrar-dashboard',      label: 'Dashboard',             icon: LayoutDashboard },
+  { id: 'info-requests',            label: 'Info Requests',         icon: FileText },
   { id: 'studentaffair-dashboard',  label: 'Dashboard',             icon: LayoutDashboard },
   { id: 'core-header',              label: 'CORE',        isHeader: true },
   { id: 'dashboard',                label: 'Dashboard',            icon: LayoutDashboard },

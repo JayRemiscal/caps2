@@ -48,7 +48,7 @@ import RegistrarDashboard from './components/RegistrarDashboard.vue';
 import StudentAffairDashboard from './components/StudentAffairDashboard.vue';
 import ActivityLogs from './components/ActivityLogs.vue';
 
-type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'password-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'studentaffair-dashboard' | 'activity-logs';
+type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'password-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'info-requests' | 'studentaffair-dashboard' | 'activity-logs';
 type UserRole = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair' | null;
 
 export type ApprovalHistoryEntry = {
@@ -683,9 +683,10 @@ const studentPageTitle = computed(() => {
       />
       
       <RegistrarDashboard 
-        v-if="activeModule === 'registrar-dashboard' && rbacService.canAccessModule(userRole, 'registrar-dashboard')"
+        v-if="(activeModule === 'registrar-dashboard' || activeModule === 'info-requests') && rbacService.canAccessModule(userRole, 'registrar-dashboard')"
         :registrarName="userName"
         :registrarEmail="currentStudentEmail"
+        :activeView="activeModule"
       />
       
       <StudentAffairDashboard 

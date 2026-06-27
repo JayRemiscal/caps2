@@ -29,6 +29,7 @@ export type Permission =
   | 'view:activity-logs'
   | 'view:teacher-dashboard'
   | 'view:registrar-dashboard'
+  | 'view:info-requests'
   | 'view:studentaffair-dashboard'
   // Data mutation
   | 'edit:election'
@@ -61,7 +62,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'view:teacher-dashboard', 'view:results',
   ],
   registrar: [                   
-    'view:registrar-dashboard', 'view:results',
+    'view:registrar-dashboard', 'view:info-requests', 'view:results',
     'edit:students', 'manage:passwords',
   ],
   studentaffair: [
@@ -87,6 +88,7 @@ const MODULE_PERMISSION: Record<string, Permission> = {
   'activity-logs':           'view:activity-logs',
   'teacher-dashboard':       'view:teacher-dashboard',
   'registrar-dashboard':     'view:registrar-dashboard',
+  'info-requests':           'view:info-requests',
   'studentaffair-dashboard': 'view:studentaffair-dashboard',
   // Student portal modules
   'home':                    'vote',          // any voter can see home
