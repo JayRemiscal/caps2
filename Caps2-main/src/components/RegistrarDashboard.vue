@@ -961,10 +961,10 @@ const handleSyncConnections = async () => {
 
         <!-- Pending Requests Table -->
         <div class="bg-white border-2 border-amber-200 rounded-xl shadow overflow-hidden">
-          <div class="bg-gradient-to-r from-amber-400 to-amber-500 px-6 py-4 flex items-center gap-3">
-            <Clock class="w-5 h-5 text-white" />
-            <h3 class="text-white font-bold text-lg">Pending Requests</h3>
-            <span class="ml-auto bg-white/20 text-white text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredPendingRequests.length }}</span>
+          <div class="bg-amber-50 border-b border-amber-200 px-6 py-4 flex items-center gap-3">
+            <Clock class="w-5 h-5 text-amber-600" />
+            <h3 class="text-amber-800 font-bold text-lg">Pending Requests</h3>
+            <span class="ml-auto bg-amber-200 text-amber-800 text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredPendingRequests.length }}</span>
           </div>
           <div v-if="filteredPendingRequests.length === 0" class="text-center py-12 text-gray-400">
             <CheckCircle class="w-12 h-12 mx-auto mb-3 text-green-300" />
@@ -1001,10 +1001,10 @@ const handleSyncConnections = async () => {
 
         <!-- Fulfilled Requests Table -->
         <div class="bg-white border-2 border-green-200 rounded-xl shadow overflow-hidden">
-          <div class="bg-gradient-to-r from-green-500 to-green-600 px-6 py-4 flex items-center gap-3">
-            <CheckCircle class="w-5 h-5 text-white" />
-            <h3 class="text-white font-bold text-lg">Fulfilled Requests</h3>
-            <span class="ml-auto bg-white/20 text-white text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredFulfilledRequests.length }}</span>
+          <div class="bg-green-50 border-b border-green-200 px-6 py-4 flex items-center gap-3">
+            <CheckCircle class="w-5 h-5 text-green-600" />
+            <h3 class="text-green-800 font-bold text-lg">Fulfilled Requests</h3>
+            <span class="ml-auto bg-green-200 text-green-800 text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredFulfilledRequests.length }}</span>
           </div>
           <div v-if="filteredFulfilledRequests.length === 0" class="text-center py-12 text-gray-400">
             <Clock class="w-12 h-12 mx-auto mb-3 text-gray-300" />

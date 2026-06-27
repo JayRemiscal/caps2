@@ -12,6 +12,7 @@ import {
   BarChart3,
   User,
   LogOut,
+  ClipboardList,
   X,
   Shield,
   Menu,
