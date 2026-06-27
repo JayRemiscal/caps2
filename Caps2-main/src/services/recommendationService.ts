@@ -23,9 +23,16 @@ export const recommendationService = {
     }));
   },
 
-  async getByTeacher(teacherEmail: string): Promise<any[]> {
-    const { data, error } = await supabase
-      .from('teacher_recommendations').select('*').eq('teacher_email', teacherEmail);
+  async getByTeacher(teacherEmail: string, teacherName?: string): Promise<any[]> {
+    let query = supabase.from('teacher_recommendations').select('*');
+    if (teacherEmail) {
+      query = query.eq('teacher_email', teacherEmail);
+    } else if (teacherName) {
+      query = query.eq('teacher_name', teacherName);
+    } else {
+      query = query.eq('teacher_email', teacherEmail);
+    }
+    const { data, error } = await query;
     if (error) throw error;
     return (data ?? []).map(r => ({
       id: r.id, teacherName: r.teacher_name, teacherEmail: r.teacher_email,

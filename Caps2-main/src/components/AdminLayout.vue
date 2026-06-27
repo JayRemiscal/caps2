@@ -579,13 +579,15 @@ const changePassword = async () => {
           </div>
         </template>
         <template v-else>
-          <button
-            @click="emit('logout')"
-            class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md"
-          >
-            <LogOut class="w-4 h-4" />
-            Logout
-          </button>
+          <slot name="header-actions">
+            <button
+              @click="emit('logout')"
+              class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md"
+            >
+              <LogOut class="w-4 h-4" />
+              Logout
+            </button>
+          </slot>
         </template>
       </header>
 

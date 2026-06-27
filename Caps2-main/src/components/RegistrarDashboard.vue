@@ -399,6 +399,11 @@ onMounted(async () => {
   window.addEventListener('subAdminsUpdated', loadData);
   document.addEventListener('mousedown', handleClickOutside);
 
+  // Allow the top-bar bell to open the requests panel
+  const openPanel = () => { showRequestsPanel.value = true; };
+  window.addEventListener('openRegistrarRequests', openPanel);
+  onUnmounted(() => window.removeEventListener('openRegistrarRequests', openPanel));
+
   // Poll for new requests every 30 seconds
   const reqInterval = setInterval(loadPendingRequests, 30000);
   onUnmounted(() => clearInterval(reqInterval));
@@ -874,26 +879,7 @@ const handleSyncConnections = async () => {
         title="Registrar Dashboard"
         description="Manage student records and teacher-student relationships"
         :icon="GraduationCap"
-      >
-        <template #actions>
-          <!-- Notification Bell -->
-          <div class="relative inline-flex">
-            <button
-              @click="showRequestsPanel = true"
-              class="p-2.5 hover:bg-blue-50 rounded-full transition-colors group flex items-center justify-center"
-              title="Pending Info Requests"
-            >
-              <Bell class="w-8 h-8 text-[#003399] group-hover:scale-110 transition-transform duration-200" />
-            </button>
-            <span
-              v-if="pendingCount > 0"
-              class="pointer-events-none absolute top-0 right-0 z-10 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white shadow-sm"
-            >
-              {{ pendingCount > 99 ? '99+' : pendingCount }}
-            </span>
-          </div>
-        </template>
-      </PageHeader>
+      />
 
       <!-- Student Records Management -->
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">

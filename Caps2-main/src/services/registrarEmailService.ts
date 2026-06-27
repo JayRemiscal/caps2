@@ -15,6 +15,29 @@ export const registrarEmailService = {
         return true;
       }
 
+      // Fetch all registrars from the database using the same service used everywhere else
+      let toEmail = 'ivancarl.graciano@msunaawan.edu.ph'; // Fallback
+      try {
+        const { authService } = await import('./authService');
+        const allSubAdmins = await authService.getAllSubAdmins(true); // force refresh
+        const registrarEmails = allSubAdmins
+          .filter(a => a.role === 'registrar' && a.email && a.email.trim() !== '')
+          .map(a => a.email!.trim());
+
+        console.log('[RegistrarEmail] All registrar accounts found:', allSubAdmins.filter(a => a.role === 'registrar'));
+        console.log('[RegistrarEmail] Valid registrar emails:', registrarEmails);
+
+        if (registrarEmails.length > 0) {
+          toEmail = registrarEmails.join(',');
+        } else {
+          console.warn('[RegistrarEmail] No registrar emails found in DB, using fallback:', toEmail);
+        }
+      } catch (fetchErr) {
+        console.error('[RegistrarEmail] Failed to fetch registrar emails from DB, using fallback:', fetchErr);
+      }
+
+      console.log('[RegistrarEmail] Final sending to:', toEmail);
+
       const templateParams = {
         student_name: studentName,
         registrar_team: 'Admin/Registrar Team',
@@ -23,7 +46,7 @@ export const registrarEmailService = {
         fields_to_update: 'GWA, Behavior Grade, Religion, Baptized status, Transferee status' + (notes ? `\n\nAdditional Notes from student:\n${notes}` : ''),
         portal_name: 'CeSA Election Management System',
         portal_link: 'https://mma-ems.vercel.app',
-        to_email: 'ivancarl.graciano@msunaawan.edu.ph', // Mapped to {{to_email}} in the EmailJS template
+        to_email: toEmail, // Dynamically set to registrar emails
         reply_to: 'admin@school.edu'
       };
 

@@ -451,7 +451,11 @@ const handleArchiveElection = async () => {
     // 8. Reset student flags
     await supabase.from('students').update({ has_voted: false, is_candidate: false }).eq('status', 'active');
 
-    // 9. Clear election config last (after all FK dependents are gone)
+    // 9. Clear all student info requests submitted to registrar
+    const { error: e9 } = await supabase.from('student_info_requests').delete().not('id', 'is', null);
+    if (e9) console.error('student_info_requests delete error:', e9);
+
+    // 10. Clear election config last (after all FK dependents are gone)
     const { error: e8 } = await supabase.from('election_config').delete().not('id', 'is', null);
     if (e8) console.error('election_config delete error:', e8);
 

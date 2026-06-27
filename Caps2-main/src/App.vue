@@ -15,7 +15,8 @@ import {
   Users,
   BarChart3,
   Menu,
-  ClipboardList
+  ClipboardList,
+  Bell
 } from 'lucide-vue-next';
 import { candidateService } from './services/candidateService';
 import { studentService } from './services/studentService';
@@ -23,6 +24,7 @@ import { electionService } from './services/electionService';
 import { rbacService } from './services/rbacService';
 import { activityLogService } from './services/activityLogService';
 import { authService } from './services/authService';
+import { infoRequestService } from './services/infoRequestService';
 
 import MonitoringDashboard from './components/MonitoringDashboard.vue';
 import CandidateManagement from './components/CandidateManagement.vue';
@@ -178,6 +180,16 @@ const electionPhase = ref('No Active Election');
 const currentStudentPhoto = ref(''); // profile photo for logged-in student
 const hasPendingPresidentApprovals = ref(false);
 
+// Registrar notification bell — pending info request count
+const registrarPendingCount = ref(0);
+let registrarPollTimer: ReturnType<typeof setInterval> | null = null;
+const loadRegistrarPending = async () => {
+  if (userRole.value !== 'registrar') return;
+  try {
+    registrarPendingCount.value = await infoRequestService.getPendingCount();
+  } catch { /* ignore */ }
+};
+
 // Restore session immediately on app load
 restoreSession();
 
@@ -285,6 +297,11 @@ const calculatePendingPresidentApprovals = async () => {
   } catch (error) {
     hasPendingPresidentApprovals.value = false;
   }
+};
+
+const handleOpenRegistrarRequests = () => {
+  window.dispatchEvent(new Event('openRegistrarRequests'));
+  loadRegistrarPending();
 };
 
 watch(currentStudentId, () => {
@@ -551,6 +568,17 @@ const isPrincipal = () => userRole.value === 'principal';
 const isRegistrar = () => userRole.value === 'registrar';
 const isStudentAffair = () => userRole.value === 'studentaffair';
 
+// Start/stop registrar poll based on role
+watch(userRole, (role) => {
+  if (role === 'registrar') {
+    loadRegistrarPending();
+    registrarPollTimer = setInterval(loadRegistrarPending, 30_000);
+  } else {
+    if (registrarPollTimer) { clearInterval(registrarPollTimer); registrarPollTimer = null; }
+    registrarPendingCount.value = 0;
+  }
+}, { immediate: true });
+
 /** RBAC-guarded module switch — silently blocks unauthorized access */
 const setActiveModule = (module: Module | string) => {
   if (!rbacService.canAccessModule(userRole.value, module as string)) {
@@ -585,6 +613,23 @@ const studentPageTitle = computed(() => {
       @nameUpdated="handleNameUpdated"
       :electionPhase="electionPhase"
     >
+      <!-- Registrar: notification bell in top bar -->
+      <template v-if="userRole === 'registrar'" #header-actions>
+        <div class="relative inline-flex">
+          <button
+            @click="handleOpenRegistrarRequests"
+            class="relative p-3 hover:bg-gray-100 rounded-full transition-colors"
+            :title="`${registrarPendingCount} pending info request${registrarPendingCount !== 1 ? 's' : ''}`"
+          >
+            <Bell class="w-6 h-6 text-[#003399]" />
+            <span
+              v-if="registrarPendingCount > 0"
+              class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
+            >{{ registrarPendingCount > 99 ? '99+' : registrarPendingCount }}</span>
+          </button>
+        </div>
+      </template>
+
       <DashboardModule v-if="activeModule === 'dashboard' && rbacService.canAccessModule(userRole, 'dashboard')" />
       
       <ElectionSetup 
