@@ -289,7 +289,9 @@ export const studentService = {
         supabase.from('parties').delete().eq('creator_student_id', studentId),
         supabase.from('teacher_student_connections').delete().eq('student_id', studentId),
         supabase.from('teacher_recommendations').delete().eq('student_id', studentId),
-        supabase.from('votes').delete().eq('voter_id', studentId)
+        supabase.from('votes').delete().eq('voter_id', studentId),
+        supabase.from('incident_records').delete().eq('student_id', studentId),
+        supabase.from('student_info_requests').delete().eq('student_id', studentId),
       ]);
     }
 
