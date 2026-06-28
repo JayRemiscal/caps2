@@ -237,37 +237,28 @@ const sortMembers = (members: Candidate[]) => {
               </div>
 
               <!-- Member Info -->
-              <div class="flex-1">
-                <div class="flex items-start justify-between gap-2 mb-2 flex-wrap">
-                  <div class="min-w-0">
-                    <h5 class="text-[#003399] font-bold text-base sm:text-lg break-words">{{ member.fullName }}</h5>
-                    <p class="text-gray-600 text-xs sm:text-sm">Student ID: {{ member.studentId }}</p>
-                  </div>
-                  <span :class="`${getPositionBadgeColor(member.position)} text-white text-xs px-2 sm:px-3 py-1 rounded-full font-semibold flex-shrink-0`">
+              <div class="flex-1 min-w-0 overflow-hidden">
+                <div class="mb-2">
+                  <h5 class="text-[#003399] font-bold text-base sm:text-lg break-words leading-snug">{{ member.fullName }}</h5>
+                  <p class="text-gray-500 text-xs mt-0.5">Student ID: {{ member.studentId }}</p>
+                  <span class="inline-block mt-1 text-[#003399] text-xs font-bold">
                     {{ member.position }}
                   </span>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm mb-2">
-                  <div>
-                    <span class="text-gray-500">Grade Level:</span>
-                    <span class="text-gray-700 font-semibold ml-2">{{ member.gradeLevel }}</span>
-                  </div>
-                  <div>
-                    <span class="text-gray-500">Status:</span>
-                    <span :class="['ml-2 font-semibold',
-                      member.status === 'approved' ? 'text-green-600' :
-                      member.status === 'pending' ? 'text-yellow-600' :
-                      'text-red-600'
-                    ]">
-                      {{ member.status.charAt(0).toUpperCase() + member.status.slice(1) }}
-                    </span>
-                  </div>
+                <div class="text-sm mb-2">
+                  <span class="text-gray-500">Grade Level:</span>
+                  <span class="text-gray-700 font-semibold ml-2">{{ member.gradeLevel }}</span>
                 </div>
 
-                <div v-if="!hidePlatform && member.platform" class="mt-2 p-3 bg-[#F0F8FF] rounded-lg border border-[#66CCFF]/30">
-                  <p class="text-xs text-gray-500 uppercase font-semibold mb-1">Platform</p>
-                  <p class="text-sm text-gray-700 line-clamp-2">{{ member.platform }}</p>
+                <div v-if="!hidePlatform && member.platform" class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
+                  <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
+                  </div>
+                  <div class="bg-[#F8FBFF] px-3 py-2.5">
+                    <p class="text-sm text-gray-700 break-all leading-relaxed">{{ member.platform }}</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -293,85 +284,47 @@ const sortMembers = (members: Candidate[]) => {
       <div 
         v-for="candidate in sortMembers(independentCandidates)" 
         :key="candidate.id"
-        class="bg-white border-2 border-[#66CCFF]/30 overflow-hidden shadow-md hover:shadow-xl transition-all rounded-xl"
+        class="bg-white border-2 border-[#66CCFF]/20 rounded-lg p-4 hover:border-[#003399] transition-all"
       >
-        <!-- Independent Header (Accordion Toggle) -->
-        <button
-          @click="toggleIndependent(candidate.id)"
-          class="w-full p-4 sm:p-6 flex items-center justify-between hover:bg-[#F0F8FF] transition-colors focus:outline-none gap-3"
-        >
-          <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-            <!-- Avatar -->
-            <div class="flex-shrink-0">
-              <img
-                v-if="candidate.photoUrl"
-                :src="candidate.photoUrl"
-                :alt="candidate.fullName"
-                class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover border-2 border-[#66CCFF]"
-              />
-              <div v-else class="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center shadow-md">
-                <span class="text-white text-lg font-bold">
-                  {{ candidate.fullName.charAt(0) }}
-                </span>
-              </div>
-            </div>
-            
-            <div class="text-left min-w-0">
-              <h3 class="text-base sm:text-xl font-bold text-[#003399] break-words">{{ candidate.fullName }}</h3>
-              <p class="text-xs sm:text-sm text-gray-600">
-                Running for <span class="font-semibold text-[#003399]">{{ candidate.position }}</span>
-              </p>
+        <div class="flex items-start gap-4">
+          <!-- Photo -->
+          <div class="flex-shrink-0">
+            <img
+              v-if="candidate.photoUrl"
+              :src="candidate.photoUrl"
+              :alt="candidate.fullName"
+              class="w-16 h-16 rounded-lg object-cover border-2 border-[#66CCFF]"
+            />
+            <div v-else class="w-16 h-16 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center">
+              <span class="text-white text-xl font-bold">
+                {{ candidate.fullName.charAt(0) }}
+              </span>
             </div>
           </div>
-          <div class="flex items-center gap-2 flex-shrink-0">
-            <span :class="['text-xs sm:text-sm font-semibold px-2 sm:px-3 py-1 rounded-full shadow-sm hidden sm:inline-block',
-              candidate.status === 'approved' ? 'bg-green-100 text-green-700' :
-              candidate.status === 'pending' ? 'bg-amber-100 text-amber-700' :
-              'bg-red-100 text-red-700'
-            ]">
-              {{ candidate.status.charAt(0).toUpperCase() + candidate.status.slice(1) }}
-            </span>
-            <ChevronUp v-if="expandedIndependent === candidate.id" class="w-5 h-5 text-[#003399]" />
-            <ChevronDown v-else class="w-5 h-5 text-[#003399]" />
-          </div>
-        </button>
 
-        <!-- Independent Details List (Expanded Content) -->
-        <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedIndependent === candidate.id ? '1fr' : '0fr', opacity: expandedIndependent === candidate.id ? 1 : 0 }">
-          <div class="overflow-hidden min-h-0">
-            <div class="border-t-2 border-[#66CCFF]/30 bg-gradient-to-br from-[#F0F8FF] to-white p-6">
-              
-              <div class="flex-1">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mb-4">
-                  <div>
-                    <span class="text-gray-500">Student ID:</span>
-                    <span class="text-gray-700 font-semibold ml-2">{{ candidate.studentId }}</span>
-                  </div>
-                  <div>
-                    <span class="text-gray-500">Grade Level:</span>
-                    <span class="text-gray-700 font-semibold ml-2">{{ candidate.gradeLevel }}</span>
-                  </div>
-                  <!-- Mobile status (visible only on small screens since it's hidden in the header) -->
-                  <div class="sm:hidden">
-                    <span class="text-gray-500">Status:</span>
-                    <span :class="['ml-2 font-semibold',
-                      candidate.status === 'approved' ? 'text-green-600' :
-                      candidate.status === 'pending' ? 'text-yellow-600' :
-                      'text-red-600'
-                    ]">
-                      {{ candidate.status.charAt(0).toUpperCase() + candidate.status.slice(1) }}
-                    </span>
-                  </div>
-                </div>
+          <!-- Candidate Info -->
+          <div class="flex-1 min-w-0 overflow-hidden">
+            <div class="mb-2">
+              <h5 class="text-[#003399] font-bold text-base sm:text-lg break-words leading-snug">{{ candidate.fullName }}</h5>
+              <p class="text-gray-500 text-xs mt-0.5">Student ID: {{ candidate.studentId }}</p>
+              <span class="inline-block mt-1 text-[#003399] text-xs font-bold">
+                {{ candidate.position }}
+              </span>
+            </div>
 
-                <div v-if="!hidePlatform && candidate.platform" class="mt-2 p-4 bg-white rounded-lg border border-[#66CCFF]/30 shadow-sm">
-                  <p class="text-xs text-[#003399] uppercase font-bold mb-2 flex items-center gap-2">
-                    <BookOpen class="w-4 h-4" /> Platform
-                  </p>
-                  <p class="text-sm text-gray-700 whitespace-pre-wrap">{{ candidate.platform }}</p>
-                </div>
+            <div class="text-sm mb-2">
+              <span class="text-gray-500">Grade Level:</span>
+              <span class="text-gray-700 font-semibold ml-2">{{ candidate.gradeLevel }}</span>
+            </div>
+
+            <div v-if="!hidePlatform && candidate.platform" class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
+              <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
               </div>
-
+              <div class="bg-[#F8FBFF] px-3 py-2.5">
+                <p class="text-sm text-gray-700 break-all leading-relaxed whitespace-pre-wrap">{{ candidate.platform }}</p>
+              </div>
             </div>
           </div>
         </div>
