@@ -203,7 +203,7 @@ onUnmounted(() => {
     <div class="space-y-6">
 
       <!-- ── Page Header with notification bell ── -->
-      <div class="relative">
+      <div class="relative z-50">
         <PageHeader title="My Profile" description="Manage your account information and settings" :icon="User" />
         <div class="absolute top-0 right-0 z-10">
           <button @click="showNotifications = !showNotifications" class="relative p-3 hover:bg-gray-100 rounded-full transition-colors" :title="`${notifications.filter(n => !n.read).length} unread notifications`">
