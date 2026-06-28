@@ -1,10 +1,10 @@
 import emailjs from '@emailjs/browser';
 
 // TODO: Replace these with your actual EmailJS credentials
-const EMAILJS_SERVICE_ID = 'service_1t8hyed' as string;
-const EMAILJS_TEMPLATE_ID = 'template_mvs84ct' as string;
-const EMAILJS_CREDENTIALS_TEMPLATE_ID = 'template_0nhlrjq' as string;
-const EMAILJS_PUBLIC_KEY = '2rF62haMvxkYRTJyY' as string;
+const EMAILJS_SERVICE_ID = 'service_ytqhryj' as string;
+const EMAILJS_TEMPLATE_ID = 'template_lb0l0js' as string;
+const EMAILJS_CREDENTIALS_TEMPLATE_ID = 'template_wj0z95k' as string;
+const EMAILJS_PUBLIC_KEY = '7oMmaRxthWwpjx4XC' as string;
 
 export const emailService = {
   sendOTP: async (email: string, otp: string, studentName: string) => {
