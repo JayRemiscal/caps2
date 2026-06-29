@@ -9,6 +9,8 @@ import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
 import { emailService } from '../services/emailService';
 import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
+import { registrarEmailService } from '../services/registrarEmailService';
+import { studentFulfillmentEmailService } from '../services/studentFulfillmentEmailService';
 
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -88,6 +90,17 @@ const isImporting = ref(false);
 const importProgress = ref({ done: 0, total: 0 });
 const globalSearch = ref('');
 
+const filteredDeleteStudents = computed(() => {
+  return deleteGrade.value
+    ? students.value.filter(s => s.gradeLevel === deleteGrade.value && (!deleteSection.value || (s.currentSection || s.section) === deleteSection.value))
+    : students.value;
+});
+
+const filteredExportStudents = computed(() => {
+  return exportGrade.value
+    ? students.value.filter(s => s.gradeLevel === exportGrade.value && (!exportSection.value || (s.currentSection || s.section) === exportSection.value))
+    : students.value;
+});
 // ── Info Requests ──────────────────────────────────────────────────────────
 const showRequestsPanel = ref(false);
 const pendingRequests = ref<InfoRequest[]>([]);
@@ -195,6 +208,12 @@ const handleFulfillRequest = async () => {
       };
       await studentService.update(student.id, updatePayload);
       students.value = students.value.map(s => s.id === student.id ? { ...s, ...updatePayload } : s);
+      
+      // Auto email student if this is a first-time fulfillment
+      if (!isEditMode.value && student.email) {
+        studentFulfillmentEmailService.sendStudentFulfillmentAlert(student.email, fulfillingRequest.value!.studentName)
+          .catch(err => console.error("Failed to send fulfillment email:", err));
+      }
     }
     await loadPendingRequests();
     fulfillingRequest.value = null;
@@ -630,15 +649,25 @@ const handleImportCSV = (event: Event) => {
             columns.shift(); // Remove the Student ID column to match expected format
         }
 
-        while (columns.length < 16) {
+        while (columns.length < 7) {
           columns.push('');
         }
         
         const [
-          lastName, firstName, middleName, email, age, gender, gradeLevel, previousSection,
-          currentSection, contactNumber, religion, isBaptizedStr, lrn,
-          homeAddress, isTransfereeStr, transferDate, behaviorGrade, gwaStr
+          lastName, firstName, middleName, email, gender, gradeLevel, currentSection
         ] = columns;
+
+        const age = '';
+        const previousSection = '';
+        const contactNumber = '';
+        const religion = '';
+        const isBaptizedStr = '';
+        const lrn = '';
+        const homeAddress = '';
+        const isTransfereeStr = '';
+        const transferDate = '';
+        const behaviorGrade = '';
+        const gwaStr = '';
 
         if (firstName && gradeLevel) {
           const studentId = startingId.toString();
@@ -742,73 +771,36 @@ const handleImportCSV = (event: Event) => {
 };
 
 const handleDownloadSampleCSV = () => {
-    // Column order must match the CSV parser in handleImportCSV:
-    // [lastName, firstName, middleName, email, age, gender, gradeLevel, previousSection,
-    //  currentSection, contactNumber, religion, isBaptizedStr, lrn,
-    //  homeAddress, isTransfereeStr, transferDate, behaviorGrade, gwaStr]
     const headers = [
       "Last Name",
       "First Name",
-      "Middle Name (optional)",
+      "MI or Middle Initial (optional)",
       "Email",
-      "Age (optional)",
       "Gender",
       "Grade Level",
-      "Previous Section (filled by student)",
-      "Current Section",
-      "Contact Number (optional)",
-      "Religion (filled by student)",
-      "Baptized (Yes/No - filled by student)",
-      "LRN (optional)",
-      "Home Address (optional)",
-      "Transferee (Yes/No - filled by student)",
-      "Transfer Date YYYY-MM-DD (if transferee)",
-      "Behavior Grade A/B/C/D (filled by student)",
-      "General Weighted Average (filled by student)"
+      "Section"
     ].join(",");
 
     // Sample row 1: Regular student — only registrar-required fields filled
     const sampleRow1 = [
       "Dela Cruz",        // Last Name
       "Juan",             // First Name
-      "Santos",           // Middle Name
+      "S.",               // Middle Name
       "juan@example.com", // Email
-      "16",               // Age (optional)
       "Male",             // Gender
       "Grade 10",         // Grade Level
-      "",                 // Previous Section (student fills during candidacy)
-      "St. Mark",         // Current Section
-      "",                 // Contact Number (optional)
-      "",                 // Religion (student fills during candidacy)
-      "",                 // Baptized (student fills during candidacy)
-      "",                 // LRN (optional)
-      "",                 // Home Address (optional)
-      "",                 // Transferee (student fills during candidacy)
-      "",                 // Transfer Date
-      "",                 // Behavior Grade (student fills during candidacy)
-      ""                  // GWA (student fills during candidacy)
+      "St. Mark"          // Section
     ].join(",");
 
     // Sample row 2: Female student with Grade 11
     const sampleRow2 = [
       "Reyes",              // Last Name
       "Maria",              // First Name
-      "Lim",                // Middle Name
+      "L.",                 // Middle Name
       "maria@example.com",  // Email
-      "17",                 // Age
       "Female",             // Gender
       "Grade 11",           // Grade Level
-      "",                   // Previous Section (student fills during candidacy)
-      "St. Luke",           // Current Section
-      "",                   // Contact Number
-      "",                   // Religion
-      "",                   // Baptized
-      "",                   // LRN
-      "",                   // Home Address
-      "",                   // Transferee
-      "",                   // Transfer Date
-      "",                   // Behavior Grade
-      ""                    // GWA
+      "St. Luke"            // Section
     ].join(",");
 
     const sampleCSV = [headers, sampleRow1, sampleRow2].join("\n");
@@ -844,18 +836,13 @@ const handleExportAll = () => {
     ? `${exportGrade.value.replace(' ', '_')}${exportSection.value ? '_Sec' + exportSection.value : ''}`
     : 'all';
   const headers = [
-    "Student ID", "Last Name", "First Name", "Middle Name", "Email", "Age", "Gender",
-    "Grade Level", "Previous Section", "Current Section", "Contact Number", "Religion",
-    "Baptized", "LRN", "Home Address", "Transferee", "Transfer Date",
-    "Behavior Grade", "General Percentage"
+    "Student ID", "Last Name", "First Name", "MI or Middle Initial", "Email", "Gender",
+    "Grade Level", "Section"
   ].join(",");
   const csvContent = toExport.map(s => [
     `"${s.studentId}"`, `"${s.lastName || ''}"`, `"${s.firstName || ''}"`, `"${s.middleName || ''}"`,
-    `"${s.email}"`, `"${s.age || ''}"`, `"${s.gender || ''}"`,
-    `"${s.gradeLevel}"`, `"${s.previousSection || ''}"`, `"${s.currentSection || s.section || ''}"`,
-    `"${s.contactNumber || ''}"`, `"${s.religion || ''}"`, `"${s.isBaptized ? 'Yes' : 'No'}"`,
-    `"${s.lrn || ''}"`, `"${s.homeAddress || ''}"`, `"${s.isTransferee ? 'Yes' : 'No'}"`,
-    `"${s.transferDate || ''}"`, `"${s.behaviorGrade || ''}"`, `"${s.gwa !== undefined ? s.gwa : ''}"`
+    `"${s.email}"`, `"${s.gender || ''}"`,
+    `"${s.gradeLevel}"`, `"${s.currentSection || s.section || ''}"`
   ].join(",")).join("\n");
   const blob = new Blob([`${headers}\n${csvContent}`], { type: 'text/csv' });
   const url = window.URL.createObjectURL(blob);
@@ -927,24 +914,20 @@ const handleSyncConnections = async () => {
         />
 
         <!-- Summary stats -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="bg-amber-50 border-2 border-amber-200 rounded-xl p-5 flex items-center gap-4 shadow-sm">
-            <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0 border border-amber-200">
-              <Clock class="w-6 h-6 text-amber-600" />
+        <div class="grid grid-cols-2 gap-4">
+          <div class="bg-amber-50 border-2 border-amber-200 rounded-xl p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
+            <div class="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center mb-3 border border-amber-200">
+              <Clock class="w-7 h-7 text-amber-600" />
             </div>
-            <div>
-              <p class="text-2xl font-bold text-amber-700">{{ pendingRequests.length }}</p>
-              <p class="text-sm text-amber-600 font-medium">Pending Requests</p>
-            </div>
+            <p class="text-3xl font-bold text-amber-700">{{ pendingRequests.length }}</p>
+            <p class="text-sm text-amber-600 font-semibold mt-1 uppercase tracking-wide">Pending</p>
           </div>
-          <div class="bg-green-50 border-2 border-green-200 rounded-xl p-5 flex items-center gap-4 shadow-sm">
-            <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 border border-green-200">
-              <CheckCircle class="w-6 h-6 text-green-600" />
+          <div class="bg-green-50 border-2 border-green-200 rounded-xl p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
+            <div class="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mb-3 border border-green-200">
+              <CheckCircle class="w-7 h-7 text-green-600" />
             </div>
-            <div>
-              <p class="text-2xl font-bold text-green-700">{{ fulfilledRequests.length }}</p>
-              <p class="text-sm text-green-600 font-medium">Fulfilled Requests</p>
-            </div>
+            <p class="text-3xl font-bold text-green-700">{{ fulfilledRequests.length }}</p>
+            <p class="text-sm text-green-600 font-semibold mt-1 uppercase tracking-wide">Fulfilled</p>
           </div>
         </div>
 
@@ -1567,7 +1550,7 @@ const handleSyncConnections = async () => {
           <AlertTriangle class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
           <div>
             <p class="text-red-900 text-xs font-semibold leading-relaxed">
-              This will permanently delete <strong>{{ deleteGrade ? (deleteSection ? `Section ${deleteSection}` : deleteGrade) : 'All' }} ({{ (deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length.toLocaleString() }} student(s))</strong> from the database.
+              This will permanently delete <strong>{{ deleteGrade ? (deleteSection ? `Section ${deleteSection}` : deleteGrade) : 'All' }} ({{ filteredDeleteStudents.length.toLocaleString() }} student(s))</strong> from the database.
             </p>
             <p class="text-red-600 text-xs mt-1.5 font-medium">This action cannot be undone.</p>
           </div>
@@ -1579,7 +1562,7 @@ const handleSyncConnections = async () => {
             <button @click="showDeleteAllConfirm = false" class="flex-1 px-4 py-2.5 bg-white border-2 border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-gray-700 font-bold rounded-xl text-sm transition-all shadow-sm">
               Cancel
             </button>
-            <button @click="confirmDeleteAll" :disabled="(deleteGrade ? students.filter(s => s.gradeLevel === deleteGrade && (!deleteSection || (s.currentSection || s.section) === deleteSection)) : students).length === 0" class="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300 disabled:cursor-not-allowed shadow-md hover:shadow-lg">
+            <button @click="confirmDeleteAll" :disabled="filteredDeleteStudents.length === 0" class="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300 disabled:cursor-not-allowed shadow-md hover:shadow-lg">
               <Trash2 class="w-4 h-4" /> Delete
             </button>
           </div>
@@ -1668,7 +1651,7 @@ const handleSyncConnections = async () => {
           </div>
           <div>
             <p class="text-blue-900 text-xs font-bold leading-tight">{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All Records' }}</p>
-            <p class="text-blue-700 text-[11px] mt-1 font-medium">{{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || (s.currentSection || s.section) === exportSection)) : students).length.toLocaleString() }} student(s) selected</p>
+            <p class="text-blue-700 text-[11px] mt-1 font-medium">{{ filteredExportStudents.length.toLocaleString() }} student(s) selected</p>
           </div>
         </div>
         
