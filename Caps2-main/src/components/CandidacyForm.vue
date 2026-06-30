@@ -298,6 +298,9 @@ const handleClose = async () => {
 const isEligibleForPosition = (positionTitle: string): boolean => {
   if (!props.currentStudent) return false;
 
+  // Grade 7 students cannot run — they must have at least 1 year at MMA
+  if (props.currentStudent.gradeLevel === 'Grade 7') return false;
+
   // Check base eligibility requirements that apply to ALL positions
   const hasGWA = props.currentStudent.gwa !== undefined && props.currentStudent.gwa !== null;
   const gwaCheck = hasGWA && (props.currentStudent.gwa as number) >= 80;
@@ -365,6 +368,19 @@ const checkEligibility = (): { eligible: boolean; checks: EligibilityCheck[]; re
   const checks: EligibilityCheck[] = [];
   let eligible = true;
   let currentRejectionReason = '';
+
+  // Check 0: Grade 7 students cannot run — must have at least 1 year at MMA
+  const isGrade7 = props.currentStudent.gradeLevel === 'Grade 7';
+  checks.push({
+    met: !isGrade7,
+    label: `Must have at least 1 year at MMA (Grade 7 students are not eligible)`,
+    reason: isGrade7 ? 'Grade 7 students cannot run for any position. You must have completed at least 1 year at MMA.' : undefined,
+    icon: !isGrade7 ? 'verified' : 'not-met'
+  });
+  if (isGrade7) {
+    eligible = false;
+    currentRejectionReason = 'Grade 7 students are not eligible to run. At least 1 year of enrollment at MMA is required.';
+  }
 
   // Check 1: General Average ≥ 80
   const hasGWA = props.currentStudent.gwa !== undefined && props.currentStudent.gwa !== null;
@@ -1323,6 +1339,18 @@ const downloadApplication = async () => {
                   Requirements Status:
                 </p>
                 <ul class="space-y-2">
+                  <!-- Grade 7 Check -->
+                  <li :class="['flex items-start gap-2 text-sm', currentStudent?.gradeLevel !== 'Grade 7' ? 'text-green-700' : 'text-red-600']">
+                    <CheckCircle2 v-if="currentStudent?.gradeLevel !== 'Grade 7'" class="w-4 h-4 flex-shrink-0 mt-0.5" />
+                    <XCircle v-else class="w-4 h-4 flex-shrink-0 mt-0.5" />
+                    <span>
+                      Must have at least 1 year at MMA
+                      <span v-if="currentStudent?.gradeLevel === 'Grade 7'" class="font-semibold ml-1">
+                        (Grade 7 students are not eligible to run — complete at least 1 year at MMA first)
+                      </span>
+                    </span>
+                  </li>
+
                   <!-- General Average Check -->
                   <li :class="['flex items-start gap-2 text-sm', currentStudent?.gwa && currentStudent.gwa >= 80 ? 'text-green-700' : 'text-red-600']">
                     <CheckCircle2 v-if="currentStudent?.gwa && currentStudent.gwa >= 80" class="w-4 h-4 flex-shrink-0 mt-0.5" />
