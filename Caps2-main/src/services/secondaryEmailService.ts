@@ -1,11 +1,11 @@
 import emailjs from '@emailjs/browser';
 
 // TODO: Replace these with your actual EmailJS credentials for the different email account
-const EMAILJS_SERVICE_ID = 'service_m2t0pzq' as string;
+const EMAILJS_SERVICE_ID = 'service_7tgr6ih' as string;
 const EMAILJS_TEMPLATE_ID = 'template_07umjzl' as string;
-const EMAILJS_CREDENTIALS_TEMPLATE_ID = 'template_07umjzl' as string;
+const EMAILJS_CREDENTIALS_TEMPLATE_ID = 'template_6k9itm7' as string;
 const EMAILJS_ADMIN_ALERT_TEMPLATE_ID = 'template_pstkmyo' as string;
-const EMAILJS_PUBLIC_KEY = 'T17_2_UcEwftBWcEN' as string;
+const EMAILJS_PUBLIC_KEY = 'b6kjn7Xs5YWEaLdWi' as string;
 
 export const secondaryEmailService = {
   sendOTP: async (email: string, otp: string, studentName: string) => {
@@ -83,7 +83,7 @@ export const secondaryEmailService = {
         position: position,
         party: party,
         date: date,
-        to_email: 'jay.remiscal@msunaawan.edu.ph', // Fallback in case your EmailJS "To Email" field expects a {{to_email}} variable
+        to_email: 'jay.remiscal@msunaawan.edu.ph', // to email admmin
       };
 
       await emailjs.send(
