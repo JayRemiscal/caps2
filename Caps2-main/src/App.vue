@@ -709,20 +709,20 @@ const studentPageTitle = computed(() => {
         v-if="isMobileMenuOpen" 
         @click="isMobileMenuOpen = false"
         @touchstart="isMobileMenuOpen = false" 
-        class="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm cursor-pointer"
+        class="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm cursor-pointer"
       ></div>
 
       <!-- Sidebar -->
       <aside :class="[
-        'fixed lg:static inset-y-0 left-0 z-50 h-screen w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-y-auto transition-transform duration-300 ease-in-out',
-        isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide lg:translate-x-0'
+        'fixed md:static inset-y-0 left-0 z-50 h-screen w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-y-auto transition-transform duration-300 ease-in-out',
+        isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
       ]">
         <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-3">
           <div class="flex items-center gap-3 min-w-0 flex-1">
             <img src="./assets/logo.png" alt="MMA Logo" class="w-10 h-10 object-contain drop-shadow-md flex-shrink-0" />
             <h1 class="text-white font-extrabold text-[15px] leading-tight tracking-tight flex-1">Mindanao Mission Academy</h1>
           </div>
-          <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="lg:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
+          <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
             <X class="w-7 h-7 pointer-events-none" />
           </button>
         </div>
@@ -782,7 +782,7 @@ const studentPageTitle = computed(() => {
           <div class="flex items-center gap-3">
             <button 
               @click="isMobileMenuOpen = true" 
-              class="lg:hidden p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors"
+              class="md:hidden p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors"
             >
               <Menu class="w-6 h-6" />
             </button>
@@ -868,12 +868,12 @@ const studentPageTitle = computed(() => {
 </template>
 
 <style scoped>
-@media (max-width: 1023px) {
+@media (max-width: 767px) {
   .mobile-sidebar-hide {
     transform: translateX(-100%) !important;
   }
 }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   .desktop-content-margin {
     margin-left: 240px !important;
   }
