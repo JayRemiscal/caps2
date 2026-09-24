@@ -666,7 +666,7 @@ const handleImportCSV = (event: Event) => {
         const homeAddress = '';
         const isTransfereeStr = '';
         const transferDate = '';
-        const behaviorGrade = '';
+        const behaviorGrade: string = '';
         const gwaStr = '';
 
         if (firstName && gradeLevel) {

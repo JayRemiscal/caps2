@@ -244,7 +244,16 @@ const checkPendingApplications = async () => {
   }
 };
 
+// ── Viewport height fix (works on ALL devices incl. iOS Safari, Android, desktop-mode phones) ──
+// CSS 100vh is unreliable on mobile — window.innerHeight is the only safe value.
+const setAppHeight = () => {
+  document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`);
+};
+
 onMounted(() => {
+  setAppHeight();
+  window.addEventListener('resize', setAppHeight);
+  window.addEventListener('orientationchange', setAppHeight);
   if (isMainAdmin.value) {
     checkPendingApplications();
     window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
@@ -253,6 +262,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('resize', setAppHeight);
+  window.removeEventListener('orientationchange', setAppHeight);
   window.removeEventListener('partyApplicationsUpdated', checkPendingApplications);
   window.removeEventListener('candidatesUpdated', checkPendingApplications);
 });
@@ -420,7 +431,7 @@ const changePassword = async () => {
 </script>
 
 <template>
-  <div class="flex h-screen overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]">
+  <div class="flex overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]" style="height: var(--app-h, 100vh);">
     
     <!-- Mobile Overlay -->
     <div 
@@ -431,55 +442,58 @@ const changePassword = async () => {
     ></div>
 
     <!-- Sidebar -->
-    <aside :class="[
-      'fixed inset-y-0 left-0 z-50 h-screen w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-y-auto transition-transform duration-300 ease-in-out',
-      isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
-    ]">
+    <aside
+      :class="[
+        'fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-hidden transition-transform duration-300 ease-in-out',
+        isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
+      ]"
+      style="height: var(--app-h, 100vh);"
+    >
       <!-- Logo -->
-      <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-3">
-        <div class="flex items-center gap-3 min-w-0 flex-1">
-          <img src="../assets/logo.png" alt="MMA Logo" class="w-10 h-10 object-contain drop-shadow-md flex-shrink-0" />
-          <h1 class="text-white font-extrabold text-[15px] leading-tight tracking-tight flex-1">Mindanao Mission Academy</h1>
+      <div class="h-16 flex items-center justify-between border-b-4 border-[#FFCC33] px-3 bg-white/10 flex-shrink-0 gap-2">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <img src="../assets/logo.png" alt="MMA Logo" class="w-8 h-8 object-contain drop-shadow-md flex-shrink-0" />
+          <h1 class="text-white font-extrabold text-[11px] leading-tight tracking-tight line-clamp-2 flex-1">Mindanao Mission Academy</h1>
         </div>
-        <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
-          <X class="w-7 h-7 pointer-events-none" />
+        <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
+          <X class="w-5 h-5 pointer-events-none" />
         </button>
       </div>
 
       <!-- Navigation -->
-      <nav class="flex-1 p-4">
-        <ul class="space-y-1">
-          <li v-for="(item, index) in menuItems" :key="item.id" :class="[item.isHeader && (index !== 0 ? 'mt-6 px-4 py-2' : 'mt-0 px-4 py-2')]">
-            <span v-if="item.isHeader" class="text-xs font-bold text-[#FFCC33] tracking-widest">{{ item.label }}</span>
+      <nav class="flex-1 px-3 py-2 overflow-y-auto min-h-0">
+        <ul class="space-y-0.5">
+          <li v-for="(item, index) in menuItems" :key="item.id" :class="[item.isHeader && (index !== 0 ? 'mt-4 px-2 pt-1 pb-0.5' : 'mt-0 px-2 pt-1 pb-0.5')]">
+            <span v-if="item.isHeader" class="text-[10px] font-bold text-[#FFCC33] tracking-widest">{{ item.label }}</span>
             <button
               v-else
               @click="emit('moduleChange', item.id); isMobileMenuOpen = false"
               :class="[
-                'w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all font-semibold',
+                'w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all font-semibold text-sm',
                 activeModule === item.id 
                   ? 'bg-white text-[#003399] shadow-lg' 
                   : 'text-white hover:text-[#FFCC33] hover:bg-white/10'
               ]"
             >
-              <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+              <component :is="item.icon" class="w-4 h-4 flex-shrink-0" />
               <span class="truncate">{{ item.label }}</span>
             </button>
           </li>
         </ul>
       </nav>
 
-      <!-- Account Section -->
-      <div class="p-4 border-t-2 border-white/20">
+      <!-- Account Section (always pinned to bottom) -->
+      <div class="px-3 py-2 border-t-2 border-white/20 flex-shrink-0">
         <button
           @click="openSettings()"
-          class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-white hover:bg-white/10 transition-all"
+          class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-white/10 transition-all"
         >
-          <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
-            <User class="w-5 h-5" />
+          <div class="w-7 h-7 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
+            <User class="w-4 h-4" />
           </div>
           <div class="flex-1 text-left">
-            <p class="text-sm font-semibold">{{ displayName }}</p>
-            <p class="text-xs text-white/70">{{ getRoleDisplayName }}</p>
+            <p class="text-xs font-semibold leading-tight">{{ displayName }}</p>
+            <p class="text-[10px] text-white/70 leading-tight">{{ getRoleDisplayName }}</p>
           </div>
         </button>
       </div>

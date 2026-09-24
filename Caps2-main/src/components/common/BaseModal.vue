@@ -51,12 +51,21 @@ const props = defineProps({
   contentClass: {
     type: String,
     default: ''
+  },
+  preventClose: {
+    type: Boolean,
+    default: false
+  },
+  maxHeight: {
+    type: Boolean,
+    default: false
   }
 });
 
 const emit = defineEmits(['update:open', 'close']);
 
 const close = () => {
+  if (props.preventClose) return;
   emit('update:open', false);
   emit('close');
 };
