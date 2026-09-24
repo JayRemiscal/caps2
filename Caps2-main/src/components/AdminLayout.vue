@@ -450,20 +450,20 @@ const changePassword = async () => {
       style="height: var(--app-h, 100vh);"
     >
       <!-- Logo -->
-      <div class="h-16 flex items-center justify-between border-b-4 border-[#FFCC33] px-3 bg-white/10 flex-shrink-0 gap-2">
-        <div class="flex items-center gap-2 min-w-0 flex-1">
+      <div class="h-16 flex items-center justify-between border-b-4 border-[#FFCC33] px-3 bg-white/10 flex-shrink-0 gap-3">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
           <img src="../assets/logo.png" alt="MMA Logo" class="w-8 h-8 object-contain drop-shadow-md flex-shrink-0" />
-          <h1 class="text-white font-extrabold text-[11px] leading-tight tracking-tight line-clamp-2 flex-1">Mindanao Mission Academy</h1>
+          <h1 class="text-white font-extrabold text-[12px] leading-tight tracking-tight line-clamp-2 flex-1">Mindanao Mission Academy</h1>
         </div>
-        <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
-          <X class="w-5 h-5 pointer-events-none" />
+        <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
+          <X class="w-6 h-6 pointer-events-none" />
         </button>
       </div>
 
       <!-- Navigation -->
-      <nav class="flex-1 px-3 py-2 overflow-y-auto min-h-0">
+      <nav class="flex-1 px-2 py-2 overflow-y-auto min-h-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
         <ul class="space-y-0.5">
-          <li v-for="(item, index) in menuItems" :key="item.id" :class="[item.isHeader && (index !== 0 ? 'mt-4 px-2 pt-1 pb-0.5' : 'mt-0 px-2 pt-1 pb-0.5')]">
+          <li v-for="(item, index) in menuItems" :key="item.id" :class="[item.isHeader && (index !== 0 ? 'mt-3 px-2 pt-1 pb-0.5' : 'mt-0 px-2 pt-1 pb-0.5')]">
             <span v-if="item.isHeader" class="text-[10px] font-bold text-[#FFCC33] tracking-widest">{{ item.label }}</span>
             <button
               v-else
@@ -486,14 +486,14 @@ const changePassword = async () => {
       <div class="px-3 py-2 border-t-2 border-white/20 flex-shrink-0">
         <button
           @click="openSettings()"
-          class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-white hover:bg-white/10 transition-all"
+          class="w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-white hover:bg-white/10 transition-all"
         >
-          <div class="w-7 h-7 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
+          <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
             <User class="w-4 h-4" />
           </div>
           <div class="flex-1 text-left">
-            <p class="text-xs font-semibold leading-tight">{{ displayName }}</p>
-            <p class="text-[10px] text-white/70 leading-tight">{{ getRoleDisplayName }}</p>
+            <p class="text-sm font-semibold leading-tight">{{ displayName }}</p>
+            <p class="text-[11px] text-white/70 leading-tight">{{ getRoleDisplayName }}</p>
           </div>
         </button>
       </div>

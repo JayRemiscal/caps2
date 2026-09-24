@@ -195,7 +195,16 @@ restoreSession();
 
 // Legacy data migration is no longer needed — Supabase is the source of truth.
 
+// ── Viewport height fix (works on ALL devices) ──
+const setAppHeight = () => {
+  document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`);
+};
+
 onMounted(() => {
+  setAppHeight();
+  window.addEventListener('resize', setAppHeight);
+  window.addEventListener('orientationchange', setAppHeight);
+
   // Override native browser alert with styled popup
   window.alert = (msg: string) => { globalAlertRef.value?.show(msg ?? ''); };
   // Override native confirm with styled confirm popup
@@ -230,6 +239,8 @@ onMounted(() => {
   window.addEventListener('candidatesUpdated', handleApprovalsCheck);
   
   onUnmounted(() => {
+    window.removeEventListener('resize', setAppHeight);
+    window.removeEventListener('orientationchange', setAppHeight);
     window.removeEventListener('studentsUpdated', handleStudentsUpdated);
     window.removeEventListener('partyApplicationsUpdated', handleApprovalsCheck);
     window.removeEventListener('candidatesUpdated', handleApprovalsCheck);
@@ -702,7 +713,7 @@ const studentPageTitle = computed(() => {
   </div>
 
   <template v-else>
-    <div class="flex h-screen overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]">
+    <div class="flex overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]" style="height: var(--app-h, 100vh);">
       
       <!-- Mobile Overlay -->
       <div 
@@ -714,31 +725,31 @@ const studentPageTitle = computed(() => {
 
       <!-- Sidebar -->
       <aside :class="[
-        'fixed md:static inset-y-0 left-0 z-50 h-screen w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-y-auto transition-transform duration-300 ease-in-out',
+        'fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-hidden transition-transform duration-300 ease-in-out',
         isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
-      ]">
-        <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] px-4 bg-white/10 flex-shrink-0 gap-3">
+      ]" style="height: var(--app-h, 100vh);">
+        <div class="h-14 flex items-center justify-between border-b-4 border-[#FFCC33] px-3 bg-white/10 flex-shrink-0 gap-3">
           <div class="flex items-center gap-3 min-w-0 flex-1">
-            <img src="./assets/logo.png" alt="MMA Logo" class="w-10 h-10 object-contain drop-shadow-md flex-shrink-0" />
-            <h1 class="text-white font-extrabold text-[15px] leading-tight tracking-tight flex-1">Mindanao Mission Academy</h1>
+            <img src="./assets/logo.png" alt="MMA Logo" class="w-8 h-8 object-contain drop-shadow-md flex-shrink-0" />
+            <h1 class="text-white font-extrabold text-[12px] leading-tight tracking-tight flex-1 line-clamp-2">Mindanao Mission Academy</h1>
           </div>
-          <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
-            <X class="w-7 h-7 pointer-events-none" />
+          <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
+            <X class="w-6 h-6 pointer-events-none" />
           </button>
         </div>
 
-        <nav class="flex-1 p-4">
-          <ul class="space-y-1">
-            <li v-for="item in getNavigationItems()" :key="item.id">
+        <nav class="flex-1 px-2 py-2 overflow-y-auto min-h-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <ul class="space-y-0.5">
+            <li v-for="item in getNavigationItems()" :key="item.id" class="mt-0 px-2 pt-1 pb-0.5">
               <button
                 @click="setActiveModule(item.id); isMobileMenuOpen = false"
-                :class="`relative w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all font-semibold ${
+                :class="`relative w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all font-semibold text-sm ${
                   activeModule === item.id 
                     ? 'bg-white text-[#003399] shadow-lg' 
                     : 'text-white hover:text-[#FFCC33] hover:bg-white/10'
                 }`"
               >
-                <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+                <component :is="item.icon" class="w-4 h-4 flex-shrink-0" />
                 <span>{{ item.label }}</span>
                 
                 <!-- Notification Dot for Presidential Applications -->
@@ -752,24 +763,24 @@ const studentPageTitle = computed(() => {
           </ul>
         </nav>
 
-        <div class="p-4 border-t-2 border-white/20">
+        <div class="px-3 py-2 border-t-2 border-white/20 flex-shrink-0">
           <button
             @click="setActiveModule('profile'); isMobileMenuOpen = false"
-            :class="`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+            :class="`w-full flex items-center gap-3 px-3 py-1.5 rounded-lg transition-all ${
               activeModule === 'profile'
                 ? 'bg-white text-[#003399] shadow-lg'
                 : 'text-white hover:bg-white/10'
             }`"
           >
-                      <div class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border border-white/30">
+            <div class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border border-white/30">
               <img v-if="currentStudentPhoto" :src="currentStudentPhoto" alt="Photo" class="w-full h-full object-cover" />
               <div v-else class="w-full h-full bg-white/20 flex items-center justify-center">
-                <User class="w-5 h-5" />
+                <User class="w-4 h-4" />
               </div>
             </div>
             <div class="flex-1 text-left">
-              <p class="text-sm font-semibold">{{ userName }}</p>
-              <p class="text-xs text-white/70">Student</p>
+              <p class="text-sm font-semibold leading-tight">{{ userName }}</p>
+              <p class="text-[11px] text-white/70 leading-tight">Student</p>
             </div>
           </button>
         </div>
