@@ -450,13 +450,13 @@ const changePassword = async () => {
       style="height: var(--app-h, 100vh);"
     >
       <!-- Logo -->
-      <div class="h-16 flex items-center justify-between border-b-4 border-[#FFCC33] px-3 bg-white/10 flex-shrink-0 gap-3">
-        <div class="flex items-center gap-3 min-w-0 flex-1">
-          <img src="../assets/logo.png" alt="MMA Logo" class="w-8 h-8 object-contain drop-shadow-md flex-shrink-0" />
-          <h1 class="text-white font-extrabold text-[12px] leading-tight tracking-tight line-clamp-2 flex-1">Mindanao Mission Academy</h1>
+      <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] px-2 bg-white/10 flex-shrink-0 gap-1.5">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <img src="../assets/logo.png" alt="MMA Logo" class="w-7 h-7 object-contain drop-shadow-md flex-shrink-0" />
+          <h1 class="text-white font-bold text-[11px] leading-tight tracking-tighter flex-1">Mindanao Mission Academy</h1>
         </div>
-        <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
-          <X class="w-6 h-6 pointer-events-none" />
+        <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
+          <X class="w-5 h-5 pointer-events-none" />
         </button>
       </div>
 
@@ -506,7 +506,7 @@ const changePassword = async () => {
         <div class="flex items-center gap-3">
           <button 
             @click="isMobileMenuOpen = true" 
-            class="md:hidden p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors"
+            class="hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors"
           >
             <Menu class="w-6 h-6" />
           </button>
@@ -884,6 +884,9 @@ const changePassword = async () => {
 @media (min-width: 768px) {
   .desktop-content-margin {
     margin-left: 240px !important;
+  }
+  .hide-on-desktop {
+    display: none !important;
   }
 }
 </style>
