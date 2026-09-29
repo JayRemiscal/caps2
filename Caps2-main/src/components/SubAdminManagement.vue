@@ -469,7 +469,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-8 pb-20 pt-4 w-full min-h-full space-y-6">
+  <div class="max-w-7xl mx-auto px-2 sm:px-8 pb-20 pt-2 sm:pt-4 w-full min-h-full space-y-4 sm:space-y-6">
     <!-- Skeleton -->
     <template v-if="isLoading">
       <Skeleton height="6rem" />
@@ -480,12 +480,12 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     <!-- Main content -->
     <template v-else>
     <!-- Header -->
-    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-6 text-white">
-      <div class="flex items-center gap-3 mb-2">
-        <Shield class="w-8 h-8" />
-        <h2 class="text-2xl font-bold">Sub-Admin Management</h2>
+    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-4 sm:p-6 text-white">
+      <div class="flex items-center gap-3 mb-1 sm:mb-2">
+        <Shield class="w-5 h-5 sm:w-8 sm:h-8 flex-shrink-0" />
+        <h2 class="text-lg sm:text-2xl font-bold">Sub-Admin Management</h2>
       </div>
-      <p class="text-[#99DDFF]">Create and manage sub-administrator accounts</p>
+      <p class="text-[#99DDFF] text-xs sm:text-base">Create and manage sub-administrator accounts</p>
     </div>
 
     <!-- View-Only Banner for Principal -->

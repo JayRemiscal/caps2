@@ -590,7 +590,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 </script>
 
 <template>
-  <div class="p-8">
+  <div class="p-2 sm:p-8">
     <!-- Skeleton loading -->
     <div v-if="isLoading" class="space-y-6">
       <div class="space-y-2"><Skeleton height="2rem" width="40%" /><Skeleton height="1rem" width="55%" /></div>
@@ -601,33 +601,33 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     <!-- Main content -->
     <template v-else>
     <!-- Header -->
-    <div class="mb-8">
-      <h1 class="text-[#003399] text-3xl font-bold mb-2">Voter Management</h1>
-      <p class="text-gray-600">Manage student voter registry and monitor voting status</p>
+    <div class="mb-4 sm:mb-8">
+      <h1 class="text-[#003399] text-xl sm:text-3xl font-bold mb-1 sm:mb-2">Voter Management</h1>
+      <p class="text-gray-600 text-sm sm:text-base">Manage student voter registry and monitor voting status</p>
     </div>
 
     <!-- Voter Statistics -->
-    <div class="mb-8">
-      <h3 class="text-[#003399] text-xl font-bold mb-4">Overview</h3>
+    <div class="mb-4 sm:mb-8">
+      <h3 class="text-[#003399] text-base sm:text-xl font-bold mb-3 sm:mb-4">Overview</h3>
       
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-white border-2 border-[#003399]/20 rounded-xl p-6 shadow-lg">
-          <p class="text-gray-600 text-sm mb-2 font-semibold uppercase tracking-wide">Total Registered Voters</p>
-          <p class="text-[#003399] text-3xl font-bold">{{ totalVoters }}</p>
+      <div class="grid grid-cols-3 gap-2 sm:gap-4">
+        <div class="bg-white border-2 border-[#003399]/20 rounded-xl p-3 sm:p-6 shadow-lg">
+          <p class="text-gray-600 text-xs mb-1 sm:mb-2 font-semibold uppercase tracking-wide">Registered</p>
+          <p class="text-[#003399] text-2xl sm:text-3xl font-bold">{{ totalVoters }}</p>
         </div>
-        <div class="bg-white border-2 border-[#33AA33]/30 rounded-xl p-6 shadow-lg">
-          <p class="text-gray-600 text-sm mb-2 font-semibold uppercase tracking-wide">Votes Cast</p>
-          <p class="text-[#33AA33] text-3xl font-bold">{{ votesCast }}</p>
+        <div class="bg-white border-2 border-[#33AA33]/30 rounded-xl p-3 sm:p-6 shadow-lg">
+          <p class="text-gray-600 text-xs mb-1 sm:mb-2 font-semibold uppercase tracking-wide">Voted</p>
+          <p class="text-[#33AA33] text-2xl sm:text-3xl font-bold">{{ votesCast }}</p>
         </div>
-        <div class="bg-white border-2 border-[#66CCFF]/50 rounded-xl p-6 shadow-lg">
-          <p class="text-gray-600 text-sm mb-2 font-semibold uppercase tracking-wide">Turnout Rate</p>
-          <p class="text-[#66CCFF] text-3xl font-bold">{{ turnoutRate }}%</p>
+        <div class="bg-white border-2 border-[#66CCFF]/50 rounded-xl p-3 sm:p-6 shadow-lg">
+          <p class="text-gray-600 text-xs mb-1 sm:mb-2 font-semibold uppercase tracking-wide">Turnout</p>
+          <p class="text-[#66CCFF] text-2xl sm:text-3xl font-bold">{{ turnoutRate }}%</p>
         </div>
       </div>
     </div>
 
     <!-- Voter List -->
-    <div class="bg-white border-2 border-[#003399]/20 p-6 shadow-lg rounded-2xl">
+    <div class="bg-white border-2 border-[#003399]/20 p-3 sm:p-6 shadow-lg rounded-2xl">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
         <div>
           <h3 class="text-[#003399] text-xl font-bold mb-1">Voter List</h3>

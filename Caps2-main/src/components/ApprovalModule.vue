@@ -318,7 +318,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
   <div class="space-y-6">
     <!-- Statistics Cards -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-6">
         <div class="flex items-center justify-between">
           <div>
             <p class="text-sm text-slate-600">Total</p>
@@ -330,7 +330,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
         </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-6">
         <div class="flex items-center justify-between">
           <div>
             <p class="text-sm text-slate-600">Pending Review</p>
@@ -342,7 +342,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
         </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-purple-100 p-6">
+      <div class="bg-white rounded-xl shadow-sm border border-purple-100 p-3 sm:p-6">
         <div class="flex items-center justify-between">
           <div>
             <p class="text-sm text-slate-600">Awaiting President</p>
@@ -354,7 +354,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
         </div>
       </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-6">
         <div class="flex items-center justify-between">
           <div>
             <p class="text-sm text-slate-600">Fully Approved</p>
@@ -567,7 +567,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
     <!-- Party List Display -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
       <h2 class="text-slate-900 mb-6">Party Lists & Members</h2>
-      <PartyListDisplay :showOnlyApproved="false" />
+      <PartyListDisplay :showOnlyApproved="false" :previewMode="true" />
     </div>
 
     <!-- Candidates by Position -->

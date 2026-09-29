@@ -101,7 +101,7 @@ const positionCounts = computed(() => {
 </script>
 
 <template>
-  <div class="p-8">
+  <div class="p-2 sm:p-8">
     <div class="max-w-7xl mx-auto space-y-8">
 
       <!-- Skeleton loading state -->
@@ -135,7 +135,7 @@ const positionCounts = computed(() => {
           :icon="Vote"
           variant="compact"
         />
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-3 gap-2 sm:gap-6">
           <StatsCard
             title="Total Voters"
             :value="activeStudents"
@@ -192,7 +192,7 @@ const positionCounts = computed(() => {
           :icon="Award"
           variant="compact"
         />
-        <PartyListDisplay :showOnlyApproved="false" />
+        <PartyListDisplay :showOnlyApproved="false" :previewMode="true" />
       </div>
       </template>
     </div>

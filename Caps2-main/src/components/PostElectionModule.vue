@@ -502,7 +502,7 @@ const handleCloseArchive = () => {
 </script>
 
 <template>
-  <div class="p-8">
+  <div class="p-2 sm:p-8">
     <!-- Skeleton loading -->
     <div v-if="isLoading" class="space-y-6">
       <div class="flex justify-between"><Skeleton height="2rem" width="35%" /><Skeleton height="2.5rem" width="12rem" /></div>
@@ -517,7 +517,7 @@ const handleCloseArchive = () => {
       <div class="relative overflow-hidden rounded-3xl shadow-2xl" style="background: linear-gradient(to bottom right, #001f6b, #003399, #0044cc);">
         <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(255,204,51,0.18),transparent_55%)]" />
         <div class="absolute bottom-0 left-0 w-64 h-64 rounded-full translate-y-1/2 -translate-x-1/4" style="background-color: rgba(255,204,51,0.05);" />
-        <div class="relative p-8">
+        <div class="relative p-4 sm:p-8">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div class="flex items-center gap-4">
               <div class="w-16 h-16 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0 border" style="background-color: rgba(255,204,51,0.2); border-color: rgba(255, 204, 51, 0.3);">
@@ -525,11 +525,11 @@ const handleCloseArchive = () => {
               </div>
               <div>
                 <template v-if="!showArchive">
-                  <h1 class="text-3xl font-bold text-white tracking-tight">Election Results</h1>
+                  <h1 class="text-xl sm:text-3xl font-bold text-white tracking-tight">Election Results</h1>
                   <p class="text-sm mt-1" style="color: #bfdbfe;">Official results of the CeSA Student Council Election</p>
                 </template>
                 <template v-else-if="showArchive && !viewingArchive">
-                  <h1 class="text-3xl font-bold text-white tracking-tight">Election Archives</h1>
+                  <h1 class="text-xl sm:text-3xl font-bold text-white tracking-tight">Election Archives</h1>
                   <p class="text-sm mt-1" style="color: #bfdbfe;">Browse all past election results</p>
                 </template>
                 <template v-else-if="viewingArchive">
@@ -544,7 +544,7 @@ const handleCloseArchive = () => {
                 v-if="!viewingArchive"
                 @click="showArchive = !showArchive"
                 :class="[
-                  'flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold transition-all shadow-md text-sm',
+                  'flex items-center gap-2 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl font-semibold transition-all shadow-md text-xs sm:text-sm',
                   showArchive
                     ? 'bg-white shadow-lg'
                     : 'bg-white/15 border border-white/30 hover:bg-white/25'

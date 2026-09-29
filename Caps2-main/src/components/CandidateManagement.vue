@@ -556,7 +556,7 @@ const pendingCount = computed(() => {
 </script>
 
 <template>
-  <div class="p-8">
+  <div class="p-2 sm:p-8">
     <!-- Success Notification -->
     <div v-if="showSuccess" class="fixed top-4 right-4 z-50 animate-in slide-in-from-top-5">
       <div class="bg-green-600 text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3">
@@ -569,18 +569,18 @@ const pendingCount = computed(() => {
       <!-- Enhanced Header -->
       <div class="relative overflow-hidden bg-gradient-to-br from-[#003399] via-[#0044CC] to-[#0055DD] rounded-3xl shadow-2xl">
         <div class="absolute inset-0 bg-grid-white/[0.05] bg-[size:20px_20px]"></div>
-        <div class="relative p-8">
+        <div class="relative p-4 sm:p-8">
           <div class="flex items-start justify-between">
             <div class="flex-1">
-              <div class="flex items-center gap-4 mb-4">
-                <div class="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg">
-                  <Award class="w-9 h-9 text-white" />
+              <div class="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-4">
+                <div class="w-10 h-10 sm:w-16 sm:h-16 bg-white/20 backdrop-blur-sm rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0">
+                  <Award class="w-5 h-5 sm:w-9 sm:h-9 text-white" />
                 </div>
                 <div>
-                  <h1 class="text-4xl text-white font-bold">
+                  <h1 class="text-xl sm:text-4xl text-white font-bold leading-tight">
                     {{ isMainAdmin ? 'Candidate Management System' : isPrincipal ? 'Candidate Overview' : 'Approval Dashboard' }}
                   </h1>
-                  <p class="text-blue-100 mt-2 text-lg">
+                  <p class="text-blue-100 mt-1 sm:mt-2 text-xs sm:text-lg">
                     {{ isMainAdmin 
                       ? 'Manage all candidate applications and approval workflow' 
                       : isPrincipal
@@ -591,8 +591,8 @@ const pendingCount = computed(() => {
               </div>
               
               <!-- Role Status Bar -->
-              <div v-if="!isMainAdmin" class="mt-6 flex items-center gap-4">
-                <div v-if="!isPrincipal" class="bg-white/10 backdrop-blur-sm px-6 py-3 rounded-xl border-2 border-white/20">
+              <div v-if="!isMainAdmin" class="mt-3 sm:mt-6 flex flex-wrap items-center gap-2 sm:gap-4">
+                <div v-if="!isPrincipal" class="bg-white/10 backdrop-blur-sm px-3 sm:px-6 py-2 sm:py-3 rounded-xl border-2 border-white/20">
                   <span class="text-blue-100 text-sm">Your Role</span>
                   <p class="text-white font-bold text-lg">{{ getRoleDisplayName(userRole) }}</p>
                 </div>
@@ -618,7 +618,7 @@ const pendingCount = computed(() => {
       </div>
 
       <!-- Filters & Search -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 p-6">
+      <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 p-3 sm:p-6">
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="md:col-span-2">
             <div class="relative">

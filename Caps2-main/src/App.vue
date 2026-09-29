@@ -171,7 +171,83 @@ const currentUserId = ref(''); // sub-admin UUID
 const userGradeLevel = ref('');
 const userSection = ref('');
 const userSubject = ref('');
-const candidates = ref<Candidate[]>([]);
+const candidates = ref<Candidate[]>([
+  {
+    id: 'sample-1',
+    studentId: '2024-0001',
+    fullName: 'Maria Santos',
+    email: 'maria.santos@school.edu',
+    phone: '09171234567',
+    gradeLevel: 'Grade 11',
+    position: 'President',
+    platform: 'I will advocate for better student facilities, transparent governance, and inclusive programs for all grade levels.',
+    status: 'pending',
+    applicationDate: '2024-09-01T08:00',
+    partyAffiliation: 'Alay Puso',
+    currentApprovalStage: 'teacher',
+    approvalStages: [{ role: 'teacher', status: 'pending' }, { role: 'cesa-admin', status: 'pending' }],
+  },
+  {
+    id: 'sample-2',
+    studentId: '2024-0002',
+    fullName: 'David Lee',
+    email: 'david.lee@school.edu',
+    phone: '09181234567',
+    gradeLevel: 'Grade 11',
+    position: 'Vice President for Academic Affairs',
+    platform: 'Strengthen academic support programs and provide accessible tutoring for all students.',
+    status: 'pending_president_approval',
+    applicationDate: '2024-09-01T09:00',
+    partyAffiliation: 'Bagong Ligaya',
+    currentApprovalStage: 'cesa-admin',
+    approvalStages: [{ role: 'teacher', status: 'approved' }, { role: 'cesa-admin', status: 'pending' }],
+  },
+  {
+    id: 'sample-3',
+    studentId: '2024-0003',
+    fullName: 'Elena Villanueva',
+    email: 'elena.v@school.edu',
+    phone: '09191234567',
+    gradeLevel: 'Grade 11',
+    position: 'Vice President for Business and Finance',
+    platform: 'Transparent budgeting and student-driven fund allocation for school events.',
+    status: 'approved',
+    applicationDate: '2024-09-01T10:00',
+    partyAffiliation: undefined,
+    currentApprovalStage: 'completed',
+    approvalStages: [{ role: 'teacher', status: 'approved' }, { role: 'cesa-admin', status: 'approved' }],
+  },
+  {
+    id: 'sample-4',
+    studentId: '2024-0004',
+    fullName: 'James Reyes',
+    email: 'james.reyes@school.edu',
+    phone: '09201234567',
+    gradeLevel: 'Grade 10',
+    position: 'Secretary',
+    platform: 'Efficient documentation and open communication between the student body and administration.',
+    status: 'rejected',
+    applicationDate: '2024-09-01T11:00',
+    partyAffiliation: 'Alay Puso',
+    currentApprovalStage: 'teacher',
+    approvalStages: [{ role: 'teacher', status: 'rejected' }, { role: 'cesa-admin', status: 'pending' }],
+  },
+  {
+    id: 'sample-5',
+    studentId: '2024-0005',
+    fullName: 'Ana Cruz',
+    email: 'ana.cruz@school.edu',
+    phone: '09211234567',
+    gradeLevel: 'Grade 12',
+    position: 'Treasurer',
+    platform: 'Responsible financial management and regular financial reporting to students.',
+    status: 'pending',
+    applicationDate: '2024-09-02T08:30',
+    partyAffiliation: 'Bagong Ligaya',
+    currentApprovalStage: 'teacher',
+    approvalStages: [{ role: 'teacher', status: 'pending' }, { role: 'cesa-admin', status: 'pending' }],
+  },
+]);
 const studentDataVersion = ref(0);
 const showAccountSettings = ref(false);
 const globalAlertRef = ref<InstanceType<typeof GlobalAlert>>();
@@ -733,9 +809,7 @@ const studentPageTitle = computed(() => {
             <img src="./assets/logo.png" alt="MMA Logo" class="w-7 h-7 object-contain drop-shadow-md flex-shrink-0" />
             <h1 class="text-white font-bold text-[11px] leading-tight tracking-tighter flex-1">Mindanao Mission Academy</h1>
           </div>
-          <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
-            <X class="w-5 h-5 pointer-events-none" />
-          </button>
+
         </div>
 
         <nav class="flex-1 px-2 py-2 overflow-y-auto min-h-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">

@@ -160,30 +160,32 @@ const openEditDialog = (position: Position) => {
 </script>
 
 <template>
-  <div class="p-8">
+  <div class="p-2 sm:p-8">
     <!-- Skeleton -->
-    <div v-if="isLoading" class="bg-white border-2 border-[#003399]/20 p-8 shadow-xl rounded-2xl space-y-4">
-      <div class="flex items-center gap-4">
-        <Skeleton height="4rem" width="4rem" />
+    <div v-if="isLoading" class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 shadow-xl rounded-2xl space-y-4">
+      <div class="flex items-center gap-3 sm:gap-4">
+        <Skeleton height="2.5rem" width="2.5rem" />
         <div class="flex-1 space-y-2"><Skeleton height="1.5rem" width="50%" /><Skeleton height="1rem" width="70%" /></div>
       </div>
       <Skeleton height="2.5rem" />
       <Skeleton height="3rem" :count="8" />
     </div>
-    <div v-else class="bg-white border-2 border-[#003399]/20 p-8 shadow-xl rounded-2xl w-full">
+    <div v-else class="bg-white border-2 border-[#003399]/20 p-3 sm:p-8 shadow-xl rounded-2xl w-full">
       <!-- Header -->
-      <div class="flex items-center gap-4 mb-8">
-        <div class="w-16 h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg">
-          <Users class="w-8 h-8 text-white" />
+      <div class="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-8">
+        <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg">
+          <Users class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
         </div>
-        <div>
-          <h2 class="text-[#003399] text-3xl font-bold">Position Management</h2>
-          <p class="text-gray-600">View official positions and candidate counts for the election</p>
+        <div class="min-w-0">
+          <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Position Management</h2>
+          <p class="text-gray-500 text-xs sm:text-base leading-snug">View official positions and candidate counts for the election</p>
         </div>
       </div>
+      <!-- Divider (mobile only) -->
+      <div class="sm:hidden h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-3"></div>
 
-      <!-- Table -->
-      <div class="overflow-x-auto">
+      <!-- Desktop Table (sm and up) -->
+      <div class="hidden sm:block overflow-x-auto">
         <table class="w-full">
           <thead>
             <tr class="border-b-2 border-[#FFCC33]">
@@ -194,9 +196,7 @@ const openEditDialog = (position: Position) => {
           </thead>
           <tbody>
             <tr v-if="positions.length === 0">
-              <td colspan="3" class="text-center text-gray-500 py-12">
-                No positions found.
-              </td>
+              <td colspan="3" class="text-center text-gray-500 py-12">No positions found.</td>
             </tr>
             <tr v-else v-for="position in positions" :key="position.id" class="border-b border-[#66CCFF]/30 hover:bg-[#F0F8FF] transition-colors">
               <td class="text-[#003399] font-semibold py-5 pr-6">{{ position.title }}</td>
@@ -210,6 +210,25 @@ const openEditDialog = (position: Position) => {
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Mobile Cards (below sm) -->
+      <div class="sm:hidden space-y-2">
+        <p v-if="positions.length === 0" class="text-center text-gray-500 py-8">No positions found.</p>
+        <div
+          v-for="position in positions"
+          :key="position.id"
+          class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[#003399] font-bold text-sm leading-tight">{{ position.title }}</span>
+            <div class="flex items-center gap-1 text-[#003399] flex-shrink-0">
+              <Users class="w-3 h-3" />
+              <span class="font-semibold text-xs">{{ position.candidateCount }}</span>
+            </div>
+          </div>
+          <p class="text-gray-400 text-xs mt-0.5 leading-snug">{{ position.description }}</p>
+        </div>
       </div>
     </div>
 

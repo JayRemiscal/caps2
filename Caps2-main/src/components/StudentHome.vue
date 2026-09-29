@@ -348,7 +348,7 @@ const getPhaseInfo = () => {
           :icon="UserCheck"
           variant="compact"
         />
-        <PartyListDisplay :showOnlyApproved="true" />
+        <PartyListDisplay :showOnlyApproved="true" :previewMode="true" />
       </div>
       </template>
     </div>

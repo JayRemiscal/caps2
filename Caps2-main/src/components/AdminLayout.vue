@@ -455,9 +455,7 @@ const changePassword = async () => {
           <img src="../assets/logo.png" alt="MMA Logo" class="w-7 h-7 object-contain drop-shadow-md flex-shrink-0" />
           <h1 class="text-white font-bold text-[11px] leading-tight tracking-tighter flex-1">Mindanao Mission Academy</h1>
         </div>
-        <button @click.stop="isMobileMenuOpen = false" @touchstart.stop="isMobileMenuOpen = false" class="md:hidden p-1 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex-shrink-0 cursor-pointer">
-          <X class="w-5 h-5 pointer-events-none" />
-        </button>
+
       </div>
 
       <!-- Navigation -->

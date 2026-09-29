@@ -320,19 +320,21 @@ const getPhaseDescription = (phase: ElectionPhase) => {
 </script>
 
 <template>
-  <div class="px-8 pb-8 pt-4 w-full max-w-7xl mx-auto">
-    <Card class="bg-gradient-to-br from-white to-[#F8F9FA] border-2 border-[#003399]/10 p-2 sm:p-4 lg:p-8 shadow-2xl rounded-3xl">
-      <div class="flex items-center gap-4 md:gap-6 mb-8 mt-2 md:mt-0">
-        <div class="w-16 h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0">
-          <Settings class="w-8 h-8 text-white" />
+  <div class="p-2 sm:p-8">
+    <Card class="bg-white border-2 border-[#003399]/20 p-3 sm:p-8 shadow-xl rounded-2xl w-full">
+      <div class="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-8">
+        <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg">
+          <Settings class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
         </div>
-        <div>
-          <h2 class="text-[#003399] text-3xl font-extrabold tracking-tight">Election Setup</h2>
-          <p class="text-gray-500 font-medium mt-1">Configure your election settings and timeline</p>
+        <div class="min-w-0">
+          <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Election Setup</h2>
+          <p class="text-gray-500 text-xs sm:text-base leading-snug">Configure your election settings and timeline</p>
         </div>
       </div>
+      <!-- Gradient divider (mobile only) -->
+      <div class="sm:hidden h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-3"></div>
 
-      <div v-if="isPrincipal" class="mb-6 p-4 bg-gradient-to-r from-orange-50 to-yellow-50 border-2 border-orange-300 rounded-xl">
+      <div v-if="isPrincipal" class="mb-4 p-3 bg-orange-50 rounded-xl">
         <div class="flex items-center gap-3">
           <Info class="w-5 h-5 text-orange-600 flex-shrink-0" />
           <div>
@@ -343,7 +345,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
       </div>
 
       <!-- Locked Banner for Admin when Voting has started -->
-      <div v-else-if="isSetupLocked" class="mb-6 p-4 bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-300 rounded-xl">
+      <div v-else-if="isSetupLocked" class="mb-4 p-3 bg-red-50 rounded-xl">
         <div class="flex items-center gap-3">
           <Lock class="w-5 h-5 text-red-600 flex-shrink-0" />
           <div>
@@ -355,18 +357,18 @@ const getPhaseDescription = (phase: ElectionPhase) => {
 
       <Tabs v-model="currentTab" class="w-full">
         <div class="border-b-2 border-[#66CCFF] bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-xl">
-          <div class="px-6 pt-6 pb-4">
-            <TabsList class="bg-transparent border-2 border-white/20 p-0 h-auto rounded-xl">
+          <div class="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4">
+            <TabsList class="bg-transparent p-0 h-auto rounded-xl">
               <TabsTrigger 
                 value="setup" 
-                class="px-6 py-2.5 rounded-xl data-[state=active]:bg-white/20 data-[state=active]:border-2 data-[state=active]:border-[#FFCC33] data-[state=active]:text-white text-white/60 font-semibold transition-all"
+                class="px-3 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm data-[state=active]:bg-white/20 data-[state=active]:border-2 data-[state=active]:border-[#FFCC33] data-[state=active]:text-white text-white/60 font-semibold transition-all"
               >
                 Election Setup
               </TabsTrigger>
               <TabsTrigger 
                 v-if="!isPrincipal"
                 value="settings" 
-                class="px-6 py-2.5 rounded-xl data-[state=active]:bg-white/20 data-[state=active]:border-2 data-[state=active]:border-[#FFCC33] data-[state=active]:text-white text-white/60 font-semibold transition-all"
+                class="px-3 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm data-[state=active]:bg-white/20 data-[state=active]:border-2 data-[state=active]:border-[#FFCC33] data-[state=active]:text-white text-white/60 font-semibold transition-all"
               >
                 Settings
               </TabsTrigger>
@@ -374,33 +376,33 @@ const getPhaseDescription = (phase: ElectionPhase) => {
           </div>
         </div>
 
-        <div class="p-8">
+        <div class="p-4 sm:p-8">
           <TabsContent value="setup" class="mt-0">
-            <Card class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/30 p-8 rounded-xl shadow-md">
-              <div class="mb-8">
-                <div class="flex items-center gap-3 mb-2">
-                  <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow">
-                    <Settings class="w-5 h-5 text-white" />
+            <Card class="bg-white p-3 sm:p-8 rounded-xl">
+              <div class="mb-3 sm:mb-8">
+                <div class="flex items-center gap-2 sm:gap-3 mb-1 sm:mb-2">
+                  <div class="w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow">
+                    <Settings class="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                   </div>
-                  <h2 class="text-[#003399] text-xl font-bold">Election Configuration</h2>
+                  <h2 class="text-[#003399] text-base sm:text-xl font-bold">Election Configuration</h2>
                 </div>
-                <p class="text-gray-600 ml-[52px]">Configure the election status and timeline</p>
+                <p class="text-gray-600 text-xs sm:text-base ml-0 sm:ml-[52px]">Configure the election status and timeline</p>
               </div>
 
-              <div class="space-y-6">
-                <div class="space-y-3">
-                  <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Set Election Title</Label>
+              <div class="space-y-4 sm:space-y-6">
+                <div class="space-y-1.5 sm:space-y-3">
+                  <Label class="text-[#003399] font-semibold uppercase text-xs sm:text-sm tracking-wide">Set Election Title</Label>
                   <Input
                     v-model="config.title"
-                    class="bg-white border-2 border-[#66CCFF] text-gray-900 h-12 focus:ring-4 focus:ring-[#66CCFF]/30 focus:border-[#003399] rounded-lg"
+                    class="bg-white border-2 border-[#66CCFF] text-gray-900 h-10 sm:h-12 focus:ring-4 focus:ring-[#66CCFF]/30 focus:border-[#003399] rounded-lg"
                     placeholder="Enter election title"
                     :disabled="isFormDisabled"
                   />
-                  <p class="text-gray-500 text-sm">The main title for this election</p>
+                  <p class="text-gray-500 text-xs sm:text-sm">The main title for this election</p>
                 </div>
 
-                <div class="space-y-6 pt-4">
-                  <div class="space-y-3">
+                <div class="space-y-4 sm:space-y-6 pt-2 sm:pt-4">
+                  <div class="space-y-1.5 sm:space-y-3">
                     <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Candidacy Start Date & Time</Label>
                     <DateTimePicker
                       v-model="config.preElectionStart"
@@ -409,7 +411,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     />
                   </div>
 
-                  <div class="space-y-3">
+                  <div class="space-y-1.5 sm:space-y-3">
                     <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Candidacy End Date & Time</Label>
                     <DateTimePicker
                       v-model="config.preElectionEnd"
@@ -421,9 +423,9 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                   </div>
                 </div>
 
-                <div class="space-y-6 pt-4">
-                  <div class="space-y-3">
-                    <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Voting Date</Label>
+                <div class="space-y-4 sm:space-y-6 pt-2 sm:pt-4">
+                  <div class="space-y-1.5 sm:space-y-3">
+                    <Label class="text-[#003399] font-semibold uppercase text-xs sm:text-sm tracking-wide">Voting Date</Label>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
@@ -555,27 +557,27 @@ const getPhaseDescription = (phase: ElectionPhase) => {
           </TabsContent>
 
           <TabsContent value="settings" class="mt-0">
-            <Card class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/30 p-8 rounded-xl shadow-md">
-              <div class="mb-8">
+            <Card class="bg-transparent p-0 sm:p-4 rounded-xl">
+              <div class="mb-4 sm:mb-8">
                 <div class="flex items-center gap-3 mb-2">
-                  <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow">
-                    <Settings class="w-5 h-5 text-white" />
+                  <div class="w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow">
+                    <Settings class="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                   </div>
-                  <h2 class="text-[#003399] text-xl font-bold">Election Settings & Management</h2>
+                  <h2 class="text-[#003399] text-base sm:text-xl font-bold leading-tight">Election Settings &amp; Management</h2>
                 </div>
-                <p class="text-gray-600 ml-[52px]">View timeline overview and configure advanced settings</p>
+                <p class="text-gray-600 text-xs sm:text-sm ml-0 sm:ml-[52px]">View timeline overview and configure advanced settings</p>
               </div>
 
-              <div class="space-y-6">
+              <div class="space-y-3 sm:space-y-6">
                 <!-- Timeline Overview -->
-                <div class="p-6 bg-white border-2 border-[#66CCFF] rounded-xl shadow-md">
-                  <h3 class="text-[#003399] font-bold mb-4 flex items-center gap-2">
+                <div class="p-3 sm:p-6 bg-white rounded-xl">
+                  <h3 class="text-[#003399] font-bold mb-2 sm:mb-4 flex items-center gap-2 text-sm sm:text-base">
                     <CalendarIcon class="w-5 h-5" />
                     Election Timeline Overview
                   </h3>
                   <div class="space-y-4">
                     <!-- Pre-Election Period -->
-                    <div class="p-4 bg-gradient-to-r from-[#F0F8FF] to-blue-50 rounded-lg border-2 border-[#66CCFF]/50">
+                    <div class="p-3 bg-gradient-to-r from-[#F0F8FF] to-blue-50 rounded-lg">
                       <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
                         <span class="text-[#003399] font-bold text-sm uppercase tracking-wide">📋Filing of Candidacy</span>
                         <span class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-semibold">Candidacy Applications</span>
@@ -600,7 +602,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     </div>
 
                     <!-- Voting Process -->
-                    <div class="p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border-2 border-green-300/50 mt-4">
+                    <div class="p-3 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg mt-3 sm:mt-4">
                       <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
                         <span class="text-green-800 font-bold text-sm uppercase tracking-wide">🗳️ Voting Process</span>
                         <span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-semibold">Election Day (1 Day)</span>
@@ -625,7 +627,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     </div>
 
                     <!-- Post-Election Period -->
-                    <div class="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border-2 border-purple-300/50 mt-4">
+                    <div class="p-3 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg mt-3 sm:mt-4">
                       <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
                         <span class="text-purple-800 font-bold text-sm uppercase tracking-wide">🏆 Result</span>
                         <span class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full font-semibold">Results Display (30 Days)</span>
@@ -653,7 +655,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     </div>
 
                     <!-- Summary Box -->
-                    <div class="mt-4 p-4 bg-gradient-to-r from-yellow-50 to-amber-50 border-2 border-yellow-300 rounded-lg">
+                    <div class="mt-3 sm:mt-4 p-3 sm:p-4 bg-gradient-to-r from-yellow-50 to-amber-50 rounded-lg">
                       <div class="flex items-start gap-3">
                         <Info class="w-5 h-5 text-yellow-700 mt-0.5 flex-shrink-0" />
                         <div class="text-sm text-yellow-800">
@@ -670,13 +672,13 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                 </div>
 
                 <!-- Emergency Actions Section -->
-                <div class="p-8 bg-gradient-to-br from-red-50 to-orange-50 border-2 border-red-200 rounded-xl shadow-md mt-8">
-                  <div class="flex items-start gap-4 mb-6">
-                    <div class="w-12 h-12 bg-red-500/10 rounded-xl flex items-center justify-center flex-shrink-0 border-2 border-red-300">
-                      <AlertTriangle class="w-6 h-6 text-red-600" />
+                <div class="p-4 sm:p-6 bg-red-50 rounded-xl mt-4 sm:mt-6">
+                  <div class="flex items-start gap-3 sm:gap-4 mb-4 sm:mb-6">
+                    <div class="w-9 h-9 sm:w-12 sm:h-12 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                      <AlertTriangle class="w-5 h-5 sm:w-6 sm:h-6 text-red-600" />
                     </div>
                     <div>
-                      <h3 class="text-red-700 text-xl font-bold mb-2">Emergency Actions</h3>
+                      <h3 class="text-red-700 text-base sm:text-xl font-bold mb-1 sm:mb-2">Emergency Actions</h3>
                       <p class="text-red-600 text-sm">Critical election management tools</p>
                     </div>
                   </div>

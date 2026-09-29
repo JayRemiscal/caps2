@@ -421,7 +421,7 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
       </Card>
     </div>
 
-    <div v-else class="space-y-8">
+    <div v-else class="space-y-4 sm:space-y-8">
       <!-- Header -->
       <PageHeader
         title="Official Ballot"
@@ -429,8 +429,8 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
         :icon="VoteIcon"
       />
 
-      <Card v-for="position in uniquePositions" :key="position" class="bg-white border-2 border-[#003399]/20 p-8 rounded-2xl shadow-lg">
-        <div class="flex items-center justify-between mb-6">
+      <Card v-for="position in uniquePositions" :key="position" class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 rounded-2xl shadow-lg">
+        <div class="flex items-center justify-between mb-3 sm:mb-6">
           <h3 class="text-[#003399]">{{ position }}</h3>
           <span class="text-sm text-gray-600">Select 1 candidate</span>
         </div>

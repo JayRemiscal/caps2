@@ -26,6 +26,7 @@ interface Party {
 const props = defineProps<{
   showOnlyApproved?: boolean;
   hidePlatform?: boolean;
+  previewMode?: boolean;
 }>();
 
 const parties = ref<Party[]>([]);
@@ -33,7 +34,54 @@ const independentCandidates = ref<Candidate[]>([]);
 const expandedParty = ref<string | null>(null);
 const expandedIndependent = ref<string | null>(null);
 
+const MOCK_PARTIES: Party[] = [
+  {
+    name: 'Alay Puso',
+    presidentCandidate: {
+      id: 'm1', studentId: '2024-0001', fullName: 'Maria Santos',
+      gradeLevel: 'Grade 12', position: 'President',
+      partyAffiliation: 'Alay Puso',
+      platform: 'Strengthen student welfare programs, improve school facilities, and foster a culture of academic excellence and community service.',
+      status: 'approved', applicationDate: '2024-01-15',
+    },
+    members: [
+      { id: 'm1', studentId: '2024-0001', fullName: 'Maria Santos', gradeLevel: 'Grade 12', position: 'President', partyAffiliation: 'Alay Puso', platform: 'Strengthen student welfare programs, improve school facilities, and foster a culture of academic excellence and community service.', status: 'approved', applicationDate: '2024-01-15' },
+      { id: 'm2', studentId: '2024-0002', fullName: 'John Cruz', gradeLevel: 'Grade 11', position: 'Vice President for Religious Affairs', partyAffiliation: 'Alay Puso', platform: 'Promote spiritual growth and faith-based activities for every student in the academy.', status: 'approved', applicationDate: '2024-01-15' },
+      { id: 'm3', studentId: '2024-0003', fullName: 'Ana Reyes', gradeLevel: 'Grade 12', position: 'Vice President for Social Affairs', partyAffiliation: 'Alay Puso', platform: 'Create inclusive events that celebrate diversity and build a stronger school community.', status: 'approved', applicationDate: '2024-01-15' },
+      { id: 'm4', studentId: '2024-0004', fullName: 'Carlos Mendoza', gradeLevel: 'Grade 11', position: 'Vice President for Records', partyAffiliation: 'Alay Puso', platform: 'Ensure accurate and transparent record-keeping for all student council activities.', status: 'approved', applicationDate: '2024-01-15' },
+      { id: 'm5', studentId: '2024-0005', fullName: 'Sophia Tan', gradeLevel: 'Grade 10', position: 'Vice President for Business and Finance', partyAffiliation: 'Alay Puso', platform: 'Maximize budget utilization for student programs and extracurricular activities.', status: 'approved', applicationDate: '2024-01-15' },
+      { id: 'm6', studentId: '2024-0006', fullName: 'Luis Garcia', gradeLevel: 'Grade 11', position: 'Executive Director for Sports', partyAffiliation: 'Alay Puso', platform: 'Expand intramural sports and fitness programs accessible to all grade levels.', status: 'approved', applicationDate: '2024-01-15' },
+    ],
+  },
+  {
+    name: 'Bagong Ligaya',
+    presidentCandidate: {
+      id: 'b1', studentId: '2024-0010', fullName: 'David Lee',
+      gradeLevel: 'Grade 12', position: 'President',
+      partyAffiliation: 'Bagong Ligaya',
+      platform: 'Champion student rights, modernize school communication, and advocate for a greener, more sustainable campus.',
+      status: 'approved', applicationDate: '2024-01-16',
+    },
+    members: [
+      { id: 'b1', studentId: '2024-0010', fullName: 'David Lee', gradeLevel: 'Grade 12', position: 'President', partyAffiliation: 'Bagong Ligaya', platform: 'Champion student rights, modernize school communication, and advocate for a greener, more sustainable campus.', status: 'approved', applicationDate: '2024-01-16' },
+      { id: 'b2', studentId: '2024-0011', fullName: 'Sofia Gomez', gradeLevel: 'Grade 11', position: 'Vice President for Religious Affairs', partyAffiliation: 'Bagong Ligaya', platform: 'Organize interfaith dialogues and spiritual retreats to unite students in faith.', status: 'approved', applicationDate: '2024-01-16' },
+      { id: 'b3', studentId: '2024-0012', fullName: 'James Torres', gradeLevel: 'Grade 12', position: 'Executive Director for Sports', partyAffiliation: 'Bagong Ligaya', platform: 'Build a competitive sports culture while keeping health and fun as top priorities.', status: 'approved', applicationDate: '2024-01-16' },
+      { id: 'b4', studentId: '2024-0013', fullName: 'Patricia Lim', gradeLevel: 'Grade 10', position: 'Executive Director for Literature, Music and Arts', partyAffiliation: 'Bagong Ligaya', platform: 'Establish art exhibitions, open mic nights, and creative writing workshops schoolwide.', status: 'approved', applicationDate: '2024-01-16' },
+    ],
+  },
+];
+
+const MOCK_INDEPENDENTS: Candidate[] = [
+  { id: 'i1', studentId: '2024-0020', fullName: 'Elena Villanueva', gradeLevel: 'Grade 11', position: 'Vice President for Business and Finance', platform: 'Transparent budgeting and student-driven fund allocation for school events.', status: 'approved', applicationDate: '2024-01-17' },
+];
+
 const loadParties = async () => {
+  // Preview mode: use mock data instead of Supabase
+  if (props.previewMode) {
+    parties.value = MOCK_PARTIES;
+    independentCandidates.value = MOCK_INDEPENDENTS;
+    return;
+  }
   try {
     // Load all candidates from Supabase
     const allCandidates = await candidateService.getAllCandidates();
@@ -111,6 +159,12 @@ const toggleParty = (partyName: string) => {
 
 const toggleIndependent = (candidateId: string) => {
   expandedIndependent.value = expandedIndependent.value === candidateId ? null : candidateId;
+};
+
+// Per-member platform expansion
+const expandedMember = ref<string | null>(null);
+const toggleMember = (id: string) => {
+  expandedMember.value = expandedMember.value === id ? null : id;
 };
 
 const getPositionBadgeColor = (position: string) => {
@@ -220,17 +274,17 @@ const sortMembers = (members: Candidate[]) => {
             :key="member.id"
             class="bg-white border-2 border-[#66CCFF]/20 rounded-lg p-4 hover:border-[#003399] transition-all"
           >
-            <div class="flex items-start gap-4">
+            <div class="flex items-start gap-3 sm:gap-4">
               <!-- Photo -->
               <div class="flex-shrink-0">
                 <img
                   v-if="member.photoUrl"
                   :src="member.photoUrl"
                   :alt="member.fullName"
-                  class="w-16 h-16 rounded-lg object-cover border-2 border-[#66CCFF]"
+                  class="w-12 h-12 sm:w-16 sm:h-16 rounded-lg object-cover border-2 border-[#66CCFF]"
                 />
-                <div v-else class="w-16 h-16 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center">
-                  <span class="text-white text-xl font-bold">
+                <div v-else class="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center">
+                  <span class="text-white text-base sm:text-xl font-bold">
                     {{ member.fullName.charAt(0) }}
                   </span>
                 </div>
@@ -238,26 +292,43 @@ const sortMembers = (members: Candidate[]) => {
 
               <!-- Member Info -->
               <div class="flex-1 min-w-0 overflow-hidden">
-                <div class="mb-2">
-                  <h5 class="text-[#003399] font-bold text-base sm:text-lg break-words leading-snug">{{ member.fullName }}</h5>
-                  <p class="text-gray-500 text-xs mt-0.5">Student ID: {{ member.studentId }}</p>
-                  <span class="inline-block mt-1 text-[#003399] text-xs font-bold">
-                    {{ member.position }}
-                  </span>
-                </div>
-
-                <div class="text-sm mb-2">
-                  <span class="text-gray-500">Grade Level:</span>
-                  <span class="text-gray-700 font-semibold ml-2">{{ member.gradeLevel }}</span>
-                </div>
-
-                <div v-if="!hidePlatform && member.platform" class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
-                  <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                    <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
+                <!-- Clickable header row -->
+                <button
+                  @click="toggleMember(member.id)"
+                  class="w-full text-left focus:outline-none"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <h5 class="text-[#003399] font-bold text-sm sm:text-base break-words leading-snug">{{ member.fullName }}</h5>
+                      <p class="text-gray-500 text-xs mt-0.5">{{ member.position }}</p>
+                    </div>
+                    <ChevronDown
+                      :class="['w-4 h-4 text-[#003399] flex-shrink-0 mt-1 transition-transform duration-300', expandedMember === member.id ? 'rotate-180' : '']"
+                    />
                   </div>
-                  <div class="bg-[#F8FBFF] px-3 py-2.5">
-                    <p class="text-sm text-gray-700 break-all leading-relaxed">{{ member.platform }}</p>
+                  <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                    <span>ID: {{ member.studentId }}</span>
+                    <span>•</span>
+                    <span>{{ member.gradeLevel }}</span>
+                  </div>
+                </button>
+
+                <!-- Platform dropdown -->
+                <div
+                  v-if="!hidePlatform && member.platform"
+                  class="grid transition-all duration-300 ease-in-out"
+                  :style="{ gridTemplateRows: expandedMember === member.id ? '1fr' : '0fr', opacity: expandedMember === member.id ? 1 : 0 }"
+                >
+                  <div class="overflow-hidden min-h-0">
+                    <div class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
+                      <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30 bg-[#F0F8FF]">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
+                      </div>
+                      <div class="bg-[#F8FBFF] px-3 py-2.5">
+                        <p class="text-sm text-gray-700 break-words leading-relaxed">{{ member.platform }}</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -286,17 +357,17 @@ const sortMembers = (members: Candidate[]) => {
         :key="candidate.id"
         class="bg-white border-2 border-[#66CCFF]/20 rounded-lg p-4 hover:border-[#003399] transition-all"
       >
-        <div class="flex items-start gap-4">
+        <div class="flex items-start gap-3 sm:gap-4">
           <!-- Photo -->
           <div class="flex-shrink-0">
             <img
               v-if="candidate.photoUrl"
               :src="candidate.photoUrl"
               :alt="candidate.fullName"
-              class="w-16 h-16 rounded-lg object-cover border-2 border-[#66CCFF]"
+              class="w-12 h-12 sm:w-16 sm:h-16 rounded-lg object-cover border-2 border-[#66CCFF]"
             />
-            <div v-else class="w-16 h-16 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center">
-              <span class="text-white text-xl font-bold">
+            <div v-else class="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center">
+              <span class="text-white text-base sm:text-xl font-bold">
                 {{ candidate.fullName.charAt(0) }}
               </span>
             </div>
@@ -304,26 +375,43 @@ const sortMembers = (members: Candidate[]) => {
 
           <!-- Candidate Info -->
           <div class="flex-1 min-w-0 overflow-hidden">
-            <div class="mb-2">
-              <h5 class="text-[#003399] font-bold text-base sm:text-lg break-words leading-snug">{{ candidate.fullName }}</h5>
-              <p class="text-gray-500 text-xs mt-0.5">Student ID: {{ candidate.studentId }}</p>
-              <span class="inline-block mt-1 text-[#003399] text-xs font-bold">
-                {{ candidate.position }}
-              </span>
-            </div>
-
-            <div class="text-sm mb-2">
-              <span class="text-gray-500">Grade Level:</span>
-              <span class="text-gray-700 font-semibold ml-2">{{ candidate.gradeLevel }}</span>
-            </div>
-
-            <div v-if="!hidePlatform && candidate.platform" class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
-              <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
+            <!-- Clickable header row -->
+            <button
+              @click="toggleMember(candidate.id)"
+              class="w-full text-left focus:outline-none"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h5 class="text-[#003399] font-bold text-sm sm:text-base break-words leading-snug">{{ candidate.fullName }}</h5>
+                  <p class="text-gray-500 text-xs mt-0.5">{{ candidate.position }}</p>
+                </div>
+                <ChevronDown
+                  :class="['w-4 h-4 text-[#003399] flex-shrink-0 mt-1 transition-transform duration-300', expandedMember === candidate.id ? 'rotate-180' : '']"
+                />
               </div>
-              <div class="bg-[#F8FBFF] px-3 py-2.5">
-                <p class="text-sm text-gray-700 break-all leading-relaxed whitespace-pre-wrap">{{ candidate.platform }}</p>
+              <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                <span>ID: {{ candidate.studentId }}</span>
+                <span>•</span>
+                <span>{{ candidate.gradeLevel }}</span>
+              </div>
+            </button>
+
+            <!-- Platform dropdown -->
+            <div
+              v-if="!hidePlatform && candidate.platform"
+              class="grid transition-all duration-300 ease-in-out"
+              :style="{ gridTemplateRows: expandedMember === candidate.id ? '1fr' : '0fr', opacity: expandedMember === candidate.id ? 1 : 0 }"
+            >
+              <div class="overflow-hidden min-h-0">
+                <div class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
+                  <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30 bg-[#F0F8FF]">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
+                  </div>
+                  <div class="bg-[#F8FBFF] px-3 py-2.5">
+                    <p class="text-sm text-gray-700 break-words leading-relaxed">{{ candidate.platform }}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

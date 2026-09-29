@@ -92,11 +92,11 @@ const formatDate = (iso: string) =>
 <template>
   <div class="space-y-6">
     <!-- Header -->
-    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-6 text-white flex items-center justify-between">
+    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-4 sm:p-6 text-white flex items-center justify-between">
       <div class="flex items-center gap-3">
         <ClipboardList class="w-8 h-8" />
         <div>
-          <h2 class="text-2xl font-bold">Activity Logs</h2>
+        <h2 class="text-lg sm:text-2xl font-bold">Activity Logs</h2>
           <p class="text-[#99DDFF] text-sm mt-0.5">Admin action history — all major events are recorded here</p>
         </div>
       </div>
@@ -165,7 +165,7 @@ const formatDate = (iso: string) =>
               <th class="text-left py-3 px-4 text-white font-semibold uppercase text-xs tracking-wide">Timestamp</th>
               <th class="text-left py-3 px-4 text-white font-semibold uppercase text-xs tracking-wide">Actor</th>
               <th class="text-left py-3 px-4 text-white font-semibold uppercase text-xs tracking-wide">Action</th>
-              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-xs tracking-wide">Description</th>
+              <th class="hidden sm:table-cell text-left py-3 px-4 text-white font-semibold uppercase text-xs tracking-wide">Description</th>
             </tr>
           </thead>
           <tbody>
@@ -202,7 +202,7 @@ const formatDate = (iso: string) =>
               </td>
 
               <!-- Description -->
-              <td class="py-3 px-4 text-gray-700">{{ log.description }}</td>
+              <td class="hidden sm:table-cell py-3 px-4 text-gray-700">{{ log.description }}</td>
             </tr>
           </tbody>
         </table>

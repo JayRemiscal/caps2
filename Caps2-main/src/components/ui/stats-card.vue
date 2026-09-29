@@ -28,14 +28,15 @@ const c = colorMap[props.color] ?? colorMap.blue;
 </script>
 
 <template>
-  <div :class="`${c.bg} ${c.border} border-2 rounded-2xl p-6 flex items-center gap-4 shadow-sm`">
-    <div v-if="icon" :class="`${c.icon} w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0`">
-      <component :is="icon" class="w-6 h-6" />
+  <!-- Mobile: compact stacked layout | Desktop: horizontal layout -->
+  <div :class="`${c.bg} ${c.border} border-2 rounded-xl sm:rounded-2xl p-3 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 shadow-sm`">
+    <div v-if="icon" :class="`${c.icon} w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0`">
+      <component :is="icon" class="w-4 h-4 sm:w-6 sm:h-6" />
     </div>
-    <div>
-      <p class="text-sm font-medium text-gray-500">{{ title }}</p>
-      <p :class="`text-3xl font-bold ${c.text}`">{{ value }}</p>
-      <p v-if="subtitle || description" class="text-xs text-gray-500 mt-0.5">{{ subtitle ?? description }}</p>
+    <div class="min-w-0">
+      <p class="text-xs sm:text-sm font-medium text-gray-500 leading-tight truncate">{{ title }}</p>
+      <p :class="`text-xl sm:text-3xl font-bold leading-tight ${c.text}`">{{ value }}</p>
+      <p v-if="subtitle || description" class="text-xs text-gray-500 mt-0.5 leading-tight truncate">{{ subtitle ?? description }}</p>
     </div>
   </div>
 </template>
