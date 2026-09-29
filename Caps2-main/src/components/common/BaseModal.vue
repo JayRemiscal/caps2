@@ -89,9 +89,6 @@ const maxWidthClass = computed(() => {
 </script>
 
 <style scoped>
-/* Custom scrollbar — floating and inset */
-.modal-scroll-body {
-}
 
 .modal-scroll-body::-webkit-scrollbar {
   width: 14px; /* Width including the transparent border gap */
