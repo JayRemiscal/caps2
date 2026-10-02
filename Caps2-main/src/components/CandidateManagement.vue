@@ -556,99 +556,82 @@ const pendingCount = computed(() => {
 </script>
 
 <template>
-  <div class="p-2 sm:p-8">
-    <!-- Success Notification -->
-    <div v-if="showSuccess" class="fixed top-4 right-4 z-50 animate-in slide-in-from-top-5">
-      <div class="bg-green-600 text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3">
-        <CheckCircle2 class="w-6 h-6" />
-        <span class="font-semibold">{{ successMessage }}</span>
+  <div class="p-3 sm:p-6">
+
+    <!-- ── Success Toast ── -->
+    <div v-if="showSuccess" class="fixed top-4 right-4 z-50" style="animation:slideDown .3s ease">
+      <div class="bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3">
+        <CheckCircle2 class="w-5 h-5 flex-shrink-0" />
+        <span class="font-semibold text-sm">{{ successMessage }}</span>
       </div>
     </div>
 
-    <div class="space-y-8 max-w-[1600px] mx-auto">
-      <!-- Enhanced Header -->
-      <div class="relative overflow-hidden bg-gradient-to-br from-[#003399] via-[#0044CC] to-[#0055DD] rounded-3xl shadow-2xl">
-        <div class="absolute inset-0 bg-grid-white/[0.05] bg-[size:20px_20px]"></div>
-        <div class="relative p-4 sm:p-8">
-          <div class="flex items-start justify-between">
-            <div class="flex-1">
-              <div class="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-4">
-                <div class="w-10 h-10 sm:w-16 sm:h-16 bg-white/20 backdrop-blur-sm rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0">
-                  <Award class="w-5 h-5 sm:w-9 sm:h-9 text-white" />
-                </div>
-                <div>
-                  <h1 class="text-xl sm:text-4xl text-white font-bold leading-tight">
-                    {{ isMainAdmin ? 'Candidate Management System' : isPrincipal ? 'Candidate Overview' : 'Approval Dashboard' }}
-                  </h1>
-                  <p class="text-blue-100 mt-1 sm:mt-2 text-xs sm:text-lg">
-                    {{ isMainAdmin 
-                      ? 'Manage all candidate applications and approval workflow' 
-                      : isPrincipal
-                      ? 'View-only access to all candidate applications'
-                      : `Review and approve applications as ${getRoleDisplayName(userRole)}` }}
-                  </p>
-                </div>
+    <div class="space-y-3 max-w-[1400px] mx-auto">
+
+      <!-- ── Page Header (matches site-wide style) ── -->
+      <div>
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-3 sm:gap-4 md:gap-6 mb-2">
+              <!-- rotated blue icon box -->
+              <div class="w-9 h-9 sm:w-12 sm:h-12 lg:w-16 lg:h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0 flex-shrink-0">
+                <Award class="w-4 h-4 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-white" />
               </div>
-              
-              <!-- Role Status Bar -->
-              <div v-if="!isMainAdmin" class="mt-3 sm:mt-6 flex flex-wrap items-center gap-2 sm:gap-4">
-                <div v-if="!isPrincipal" class="bg-white/10 backdrop-blur-sm px-3 sm:px-6 py-2 sm:py-3 rounded-xl border-2 border-white/20">
-                  <span class="text-blue-100 text-sm">Your Role</span>
-                  <p class="text-white font-bold text-lg">{{ getRoleDisplayName(userRole) }}</p>
-                </div>
-                <div v-if="isPrincipal" class="bg-amber-500/20 border-2 border-amber-400/50 px-6 py-3 rounded-xl">
-                  <span class="text-amber-100 font-semibold">
-                    👁️ View-Only Access - No approval rights
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h1 class="text-[#003399] text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">
+                    {{ isMainAdmin ? 'Candidate Management' : isPrincipal ? 'Candidate Overview' : 'Approval Dashboard' }}
+                  </h1>
+                  <!-- role badge -->
+                  <span v-if="isPrincipal" class="px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs sm:text-sm font-semibold bg-amber-100 text-amber-700">
+                    View-Only
+                  </span>
+                  <span v-if="isTeacher" class="px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs sm:text-sm font-semibold bg-blue-100 text-[#003399]">
+                    Recommendations Only
                   </span>
                 </div>
-                <div v-if="isTeacher" class="bg-blue-500/20 border-2 border-blue-400/50 px-6 py-3 rounded-xl">
-                  <span class="text-blue-100 font-semibold">
-                    📋 View-Only Access - You provide recommendations, not approvals
-                  </span>
-                </div>
-                <div v-if="isTeacher && pendingCount === 0" class="bg-green-500/20 border-2 border-green-400/50 px-6 py-3 rounded-xl">
-                  <span class="text-green-100 font-semibold">
-                    ✓ All candidates visible for your reference
-                  </span>
-                </div>
+                <p class="text-gray-500 font-medium mt-0.5 text-xs sm:text-sm lg:text-base leading-snug">
+                  {{ isMainAdmin
+                    ? `${candidates.length} candidates · ${stageCounts['pending-admin']} pending · ${stageCounts['approved']} approved`
+                    : isPrincipal ? 'View-only access to all candidate applications'
+                    : 'Review applications as ' + getRoleDisplayName(userRole) }}
+                </p>
               </div>
             </div>
           </div>
         </div>
+        <!-- gradient rule -->
+        <div class="h-1 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
       </div>
 
-      <!-- Filters & Search -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 p-3 sm:p-6">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="md:col-span-2">
-            <div class="relative">
-              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by name, ID, or position..."
-                v-model="searchQuery"
-                class="w-full pl-10 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all"
-              />
-            </div>
-          </div>
-          <div>
-            <select
-              v-model="filterPosition"
-              class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all"
-            >
+      <!-- ── Search & Filters ── -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
+        <!-- Search row -->
+        <div class="relative mb-2">
+          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search by name, ID, or position…"
+            v-model="searchQuery"
+            class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
+          />
+        </div>
+        <!-- Filters row — side by side always -->
+        <div class="grid gap-2" style="grid-template-columns:1fr 1fr;">
+          <div class="relative">
+            <Filter class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+            <select v-model="filterPosition"
+              class="w-full pl-8 pr-2 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] transition-all outline-none appearance-none">
               <option value="all">All Positions</option>
-              <option v-for="position in positions" :key="position" :value="position">
-                {{ position }}
-              </option>
+              <option v-for="p in positions" :key="p" :value="p">{{ p }}</option>
             </select>
           </div>
-          <div>
-            <select
-              v-model="filterStage"
-              class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all"
-            >
+          <div class="relative">
+            <AlertCircle class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+            <select v-model="filterStage"
+              class="w-full pl-8 pr-2 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] transition-all outline-none appearance-none">
               <option value="all">All Stages</option>
-              <option value="pending-admin">Pending CeSA Admin</option>
+              <option value="pending-admin">Pending Review</option>
               <option value="waiting-president">Waiting for President</option>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
@@ -657,550 +640,457 @@ const pendingCount = computed(() => {
         </div>
       </div>
 
-      <!-- Candidates List -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 overflow-hidden">
-        <div v-if="filteredCandidates.length === 0" class="p-16 text-center">
-          <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Award class="w-10 h-10 text-gray-400" />
-          </div>
-          <h3 class="text-2xl font-bold text-gray-900 mb-2">No Candidates Found</h3>
-          <p class="text-gray-500 mb-6">
-            {{ searchQuery || filterPosition !== 'all' || filterStage !== 'all'
-              ? 'Try adjusting your filters or search query'
-              : 'Candidate applications will appear here once students apply' }}
-          </p>
+      <!-- ── Empty State ── -->
+      <div v-if="filteredCandidates.length === 0"
+        class="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center py-20 px-8 text-center">
+        <div class="w-20 h-20 rounded-full bg-blue-50 flex items-center justify-center mb-5">
+          <Award class="w-9 h-9 text-[#003399]/30" />
         </div>
-        <div v-else class="flex flex-col gap-4 p-4">
-          <div 
-            v-for="(partyCandidates, party) in groupedCandidatesByParty" 
-            :key="party"
-            :class="[
-              'border-2 rounded-2xl overflow-hidden shadow-sm',
-              party === 'Independent'
-                ? 'bg-amber-50/30 border-amber-200'
-                : 'bg-white border-gray-100'
-            ]"
+        <h3 class="text-xl font-bold text-gray-800 mb-2">No Candidates Found</h3>
+        <p class="text-gray-400 text-sm max-w-xs">
+          {{ searchQuery || filterPosition !== 'all' || filterStage !== 'all'
+            ? 'Try adjusting your filters or search query.'
+            : 'Candidate applications will appear here once students apply.' }}
+        </p>
+      </div>
+
+      <!-- ── Party Groups ── -->
+      <div v-else class="flex flex-col gap-3">
+        <div
+          v-for="(partyCandidates, party) in groupedCandidatesByParty"
+          :key="party"
+          class="rounded-2xl overflow-hidden border shadow-sm transition-shadow hover:shadow-md"
+          :class="party === 'Independent' ? 'border-amber-200 bg-amber-50/30' : 'border-gray-100 bg-white'"
+        >
+
+          <!-- Party Header Row -->
+          <div
+            @click="toggleParty(party)"
+            class="relative flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-4 cursor-pointer select-none group transition-colors"
+            :class="party === 'Independent'
+              ? 'bg-gradient-to-r from-amber-50 to-yellow-50/70 hover:from-amber-100/60'
+              : 'bg-gradient-to-r from-white to-slate-50/60 hover:from-blue-50/40'"
           >
-            <!-- Party/Independent Header -->
-            <div 
-              @click="toggleParty(party)"
-              :class="[
-                'flex items-center justify-between p-5 cursor-pointer transition-all border-b-2 border-transparent group',
-                party === 'Independent'
-                  ? 'bg-gradient-to-r from-amber-50 to-yellow-50 hover:bg-amber-100/50 hover:border-amber-200'
-                  : 'bg-gradient-to-r from-white to-gray-50 hover:bg-blue-50/30 hover:border-blue-100'
-              ]"
-            >
-              <div class="flex items-center gap-4">
-                <div :class="[
-                  'relative w-12 h-12 rounded-xl flex items-center justify-center shadow-sm border group-hover:scale-105 transition-transform',
-                  party === 'Independent'
-                    ? 'bg-gradient-to-br from-amber-100 to-yellow-50 border-amber-300'
-                    : 'bg-gradient-to-br from-[#003399]/10 to-[#0044CC]/5 border-[#003399]/20'
-                ]">
-                  <User v-if="party === 'Independent'" class="w-6 h-6 text-amber-600" />
-                  <Users v-else class="w-6 h-6 text-[#003399]" />
-                  <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="absolute flex h-4 w-4" style="top: 0px; right: 0px;">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80"></span>
-                    <span class="relative inline-flex rounded-full h-4 w-4 bg-red-500 border-2 border-white shadow-sm"></span>
-                  </span>
-                </div>
-                <div class="flex flex-col">
-                  <div class="flex items-center gap-3">
-                    <h3 :class="[
-                      'font-extrabold text-xl tracking-tight',
-                      party === 'Independent' ? 'text-amber-700' : 'text-gray-900'
-                    ]">{{ party }}</h3>
-                    <!-- Independent badge -->
-                    <span v-if="party === 'Independent'" class="px-2.5 py-0.5 bg-amber-100 text-amber-700 text-xs font-bold rounded-full border border-amber-300 flex items-center gap-1">
-                      <User class="w-3 h-3" /> No Party
-                    </span>
-                    <!-- Needs Review badge -->
-                    <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')" class="px-3 py-1 bg-red-50 text-red-700 text-xs font-bold rounded-full flex items-center gap-1.5 border border-red-200 shadow-sm">
-                      <Clock class="w-3.5 h-3.5 text-red-500" />
-                      Needs Review
-                    </span>
-                  </div>
-                  <p class="text-sm text-gray-500 font-medium mt-0.5">{{ partyCandidates.length }} candidate{{ partyCandidates.length !== 1 ? 's' : '' }}</p>
-                </div>
+            <!-- left accent bar -->
+            <div class="absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl"
+              :class="party === 'Independent' ? 'bg-gradient-to-b from-amber-400 to-yellow-300' : 'bg-gradient-to-b from-[#003399] to-[#66CCFF]'">
+            </div>
+
+            <!-- Icon -->
+            <div class="relative flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center border shadow-sm transition-transform group-hover:scale-105"
+              :class="party === 'Independent' ? 'bg-amber-100 border-amber-300' : 'bg-blue-50 border-blue-200'">
+              <User v-if="party === 'Independent'" class="w-5 h-5 text-amber-600" />
+              <Users v-else class="w-5 h-5 text-[#003399]" />
+              <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')"
+                class="absolute -top-1 -right-1 flex h-3 w-3">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500 border border-white"></span>
+              </span>
+            </div>
+
+            <!-- Name + status summary -->
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-base"
+                  :class="party === 'Independent' ? 'text-amber-700' : 'text-gray-900'">{{ party }}</span>
+                <span v-if="party === 'Independent'"
+                  class="text-[10px] font-bold px-1.5 py-0.5 bg-amber-100 text-amber-700 border border-amber-300 rounded-full flex items-center gap-0.5">
+                  <User class="w-2.5 h-2.5" /> No Party
+                </span>
+                <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')"
+                  class="text-[10px] font-bold px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded-full flex items-center gap-0.5">
+                  <Clock class="w-2.5 h-2.5" /> Review
+                </span>
               </div>
-              <div :class="[
-                'w-10 h-10 flex items-center justify-center rounded-lg transition-colors',
-                party === 'Independent' ? 'group-hover:bg-amber-100' : 'group-hover:bg-blue-50'
-              ]">
-                <ChevronDown :class="[
-                  'w-5 h-5 transition-all duration-300',
-                  party === 'Independent' ? 'text-amber-400 group-hover:text-amber-600' : 'text-gray-400 group-hover:text-[#003399]'
-                ]" :style="{ transform: isPartyExpanded(party) ? 'rotate(180deg)' : 'none' }" />
+              <!-- mini member-status dots -->
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <span class="text-xs text-gray-400">{{ partyCandidates.length }} member{{ partyCandidates.length !== 1 ? 's' : '' }}</span>
+                <span class="flex items-center gap-0.5">
+                  <span
+                    v-for="c in partyCandidates" :key="c.id"
+                    :title="c.fullName + ' — ' + getStageInfo(getApprovalStage(c)).shortLabel"
+                    class="w-2 h-2 rounded-full border border-white/70 shadow-sm"
+                    :class="{
+                      'bg-amber-400':  getApprovalStage(c) === 'pending-admin',
+                      'bg-purple-400': getApprovalStage(c) === 'waiting-president',
+                      'bg-emerald-500':getApprovalStage(c) === 'approved',
+                      'bg-red-400':    getApprovalStage(c) === 'rejected',
+                    }"
+                  ></span>
+                </span>
               </div>
             </div>
 
-            <!-- Party Candidates List -->
-            <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isPartyExpanded(party) ? '1fr' : '0fr', opacity: isPartyExpanded(party) ? 1 : 0 }">
-              <div class="overflow-hidden min-h-0">
-                <div class="divide-y divide-gray-100 border-t-2 border-gray-100 bg-white">
-                  <div
-                v-for="candidate in partyCandidates"
-                :key="candidate.id"
-                :class="[
-              'transition-all',
-              expandedCandidate === candidate.id 
-                ? 'bg-gradient-to-r from-blue-50 to-indigo-50' 
-                : 'hover:bg-gradient-to-r hover:from-blue-50/30 hover:to-transparent'
-            ]"
-          >
-            <!-- Collapsed View - Click to Expand -->
-            <div
-              @click="expandedCandidate = expandedCandidate === candidate.id ? null : candidate.id"
-              class="p-6 cursor-pointer"
-            >
-              <div class="flex items-center gap-6">
-                <!-- Candidate Photo -->
-                <div class="flex-shrink-0">
-                  <ImageWithFallback v-if="candidate.photo"
-                    :src="candidate.photo"
-                    :alt="candidate.fullName"
-                    class="w-20 h-20 rounded-2xl object-cover shadow-lg border-2 border-white"
-                  />
-                  <div v-else class="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center shadow-lg">
-                    <User class="w-10 h-10 text-white" />
-                  </div>
-                </div>
+            <!-- Chevron -->
+            <ChevronDown
+              class="w-5 h-5 flex-shrink-0 transition-all duration-300"
+              :class="party === 'Independent' ? 'text-amber-400' : 'text-gray-400'"
+              :style="{ transform: isPartyExpanded(party) ? 'rotate(180deg)' : 'none' }"
+            />
+          </div>
 
-                <!-- Candidate Summary -->
-                <div class="flex-1 min-w-0">
-                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
-                    <div class="flex-1">
-                      <h3 class="text-xl font-bold text-slate-900 mb-1">{{ candidate.fullName }}</h3>
-                      <div class="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-                        <span class="flex items-center gap-1.5">
-                          <User class="w-4 h-4" />
-                          {{ candidate.studentId }}
+          <!-- ── Candidate Rows (collapsible) ── -->
+          <div
+            class="grid transition-all duration-500 ease-in-out"
+            :style="{ gridTemplateRows: isPartyExpanded(party) ? '1fr' : '0fr', opacity: isPartyExpanded(party) ? 1 : 0 }"
+          >
+            <div class="overflow-hidden min-h-0">
+              <div class="divide-y" :class="party === 'Independent' ? 'divide-amber-100/60' : 'divide-gray-100'">
+
+                <div
+                  v-for="candidate in partyCandidates"
+                  :key="candidate.id"
+                  class="transition-colors duration-150"
+                  :class="expandedCandidate === candidate.id ? 'bg-indigo-50/50' : 'hover:bg-slate-50/60'"
+                >
+
+                  <!-- ── Candidate Summary Row ── -->
+                  <div
+                    @click="expandedCandidate = expandedCandidate === candidate.id ? null : candidate.id"
+                    class="flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 cursor-pointer"
+                  >
+                    <!-- Avatar (initials coloured by status) -->
+                    <div
+                      class="flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-extrabold shadow-md overflow-hidden"
+                      :class="{
+                        'bg-gradient-to-br from-amber-400 to-orange-500':   getApprovalStage(candidate) === 'pending-admin',
+                        'bg-gradient-to-br from-purple-500 to-indigo-600':  getApprovalStage(candidate) === 'waiting-president',
+                        'bg-gradient-to-br from-emerald-500 to-teal-600':   getApprovalStage(candidate) === 'approved',
+                        'bg-gradient-to-br from-red-500 to-rose-600':       getApprovalStage(candidate) === 'rejected',
+                      }"
+                    >
+                      <ImageWithFallback v-if="candidate.photo"
+                        :src="candidate.photo" :alt="candidate.fullName"
+                        class="w-10 h-10 object-cover" />
+                      <span v-else>{{ candidate.fullName.split(' ').map(n => n[0]).slice(0,2).join('') }}</span>
+                    </div>
+
+                    <!-- Info -->
+                    <div class="flex-1 min-w-0">
+                      <p class="font-bold text-gray-900 text-sm truncate">{{ candidate.fullName }}</p>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span class="text-xs text-gray-400 flex items-center gap-0.5">
+                          <GraduationCap class="w-3 h-3" /> {{ candidate.gradeLevel }}
                         </span>
-                        <span class="flex items-center gap-1.5">
-                          <Award class="w-4 h-4" />
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#003399]/8 text-[#003399] border border-[#003399]/15 truncate max-w-[160px] sm:max-w-none">
                           {{ candidate.position }}
                         </span>
-                        <span class="flex items-center gap-1.5">
-                          <GraduationCap class="w-4 h-4" />
-                          {{ candidate.gradeLevel }}
-                        </span>
-                        <span v-if="candidate.partyAffiliation" class="flex items-center gap-1.5">
-                          <Users class="w-4 h-4" />
-                          {{ candidate.partyAffiliation }}
-                        </span>
                       </div>
                     </div>
-                    <div class="flex items-center gap-3">
-                      <div :class="['px-4 py-2 rounded-xl border-2 font-bold text-sm whitespace-nowrap', getStageInfo(getApprovalStage(candidate)).color]">
-                        <span v-if="getStageInfo(getApprovalStage(candidate)).yourTurn"> </span>
-                        <span v-if="candidate.autoApproved && getApprovalStage(candidate) === 'approved'">🤖 </span>
+
+                    <!-- Status + toggle -->
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                      <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border"
+                        :class="getStageInfo(getApprovalStage(candidate)).color">
+                        <component :is="getStageInfo(getApprovalStage(candidate)).icon" class="w-3 h-3" />
                         {{ getStageInfo(getApprovalStage(candidate)).shortLabel }}
-                      </div>
-                      <div class="w-10 h-10 bg-[#003399] rounded-lg flex items-center justify-center transition-shadow shadow-md hover:shadow-lg">
-                        <ChevronDown class="w-5 h-5 text-white transition-all duration-300" :style="{ transform: expandedCandidate === candidate.id ? 'rotate(180deg)' : 'none' }" />
+                      </span>
+                      <span class="sm:hidden w-2.5 h-2.5 rounded-full flex-shrink-0"
+                        :class="{
+                          'bg-amber-400':   getApprovalStage(candidate) === 'pending-admin',
+                          'bg-purple-500':  getApprovalStage(candidate) === 'waiting-president',
+                          'bg-emerald-500': getApprovalStage(candidate) === 'approved',
+                          'bg-red-500':     getApprovalStage(candidate) === 'rejected',
+                        }"></span>
+                      <div class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-[#003399]/10 flex items-center justify-center transition-colors">
+                        <ChevronDown class="w-4 h-4 text-gray-500 transition-all duration-300"
+                          :style="{ transform: expandedCandidate === candidate.id ? 'rotate(180deg)' : 'none' }" />
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            </div>
 
-            <!-- Expanded View - Full Details -->
-            <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedCandidate === candidate.id ? '1fr' : '0fr', opacity: expandedCandidate === candidate.id ? 1 : 0 }">
-              <div class="overflow-hidden min-h-0">
-                <div class="px-6 pb-6 pt-2 space-y-4 bg-gradient-to-b from-blue-50/20 to-transparent" @click.stop>
-              <!-- Contact Information -->
-              <div class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
-                <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide">Contact Information</h4>
-                <div class="grid grid-cols-1 gap-3 text-sm">
-                  <div class="flex items-center gap-2">
-                    <Mail class="w-4 h-4 text-gray-500" />
-                    <div>
-                      <p class="text-xs text-gray-500">Email</p>
-                      <p class="font-semibold text-gray-900">{{ candidate.email }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Approval History -->
-              <div v-if="candidate.approvalHistory && candidate.approvalHistory.length > 0" class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
-                <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide flex items-center gap-2">
-                  Approval History
-                  <span v-if="candidate.autoApproved" class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-xs px-3 py-1 rounded-full font-bold">
-                    🤖 Auto-Approved
-                  </span>
-                </h4>
-                <div class="space-y-2">
+                  <!-- ── Expanded Detail Panel ── -->
                   <div
-                    v-for="(entry, index) in candidate.approvalHistory"
-                    :key="index"
-                    :class="['flex items-center gap-3 p-3 rounded-lg border-2', 
-                      entry.action === 'approved'
-                        ? entry.role === 'System' 
-                          ? 'bg-gradient-to-r from-purple-50 to-indigo-50 border-purple-200'
-                          : 'bg-green-50 border-green-200'
-                        : 'bg-red-50 border-red-200'
-                    ]"
+                    class="grid transition-all duration-500 ease-in-out"
+                    :style="{ gridTemplateRows: expandedCandidate === candidate.id ? '1fr' : '0fr', opacity: expandedCandidate === candidate.id ? 1 : 0 }"
                   >
-                    <template v-if="entry.action === 'approved'">
-                      <div v-if="entry.role === 'System'" class="w-5 h-5 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-full flex items-center justify-center">
-                        <CheckCircle2 class="w-3 h-3 text-white" />
-                      </div>
-                      <CheckCircle2 v-else class="w-5 h-5 text-green-600" />
-                    </template>
-                    <XCircle v-else class="w-5 h-5 text-red-600" />
+                    <div class="overflow-hidden min-h-0">
+                      <div class="px-4 sm:px-5 pb-4 pt-1 space-y-3" @click.stop>
 
-                    <div class="flex-1">
-                      <p class="text-sm font-semibold text-slate-900">
-                        {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }} by {{ entry.role }} ({{ entry.approver }})
-                      </p>
-                      <p class="text-xs text-slate-600">
-                        {{ new Date(entry.timestamp).toLocaleString() }}
-                      </p>
-                      <p v-if="entry.comments" class="text-sm text-slate-700 mt-1 italic">"{{ entry.comments }}"</p>
+                        <!-- Contact -->
+                        <div class="flex flex-wrap gap-4 px-4 py-3 bg-white rounded-xl border border-gray-100 shadow-sm text-xs">
+                          <span class="flex items-center gap-1.5 text-gray-600">
+                            <Mail class="w-3.5 h-3.5 text-[#003399]/60" /> {{ candidate.email }}
+                          </span>
+                          <span v-if="candidate.phone" class="flex items-center gap-1.5 text-gray-600">
+                            <Phone class="w-3.5 h-3.5 text-[#003399]/60" /> {{ candidate.phone }}
+                          </span>
+                        </div>
+
+                        <!-- Approval history mini -->
+                        <div v-if="candidate.approvalHistory && candidate.approvalHistory.length > 0"
+                          class="px-4 py-3 bg-white rounded-xl border border-gray-100 shadow-sm">
+                          <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Approval History</p>
+                          <div class="space-y-1.5">
+                            <div v-for="(entry, i) in candidate.approvalHistory" :key="i"
+                              class="flex items-start gap-2 text-xs"
+                              :class="entry.action === 'approved' ? 'text-emerald-700' : 'text-red-600'">
+                              <CheckCircle2 v-if="entry.action === 'approved'" class="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                              <XCircle v-else class="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                              <span>
+                                <span class="font-semibold">{{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}</span>
+                                by {{ entry.role }} · {{ new Date(entry.timestamp).toLocaleDateString() }}
+                                <span v-if="entry.comments" class="italic text-gray-400 ml-1">"{{ entry.comments }}"</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex flex-wrap items-center gap-2">
+                          <button @click="viewingCandidate = candidate"
+                            class="flex items-center gap-1.5 px-4 py-2 bg-[#003399] text-white text-xs font-bold rounded-xl hover:bg-[#0044CC] transition-all shadow-sm">
+                            <Eye class="w-3.5 h-3.5" /> View Details
+                          </button>
+                          <template v-if="canApprove(candidate) && !isPrincipal">
+                            <button @click="handleApprove(candidate)"
+                              class="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl hover:bg-emerald-700 transition-all shadow-sm">
+                              <CheckCircle2 class="w-3.5 h-3.5" /> Approve
+                            </button>
+                            <button @click="showRejectModal = candidate.id"
+                              class="flex items-center gap-1.5 px-4 py-2 bg-red-600 text-white text-xs font-bold rounded-xl hover:bg-red-700 transition-all shadow-sm">
+                              <XCircle class="w-3.5 h-3.5" /> Reject
+                            </button>
+                          </template>
+                          <button v-if="isMainAdmin" @click="handleDeleteCandidate(candidate.id)"
+                            class="flex items-center gap-1.5 px-3 py-2 bg-gray-100 text-gray-500 text-xs font-bold rounded-xl hover:bg-red-50 hover:text-red-600 transition-all ml-auto">
+                            <Trash2 class="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
 
-              <!-- Actions -->
-              <div class="bg-white rounded-xl border-2 border-[#66CCFF]/30 p-5">
-                <h4 class="text-sm font-bold text-[#003399] mb-3 uppercase tracking-wide">Actions</h4>
-                <div class="flex items-center gap-3 flex-wrap">
-                  <button
-                    @click="viewingCandidate = candidate"
-                    class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#0044CC] transition-all shadow-lg"
-                  >
-                    <Eye class="w-4 h-4" />
-                    View Full Details
-                  </button>
-
-                  <template v-if="canApprove(candidate) && !isPrincipal">
-                    <button
-                      @click="handleApprove(candidate)"
-                      class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold rounded-lg transition-all shadow-lg"
-                    >
-                      <CheckCircle2 class="w-4 h-4" />
-                      Approve
-                    </button>
-                    <button
-                      @click="showRejectModal = candidate.id"
-                      class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-lg"
-                    >
-                      <XCircle class="w-4 h-4" />
-                      Reject
-                    </button>
-                  </template>
-
-                  <button
-                    v-if="isMainAdmin"
-                    @click="handleDeleteCandidate(candidate.id)"
-                    class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all shadow-lg ml-auto"
-                  >
-                    <Trash2 class="w-4 h-4" />
-                    Delete
-                  </button>
-                </div>
-                  </div>
                 </div>
               </div>
             </div>
           </div>
-                </div>
-              </div>
-            </div>
-          </div>
+
         </div>
-          <!-- View Candidate Modal -->
+      </div>
+
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         View Candidate Modal
+    ══════════════════════════════════════════ -->
     <BaseModal :open="!!viewingCandidate" @update:open="!$event && (viewingCandidate = null)" maxWidth="3xl" :maxHeight="true">
       <template #header>
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl z-10">
-          <h2 class="text-2xl font-bold">Candidate Details</h2>
-          <button
-            @click="viewingCandidate = null"
-            class="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X class="w-6 h-6" />
+        <div class="bg-gradient-to-r from-[#002277] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
+          <h2 class="text-lg font-bold flex items-center gap-2">
+            <Award class="w-5 h-5" /> Candidate Details
+          </h2>
+          <button @click="viewingCandidate = null" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors">
+            <X class="w-5 h-5" />
           </button>
         </div>
       </template>
 
-        <div v-if="viewingCandidate" class="p-6 space-y-6">
-          <!-- Photo and Basic Info -->
-          <div class="flex flex-col md:flex-row items-start gap-6">
+      <div v-if="viewingCandidate" class="p-5 space-y-5">
+
+        <!-- Profile header -->
+        <div class="flex flex-col sm:flex-row gap-5 items-start">
+          <div class="flex-shrink-0 mx-auto sm:mx-0">
             <ImageWithFallback v-if="viewingCandidate.photo"
-              :src="viewingCandidate.photo"
-              :alt="viewingCandidate.fullName"
-              class="w-32 h-32 rounded-2xl object-cover shadow-lg mx-auto md:mx-0"
-            />
-            <div v-else class="w-32 h-32 rounded-2xl bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center shadow-lg mx-auto md:mx-0">
-              <User class="w-16 h-16 text-white" />
+              :src="viewingCandidate.photo" :alt="viewingCandidate.fullName"
+              class="w-24 h-24 rounded-2xl object-cover shadow-lg border-4 border-white ring-2 ring-[#003399]/20" />
+            <div v-else
+              class="w-24 h-24 rounded-2xl flex items-center justify-center text-white text-3xl font-extrabold shadow-lg border-4 border-white ring-2 ring-[#003399]/20"
+              :class="{
+                'bg-gradient-to-br from-amber-400 to-orange-500': getApprovalStage(viewingCandidate) === 'pending-admin',
+                'bg-gradient-to-br from-purple-500 to-indigo-600': getApprovalStage(viewingCandidate) === 'waiting-president',
+                'bg-gradient-to-br from-emerald-500 to-teal-600': getApprovalStage(viewingCandidate) === 'approved',
+                'bg-gradient-to-br from-red-500 to-rose-600': getApprovalStage(viewingCandidate) === 'rejected',
+              }">
+              {{ viewingCandidate.fullName.split(' ').map(n => n[0]).slice(0,2).join('') }}
             </div>
-            <div class="flex-1 w-full">
-              <h3 class="text-2xl font-bold text-[#003399] mb-4 text-center md:text-left">{{ viewingCandidate.fullName }}</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div>
-                  <span class="text-gray-600">Student ID:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.studentId }}</p>
-                </div>
-                <div v-if="viewingCandidate.lrn">
-                  <span class="text-gray-600">LRN:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.lrn }}</p>
-                </div>
-                <div>
-                  <span class="text-gray-600">Position:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.position }}</p>
-                </div>
-                <div>
-                  <span class="text-gray-600">Grade Level:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.gradeLevel }}</p>
-                </div>
-                <div v-if="viewingCandidate.age">
-                  <span class="text-gray-600">Age:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.age }}</p>
-                </div>
-                <div>
-                  <span class="text-gray-600">Party Affiliation:</span>
-                  <p class="font-semibold text-[#003399] flex items-center gap-2">
-                    <Users class="w-4 h-4" />
-                    {{ viewingCandidate.partyAffiliation || 'Independent' }}
-                  </p>
-                </div>
-                <div>
-                  <span class="text-gray-600">Email:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.email }}</p>
-                </div>
-
-                <div v-if="viewingCandidate.religion">
-                  <span class="text-gray-600">Religion:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.religion }}</p>
-                </div>
-                <div v-if="viewingCandidate.isTransferee !== undefined">
-                  <span class="text-gray-600">Transferee Status:</span>
-                  <p class="font-semibold text-[#003399]">{{ viewingCandidate.isTransferee ? 'Transferee' : 'Not Transferee' }}</p>
-                </div>
-                <div>
-                  <span class="text-gray-600">Applied:</span>
-                  <p class="font-semibold text-[#003399]">
-                    {{ new Date(viewingCandidate.applicationDate).toLocaleDateString() }}
-                  </p>
-                </div>
+          </div>
+          <div class="flex-1 w-full">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 class="text-xl font-extrabold text-gray-900">{{ viewingCandidate.fullName }}</h3>
+                <p class="text-[#003399] font-semibold text-sm mt-0.5">{{ viewingCandidate.position }}</p>
               </div>
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border"
+                :class="getStageInfo(getApprovalStage(viewingCandidate)).color">
+                <component :is="getStageInfo(getApprovalStage(viewingCandidate)).icon" class="w-3.5 h-3.5" />
+                {{ getStageInfo(getApprovalStage(viewingCandidate)).label }}
+              </span>
             </div>
-          </div>
-
-          <!-- Eligibility Verification Checklist -->
-          <div v-if="viewingStudentProfile" class="mt-8 border-t-2 border-gray-100 pt-6">
-            <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
-              <CheckCheck class="w-5 h-5" />
-              Eligibility Verification
-            </h4>
-            <div class="bg-gradient-to-br from-gray-50 to-white border-2 border-gray-200 rounded-xl p-5">
-              <ul class="space-y-3">
-                <li v-for="(check, index) in eligibilityChecks" :key="index"
-                    :class="['flex items-start gap-3 p-3 rounded-lg border', check.met ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800']">
-                  <CheckCircle2 v-if="check.met" class="w-5 h-5 flex-shrink-0 mt-0.5" />
-                  <XCircle v-else class="w-5 h-5 flex-shrink-0 mt-0.5" />
-                  <span class="font-medium text-sm">{{ check.label }}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <!-- Reason for Applying -->
-          <div v-if="viewingCandidate.reasonForApplying">
-            <h4 class="text-lg font-bold text-[#003399] mb-3">Reason for Applying</h4>
-            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
-               <p class="text-gray-700 whitespace-pre-wrap break-words">{{ viewingCandidate.reasonForApplying }}</p>
-            </div>
-          </div>
-
-          <!-- Campaign Platform / Contribution Statement -->
-          <div>
-            <h4 class="text-lg font-bold text-[#003399] mb-3">
-              {{ viewingCandidate.contributionStatement ? 'Contribution Statement' : 'Campaign Platform' }}
-            </h4>
-            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
-              <p class="text-gray-700 whitespace-pre-wrap break-words">
-                {{ viewingCandidate.contributionStatement || viewingCandidate.platform }}
-              </p>
-            </div>
-          </div>
-          
-          <!-- Three Things for MMA / Reason For Joining -->
-          <div v-if="viewingCandidateReason">
-            <h4 class="text-lg font-bold text-[#003399] mb-3">
-              2. List three things you think the Central Student Assembly can do to help Mindanao Mission Academy and our community.
-            </h4>
-            <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 overflow-hidden">
-              <p class="text-gray-700 whitespace-pre-wrap break-words">
-                {{ viewingCandidateReason }}
-              </p>
-            </div>
-          </div>
-
-          <!-- Rejection Reason (shown for rejected candidates) -->
-          <div v-if="viewingCandidate.status === 'rejected'" class="rounded-xl overflow-hidden border-2 border-red-200">
-            <div class="bg-gradient-to-r from-red-600 to-red-500 px-4 py-3 flex items-center gap-2">
-              <XCircle class="w-5 h-5 text-white" />
-              <h4 class="text-white font-bold">Rejection Reason</h4>
-            </div>
-            <div class="bg-red-50 p-4">
-              <p v-if="viewingCandidateNote" class="text-red-800 italic text-sm">"{{ viewingCandidateNote }}"</p>
-              <p v-else class="text-gray-500 text-sm italic">No reason provided.</p>
-            </div>
-          </div>
-          <div v-if="viewingStudentRecommendations && viewingStudentRecommendations.length > 0">
-            <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
-              <FileText class="w-5 h-5" />
-              Teacher Recommendations ({{ viewingStudentRecommendations.length }})
-            </h4>
-            <div class="space-y-3">
-              <div
-                v-for="rec in viewingStudentRecommendations"
-                :key="rec.id"
-                class="bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 rounded-lg p-4"
-              >
-                <div class="flex items-start gap-3 mb-3">
-                  <div class="w-10 h-10 bg-[#003399] rounded-full flex items-center justify-center flex-shrink-0">
-                    <User class="w-5 h-5 text-white" />
-                  </div>
-                  <div class="flex-1">
-                    <p class="font-bold text-[#003399] text-lg">{{ rec.teacherName }}</p>
-                    <p class="text-sm text-gray-600 flex items-center gap-1.5 mb-1">
-                      <Mail class="w-3.5 h-3.5" />
-                      {{ rec.teacherEmail }}
-                    </p>
-                    <p class="text-xs text-gray-500">
-                      Submitted: {{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', { 
-                        year: 'numeric', 
-                        month: 'long', 
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      }) }}
-                    </p>
-                  </div>
-                </div>
-                <div class="bg-white rounded-lg p-4 border-2 border-blue-100 overflow-hidden">
-                  <p class="text-sm font-semibold text-gray-700 mb-2">Recommendation Letter:</p>
-                  <p class="text-gray-800 whitespace-pre-wrap break-words leading-relaxed italic">
-                    "{{ rec.remarks }}"
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Eligibility Documents -->
-          <div v-if="viewingCandidate.eligibilityDocuments && viewingCandidate.eligibilityDocuments.length > 0">
-            <h4 class="text-lg font-bold text-[#003399] mb-3 flex items-center gap-2">
-              <FileText class="w-5 h-5" />
-              Eligibility Documents ({{ viewingCandidate.eligibilityDocuments.length }})
-            </h4>
-            <div class="space-y-3">
-              <div
-                v-for="(doc, index) in viewingCandidate.eligibilityDocuments"
-                :key="index"
-                class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/50 rounded-lg p-4 flex items-center justify-between"
-              >
-                <div class="flex items-center gap-3 flex-1">
-                  <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                    <CheckCircle2 class="w-6 h-6 text-green-600" />
-                  </div>
-                  <div>
-                    <p class="font-bold text-[#003399]">{{ doc.requirementLabel }}</p>
-                    <p class="text-xs text-gray-500">
-                      Submitted: {{ new Date(doc.submittedAt).toLocaleDateString('en-US', { 
-                        year: 'numeric', 
-                        month: 'short', 
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      }) }}
-                    </p>
-                  </div>
-                </div>
-                <a
-                  :href="doc.fileUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="px-4 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#0044CC] transition-all text-sm flex items-center gap-2"
-                >
-                  <Eye class="w-4 h-4" />
-                  View Document
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <!-- Approval History -->
-          <div v-if="viewingCandidate.approvalHistory && viewingCandidate.approvalHistory.length > 0">
-            <h4 class="text-lg font-bold text-[#003399] mb-3">Approval History</h4>
-            <div class="space-y-3">
-              <div
-                v-for="(entry, index) in viewingCandidate.approvalHistory"
-                :key="index"
-                :class="['p-4 rounded-lg border-2', 
-                  entry.action === 'approved'
-                    ? 'bg-green-50 border-green-200'
-                    : 'bg-red-50 border-red-200'
-                ]"
-              >
-                <div class="flex items-center gap-3 mb-2">
-                  <CheckCircle2 v-if="entry.action === 'approved'" class="w-6 h-6 text-green-600" />
-                  <XCircle v-else class="w-6 h-6 text-red-600" />
-                  <div>
-                    <p class="font-bold text-gray-900">
-                      {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}
-                    </p>
-                    <p class="text-sm text-gray-600">
-                      by {{ entry.role }} ({{ entry.approver }}) on {{ new Date(entry.timestamp).toLocaleString() }}
-                    </p>
-                  </div>
-                </div>
-                <p v-if="entry.comments" class="text-sm text-gray-700 ml-9 italic">"{{ entry.comments }}"</p>
-              </div>
+            <div class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-xs">
+              <div><p class="text-gray-400 mb-0.5">Student ID</p><p class="font-bold text-gray-800">{{ viewingCandidate.studentId }}</p></div>
+              <div v-if="viewingCandidate.lrn"><p class="text-gray-400 mb-0.5">LRN</p><p class="font-bold text-gray-800">{{ viewingCandidate.lrn }}</p></div>
+              <div><p class="text-gray-400 mb-0.5">Grade Level</p><p class="font-bold text-gray-800">{{ viewingCandidate.gradeLevel }}</p></div>
+              <div v-if="viewingCandidate.age"><p class="text-gray-400 mb-0.5">Age</p><p class="font-bold text-gray-800">{{ viewingCandidate.age }}</p></div>
+              <div><p class="text-gray-400 mb-0.5">Party</p><p class="font-bold text-gray-800">{{ viewingCandidate.partyAffiliation || 'Independent' }}</p></div>
+              <div><p class="text-gray-400 mb-0.5">Email</p><p class="font-bold text-gray-800 break-all">{{ viewingCandidate.email }}</p></div>
+              <div v-if="viewingCandidate.religion"><p class="text-gray-400 mb-0.5">Religion</p><p class="font-bold text-gray-800">{{ viewingCandidate.religion }}</p></div>
+              <div v-if="viewingCandidate.isTransferee !== undefined"><p class="text-gray-400 mb-0.5">Transferee</p><p class="font-bold text-gray-800">{{ viewingCandidate.isTransferee ? 'Yes' : 'No' }}</p></div>
+              <div><p class="text-gray-400 mb-0.5">Applied</p><p class="font-bold text-gray-800">{{ new Date(viewingCandidate.applicationDate).toLocaleDateString() }}</p></div>
             </div>
           </div>
         </div>
-    </BaseModal>    </div>
-    </div>
 
-    <!-- Reject Modal -->
-    <BaseModal :open="!!showRejectModal" @update:open="!$event && (showRejectModal = null, rejectComment = '')" maxWidth="md">
-        <div class="bg-red-600 text-white px-6 py-4 rounded-t-2xl">
-          <h3 class="text-xl font-bold">Reject Application</h3>
-        </div>
-        <div class="p-6 space-y-4">
-          <p class="text-gray-700">
-            Please provide a reason for rejecting this application:
+        <!-- Eligibility Checklist -->
+        <div v-if="viewingStudentProfile">
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <CheckCheck class="w-3.5 h-3.5 text-[#003399]" /> Eligibility Checklist
           </p>
-          <textarea
-            v-model="rejectComment"
-            placeholder="Enter rejection reason..."
-            class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-red-500 focus:ring-2 focus:ring-red-500/20 min-h-[120px]"
-          />
-          <div class="flex gap-3">
-            <button
-              @click="showRejectModal = null; rejectComment = ''"
-              class="flex-1 px-4 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              @click="() => {
-                const candidate = candidates.find(c => c.id === showRejectModal);
-                if (candidate) handleReject(candidate);
-              }"
-              class="flex-1 px-4 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors"
-            >
-              Reject Application
-            </button>
+          <div class="rounded-xl overflow-hidden border border-gray-100 divide-y divide-gray-100">
+            <div v-for="(check, i) in eligibilityChecks" :key="i"
+              class="flex items-center gap-3 px-4 py-2.5 text-xs"
+              :class="check.met ? 'bg-emerald-50' : 'bg-red-50'">
+              <CheckCircle2 v-if="check.met" class="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <XCircle v-else class="w-4 h-4 text-red-500 flex-shrink-0" />
+              <span :class="check.met ? 'text-emerald-800' : 'text-red-700'" class="font-medium">{{ check.label }}</span>
+            </div>
           </div>
         </div>
+
+        <!-- Platform / Contribution -->
+        <div>
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+            {{ viewingCandidate.contributionStatement ? 'Contribution Statement' : 'Campaign Platform' }}
+          </p>
+          <div class="bg-blue-50/70 border border-blue-100 rounded-xl px-4 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
+            {{ viewingCandidate.contributionStatement || viewingCandidate.platform }}
+          </div>
+        </div>
+
+        <!-- Reason for applying -->
+        <div v-if="viewingCandidate.reasonForApplying">
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Reason for Applying</p>
+          <div class="bg-blue-50/70 border border-blue-100 rounded-xl px-4 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
+            {{ viewingCandidate.reasonForApplying }}
+          </div>
+        </div>
+
+        <!-- 3 things for MMA -->
+        <div v-if="viewingCandidateReason">
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Three Things CSA Can Do for MMA</p>
+          <div class="bg-blue-50/70 border border-blue-100 rounded-xl px-4 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
+            {{ viewingCandidateReason }}
+          </div>
+        </div>
+
+        <!-- Rejection Reason -->
+        <div v-if="viewingCandidate.status === 'rejected'" class="rounded-xl overflow-hidden border border-red-200">
+          <div class="bg-red-600 px-4 py-2.5 flex items-center gap-2">
+            <XCircle class="w-4 h-4 text-white" />
+            <p class="text-white font-bold text-sm">Rejection Reason</p>
+          </div>
+          <div class="bg-red-50 px-4 py-3">
+            <p v-if="viewingCandidateNote" class="text-red-800 italic text-sm">"{{ viewingCandidateNote }}"</p>
+            <p v-else class="text-gray-400 text-sm italic">No reason provided.</p>
+          </div>
+        </div>
+
+        <!-- Teacher Recommendations -->
+        <div v-if="viewingStudentRecommendations && viewingStudentRecommendations.length > 0">
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <FileText class="w-3.5 h-3.5 text-[#003399]" /> Teacher Recommendations ({{ viewingStudentRecommendations.length }})
+          </p>
+          <div class="space-y-2.5">
+            <div v-for="rec in viewingStudentRecommendations" :key="rec.id"
+              class="bg-blue-50 border border-blue-100 rounded-xl p-4">
+              <div class="flex items-center gap-3 mb-2.5">
+                <div class="w-9 h-9 bg-[#003399] rounded-full flex items-center justify-center flex-shrink-0">
+                  <User class="w-4 h-4 text-white" />
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="font-bold text-[#003399] text-sm">{{ rec.teacherName }}</p>
+                  <p class="text-xs text-gray-400 flex items-center gap-1"><Mail class="w-3 h-3" /> {{ rec.teacherEmail }}</p>
+                </div>
+                <span class="text-xs text-gray-400 flex-shrink-0">{{ new Date(rec.dateSubmitted).toLocaleDateString() }}</span>
+              </div>
+              <p class="text-sm text-gray-700 italic leading-relaxed bg-white rounded-lg px-3 py-2.5 border border-blue-100">
+                "{{ rec.remarks }}"
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Eligibility Documents -->
+        <div v-if="viewingCandidate.eligibilityDocuments && viewingCandidate.eligibilityDocuments.length > 0">
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <FileText class="w-3.5 h-3.5 text-[#003399]" /> Submitted Documents ({{ viewingCandidate.eligibilityDocuments.length }})
+          </p>
+          <div class="space-y-2">
+            <div v-for="(doc, i) in viewingCandidate.eligibilityDocuments" :key="i"
+              class="flex items-center justify-between bg-white border border-gray-100 rounded-xl px-4 py-3 shadow-sm">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <CheckCircle2 class="w-4 h-4 text-emerald-600" />
+                </div>
+                <div>
+                  <p class="font-semibold text-gray-800 text-sm">{{ doc.requirementLabel }}</p>
+                  <p class="text-xs text-gray-400">{{ new Date(doc.submittedAt).toLocaleDateString() }}</p>
+                </div>
+              </div>
+              <a :href="doc.fileUrl" target="_blank" rel="noopener noreferrer"
+                class="text-xs font-bold text-[#003399] hover:text-[#0044CC] flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-blue-50 transition-colors">
+                <Eye class="w-3.5 h-3.5" /> View
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Approval History -->
+        <div v-if="viewingCandidate.approvalHistory && viewingCandidate.approvalHistory.length > 0">
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <TrendingUp class="w-3.5 h-3.5 text-[#003399]" /> Approval History
+          </p>
+          <div class="space-y-2">
+            <div v-for="(entry, i) in viewingCandidate.approvalHistory" :key="i"
+              class="flex items-start gap-3 p-3 rounded-xl border"
+              :class="entry.action === 'approved' ? 'bg-emerald-50 border-emerald-100' : 'bg-red-50 border-red-100'">
+              <CheckCircle2 v-if="entry.action === 'approved'" class="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
+              <XCircle v-else class="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+              <div>
+                <p class="text-sm font-semibold text-gray-800">
+                  {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }} by {{ entry.role }}
+                  <span class="text-gray-400 font-normal">({{ entry.approver }})</span>
+                </p>
+                <p class="text-xs text-gray-400 mt-0.5">{{ new Date(entry.timestamp).toLocaleString() }}</p>
+                <p v-if="entry.comments" class="text-xs italic text-gray-600 mt-1">"{{ entry.comments }}"</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
     </BaseModal>
+
+    <!-- ══════════════════════════════════════════
+         Reject Modal
+    ══════════════════════════════════════════ -->
+    <BaseModal :open="!!showRejectModal" @update:open="!$event && (showRejectModal = null, rejectComment = '')" maxWidth="md">
+      <div class="bg-gradient-to-r from-red-600 to-red-500 px-6 py-4 rounded-t-2xl flex items-center gap-2">
+        <XCircle class="w-5 h-5 text-white" />
+        <h3 class="text-base font-bold text-white">Reject Application</h3>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-gray-600 text-sm">Provide a reason for rejecting this application:</p>
+        <textarea
+          v-model="rejectComment"
+          placeholder="Enter rejection reason…"
+          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:border-red-400 focus:ring-2 focus:ring-red-400/20 min-h-[110px] resize-none transition-all outline-none"
+        />
+        <div class="flex gap-3">
+          <button
+            @click="showRejectModal = null; rejectComment = ''"
+            class="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-colors text-sm font-semibold">
+            Cancel
+          </button>
+          <button
+            @click="() => { const c = candidates.find(c => c.id === showRejectModal); if (c) handleReject(c); }"
+            class="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors text-sm font-semibold">
+            Confirm Reject
+          </button>
+        </div>
+      </div>
+    </BaseModal>
+
   </div>
 </template>
