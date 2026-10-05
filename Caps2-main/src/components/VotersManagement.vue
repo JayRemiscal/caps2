@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue';
-import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown } from 'lucide-vue-next';
+import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown, TrendingUp } from 'lucide-vue-next';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
@@ -590,7 +590,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 </script>
 
 <template>
-  <div class="p-2 sm:p-8">
+  <div class="p-3 sm:p-6">
     <!-- Skeleton loading -->
     <div v-if="isLoading" class="space-y-6">
       <div class="space-y-2"><Skeleton height="2rem" width="40%" /><Skeleton height="1rem" width="55%" /></div>
@@ -600,38 +600,76 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     </div>
     <!-- Main content -->
     <template v-else>
-    <!-- Header -->
-    <div class="mb-4 sm:mb-8">
-      <h1 class="text-[#003399] text-xl sm:text-3xl font-bold mb-1 sm:mb-2">Voter Management</h1>
-      <p class="text-gray-600 text-sm sm:text-base">Manage student voter registry and monitor voting status</p>
+    <!-- ── Page Header (site-wide style) ── -->
+    <div class="mb-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-3 sm:gap-4 md:gap-6 mb-2">
+            <!-- rotated icon box -->
+            <div class="w-9 h-9 sm:w-12 sm:h-12 lg:w-16 lg:h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0 flex-shrink-0">
+              <Users class="w-4 h-4 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-white" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <h1 class="text-[#003399] text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">
+                {{ canEdit ? 'Voter Management' : 'Student Registry' }}
+              </h1>
+              <p class="text-gray-500 font-medium mt-0.5 text-xs sm:text-sm leading-snug">
+                {{ totalVoters }} registered · {{ votesCast }} voted · {{ turnoutRate }}% turnout
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- gradient rule -->
+      <div class="h-1 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
     </div>
 
-    <!-- Voter Statistics -->
-    <div class="mb-4 sm:mb-8">
-      <h3 class="text-[#003399] text-base sm:text-xl font-bold mb-3 sm:mb-4">Overview</h3>
-      
-      <div class="grid grid-cols-3 gap-2 sm:gap-4">
-        <div class="bg-white border-2 border-[#003399]/20 rounded-xl p-3 sm:p-6 shadow-lg">
-          <p class="text-gray-600 text-xs mb-1 sm:mb-2 font-semibold uppercase tracking-wide">Registered</p>
-          <p class="text-[#003399] text-2xl sm:text-3xl font-bold">{{ totalVoters }}</p>
+    <!-- ── Stat Cards ── -->
+    <div class="mb-4 sm:mb-6 grid grid-cols-3 gap-2 sm:gap-4">
+      <!-- Registered -->
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+        <div class="absolute top-0 left-0 w-1 h-full bg-[#003399] rounded-l-2xl"></div>
+        <div class="flex items-center gap-2 sm:gap-3 mb-2">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 border border-blue-100 group-hover:bg-blue-100 transition-colors">
+            <Users class="w-4 h-4 sm:w-5 sm:h-5 text-[#003399]" />
+          </div>
+          <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest">Registered</p>
         </div>
-        <div class="bg-white border-2 border-[#33AA33]/30 rounded-xl p-3 sm:p-6 shadow-lg">
-          <p class="text-gray-600 text-xs mb-1 sm:mb-2 font-semibold uppercase tracking-wide">Voted</p>
-          <p class="text-[#33AA33] text-2xl sm:text-3xl font-bold">{{ votesCast }}</p>
+        <p class="text-[#003399] text-2xl sm:text-3xl font-extrabold">{{ totalVoters }}</p>
+        <p class="text-gray-400 text-[10px] sm:text-xs mt-0.5 font-medium">Total voters enrolled</p>
+      </div>
+      <!-- Voted -->
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+        <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500 rounded-l-2xl"></div>
+        <div class="flex items-center gap-2 sm:gap-3 mb-2">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0 border border-emerald-100 group-hover:bg-emerald-100 transition-colors">
+            <CheckCircle class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
+          </div>
+          <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest">Voted</p>
         </div>
-        <div class="bg-white border-2 border-[#66CCFF]/50 rounded-xl p-3 sm:p-6 shadow-lg">
-          <p class="text-gray-600 text-xs mb-1 sm:mb-2 font-semibold uppercase tracking-wide">Turnout</p>
-          <p class="text-[#66CCFF] text-2xl sm:text-3xl font-bold">{{ turnoutRate }}%</p>
+        <p class="text-emerald-600 text-2xl sm:text-3xl font-extrabold">{{ votesCast }}</p>
+        <p class="text-gray-400 text-[10px] sm:text-xs mt-0.5 font-medium">Ballots cast</p>
+      </div>
+      <!-- Turnout -->
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+        <div class="absolute top-0 left-0 w-1 h-full bg-[#FFCC33] rounded-l-2xl"></div>
+        <div class="flex items-center gap-2 sm:gap-3 mb-2">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0 border border-amber-100 group-hover:bg-amber-100 transition-colors">
+            <TrendingUp class="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
+          </div>
+          <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest">Turnout</p>
         </div>
+        <p class="text-amber-600 text-2xl sm:text-3xl font-extrabold">{{ turnoutRate }}%</p>
+        <p class="text-gray-400 text-[10px] sm:text-xs mt-0.5 font-medium">Participation rate</p>
       </div>
     </div>
 
-    <!-- Voter List -->
-    <div class="bg-white border-2 border-[#003399]/20 p-3 sm:p-6 shadow-lg rounded-2xl">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
+    <!-- ── Voter List ── -->
+    <div class="bg-white border border-gray-100 shadow-sm rounded-2xl">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between p-4 sm:p-6 gap-4 border-b border-gray-100">
         <div>
-          <h3 class="text-[#003399] text-xl font-bold mb-1">Voter List</h3>
-          <p class="text-gray-600 text-sm">All registered students and their voting status</p>
+          <h3 class="text-[#003399] text-lg sm:text-xl font-extrabold mb-0.5">Voter List</h3>
+          <p class="text-gray-500 text-xs sm:text-sm font-medium">All registered students and their voting status</p>
         </div>
         
         <div v-if="isRegistrar" class="flex flex-wrap gap-2 w-full lg:w-auto">
@@ -689,24 +727,29 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
       </div>
 
       <!-- Search -->
-      <div class="mb-6 relative">
-        <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-        <input
-          v-model="searchTerm"
-          placeholder="Search by name, student ID, or email..."
-          class="flex h-10 w-full rounded-md bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-10 border-2 border-[#66CCFF] focus:border-[#003399]"
-        />
+      <div class="px-4 sm:px-6 py-3 border-b border-gray-100">
+        <div class="relative">
+          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <input
+            v-model="searchTerm"
+            placeholder="Search by name, student ID, or email..."
+            class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
+          />
+        </div>
       </div>
 
       <!-- Grouped Student List -->
-      <div v-if="filteredStudents.length === 0" class="text-center py-16 text-gray-400">
-        <User class="w-12 h-12 mx-auto mb-3 text-gray-300" />
-        <p class="font-medium">No students found</p>
+      <div v-if="filteredStudents.length === 0" class="flex flex-col items-center justify-center py-20 px-8 text-center">
+        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4">
+          <User class="w-8 h-8 text-[#003399]/30" />
+        </div>
+        <h3 class="text-lg font-bold text-gray-800 mb-1">No Students Found</h3>
+        <p class="text-gray-400 text-sm">Try adjusting your search query.</p>
       </div>
 
-      <div v-else class="space-y-4">
+      <div v-else class="divide-y divide-gray-100">
         <!-- Grade Level Group -->
-        <div v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="border-2 border-[#003399]/20 rounded-2xl overflow-hidden">
+        <div v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="border-b border-gray-100 last:border-b-0">
           
           <!-- Grade Level Header -->
           <button

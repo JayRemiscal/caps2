@@ -93,23 +93,39 @@ const handleForceReset = async () => {
 </script>
 
 <template>
-  <div class="p-4 md:p-8 max-w-7xl mx-auto space-y-6">
-    <!-- Header -->
-    <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-[#003399]">Password Management</h1>
-        <p class="text-gray-500 text-sm mt-1">Force reset passwords for {{ isRegistrar ? 'students' : 'sub-admins' }}.</p>
+  <div class="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
+    <!-- ── Page Header (site-wide style) ── -->
+    <div>
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-3 sm:gap-4 md:gap-6 mb-2">
+            <!-- rotated icon box -->
+            <div class="w-9 h-9 sm:w-12 sm:h-12 lg:w-16 lg:h-16 bg-gradient-to-br from-[#7C3AED] to-[#9333EA] rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0 flex-shrink-0">
+              <Lock class="w-4 h-4 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-white" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <h1 class="text-[#003399] text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">
+                Password Management
+              </h1>
+              <p class="text-gray-500 font-medium mt-0.5 text-xs sm:text-sm leading-snug">
+                Force reset passwords for {{ isRegistrar ? 'students' : 'sub-admins' }}
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
+      <!-- gradient rule -->
+      <div class="h-1 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
     </div>
 
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
       <!-- PASSWORD MANAGEMENT CONTENT -->
-      <div class="p-6 space-y-4">
-        <!-- Reset sub-admin password form -->
+      <div class="p-4 sm:p-6 space-y-4">
+        <!-- Reset password form -->
         <div v-if="resetTarget" class="space-y-4 max-w-2xl mx-auto py-4">
-          <div class="flex items-center gap-3 p-3 bg-purple-50 border border-purple-200 rounded-xl">
-            <div class="w-9 h-9 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-              <User class="w-4 h-4 text-purple-700" />
+          <div class="flex items-center gap-3 p-4 bg-purple-50 border border-purple-200 rounded-xl">
+            <div class="w-10 h-10 bg-gradient-to-br from-purple-600 to-violet-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-md">
+              <User class="w-5 h-5 text-white" />
             </div>
             <div>
               <p class="text-sm font-bold text-gray-800">{{ resetTarget.name }}</p>
@@ -138,7 +154,7 @@ const handleForceReset = async () => {
             <button
               @click="handleForceReset"
               :disabled="isResetting || !resetNewPassword || resetNewPassword !== resetConfirmPassword"
-              class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold disabled:opacity-50 transition-colors"
+              class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 text-white font-semibold disabled:opacity-50 transition-all shadow-md"
             >
               <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
               <Lock v-else class="w-4 h-4" />
@@ -147,16 +163,16 @@ const handleForceReset = async () => {
           </div>
         </div>
 
-        <!-- Sub-admin list -->
+        <!-- Account list -->
         <div v-else class="space-y-4">
           <!-- Search bar -->
-          <div class="flex flex-col sm:flex-row gap-3 w-full">
+          <div class="flex flex-col sm:flex-row gap-2 w-full">
             <div class="relative flex-1 w-full min-w-0">
-              <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[#003399]" />
+              <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <input
                 v-model="pwMgmtSearch"
                 type="text"
-                class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none text-sm pl-10 bg-[#F0F8FF] placeholder-gray-400 transition-colors"
+                class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
                 :placeholder="isRegistrar ? 'Search by name or student ID...' : 'Search by name or email...'"
               />
             </div>
@@ -164,12 +180,12 @@ const handleForceReset = async () => {
             <div v-if="!isRegistrar" class="flex-1 w-full min-w-0 relative">
               <button 
                 @click="isRoleDropdownOpen = !isRoleDropdownOpen"
-                class="w-full flex items-center justify-between border-2 border-[#66CCFF] rounded-xl px-4 py-3 outline-none text-sm bg-[#F0F8FF] text-gray-700 transition-colors cursor-pointer font-medium"
-                :class="{ 'border-[#003399]': isRoleDropdownOpen }"
+                class="w-full flex items-center justify-between border border-gray-200 rounded-xl px-4 py-2.5 outline-none text-sm bg-gray-50 hover:bg-white text-gray-700 transition-colors cursor-pointer font-medium"
+                :class="{ 'border-[#003399] bg-white': isRoleDropdownOpen }"
               >
                 <span class="uppercase truncate pr-2">{{ roleFilter === 'all' ? 'All Roles' : roleFilter }}</span>
                 <span class="transform transition-transform duration-300 ease-in-out flex items-center justify-center shrink-0" :class="{ 'rotate-180': isRoleDropdownOpen }">
-                  <ChevronDown class="w-5 h-5 text-[#003399]" />
+                  <ChevronDown class="w-4 h-4 text-gray-500" />
                 </span>
               </button>
               
@@ -183,81 +199,76 @@ const handleForceReset = async () => {
               >
                 <div 
                   v-if="isRoleDropdownOpen" 
-                  class="absolute z-20 w-full mt-2 bg-white rounded-xl shadow-lg border border-[#66CCFF] py-2 overflow-hidden"
+                  class="absolute z-20 w-full mt-2 bg-white rounded-xl shadow-xl border border-gray-200 py-1.5 overflow-hidden"
                 >
                   <button 
                     @click="roleFilter = 'all'; isRoleDropdownOpen = false"
-                    class="w-full text-left px-4 py-2.5 text-sm transition-colors uppercase font-medium"
-                    :class="roleFilter === 'all' ? 'bg-[#003399] text-white' : 'text-gray-700 hover:bg-[#F0F8FF] hover:text-[#003399]'"
-                  >
-                    All Roles
-                  </button>
+                    class="w-full text-left px-4 py-2.5 text-sm transition-colors font-medium"
+                    :class="roleFilter === 'all' ? 'bg-[#003399] text-white' : 'text-gray-700 hover:bg-gray-50 hover:text-[#003399]'"
+                  >All Roles</button>
                   <button 
                     v-for="role in availableRoles" 
                     :key="role" 
                     @click="roleFilter = role; isRoleDropdownOpen = false"
                     class="w-full text-left px-4 py-2.5 text-sm transition-colors uppercase font-medium"
-                    :class="roleFilter === role ? 'bg-[#003399] text-white' : 'text-gray-700 hover:bg-[#F0F8FF] hover:text-[#003399]'"
-                  >
-                    {{ role }}
-                  </button>
+                    :class="roleFilter === role ? 'bg-[#003399] text-white' : 'text-gray-700 hover:bg-gray-50 hover:text-[#003399]'"
+                  >{{ role }}</button>
                 </div>
               </transition>
               
-              <!-- Transparent overlay to close dropdown -->
-              <div 
-                v-if="isRoleDropdownOpen" 
-                @click="isRoleDropdownOpen = false" 
-                class="fixed inset-0 z-10"
-              ></div>
+              <!-- Close overlay -->
+              <div v-if="isRoleDropdownOpen" @click="isRoleDropdownOpen = false" class="fixed inset-0 z-10"></div>
             </div>
           </div>
 
           <!-- Loading -->
-          <div v-if="isLoadingSubAdmins" class="text-center py-12 text-gray-400">
-            <Loader2 class="w-8 h-8 mx-auto animate-spin text-[#003399] opacity-50" />
-            <p class="text-sm mt-2">Loading accounts...</p>
+          <div v-if="isLoadingSubAdmins" class="flex flex-col items-center justify-center py-16 text-gray-400">
+            <Loader2 class="w-8 h-8 animate-spin text-[#003399] opacity-50 mb-2" />
+            <p class="text-sm">Loading accounts...</p>
           </div>
 
-          <!-- List -->
-          <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div
+          <!-- Account Cards -->
+          <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <button
               v-for="sa in filteredSubAdmins"
               :key="sa.id"
-              class="flex items-center justify-between p-4 rounded-xl border-2 border-transparent hover:border-purple-300 hover:bg-purple-50 bg-gray-50 transition-all cursor-pointer group shadow-sm"
+              class="flex items-center justify-between p-4 rounded-xl border border-gray-200 hover:border-purple-300 hover:bg-purple-50/50 bg-white transition-all cursor-pointer group shadow-sm hover:shadow-md text-left"
               @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false"
             >
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] group-hover:from-purple-600 group-hover:to-purple-500 rounded-full flex items-center justify-center transition-colors flex-shrink-0">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] group-hover:from-purple-600 group-hover:to-violet-600 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
                   <User class="w-5 h-5 text-white" />
                 </div>
-                <div>
-                  <p class="text-sm font-bold text-gray-800">{{ sa.fullName }}</p>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-gray-800 truncate">{{ sa.fullName }}</p>
                   <div class="flex flex-col gap-0.5 mt-0.5">
                     <!-- Registrar view: show student ID + grade -->
                     <template v-if="isRegistrar">
-                      <span class="text-xs text-gray-500"><span class="font-semibold text-green-700 bg-green-100 px-1 rounded">{{ sa.studentId }}</span></span>
-                      <span class="text-xs text-gray-400">Grade {{ sa.gradeLevel }} · {{ sa.section }}</span>
+                      <span class="text-xs"><span class="font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded-md">{{ sa.studentId }}</span></span>
+                      <span class="text-[11px] text-gray-400">{{ sa.gradeLevel }} · {{ sa.section }}</span>
                     </template>
                     <!-- Admin view: show role + email -->
                     <template v-else>
-                      <span class="text-xs text-gray-500"><span class="font-semibold text-blue-700 bg-blue-100 px-1 rounded uppercase">{{ sa.role }}</span></span>
-                      <span class="text-xs text-gray-400 truncate max-w-[180px]">{{ sa.email }}</span>
+                      <span class="text-xs"><span class="font-bold text-[#003399] bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded-md uppercase text-[10px]">{{ sa.role }}</span></span>
+                      <span class="text-[11px] text-gray-400 truncate max-w-[160px]">{{ sa.email }}</span>
                     </template>
                   </div>
                 </div>
               </div>
-              <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-purple-500 transition-colors flex-shrink-0">
-                <Lock class="w-5 h-5" />
+              <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-purple-500 transition-colors flex-shrink-0 ml-2">
+                <Lock class="w-4 h-4" />
               </div>
-            </div>
-            <div v-if="filteredSubAdmins.length === 0" class="col-span-full text-center py-12 text-gray-400 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-              <Shield class="w-12 h-12 mx-auto mb-3 opacity-20" />
-              <p class="text-sm">{{ isRegistrar ? 'No students found.' : 'No sub-admins found.' }}</p>
+            </button>
+            <div v-if="filteredSubAdmins.length === 0" class="col-span-full flex flex-col items-center justify-center py-16 text-gray-400">
+              <div class="w-14 h-14 rounded-full bg-purple-50 flex items-center justify-center mb-3">
+                <Shield class="w-7 h-7 text-purple-300" />
+              </div>
+              <p class="text-sm font-medium">{{ isRegistrar ? 'No students found.' : 'No sub-admins found.' }}</p>
             </div>
           </div>
         </div>
       </div>
     </div>
   </div>
+
 </template>

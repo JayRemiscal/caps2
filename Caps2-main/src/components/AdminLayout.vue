@@ -438,7 +438,7 @@ const changePassword = async () => {
       v-if="isMobileMenuOpen" 
       @click="isMobileMenuOpen = false"
       @touchstart="isMobileMenuOpen = false" 
-      class="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm cursor-pointer"
+      class="fixed inset-0 bg-black/50 z-40 md:hidden cursor-pointer"
     ></div>
 
     <!-- Sidebar -->

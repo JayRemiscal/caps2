@@ -34,46 +34,9 @@ const independentCandidates = ref<Candidate[]>([]);
 const expandedParty = ref<string | null>(null);
 const expandedIndependent = ref<string | null>(null);
 
-const MOCK_PARTIES: Party[] = [
-  {
-    name: 'Alay Puso',
-    presidentCandidate: {
-      id: 'm1', studentId: '2024-0001', fullName: 'Maria Santos',
-      gradeLevel: 'Grade 12', position: 'President',
-      partyAffiliation: 'Alay Puso',
-      platform: 'Strengthen student welfare programs, improve school facilities, and foster a culture of academic excellence and community service.',
-      status: 'approved', applicationDate: '2024-01-15',
-    },
-    members: [
-      { id: 'm1', studentId: '2024-0001', fullName: 'Maria Santos', gradeLevel: 'Grade 12', position: 'President', partyAffiliation: 'Alay Puso', platform: 'Strengthen student welfare programs, improve school facilities, and foster a culture of academic excellence and community service.', status: 'approved', applicationDate: '2024-01-15' },
-      { id: 'm2', studentId: '2024-0002', fullName: 'John Cruz', gradeLevel: 'Grade 11', position: 'Vice President for Religious Affairs', partyAffiliation: 'Alay Puso', platform: 'Promote spiritual growth and faith-based activities for every student in the academy.', status: 'approved', applicationDate: '2024-01-15' },
-      { id: 'm3', studentId: '2024-0003', fullName: 'Ana Reyes', gradeLevel: 'Grade 12', position: 'Vice President for Social Affairs', partyAffiliation: 'Alay Puso', platform: 'Create inclusive events that celebrate diversity and build a stronger school community.', status: 'approved', applicationDate: '2024-01-15' },
-      { id: 'm4', studentId: '2024-0004', fullName: 'Carlos Mendoza', gradeLevel: 'Grade 11', position: 'Vice President for Records', partyAffiliation: 'Alay Puso', platform: 'Ensure accurate and transparent record-keeping for all student council activities.', status: 'approved', applicationDate: '2024-01-15' },
-      { id: 'm5', studentId: '2024-0005', fullName: 'Sophia Tan', gradeLevel: 'Grade 10', position: 'Vice President for Business and Finance', partyAffiliation: 'Alay Puso', platform: 'Maximize budget utilization for student programs and extracurricular activities.', status: 'approved', applicationDate: '2024-01-15' },
-      { id: 'm6', studentId: '2024-0006', fullName: 'Luis Garcia', gradeLevel: 'Grade 11', position: 'Executive Director for Sports', partyAffiliation: 'Alay Puso', platform: 'Expand intramural sports and fitness programs accessible to all grade levels.', status: 'approved', applicationDate: '2024-01-15' },
-    ],
-  },
-  {
-    name: 'Bagong Ligaya',
-    presidentCandidate: {
-      id: 'b1', studentId: '2024-0010', fullName: 'David Lee',
-      gradeLevel: 'Grade 12', position: 'President',
-      partyAffiliation: 'Bagong Ligaya',
-      platform: 'Champion student rights, modernize school communication, and advocate for a greener, more sustainable campus.',
-      status: 'approved', applicationDate: '2024-01-16',
-    },
-    members: [
-      { id: 'b1', studentId: '2024-0010', fullName: 'David Lee', gradeLevel: 'Grade 12', position: 'President', partyAffiliation: 'Bagong Ligaya', platform: 'Champion student rights, modernize school communication, and advocate for a greener, more sustainable campus.', status: 'approved', applicationDate: '2024-01-16' },
-      { id: 'b2', studentId: '2024-0011', fullName: 'Sofia Gomez', gradeLevel: 'Grade 11', position: 'Vice President for Religious Affairs', partyAffiliation: 'Bagong Ligaya', platform: 'Organize interfaith dialogues and spiritual retreats to unite students in faith.', status: 'approved', applicationDate: '2024-01-16' },
-      { id: 'b3', studentId: '2024-0012', fullName: 'James Torres', gradeLevel: 'Grade 12', position: 'Executive Director for Sports', partyAffiliation: 'Bagong Ligaya', platform: 'Build a competitive sports culture while keeping health and fun as top priorities.', status: 'approved', applicationDate: '2024-01-16' },
-      { id: 'b4', studentId: '2024-0013', fullName: 'Patricia Lim', gradeLevel: 'Grade 10', position: 'Executive Director for Literature, Music and Arts', partyAffiliation: 'Bagong Ligaya', platform: 'Establish art exhibitions, open mic nights, and creative writing workshops schoolwide.', status: 'approved', applicationDate: '2024-01-16' },
-    ],
-  },
-];
+const MOCK_PARTIES: Party[] = [];
 
-const MOCK_INDEPENDENTS: Candidate[] = [
-  { id: 'i1', studentId: '2024-0020', fullName: 'Elena Villanueva', gradeLevel: 'Grade 11', position: 'Vice President for Business and Finance', platform: 'Transparent budgeting and student-driven fund allocation for school events.', status: 'approved', applicationDate: '2024-01-17' },
-];
+const MOCK_INDEPENDENTS: Candidate[] = [];
 
 const loadParties = async () => {
   // Preview mode: use mock data instead of Supabase

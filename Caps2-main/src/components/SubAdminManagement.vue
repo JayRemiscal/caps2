@@ -469,7 +469,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-2 sm:px-8 pb-20 pt-2 sm:pt-4 w-full min-h-full space-y-4 sm:space-y-6">
+  <div class="max-w-7xl mx-auto p-3 sm:p-6 w-full min-h-full space-y-4 sm:space-y-6">
     <!-- Skeleton -->
     <template v-if="isLoading">
       <Skeleton height="6rem" />
@@ -479,22 +479,38 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     </template>
     <!-- Main content -->
     <template v-else>
-    <!-- Header -->
-    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-4 sm:p-6 text-white">
-      <div class="flex items-center gap-3 mb-1 sm:mb-2">
-        <Shield class="w-5 h-5 sm:w-8 sm:h-8 flex-shrink-0" />
-        <h2 class="text-lg sm:text-2xl font-bold">Sub-Admin Management</h2>
+    <!-- ── Page Header (site-wide style) ── -->
+    <div>
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-3 sm:gap-4 md:gap-6 mb-2">
+            <!-- rotated icon box -->
+            <div class="w-9 h-9 sm:w-12 sm:h-12 lg:w-16 lg:h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0 flex-shrink-0">
+              <Shield class="w-4 h-4 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-white" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-[#003399] text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">Sub-Admin Management</h2>
+                <span v-if="isPrincipal" class="px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs sm:text-sm font-semibold bg-amber-100 text-amber-700">View-Only</span>
+              </div>
+              <p class="text-gray-500 font-medium mt-0.5 text-xs sm:text-sm leading-snug">
+                {{ subAdmins.length }} accounts · {{ teacherCount }} teachers · {{ principalCount }} principal(s)
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
-      <p class="text-[#99DDFF] text-xs sm:text-base">Create and manage sub-administrator accounts</p>
+      <!-- gradient rule -->
+      <div class="h-1 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
     </div>
 
     <!-- View-Only Banner for Principal -->
-    <div v-if="isPrincipal" class="p-4 bg-gradient-to-r from-orange-50 to-yellow-50 border-2 border-orange-300 rounded-xl">
+    <div v-if="isPrincipal" class="p-4 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl">
       <div class="flex items-center gap-3">
-        <Info class="w-5 h-5 text-orange-600 flex-shrink-0" />
+        <Info class="w-5 h-5 text-amber-600 flex-shrink-0" />
         <div>
-          <p class="text-orange-900 font-semibold">View-Only Access</p>
-          <p class="text-orange-700 text-sm">You can view sub-admin accounts but cannot add or delete them. Contact CeSA Admin to modify sub-admin accounts.</p>
+          <p class="text-amber-900 font-bold text-sm">View-Only Access</p>
+          <p class="text-amber-700 text-xs mt-0.5">You can view sub-admin accounts but cannot add or delete them.</p>
         </div>
       </div>
     </div>
@@ -552,45 +568,55 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
       </div>
     </div>
 
-    <!-- Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-      <div class="bg-white rounded-xl shadow-lg border-2 border-[#003399]/20 p-6">
-        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Total Sub-Admins</p>
-        <p class="text-3xl font-bold text-[#003399] mt-2">{{ subAdmins.length }}</p>
+    <!-- ── Stats ── -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+        <div class="absolute top-0 left-0 w-1 h-full bg-[#003399] rounded-l-2xl"></div>
+        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Total</p>
+        <p class="text-[#003399] text-2xl sm:text-3xl font-extrabold">{{ subAdmins.length }}</p>
+        <p class="text-gray-400 text-[10px] mt-0.5">Sub-Admins</p>
       </div>
-      <div class="bg-white rounded-xl shadow-lg border-2 border-[#66CCFF]/30 p-6">
-        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Teachers</p>
-        <p class="text-3xl font-bold text-blue-600 mt-2">{{ teacherCount }}</p>
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+        <div class="absolute top-0 left-0 w-1 h-full bg-blue-400 rounded-l-2xl"></div>
+        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Teachers</p>
+        <p class="text-blue-600 text-2xl sm:text-3xl font-extrabold">{{ teacherCount }}</p>
+        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
       </div>
-      <div class="bg-white rounded-xl shadow-lg border-2 border-[#FFCC33]/30 p-6">
-        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Principals</p>
-        <p class="text-3xl font-bold text-amber-600 mt-2">{{ principalCount }}</p>
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+        <div class="absolute top-0 left-0 w-1 h-full bg-amber-400 rounded-l-2xl"></div>
+        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Principals</p>
+        <p class="text-amber-600 text-2xl sm:text-3xl font-extrabold">{{ principalCount }}</p>
+        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
       </div>
-      <div class="bg-white rounded-xl shadow-lg border-2 border-[#33AA33]/30 p-6">
-        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Registrars</p>
-        <p class="text-3xl font-bold text-green-600 mt-2">{{ registrarCount }}</p>
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+        <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500 rounded-l-2xl"></div>
+        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Registrars</p>
+        <p class="text-emerald-600 text-2xl sm:text-3xl font-extrabold">{{ registrarCount }}</p>
+        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
       </div>
-      <div class="bg-white rounded-xl shadow-lg border-2 border-[#FF69B4]/30 p-6">
-        <p class="text-sm text-gray-600 font-semibold uppercase tracking-wide">Student Affairs</p>
-        <p class="text-3xl font-bold text-pink-600 mt-2">{{ studentAffairCount }}</p>
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow col-span-2 sm:col-span-1">
+        <div class="absolute top-0 left-0 w-1 h-full bg-pink-400 rounded-l-2xl"></div>
+        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Stud. Affairs</p>
+        <p class="text-pink-600 text-2xl sm:text-3xl font-extrabold">{{ studentAffairCount }}</p>
+        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
       </div>
     </div>
 
-    <!-- Filters -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="relative">
-          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+    <!-- ── Filters ── -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
+      <div class="grid gap-2" style="grid-template-columns: 1fr 1fr;">
+        <div class="relative col-span-2 sm:col-span-1">
+          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Search by name or email..."
             v-model="searchQuery"
-            class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#003399]"
+            class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
           />
         </div>
         <select
           v-model="filterRole"
-          class="px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-[#003399]"
+          class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] transition-all outline-none appearance-none"
         >
           <option value="all">All Roles</option>
           <option value="teacher">Teacher</option>
@@ -601,12 +627,14 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
       </div>
     </div>
 
-    <!-- Sub-Admin List -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-12 pb-4">
-      <div v-if="filteredSubAdmins.length === 0" class="p-12 text-center">
-        <Shield class="w-16 h-16 text-slate-300 mx-auto mb-4" />
-        <h3 class="text-slate-900 mb-2">No Sub-Admins Yet</h3>
-        <p class="text-sm text-slate-500">Create sub-admin accounts to delegate approval workflow</p>
+    <!-- ── Sub-Admin List ── -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden pb-4">
+      <div v-if="filteredSubAdmins.length === 0" class="flex flex-col items-center justify-center py-20 px-8 text-center">
+        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4">
+          <Shield class="w-8 h-8 text-[#003399]/30" />
+        </div>
+        <h3 class="text-lg font-bold text-gray-800 mb-1">No Sub-Admins Yet</h3>
+        <p class="text-gray-400 text-sm">Create sub-admin accounts to delegate approval workflow.</p>
       </div>
       <div v-else class="overflow-x-auto">
         <table class="w-full">
