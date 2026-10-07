@@ -625,42 +625,57 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     </div>
 
     <!-- ── Stat Cards ── -->
-    <div class="mb-4 sm:mb-6 grid grid-cols-3 gap-2 sm:gap-4">
+    <div class="mb-4 sm:mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
       <!-- Registered -->
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow flex items-center justify-between sm:flex-col sm:items-start sm:justify-start">
         <div class="absolute top-0 left-0 w-1 h-full bg-[#003399] rounded-l-2xl"></div>
-        <div class="flex items-center gap-2 sm:gap-3 mb-2">
-          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 border border-blue-100 group-hover:bg-blue-100 transition-colors">
-            <Users class="w-4 h-4 sm:w-5 sm:h-5 text-[#003399]" />
+        <div class="flex items-center gap-3 sm:mb-2">
+          <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 border border-blue-100 group-hover:bg-blue-100 transition-colors">
+            <Users class="w-5 h-5 text-[#003399]" />
           </div>
-          <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest">Registered</p>
+          <div>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Registered</p>
+            <p class="text-gray-400 text-[11px] mt-0.5 font-medium sm:hidden">Total voters enrolled</p>
+          </div>
         </div>
-        <p class="text-[#003399] text-2xl sm:text-3xl font-extrabold">{{ totalVoters }}</p>
-        <p class="text-gray-400 text-[10px] sm:text-xs mt-0.5 font-medium">Total voters enrolled</p>
+        <div class="text-right sm:text-left">
+          <p class="text-[#003399] text-2xl sm:text-3xl font-extrabold">{{ totalVoters }}</p>
+          <p class="hidden sm:block text-gray-400 text-xs mt-0.5 font-medium">Total voters enrolled</p>
+        </div>
       </div>
       <!-- Voted -->
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow flex items-center justify-between sm:flex-col sm:items-start sm:justify-start">
         <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500 rounded-l-2xl"></div>
-        <div class="flex items-center gap-2 sm:gap-3 mb-2">
-          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0 border border-emerald-100 group-hover:bg-emerald-100 transition-colors">
-            <CheckCircle class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
+        <div class="flex items-center gap-3 sm:mb-2">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0 border border-emerald-100 group-hover:bg-emerald-100 transition-colors">
+            <CheckCircle class="w-5 h-5 text-emerald-600" />
           </div>
-          <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest">Voted</p>
+          <div>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Voted</p>
+            <p class="text-gray-400 text-[11px] mt-0.5 font-medium sm:hidden">Ballots cast</p>
+          </div>
         </div>
-        <p class="text-emerald-600 text-2xl sm:text-3xl font-extrabold">{{ votesCast }}</p>
-        <p class="text-gray-400 text-[10px] sm:text-xs mt-0.5 font-medium">Ballots cast</p>
+        <div class="text-right sm:text-left">
+          <p class="text-emerald-600 text-2xl sm:text-3xl font-extrabold">{{ votesCast }}</p>
+          <p class="hidden sm:block text-gray-400 text-xs mt-0.5 font-medium">Ballots cast</p>
+        </div>
       </div>
       <!-- Turnout -->
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
+      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow flex items-center justify-between sm:flex-col sm:items-start sm:justify-start">
         <div class="absolute top-0 left-0 w-1 h-full bg-[#FFCC33] rounded-l-2xl"></div>
-        <div class="flex items-center gap-2 sm:gap-3 mb-2">
-          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0 border border-amber-100 group-hover:bg-amber-100 transition-colors">
-            <TrendingUp class="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
+        <div class="flex items-center gap-3 sm:mb-2">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0 border border-amber-100 group-hover:bg-amber-100 transition-colors">
+            <TrendingUp class="w-5 h-5 text-amber-600" />
           </div>
-          <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest">Turnout</p>
+          <div>
+            <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Turnout</p>
+            <p class="text-gray-400 text-[11px] mt-0.5 font-medium sm:hidden">Participation rate</p>
+          </div>
         </div>
-        <p class="text-amber-600 text-2xl sm:text-3xl font-extrabold">{{ turnoutRate }}%</p>
-        <p class="text-gray-400 text-[10px] sm:text-xs mt-0.5 font-medium">Participation rate</p>
+        <div class="text-right sm:text-left">
+          <p class="text-amber-600 text-2xl sm:text-3xl font-extrabold">{{ turnoutRate }}%</p>
+          <p class="hidden sm:block text-gray-400 text-xs mt-0.5 font-medium">Participation rate</p>
+        </div>
       </div>
     </div>
 
@@ -729,12 +744,12 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
       <!-- Search -->
       <div class="px-4 sm:px-6 py-3 border-b border-gray-100">
         <div class="relative">
-          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             v-model="searchTerm"
             placeholder="Search by name, student ID, or email..."
             class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
           />
+          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         </div>
       </div>
 
@@ -747,40 +762,45 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
         <p class="text-gray-400 text-sm">Try adjusting your search query.</p>
       </div>
 
-      <div v-else class="divide-y divide-gray-100">
+      <div v-else class="flex flex-col gap-3 p-4 sm:p-6 bg-gray-50/30">
         <!-- Grade Level Group -->
-        <div v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="border-b border-gray-100 last:border-b-0">
+        <div v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-md transition-all">
           
           <!-- Grade Level Header -->
           <button
             @click="toggleGrade(gradeGroup.grade)"
-            class="w-full flex items-center justify-between px-6 py-4 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white hover:from-[#002266] hover:to-[#003399] transition-all"
+            class="w-full flex items-center justify-between px-5 py-4 bg-white hover:bg-blue-50/30 transition-colors group relative"
           >
-            <div class="flex items-center gap-3">
-              <div class="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-                <Users class="w-4 h-4" />
+            <!-- Accent border -->
+            <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#003399] rounded-l-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
+            
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 bg-[#003399]/5 rounded-xl flex items-center justify-center border border-[#003399]/10 group-hover:scale-105 group-hover:bg-[#003399]/10 transition-all">
+                <Users class="w-6 h-6 text-[#003399]" />
               </div>
               <div class="text-left">
-                <p class="font-bold text-lg">{{ gradeGroup.grade }}</p>
-                <p class="text-white/70 text-xs">{{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)</p>
+                <p class="font-bold text-lg text-gray-900 group-hover:text-[#003399] transition-colors">{{ gradeGroup.grade }}</p>
+                <p class="text-gray-500 text-sm mt-0.5">{{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)</p>
               </div>
             </div>
-            <ChevronDown class="w-5 h-5 transition-transform duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
+            <div class="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center group-hover:bg-[#003399]/10 transition-colors">
+              <ChevronDown class="w-5 h-5 text-gray-400 group-hover:text-[#003399] transition-transform duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
+            </div>
           </button>
 
           <!-- Grade Expanded Content -->
-          <div class="grid transition-all duration-500 ease-in-out bg-white" :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }">
+          <div class="grid transition-all duration-500 ease-in-out bg-white border-t border-gray-50" :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }">
             <div class="overflow-hidden min-h-0 min-w-0">
               <div class="max-h-[60vh] overflow-y-auto">
             <div class="px-6 py-3 border-b border-[#66CCFF]/30">
               <div class="relative">
-                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input
                   :value="gradeSearchTerms[gradeGroup.grade]"
                   @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
                   :placeholder="`Search in ${gradeGroup.grade}...`"
                   class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
                 />
+                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               </div>
             </div>
 

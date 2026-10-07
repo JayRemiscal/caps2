@@ -663,13 +663,13 @@ const pendingCount = computed(() => {
       <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
         <!-- Search row -->
         <div class="relative mb-2">
-          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Search by name, ID, or position…"
             v-model="searchQuery"
             class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
           />
+          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         </div>
         <!-- Position Dropdown — full width -->
         <div class="relative mt-2">
@@ -874,9 +874,9 @@ const pendingCount = computed(() => {
 
                     <!-- Status + toggle -->
                     <div class="flex items-center gap-2 flex-shrink-0">
-                      <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border"
+                      <span class="inline-flex items-center justify-center gap-1 text-[11px] font-bold p-1.5 sm:px-2.5 sm:py-1 rounded-full border"
                         :class="getStageInfo(getApprovalStage(candidate)).color">
-                        <component :is="getStageInfo(getApprovalStage(candidate)).icon" class="w-3 h-3" />
+                        <component :is="getStageInfo(getApprovalStage(candidate)).icon" class="w-3.5 h-3.5 sm:w-3 sm:h-3 flex-shrink-0" />
                         <span class="hidden sm:inline">{{ getStageInfo(getApprovalStage(candidate)).shortLabel }}</span>
                       </span>
                       <div class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-[#003399]/10 flex items-center justify-center transition-colors flex-shrink-0">
@@ -972,7 +972,7 @@ const pendingCount = computed(() => {
     ══════════════════════════════════════════ -->
     <BaseModal :open="!!viewingCandidate" @update:open="!$event && (viewingCandidate = null)" maxWidth="3xl" :maxHeight="true">
       <template #header>
-        <div class="bg-gradient-to-r from-[#002277] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
+        <div class="bg-[#003399] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
           <h2 class="text-lg font-bold flex items-center gap-2">
             <Award class="w-5 h-5" /> Candidate Details
           </h2>

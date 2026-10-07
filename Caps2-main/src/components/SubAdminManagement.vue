@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet, Edit } from 'lucide-vue-next';
+import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet, Edit, ChevronDown } from 'lucide-vue-next';
 import * as XLSX from 'xlsx';
 import { authService } from '../services/authService';
 import { activityLogService } from '../services/activityLogService';
@@ -43,6 +43,7 @@ const selectedAdmin = ref<SubAdmin | null>(null);
 const showDetailsModal = ref(false);
 const showEditModal = ref(false);
 const editingAdmin = ref<SubAdmin | null>(null);
+const expandedAdminId = ref<string | null>(null);
 const editForm = ref({ fullName: '', password: '', role: 'teacher' as SubAdminRole, teacherType: 'adviser' as 'adviser' | 'subject', gradeLevel: '', section: '', subjectField: '' });
 
 const openEditModal = (admin: SubAdmin) => {
@@ -57,6 +58,10 @@ const openEditModal = (admin: SubAdmin) => {
     subjectField: admin.subjectField ?? '',
   };
   showEditModal.value = true;
+};
+
+const handleRowClick = (admin: SubAdmin) => {
+  expandedAdminId.value = expandedAdminId.value === admin.id ? null : admin.id;
 };
 
 const handleUpdateSubAdmin = async () => {
@@ -636,74 +641,88 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
         <h3 class="text-lg font-bold text-gray-800 mb-1">No Sub-Admins Yet</h3>
         <p class="text-gray-400 text-sm">Create sub-admin accounts to delegate approval workflow.</p>
       </div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full">
-          <thead class="bg-gradient-to-r from-[#003399] to-[#0044CC]">
-            <tr>
-              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Name</th>
-              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Email</th>
-              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Role</th>
-              <th class="text-left py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Created</th>
-              <th class="text-center py-3 px-4 text-white font-semibold uppercase text-sm tracking-wide">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr 
-              v-for="admin in filteredSubAdmins" 
-              :key="admin.id" 
-              @click="selectedAdmin = admin; showDetailsModal = true"
-              class="border-b border-slate-200 hover:bg-[#F0F8FF] transition-colors cursor-pointer"
-            >
-              <td class="py-4 px-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-full flex items-center justify-center">
+      <div v-else class="w-full">
+        <!-- List/Cards -->
+        <div class="flex flex-col gap-4">
+          <div 
+            v-for="admin in filteredSubAdmins" 
+            :key="admin.id"
+            @click="handleRowClick(admin)"
+            class="bg-white rounded-2xl border border-gray-200 p-4 hover:bg-[#F0F8FF] transition-all cursor-pointer shadow-sm group"
+          >
+            <div class="flex flex-col gap-4">
+              
+              <!-- Name & Email + Dropdown Icon -->
+              <div class="flex items-center justify-between gap-3 sm:gap-4 w-full overflow-hidden">
+                <div class="flex items-center gap-3 sm:gap-4 overflow-hidden flex-1">
+                  <div class="w-10 h-10 sm:w-11 sm:h-11 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-full flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">
                     <User class="w-5 h-5 text-white" />
                   </div>
-                  <span class="text-[#003399] font-semibold">{{ admin.fullName }}</span>
+                  <div class="min-w-0 flex-1">
+                    <h4 class="text-[#003399] font-bold text-sm sm:text-base truncate">{{ admin.fullName }}</h4>
+                    <p class="text-gray-500 text-xs sm:text-sm truncate">{{ admin.email }}</p>
+                  </div>
                 </div>
-              </td>
-              <td class="py-4 px-4 text-gray-700">{{ admin.email }}</td>
-              <td class="py-4 px-4">
-                <span :class="`inline-flex px-3 py-1 rounded-lg text-sm font-bold border ${getRoleBadgeColor(admin.role)}`">
-                  {{ getRoleLabel(admin.role) }}
-                </span>
-              </td>
-              <td class="py-4 px-4 text-gray-600 text-sm">
-                {{ new Date(admin.createdAt).toLocaleDateString() }}
-              </td>
-              <td class="py-4 px-4" @click.stop>
-                <div class="flex items-center justify-center gap-2">
-                  <!-- View -->
+                <div 
+                  class="flex items-center justify-center w-8 h-8 rounded-full transition-all duration-300" 
+                  :class="[
+                    expandedAdminId === admin.id ? 'bg-blue-50 rotate-180' : 'bg-transparent rotate-0'
+                  ]"
+                >
+                  <ChevronDown class="w-5 h-5 text-gray-400 shrink-0" />
+                </div>
+              </div>
+
+              <!-- Collapsible Details Section -->
+              <div :class="[
+                expandedAdminId === admin.id ? 'flex flex-col gap-4 mt-2 pt-4 border-t border-gray-100' : 'hidden'
+              ]">
+                <!-- Role -->
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Role</span>
+                  <span :class="`inline-flex px-3 py-1 rounded-full text-xs font-bold border shadow-sm ${getRoleBadgeColor(admin.role)}`">
+                    {{ getRoleLabel(admin.role) }}
+                  </span>
+                </div>
+
+                <!-- Created -->
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Date Created</span>
+                  <span class="text-gray-700 text-sm font-medium">
+                    {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
+                  </span>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex items-center justify-end gap-2 mt-2 pt-4 border-t border-gray-100" @click.stop>
                   <button
                     @click.stop="selectedAdmin = admin; showDetailsModal = true"
-                    class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all"
+                    class="p-2 sm:p-2.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all shadow-sm flex items-center justify-center"
                     title="View"
                   >
-                    <Eye class="w-4 h-4" />
+                    <Eye class="w-4 h-4 sm:w-5 sm:h-5" />
                   </button>
-                  <!-- Edit -->
                   <button
                     v-if="!isPrincipal"
                     @click.stop="openEditModal(admin)"
-                    class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all"
+                    class="p-2 sm:p-2.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all shadow-sm flex items-center justify-center"
                     title="Edit"
                   >
-                    <Edit class="w-4 h-4" />
+                    <Edit class="w-4 h-4 sm:w-5 sm:h-5" />
                   </button>
-                  <!-- Delete -->
                   <button
                     v-if="!isPrincipal"
                     @click.stop="handleDeleteSubAdmin(admin.id)"
-                    class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all"
+                    class="p-2 sm:p-2.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all shadow-sm flex items-center justify-center"
                     title="Delete"
                   >
-                    <Trash2 class="w-4 h-4" />
+                    <Trash2 class="w-4 h-4 sm:w-5 sm:h-5" />
                   </button>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
     </template>

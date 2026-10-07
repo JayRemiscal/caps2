@@ -557,7 +557,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
           </TabsContent>
 
           <TabsContent value="settings" class="mt-0">
-            <Card class="bg-transparent p-0 sm:p-4 rounded-xl">
+            <Card class="bg-transparent p-4 sm:p-6 rounded-xl border-none shadow-none">
               <div class="mb-4 sm:mb-8">
                 <div class="flex items-center gap-3 mb-2">
                   <div class="w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow">
@@ -565,7 +565,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                   </div>
                   <h2 class="text-[#003399] text-base sm:text-xl font-bold leading-tight">Election Settings &amp; Management</h2>
                 </div>
-                <p class="text-gray-600 text-xs sm:text-sm ml-0 sm:ml-[52px]">View timeline overview and configure advanced settings</p>
+                <p class="text-gray-600 text-xs sm:text-sm ml-[44px] sm:ml-[52px]">View timeline overview and configure advanced settings</p>
               </div>
 
               <div class="space-y-3 sm:space-y-6">
@@ -575,84 +575,99 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                     <CalendarIcon class="w-5 h-5" />
                     Election Timeline Overview
                   </h3>
-                  <div class="space-y-4">
+                  <div class="relative border-l-2 border-[#003399]/20 ml-3 sm:ml-4 pl-5 sm:pl-6 space-y-6 mt-4">
                     <!-- Pre-Election Period -->
-                    <div class="p-3 bg-gradient-to-r from-[#F0F8FF] to-blue-50 rounded-lg">
-                      <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
-                        <span class="text-[#003399] font-bold text-sm uppercase tracking-wide">📋Filing of Candidacy</span>
-                        <span class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full font-semibold">Candidacy Applications</span>
-                      </div>
-                      <div class="text-sm">
-                        <div v-if="config.preElectionStart && config.preElectionEnd" class="space-y-2">
-                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                            <span class="text-gray-600">Start:</span>
-                            <span class="text-[#003399] font-semibold">
+                    <div class="relative group">
+                      <div class="absolute -left-[33px] sm:-left-[37px] top-1.5 w-4 h-4 rounded-full bg-[#003399] border-4 border-white shadow-sm group-hover:scale-125 transition-transform"></div>
+                      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5 hover:shadow-md transition-shadow hover:border-[#003399]/30">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                          <h4 class="text-[#003399] font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
+                            Filing of Candidacy
+                          </h4>
+                          <span class="text-xs sm:text-sm bg-blue-50 text-[#003399] px-3 py-1 rounded-full font-semibold border border-blue-100">Candidacy Applications</span>
+                        </div>
+                        <div v-if="config.preElectionStart && config.preElectionEnd" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                          <div class="bg-gray-50 rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-gray-100">
+                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Start</span>
+                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
                               {{ parseLocalDateTime(config.preElectionStart)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
                             </span>
                           </div>
-                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                            <span class="text-gray-600">End:</span>
-                            <span class="text-[#003399] font-semibold">
+                          <div class="bg-gray-50 rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-gray-100">
+                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">End</span>
+                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
                               {{ parseLocalDateTime(config.preElectionEnd)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
                             </span>
                           </div>
                         </div>
-                        <p v-else class="text-gray-500 italic">Not configured yet</p>
+                        <p v-else class="text-gray-400 text-sm italic py-2 bg-gray-50 rounded-lg text-center border border-gray-100">Not configured yet</p>
                       </div>
                     </div>
 
                     <!-- Voting Process -->
-                    <div class="p-3 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg mt-3 sm:mt-4">
-                      <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
-                        <span class="text-green-800 font-bold text-sm uppercase tracking-wide">🗳️ Voting Process</span>
-                        <span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-semibold">Election Day (1 Day)</span>
-                      </div>
-                      <div class="text-sm">
-                        <div v-if="config.votingStart && config.votingEnd" class="space-y-2">
-                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                            <span class="text-gray-700">Date:</span>
-                            <span class="text-green-800 font-semibold">
-                              {{ parseLocalDateTime(config.votingStart)?.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }}
+                    <div class="relative group">
+                      <div class="absolute -left-[33px] sm:-left-[37px] top-1.5 w-4 h-4 rounded-full bg-emerald-500 border-4 border-white shadow-sm group-hover:scale-125 transition-transform"></div>
+                      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5 hover:shadow-md transition-shadow hover:border-emerald-500/30">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                          <h4 class="text-emerald-700 font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
+                            Voting Process
+                          </h4>
+                          <span class="text-xs sm:text-sm bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-semibold border border-emerald-100">Election Day (1 Day)</span>
+                        </div>
+                        <div v-if="config.votingStart && config.votingEnd" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                          <div class="bg-gray-50 rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-gray-100">
+                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Date</span>
+                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
+                              {{ parseLocalDateTime(config.votingStart)?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) }}
                             </span>
                           </div>
-                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                            <span class="text-gray-700">Time:</span>
-                            <span class="text-green-800 font-semibold">
+                          <div class="bg-gray-50 rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-gray-100">
+                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Time</span>
+                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
                               {{ parseLocalDateTime(config.votingStart)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }} - {{ parseLocalDateTime(config.votingEnd)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }}
                             </span>
                           </div>
                         </div>
-                        <p v-else class="text-gray-500 italic">Not configured yet</p>
+                        <p v-else class="text-gray-400 text-sm italic py-2 bg-gray-50 rounded-lg text-center border border-gray-100">Not configured yet</p>
                       </div>
                     </div>
 
                     <!-- Post-Election Period -->
-                    <div class="p-3 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg mt-3 sm:mt-4">
-                      <div class="flex flex-col sm:flex-row sm:items-center justify-between items-start gap-2 mb-2">
-                        <span class="text-purple-800 font-bold text-sm uppercase tracking-wide">🏆 Result</span>
-                        <span class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full font-semibold">Results Display (30 Days)</span>
-                      </div>
-                      <div class="text-sm">
-                        <div v-if="config.postElectionStart && config.postElectionEnd" class="space-y-2">
-                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                            <span class="text-gray-700">Start:</span>
-                            <span class="text-purple-800 font-semibold">
+                    <div class="relative group">
+                      <div class="absolute -left-[33px] sm:-left-[37px] top-1.5 w-4 h-4 rounded-full bg-purple-600 border-4 border-white shadow-sm group-hover:scale-125 transition-transform"></div>
+                      <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5 hover:shadow-md transition-shadow hover:border-purple-600/30">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                          <h4 class="text-purple-700 font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
+                            Result Display
+                          </h4>
+                          <span class="text-xs sm:text-sm bg-purple-50 text-purple-700 px-3 py-1 rounded-full font-semibold border border-purple-100">Results (30 Days)</span>
+                        </div>
+                        <div v-if="config.postElectionStart && config.postElectionEnd" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                          <div class="bg-gray-50 rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-gray-100">
+                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Start</span>
+                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
                               {{ new Date(config.postElectionStart).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
                             </span>
                           </div>
-                          <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                            <span class="text-gray-700">End:</span>
-                            <span class="text-purple-800 font-semibold">
+                          <div class="bg-gray-50 rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-gray-100">
+                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">End</span>
+                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
                               {{ new Date(config.postElectionEnd).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
                             </span>
                           </div>
                         </div>
-                        <p v-else-if="config.postElectionStart" class="text-purple-800 font-semibold">
-                          {{ new Date(config.postElectionStart).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }} - Ongoing
-                        </p>
-                        <p v-else class="text-gray-500 italic">Not configured yet</p>
+                        <div v-else-if="config.postElectionStart" class="grid grid-cols-1 gap-2 sm:gap-3">
+                           <div class="bg-gray-50 rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-gray-100">
+                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Ongoing since</span>
+                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
+                              {{ new Date(config.postElectionStart).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
+                            </span>
+                          </div>
+                        </div>
+                        <p v-else class="text-gray-400 text-sm italic py-2 bg-gray-50 rounded-lg text-center border border-gray-100">Not configured yet</p>
                       </div>
                     </div>
+                  </div>
 
                     <!-- Summary Box -->
                     <div class="mt-3 sm:mt-4 p-3 sm:p-4 bg-gradient-to-r from-yellow-50 to-amber-50 rounded-lg">
@@ -669,7 +684,6 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                       </div>
                     </div>
                   </div>
-                </div>
 
                 <!-- Emergency Actions Section -->
                 <div class="p-4 sm:p-6 bg-red-50 rounded-xl mt-4 sm:mt-6">

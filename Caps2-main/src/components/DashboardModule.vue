@@ -161,23 +161,32 @@ const positionCounts = computed(() => {
       </div>
 
       <!-- Position Breakdown -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-8">
+      <div class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6 sm:p-8">
         <SectionHeader 
           title="Approved Candidates by Position" 
           :icon="Award"
           variant="compact"
         />
         <div class="space-y-4">
-          <div v-for="(item, index) in positionCounts" :key="`position-${item.position}-${index}`" class="flex flex-col p-5 gap-3 bg-gradient-to-r from-[#F0F8FF] to-white rounded-xl border-2 border-[#66CCFF]/30 hover:border-[#66CCFF] transition-all">
-            <div class="flex items-center justify-between w-full">
-              <span class="text-[#003399] font-bold">{{ item.position }}</span>
-              <span class="text-[#003399] whitespace-nowrap text-sm font-medium">
-                {{ item.count }} {{ item.count === 1 ? 'candidate' : 'candidates' }}
-              </span>
+          <div v-for="(item, index) in positionCounts" :key="`position-${item.position}-${index}`" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow group">
+            <div class="flex justify-between items-start mb-3 gap-4">
+              <!-- Position Title -->
+              <div class="flex-1">
+                <h4 class="text-gray-900 font-bold text-sm sm:text-base leading-snug group-hover:text-[#003399] transition-colors">
+                  {{ item.position }}
+                </h4>
+              </div>
+              <!-- Count Badge -->
+              <div class="flex-shrink-0 text-right">
+                <span class="text-sm sm:text-base font-extrabold" :class="item.count === 0 ? 'text-gray-400' : 'text-[#003399]'">{{ item.count }}</span>
+              </div>
             </div>
-            <div class="w-full bg-[#E0F0FF] rounded-full h-3 overflow-hidden border border-[#66CCFF]">
+            
+            <!-- Progress Bar -->
+            <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
               <div 
-                class="bg-gradient-to-r from-[#003399] to-[#66CCFF] h-full rounded-full transition-all"
+                class="h-full rounded-full transition-all duration-700 ease-out"
+                :class="item.count === 0 ? 'bg-transparent' : 'bg-gradient-to-r from-[#003399] to-[#3377ff]'"
                 :style="{ width: `${item.count > 0 ? Math.min((item.count / 5) * 100, 100) : 0}%` }"
               ></div>
             </div>
