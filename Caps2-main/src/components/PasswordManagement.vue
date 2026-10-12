@@ -93,38 +93,30 @@ const handleForceReset = async () => {
 </script>
 
 <template>
-  <div class="p-3 sm:p-6 max-w-7xl mx-auto space-y-4 sm:space-y-6">
-    <!-- ── Page Header (site-wide style) ── -->
-    <div>
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-3 sm:gap-4 md:gap-6 mb-2">
-            <!-- rotated icon box -->
-            <div class="w-9 h-9 sm:w-12 sm:h-12 lg:w-16 lg:h-16 bg-gradient-to-br from-[#7C3AED] to-[#9333EA] rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0 flex-shrink-0">
-              <Lock class="w-4 h-4 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-white" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <h1 class="text-[#003399] text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">
-                Password Management
-              </h1>
-              <p class="text-gray-500 font-medium mt-0.5 text-xs sm:text-sm leading-snug">
-                Force reset passwords for {{ isRegistrar ? 'students' : 'sub-admins' }}
-              </p>
-            </div>
-          </div>
+  <div class="p-2 sm:p-8">
+
+    <div class="bg-white border-2 border-[#003399]/20 p-3 sm:p-8 shadow-xl rounded-2xl w-full space-y-4 sm:space-y-6">
+      <!-- Header -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
+          <Lock class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
+        </div>
+        <div class="min-w-0">
+          <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Password Management</h2>
+          <p class="text-gray-500 text-xs sm:text-base leading-snug">
+            Force reset passwords for {{ isRegistrar ? 'students' : 'sub-admins' }}
+          </p>
         </div>
       </div>
-      <!-- gradient rule -->
-      <div class="h-1 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
-    </div>
+      <!-- Gradient divider -->
+      <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full"></div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100">
-      <!-- PASSWORD MANAGEMENT CONTENT -->
-      <div class="p-4 sm:p-6 space-y-4">
+      <!-- Content -->
+      <div class="space-y-4">
         <!-- Reset password form -->
         <div v-if="resetTarget" class="space-y-4 max-w-2xl mx-auto py-4">
-          <div class="flex items-center gap-3 p-4 bg-purple-50 border border-purple-200 rounded-xl">
-            <div class="w-10 h-10 bg-gradient-to-br from-purple-600 to-violet-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-md">
+          <div class="flex items-center gap-3 p-4 rounded-xl" style="background:#f5f3ff; border: 1px solid #c4b5fd;">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 shadow-md" style="background: linear-gradient(135deg, #9333ea, #7c3aed);">
               <User class="w-5 h-5 text-white" />
             </div>
             <div>
@@ -149,16 +141,17 @@ const handleForceReset = async () => {
             <p v-if="resetConfirmPassword && resetNewPassword !== resetConfirmPassword" class="text-xs text-red-500 mt-1">Passwords do not match</p>
             <p v-else-if="resetConfirmPassword && resetNewPassword === resetConfirmPassword" class="text-xs text-green-600 mt-1 flex items-center gap-1"><CheckCircle class="w-3 h-3" /> Passwords match</p>
           </div>
-          <div class="flex gap-3 pt-4">
+          <div class="flex flex-row gap-3 pt-4">
             <button @click="resetTarget = null; resetNewPassword = ''; resetConfirmPassword = ''" class="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
             <button
               @click="handleForceReset"
               :disabled="isResetting || !resetNewPassword || resetNewPassword !== resetConfirmPassword"
-              class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 text-white font-semibold disabled:opacity-50 transition-all shadow-md"
+              class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-white font-semibold transition-all shadow-md disabled:opacity-40"
+              style="background: linear-gradient(to right, #9333ea, #7c3aed);"
             >
               <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
               <Lock v-else class="w-4 h-4" />
-              {{ isResetting ? 'Resetting...' : 'Reset Password' }}
+              {{ isResetting ? 'Saving...' : 'Save Changes' }}
             </button>
           </div>
         </div>
@@ -236,7 +229,7 @@ const handleForceReset = async () => {
               @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false"
             >
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] group-hover:from-purple-600 group-hover:to-violet-600 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm" style="background: linear-gradient(135deg, #003399, #0044CC);">
                   <User class="w-5 h-5 text-white" />
                 </div>
                 <div class="min-w-0">

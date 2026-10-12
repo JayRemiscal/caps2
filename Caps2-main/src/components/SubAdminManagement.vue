@@ -574,7 +574,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     </div>
 
     <!-- ── Stats ── -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
       <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
         <div class="absolute top-0 left-0 w-1 h-full bg-[#003399] rounded-l-2xl"></div>
         <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Total</p>
@@ -601,7 +601,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
       </div>
       <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow col-span-2 sm:col-span-1">
         <div class="absolute top-0 left-0 w-1 h-full bg-pink-400 rounded-l-2xl"></div>
-        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Stud. Affairs</p>
+        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Student Affairs</p>
         <p class="text-pink-600 text-2xl sm:text-3xl font-extrabold">{{ studentAffairCount }}</p>
         <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
       </div>
@@ -609,8 +609,8 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 
     <!-- ── Filters ── -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
-      <div class="grid gap-2" style="grid-template-columns: 1fr 1fr;">
-        <div class="relative col-span-2 sm:col-span-1">
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
           <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text"
@@ -621,7 +621,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
         </div>
         <select
           v-model="filterRole"
-          class="px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] transition-all outline-none appearance-none"
+          class="sm:w-44 px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] transition-all outline-none appearance-none"
         >
           <option value="all">All Roles</option>
           <option value="teacher">Teacher</option>
