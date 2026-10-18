@@ -4742,3 +4742,54 @@ html {
 
 /* Global cursor rule added by AI */
 button:not(:disabled), a[href], [role='button']:not(:disabled), input[type='button']:not(:disabled), input[type='submit']:not(:disabled), input[type='reset']:not(:disabled), select:not(:disabled), label { cursor: pointer; }
+
+/* Sub-Admin Role Badge Theme Classes */
+.bg-emerald-50 { background-color: #ecfdf5 !important; }
+.text-emerald-700 { color: #047857 !important; }
+.border-emerald-200 { border-color: #a7f3d0 !important; }
+
+.bg-blue-50 { background-color: #eff6ff !important; }
+.text-blue-700 { color: #1d4ed8 !important; }
+.border-blue-200 { border-color: #bfdbfe !important; }
+
+.bg-amber-50 { background-color: #fffbeb !important; }
+.text-amber-700 { color: #b45309 !important; }
+.border-amber-200 { border-color: #fde68a !important; }
+
+.bg-pink-50 { background-color: #fdf2f8 !important; }
+.text-pink-700 { color: #be185d !important; }
+.border-pink-200 { border-color: #fbcfe8 !important; }
+
+.role-badge-registrar,
+.role-badge-teacher,
+.role-badge-principal,
+.role-badge-studentaffair {
+  border-radius: 9999px !important;
+  padding: 2px 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1.25 !important;
+  font-weight: 700 !important;
+}
+
+.role-badge-registrar {
+  background-color: #ecfdf5 !important;
+  color: #047857 !important;
+  border-color: #a7f3d0 !important;
+}
+.role-badge-teacher {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border-color: #bfdbfe !important;
+}
+.role-badge-principal {
+  background-color: #fffbeb !important;
+  color: #b45309 !important;
+  border-color: #fde68a !important;
+}
+.role-badge-studentaffair {
+  background-color: #fdf2f8 !important;
+  color: #be185d !important;
+  border-color: #fbcfe8 !important;
+}

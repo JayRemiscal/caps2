@@ -894,35 +894,41 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                       </div>
 
                       <!-- ── Mobile card list (shown on mobile only) ── -->
-                      <div class="sm:hidden divide-y divide-gray-100">
+                      <div class="sm:hidden space-y-2 p-3 bg-white">
                         <div
-                          v-for="(student, idx) in sectionGroup.students"
+                          v-for="student in sectionGroup.students"
                           :key="student.id"
-                          :class="['px-4 py-3 flex items-start justify-between gap-3', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
+                          class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors"
                         >
-                          <div class="flex-1 min-w-0">
-                            <div class="flex items-center gap-2 flex-wrap">
-                              <span class="font-bold text-[#003399] text-xs">#{{ student.studentId }}</span>
-                              <div v-if="student.hasVoted" class="inline-flex items-center gap-1 bg-green-50 border border-green-300 text-green-700 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                                <Check class="w-2.5 h-2.5" /> Voted
+                          <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                              <div class="flex items-center justify-between gap-2">
+                                <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ student.fullName }}</span>
+                                <div class="flex items-center gap-1 text-[#003399] flex-shrink-0">
+                                  <span class="font-semibold text-xs">#{{ student.studentId }}</span>
+                                </div>
                               </div>
-                              <span v-else class="text-gray-400 text-[10px] border border-gray-200 px-2 py-0.5 rounded-full">Not Voted</span>
+                              <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
+                              <div class="mt-1.5 flex items-center gap-2">
+                                <span v-if="student.hasVoted" class="inline-flex items-center gap-1 bg-green-50 border border-green-300 text-green-700 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                  <Check class="w-2.5 h-2.5" /> Voted
+                                </span>
+                                <span v-else class="text-gray-400 text-[10px] border border-gray-200 bg-white px-2 py-0.5 rounded-full">Not Voted</span>
+                              </div>
                             </div>
-                            <p class="text-gray-900 text-sm font-semibold mt-0.5 truncate">{{ student.fullName }}</p>
-                            <p class="text-gray-500 text-xs truncate">{{ student.email }}</p>
-                          </div>
-                          <div class="flex gap-1.5 flex-shrink-0">
-                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
-                              <Eye class="w-4 h-4" />
-                            </button>
-                            <template v-if="canEdit">
-                              <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
-                                <Edit class="w-4 h-4" />
+                            <div class="flex gap-1.5 flex-shrink-0 ml-1">
+                              <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
+                                <Eye class="w-3.5 h-3.5" />
                               </button>
-                              <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
-                                <Trash2 class="w-4 h-4" />
-                              </button>
-                            </template>
+                              <template v-if="canEdit">
+                                <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                                  <Edit class="w-3.5 h-3.5" />
+                                </button>
+                                <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
+                                  <Trash2 class="w-3.5 h-3.5" />
+                                </button>
+                              </template>
+                            </div>
                           </div>
                         </div>
                       </div>

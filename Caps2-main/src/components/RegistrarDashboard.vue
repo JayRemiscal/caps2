@@ -1034,13 +1034,16 @@ const handleSyncConnections = async () => {
         />
 
       <!-- Student Records Management -->
-      <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
-        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
+      <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-4">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shrink-0">
-              <UserPlus class="w-5 h-5 text-white" />
+            <div class="w-9 h-9 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg shrink-0">
+              <UserPlus class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
             </div>
-            <h3 class="text-[#003399] text-lg font-bold whitespace-nowrap">Manage Records</h3>
+            <div>
+              <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight whitespace-nowrap">Manage Records</h3>
+              <p class="text-gray-500 text-xs sm:text-sm leading-snug">Add, import, export, or manage student records</p>
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-3">
             <button
@@ -1219,12 +1222,17 @@ const handleSyncConnections = async () => {
 
 
       <!-- Student List -->
-      <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-          <h3 class="text-[#003399] text-lg font-bold flex items-center gap-2">
-            <Users class="w-5 h-5" />
-            Student List ({{ students.length }})
-          </h3>
+      <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg shrink-0">
+              <Users class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
+            </div>
+            <div>
+              <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">Student List ({{ students.length }})</h3>
+              <p class="text-gray-500 text-xs sm:text-sm leading-snug">Browse enrolled students organized by grade and section</p>
+            </div>
+          </div>
           <!-- Global Search -->
           <div class="relative flex-1 max-w-xs min-w-0">
             <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -1239,6 +1247,7 @@ const handleSyncConnections = async () => {
             </button>
           </div>
         </div>
+        <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
         <p v-if="globalSearch" class="text-xs text-gray-500 mb-3">
           {{ students.filter(s => (s.lastName + s.firstName + s.middleName).toLowerCase().includes(globalSearch.toLowerCase()) || s.studentId.toLowerCase().includes(globalSearch.toLowerCase())).length }} result(s) for "{{ globalSearch }}"
         </p>
@@ -1314,58 +1323,101 @@ const handleSyncConnections = async () => {
                 <!-- Student Table -->
                 <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
                   <div class="overflow-hidden min-h-0 min-w-0">
-                    <div class="overflow-x-auto" v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
-                  <table class="w-full">
-                    <thead>
-                      <tr class="bg-gray-50 border-b border-gray-200">
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Last Name</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">First Name</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Middle Name</th>
-                        <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Current Section</th>
-                        <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr
-                        v-for="(student, idx) in sectionGroup.students"
+                    <!-- Desktop Table -->
+                    <div class="hidden sm:block overflow-x-auto" v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
+                      <table class="w-full">
+                        <thead>
+                          <tr class="bg-gray-50 border-b border-gray-200">
+                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
+                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Last Name</th>
+                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">First Name</th>
+                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Middle Name</th>
+                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
+                            <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
+                            <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Current Section</th>
+                            <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr
+                            v-for="(student, idx) in sectionGroup.students"
+                            :key="student.studentId"
+                            :class="['border-b border-gray-100 hover:bg-[#F0F8FF] transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
+                          >
+                            <td class="py-3 px-4 text-gray-800 font-medium whitespace-nowrap">{{ student.studentId }}</td>
+                            <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ student.lastName || '—' }}</td>
+                            <td class="py-3 px-4 whitespace-nowrap">{{ student.firstName || '—' }}</td>
+                            <td class="py-3 px-4 text-gray-500 whitespace-nowrap">{{ student.middleName || '—' }}</td>
+                            <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.email }}</td>
+                            <td class="py-3 px-4 text-center">
+                              <span v-if="student.gender" :class="`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${student.gender === 'Male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}`">
+                                {{ student.gender }}
+                              </span>
+                              <span v-else class="text-gray-400">-</span>
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                {{ student.currentSection || student.section || '-' }}
+                              </span>
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                              <div class="flex gap-1.5 justify-center">
+                                <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
+                                  <Eye class="w-4 h-4" />
+                                </button>
+                                <button @click="openEditModal(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                                  <Edit class="w-4 h-4" />
+                                </button>
+                                <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
+                                  <Trash2 class="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <!-- Mobile Cards (below sm) -->
+                    <div v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)" class="sm:hidden space-y-2 p-3 bg-white">
+                      <div
+                        v-for="student in sectionGroup.students"
                         :key="student.studentId"
-                        :class="['border-b border-gray-100 hover:bg-[#F0F8FF] transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
+                        class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors"
                       >
-                        <td class="py-3 px-4 text-gray-800 font-medium whitespace-nowrap">{{ student.studentId }}</td>
-                        <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ student.lastName || '—' }}</td>
-                        <td class="py-3 px-4 whitespace-nowrap">{{ student.firstName || '—' }}</td>
-                        <td class="py-3 px-4 text-gray-500 whitespace-nowrap">{{ student.middleName || '—' }}</td>
-                        <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.email }}</td>
-                        <td class="py-3 px-4 text-center">
-                          <span v-if="student.gender" :class="`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${student.gender === 'Male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}`">
-                            {{ student.gender }}
-                          </span>
-                          <span v-else class="text-gray-400">-</span>
-                        </td>
-                        <td class="py-3 px-4 text-center">
-                          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                            {{ student.currentSection || student.section || '-' }}
-                          </span>
-                        </td>
-                        <td class="py-3 px-4 text-center">
-                          <div class="flex gap-1.5 justify-center">
-                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
-                              <Eye class="w-4 h-4" />
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="text-[#003399] font-bold text-sm leading-tight truncate">
+                                {{ student.lastName }}, {{ student.firstName }}
+                              </span>
+                              <div class="flex items-center gap-1 text-[#003399] flex-shrink-0">
+                                <span class="font-semibold text-xs">#{{ student.studentId }}</span>
+                              </div>
+                            </div>
+                            <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
+                            <div class="mt-1.5 flex items-center gap-2">
+                              <span v-if="student.gender" :class="`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${student.gender === 'Male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}`">
+                                {{ student.gender }}
+                              </span>
+                              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-[#003399] border border-blue-200">
+                                {{ student.currentSection || student.section || '-' }}
+                              </span>
+                            </div>
+                          </div>
+                          <div class="flex gap-1.5 flex-shrink-0 ml-1">
+                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
+                              <Eye class="w-3.5 h-3.5" />
                             </button>
                             <button @click="openEditModal(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
-                              <Edit class="w-4 h-4" />
+                              <Edit class="w-3.5 h-3.5" />
                             </button>
-                            <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
-                              <Trash2 class="w-4 h-4" />
+                            <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
+                              <Trash2 class="w-3.5 h-3.5" />
                             </button>
                           </div>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>

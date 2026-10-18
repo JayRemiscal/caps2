@@ -648,47 +648,56 @@ const handleCloseArchive = () => {
               </div>
             </div>
             <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <!-- Total Votes Cast -->
-              <div class="rounded-2xl p-5 border-2 border-[#003399]/10 bg-blue-50 hover:shadow-md transition-all">
-                <div class="flex items-center gap-3 mb-3">
-                  <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                    <Users class="w-4 h-4 text-white" />
-                  </div>
-                  <p class="text-xs font-bold uppercase tracking-widest text-[#003399]">Total Votes Cast</p>
+              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-[#66CCFF]/40 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] text-white shadow-md">
+                  <Users class="w-5 h-5 text-white" />
                 </div>
-                <p class="text-[#003399] text-4xl font-black tracking-tight">{{ viewingArchive.totalVotes }}</p>
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wider text-[#003399]">Total Votes Cast</p>
+                  <p class="text-[#003399] text-2xl font-extrabold tracking-tight leading-none mt-1">{{ viewingArchive.totalVotes }}</p>
+                </div>
               </div>
               <!-- Not Voted -->
-              <div class="rounded-2xl p-5 border-2 border-gray-100 bg-gray-50 hover:shadow-md transition-all">
-                <div class="flex items-center gap-3 mb-3">
-                  <div class="w-9 h-9 rounded-xl flex items-center justify-center bg-gray-400">
-                    <UserX class="w-4 h-4 text-white" />
-                  </div>
-                  <p class="text-xs font-bold uppercase tracking-widest text-gray-500">Not Voted</p>
+              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-gray-200 bg-gray-50/70 hover:bg-gray-100/70 transition-colors">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gray-400 text-white shadow-md">
+                  <UserX class="w-5 h-5 text-white" />
                 </div>
-                <p class="text-gray-700 text-4xl font-black tracking-tight">{{
-                  parseFloat(viewingArchive.turnoutRate) > 0
-                    ? Math.round(viewingArchive.totalVotes / (parseFloat(viewingArchive.turnoutRate) / 100)) - viewingArchive.totalVotes
-                    : 0
-                }}</p>
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wider text-gray-500">Not Voted</p>
+                  <p class="text-gray-700 text-2xl font-extrabold tracking-tight leading-none mt-1">{{
+                    parseFloat(viewingArchive.turnoutRate) > 0
+                      ? Math.round(viewingArchive.totalVotes / (parseFloat(viewingArchive.turnoutRate) / 100)) - viewingArchive.totalVotes
+                      : 0
+                  }}</p>
+                </div>
               </div>
               <!-- Turnout Rate -->
-              <div class="rounded-2xl p-5 border-2 border-amber-200 bg-amber-50 hover:shadow-md transition-all">
-                <div class="flex items-center gap-3 mb-3">
-                  <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: #FFCC33;">
-                    <Award class="w-4 h-4" style="color: #003399;" />
-                  </div>
-                  <p class="text-xs font-bold uppercase tracking-widest text-amber-700">Turnout Rate</p>
+              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border-2 border-[#FFCC33]/70 bg-[#FFFDF0] hover:bg-[#FFFBE0] transition-colors">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#FFCC33] text-[#003399] shadow-md">
+                  <Award class="w-5 h-5 text-[#003399]" />
                 </div>
-                <p class="text-amber-600 text-4xl font-black tracking-tight">{{ viewingArchive.turnoutRate }}</p>
+                <div>
+                  <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Turnout Rate</p>
+                  <p class="text-amber-600 text-2xl font-extrabold tracking-tight leading-none mt-1">{{ viewingArchive.turnoutRate }}</p>
+                </div>
               </div>
             </div>
           </div>
 
 
-          <div class="bg-white rounded-2xl shadow-lg border-2 p-6" style="border-color: rgba(0, 51, 153, 0.2);">
-            <h2 class="text-xl sm:text-2xl font-bold mb-6" style="color: #003399;">Elected Student Council Members</h2>
+          <div class="bg-white rounded-2xl shadow-xl border-2 border-[#003399]/20 p-3 sm:p-6">
+            <div class="flex items-center gap-3 sm:gap-4 mb-3">
+              <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
+                <Award class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Elected Student Council Members</h2>
+                <p class="text-gray-500 text-xs sm:text-base leading-snug">Official winners for this election period</p>
+              </div>
+            </div>
+            <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-6"></div>
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <template v-for="result in viewingArchive.results" :key="result.position">
                 <div
@@ -985,33 +994,33 @@ const handleCloseArchive = () => {
             <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <!-- Total Votes -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border-2 border-[#003399]/10 bg-blue-50 hover:shadow-sm transition-all">
-                <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                  <Users class="w-4 h-4 text-white" />
+              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-[#66CCFF]/40 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] text-white shadow-md">
+                  <Users class="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <p class="text-[10px] font-bold uppercase tracking-widest text-[#003399]/60">Total Votes</p>
-                  <p class="text-[#003399] text-xl font-black tracking-tight leading-none">{{ totalVotes }}</p>
+                  <p class="text-xs font-bold uppercase tracking-wider text-[#003399]">Total Votes</p>
+                  <p class="text-[#003399] text-2xl font-extrabold tracking-tight leading-none mt-1">{{ totalVotes }}</p>
                 </div>
               </div>
               <!-- Not Voted -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border-2 border-gray-100 bg-gray-50 hover:shadow-sm transition-all">
-                <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-gray-400">
-                  <UserX class="w-4 h-4 text-white" />
+              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-gray-200 bg-gray-50/70 hover:bg-gray-100/70 transition-colors">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gray-400 text-white shadow-md">
+                  <UserX class="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400">Not Voted</p>
-                  <p class="text-gray-700 text-xl font-black tracking-tight leading-none">{{ notVoted }}</p>
+                  <p class="text-xs font-bold uppercase tracking-wider text-gray-500">Not Voted</p>
+                  <p class="text-gray-700 text-2xl font-extrabold tracking-tight leading-none mt-1">{{ notVoted }}</p>
                 </div>
               </div>
               <!-- Turnout Rate -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border-2 border-amber-200 bg-amber-50 hover:shadow-sm transition-all">
-                <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background: #FFCC33;">
-                  <Award class="w-4 h-4" style="color: #003399;" />
+              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border-2 border-[#FFCC33]/70 bg-[#FFFDF0] hover:bg-[#FFFBE0] transition-colors">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#FFCC33] text-[#003399] shadow-md">
+                  <Award class="w-5 h-5 text-[#003399]" />
                 </div>
                 <div>
-                  <p class="text-[10px] font-bold uppercase tracking-widest text-amber-600">Turnout Rate</p>
-                  <p class="text-amber-600 text-xl font-black tracking-tight leading-none">{{ turnoutRate }}</p>
+                  <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Turnout Rate</p>
+                  <p class="text-amber-600 text-2xl font-extrabold tracking-tight leading-none mt-1">{{ turnoutRate }}</p>
                 </div>
               </div>
             </div>
@@ -1055,16 +1064,16 @@ const handleCloseArchive = () => {
               </div>
             </div>
           </div>
-          <div v-else class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+          <div v-else class="bg-white rounded-2xl shadow-xl border-2 border-[#003399]/20 p-3 sm:p-6 overflow-hidden">
             <!-- Winner cards header -->
-            <div class="px-4 sm:px-6 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-[#003399]/10 bg-white">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl flex items-center justify-center shadow" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                  <Award class="w-4 h-4 text-white" />
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-3 sm:gap-4">
+                <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
+                  <Award class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
                 </div>
-                <div>
-                  <h2 class="text-[#003399] text-lg font-bold">Elected Student Council Members</h2>
-                  <p class="text-gray-500 text-xs mt-0.5">{{ results.filter(r => r.candidates.some(c => c.isWinner)).length }} positions filled</p>
+                <div class="min-w-0">
+                  <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Elected Student Council Members</h2>
+                  <p class="text-gray-500 text-xs sm:text-base leading-snug">{{ results.filter(r => r.candidates.some(c => c.isWinner)).length }} positions filled</p>
                 </div>
               </div>
               <button
@@ -1076,6 +1085,7 @@ const handleCloseArchive = () => {
                 Download Report
               </button>
             </div>
+            <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4 sm:mb-6"></div>
 
             <div v-if="results.length === 0" class="text-center py-12 px-6">
               <Trophy class="w-16 h-16 text-slate-200 mx-auto mb-4" />
@@ -1155,15 +1165,16 @@ const handleCloseArchive = () => {
 
           <!-- Per-position tables -->
           <div class="space-y-6">
-            <div v-for="result in results" :key="result.position" class="bg-white rounded-xl shadow border overflow-hidden" style="border-color: #e2e8f0;">
+            <div v-for="result in results" :key="result.position" class="bg-white rounded-2xl shadow-xl border-2 border-[#003399]/20 p-4 sm:p-6 overflow-hidden">
               
               <!-- Position header -->
-              <div class="flex items-center justify-between px-6 py-4 bg-white border-b" style="border-color: #f1f5f9;">
-                <h3 class="font-bold text-lg" style="color: #003399;">{{ result.position }}</h3>
-                <span v-if="result.candidates.length === 1" class="text-xs px-3 py-1 rounded-full font-semibold" style="background-color: #fffbeb; color: #d97706; border: 1px solid #fcd34d;">
+              <div class="flex items-center justify-between pb-3">
+                <h3 class="font-bold text-lg sm:text-2xl text-[#003399] leading-tight">{{ result.position }}</h3>
+                <span v-if="result.candidates.length === 1" class="text-xs px-3 py-1 rounded-full font-semibold bg-amber-50 text-amber-700 border border-amber-300">
                   Unopposed
                 </span>
               </div>
+              <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
 
               <!-- Unopposed rule notice -->
               <div v-if="result.candidates.length === 1 && result.candidates[0].percentageOfTotalPopulation" class="mx-6 mt-4 p-3 rounded-lg" style="background-color: #eff6ff; border: 1px solid #bfdbfe;">
@@ -1182,7 +1193,7 @@ const handleCloseArchive = () => {
                     ? 'background-color: #f0fdf4; border-color: #86efac; border-left: 4px solid #22c55e;'
                     : candidate.isTied
                       ? 'background-color: #fefce8; border-color: #fcd34d; border-left: 4px solid #f59e0b;'
-                      : 'background-color: #f8fafc; border-color: #e2e8f0; border-left: 4px solid #cbd5e1;'"
+                      : 'background-color: #F8FBFF; border-color: rgba(102, 204, 255, 0.4); border-left: 4px solid #003399;'"
                 >
                   <!-- Top row: photo + name + status -->
                   <div class="flex items-center gap-2.5">
@@ -1191,7 +1202,7 @@ const handleCloseArchive = () => {
                       :src="candidate.photo"
                       :alt="candidate.name"
                       class="w-10 h-10 rounded-full object-cover border-2 flex-shrink-0"
-                      :style="candidate.isWinner ? 'border-color: #22c55e;' : 'border-color: #e2e8f0;'"
+                      :style="candidate.isWinner ? 'border-color: #22c55e;' : 'border-color: #66CCFF;'"
                     />
 
                     <!-- Name + rank chip + party -->
@@ -1199,24 +1210,24 @@ const handleCloseArchive = () => {
                       <div class="flex items-center gap-1.5 mb-0.5">
                         <!-- Rank badge (round circle) -->
                         <span
-                          class="inline-flex items-center justify-center flex-shrink-0 font-black text-[8px]"
-                          style="width:16px; height:16px; border-radius:50%; line-height:1;"
+                          class="inline-flex items-center justify-center flex-shrink-0 font-black text-[9px]"
+                          style="width:18px; height:18px; border-radius:50%; line-height:1;"
                           :style="
                             index === 0 ? 'background: #FFCC33; color: #003399; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(255,204,51,0.6);' :
                             index === 1 ? 'background: #94A3B8; color: #fff; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(148,163,184,0.5);' :
                             index === 2 ? 'background: #CD7F32; color: #fff; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(205,127,50,0.5);' :
                             'background: #003399; color: #fff; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,51,153,0.3);'"
                         >{{ index + 1 }}</span>
-                        <div class="font-bold text-sm truncate" style="color: #1e293b;">{{ candidate.name }}</div>
+                        <div class="font-bold text-sm truncate text-[#003399] leading-tight">{{ candidate.name }}</div>
                       </div>
-                      <div class="text-[10px] font-medium truncate pl-[22px]" style="color: #94a3b8;">{{ candidate.partyName || 'Independent' }}</div>
+                      <div class="text-xs text-gray-400 mt-0.5 leading-snug truncate pl-[24px]">{{ candidate.partyName || 'Independent' }}</div>
                     </div>
 
                     <!-- Status badge -->
                     <span v-if="candidate.isWinner"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap flex-shrink-0"
+                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap flex-shrink-0"
                       style="background:#dcfce7; color:#15803d; border:1px solid #86efac;">
-                      <Trophy class="w-2.5 h-2.5" /> Winner
+                      <Trophy class="w-3 h-3" /> Winner
                     </span>
                     <span v-else-if="candidate.isTied"
                       class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap flex-shrink-0"

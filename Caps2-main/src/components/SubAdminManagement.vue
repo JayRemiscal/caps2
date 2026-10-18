@@ -218,10 +218,10 @@ const getRoleLabel = (role: SubAdminRole) => {
 
 const getRoleBadgeColor = (role: SubAdminRole) => {
   switch (role) {
-    case 'teacher': return 'bg-blue-100 text-blue-700 border-blue-300';
-    case 'principal': return 'bg-amber-100 text-amber-700 border-amber-300';
-    case 'registrar': return 'bg-green-100 text-green-700 border-green-300';
-    case 'studentaffair': return 'bg-pink-100 text-pink-700 border-pink-300';
+    case 'teacher': return 'bg-blue-50 text-blue-700 border-blue-200 role-badge-teacher';
+    case 'principal': return 'bg-amber-50 text-amber-700 border-amber-200 role-badge-principal';
+    case 'registrar': return 'bg-emerald-50 text-emerald-700 border-emerald-200 role-badge-registrar';
+    case 'studentaffair': return 'bg-pink-50 text-pink-700 border-pink-200 role-badge-studentaffair';
   }
 };
 
@@ -642,83 +642,141 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
         <p class="text-gray-400 text-sm">Create sub-admin accounts to delegate approval workflow.</p>
       </div>
       <div v-else class="w-full">
-        <!-- List/Cards -->
-        <div class="flex flex-col gap-4">
-          <div 
-            v-for="admin in filteredSubAdmins" 
-            :key="admin.id"
-            @click="handleRowClick(admin)"
-            class="bg-white rounded-2xl border border-gray-200 p-4 hover:bg-[#F0F8FF] transition-all cursor-pointer shadow-sm group"
-          >
-            <div class="flex flex-col gap-4">
-              
-              <!-- Name & Email + Dropdown Icon -->
-              <div class="flex items-center justify-between gap-3 sm:gap-4 w-full overflow-hidden">
-                <div class="flex items-center gap-3 sm:gap-4 overflow-hidden flex-1">
-                  <div class="w-10 h-10 sm:w-11 sm:h-11 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-full flex items-center justify-center flex-shrink-0 shadow-sm group-hover:scale-105 transition-transform">
-                    <User class="w-5 h-5 text-white" />
+        <!-- Desktop Table (sm and up) -->
+        <div class="hidden sm:block overflow-x-auto p-4 sm:p-6">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b-2 border-[#FFCC33]">
+                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Sub-Admin</th>
+                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Role</th>
+                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Assignment</th>
+                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Date Created</th>
+                <th class="text-right text-[#003399] pb-3 pl-4 font-semibold uppercase text-xs tracking-wide">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#66CCFF]/20">
+              <tr 
+                v-for="admin in filteredSubAdmins" 
+                :key="admin.id" 
+                class="hover:bg-[#F0F8FF] transition-colors"
+              >
+                <td class="py-3 pr-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center flex-shrink-0 text-white shadow-xs">
+                      <User class="w-4 h-4" />
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-[#003399] font-bold text-sm leading-tight truncate">{{ admin.fullName }}</p>
+                      <p class="text-gray-400 text-xs mt-0.5 truncate">{{ admin.email }}</p>
+                    </div>
                   </div>
-                  <div class="min-w-0 flex-1">
-                    <h4 class="text-[#003399] font-bold text-sm sm:text-base truncate">{{ admin.fullName }}</h4>
-                    <p class="text-gray-500 text-xs sm:text-sm truncate">{{ admin.email }}</p>
+                </td>
+                <td class="py-3 pr-4">
+                  <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-xs ${getRoleBadgeColor(admin.role)}`">
+                    {{ getRoleLabel(admin.role) }}
+                  </span>
+                </td>
+                <td class="py-3 pr-4 text-xs text-gray-600">
+                  <span v-if="admin.role === 'teacher' && admin.teacherType === 'adviser' && admin.gradeLevel" class="font-medium text-[#003399] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded">
+                    Gr. {{ admin.gradeLevel }} - {{ admin.section }}
+                  </span>
+                  <span v-else-if="admin.role === 'teacher' && admin.subjectField" class="font-medium text-[#003399] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded">
+                    {{ admin.subjectField }}
+                  </span>
+                  <span v-else class="text-gray-400">—</span>
+                </td>
+                <td class="py-3 pr-4 text-xs text-gray-500 whitespace-nowrap">
+                  {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
+                </td>
+                <td class="py-3 pl-4 text-right">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <button
+                      @click="selectedAdmin = admin; showDetailsModal = true"
+                      class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all shadow-xs"
+                      title="View Details"
+                    >
+                      <Eye class="w-4 h-4" />
+                    </button>
+                    <button
+                      v-if="!isPrincipal"
+                      @click="openEditModal(admin)"
+                      class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all shadow-xs"
+                      title="Edit"
+                    >
+                      <Edit class="w-4 h-4" />
+                    </button>
+                    <button
+                      v-if="!isPrincipal"
+                      @click="handleDeleteSubAdmin(admin.id)"
+                      class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all shadow-xs"
+                      title="Delete"
+                    >
+                      <Trash2 class="w-4 h-4" />
+                    </button>
                   </div>
-                </div>
-                <div 
-                  class="flex items-center justify-center w-8 h-8 rounded-full transition-all duration-300" 
-                  :class="[
-                    expandedAdminId === admin.id ? 'bg-blue-50 rotate-180' : 'bg-transparent rotate-0'
-                  ]"
-                >
-                  <ChevronDown class="w-5 h-5 text-gray-400 shrink-0" />
-                </div>
-              </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-              <!-- Collapsible Details Section -->
-              <div :class="[
-                expandedAdminId === admin.id ? 'flex flex-col gap-4 mt-2 pt-4 border-t border-gray-100' : 'hidden'
-              ]">
-                <!-- Role -->
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Role</span>
-                  <span :class="`inline-flex px-3 py-1 rounded-full text-xs font-bold border shadow-sm ${getRoleBadgeColor(admin.role)}`">
+        <!-- Mobile Cards (below sm) -->
+        <div class="sm:hidden space-y-2 p-2.5">
+          <div
+            v-for="admin in filteredSubAdmins"
+            :key="admin.id"
+            @click="selectedAdmin = admin; showDetailsModal = true"
+            class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors cursor-pointer"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <!-- Name & Role Badge -->
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ admin.fullName }}</span>
+                  <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border shadow-xs ${getRoleBadgeColor(admin.role)}`">
                     {{ getRoleLabel(admin.role) }}
                   </span>
                 </div>
-
-                <!-- Created -->
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Date Created</span>
-                  <span class="text-gray-700 text-sm font-medium">
+                <!-- Email -->
+                <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ admin.email }}</p>
+                <!-- Assignment / Date -->
+                <div class="mt-1 flex items-center gap-2 text-xs">
+                  <span v-if="admin.role === 'teacher' && admin.teacherType === 'adviser' && admin.gradeLevel" class="text-[10px] font-semibold text-[#003399] bg-blue-100/60 px-1.5 py-0.2 rounded">
+                    Gr. {{ admin.gradeLevel }} - {{ admin.section }}
+                  </span>
+                  <span v-else-if="admin.role === 'teacher' && admin.subjectField" class="text-[10px] font-semibold text-[#003399] bg-blue-100/60 px-1.5 py-0.2 rounded">
+                    {{ admin.subjectField }}
+                  </span>
+                  <span class="text-[10px] text-gray-400">
                     {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
                   </span>
                 </div>
-
-                <!-- Actions -->
-                <div class="flex items-center justify-end gap-2 mt-2 pt-4 border-t border-gray-100" @click.stop>
-                  <button
-                    @click.stop="selectedAdmin = admin; showDetailsModal = true"
-                    class="p-2 sm:p-2.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all shadow-sm flex items-center justify-center"
-                    title="View"
-                  >
-                    <Eye class="w-4 h-4 sm:w-5 sm:h-5" />
-                  </button>
-                  <button
-                    v-if="!isPrincipal"
-                    @click.stop="openEditModal(admin)"
-                    class="p-2 sm:p-2.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all shadow-sm flex items-center justify-center"
-                    title="Edit"
-                  >
-                    <Edit class="w-4 h-4 sm:w-5 sm:h-5" />
-                  </button>
-                  <button
-                    v-if="!isPrincipal"
-                    @click.stop="handleDeleteSubAdmin(admin.id)"
-                    class="p-2 sm:p-2.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all shadow-sm flex items-center justify-center"
-                    title="Delete"
-                  >
-                    <Trash2 class="w-4 h-4 sm:w-5 sm:h-5" />
-                  </button>
-                </div>
+              </div>
+              <!-- Action buttons -->
+              <div class="flex gap-1.5 flex-shrink-0 ml-1 items-center" @click.stop>
+                <button
+                  @click.stop="selectedAdmin = admin; showDetailsModal = true"
+                  class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all shadow-xs"
+                  title="View"
+                >
+                  <Eye class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  v-if="!isPrincipal"
+                  @click.stop="openEditModal(admin)"
+                  class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all shadow-xs"
+                  title="Edit"
+                >
+                  <Edit class="w-3.5 h-3.5" />
+                </button>
+                <button
+                  v-if="!isPrincipal"
+                  @click.stop="handleDeleteSubAdmin(admin.id)"
+                  class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all shadow-xs"
+                  title="Delete"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
           </div>
@@ -922,7 +980,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             </div>
             <div class="flex-1">
               <h3 class="text-[#003399] text-2xl font-bold mb-1">{{ selectedAdmin.fullName }}</h3>
-              <span :class="`inline-flex px-3 py-1 rounded-lg text-sm font-bold border ${getRoleBadgeColor(selectedAdmin.role)}`">
+              <span :class="`inline-flex px-3 py-1 rounded-full text-sm font-bold border shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
                 {{ getRoleLabel(selectedAdmin.role) }}
               </span>
             </div>
@@ -946,7 +1004,11 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                   <Shield class="w-4 h-4 text-[#003399]"/>
                   <label class="text-sm text-gray-600 font-semibold">Role</label>
                 </div>
-                <p class="text-gray-900 font-medium">{{ getRoleLabel(selectedAdmin.role) }}</p>
+                <div>
+                  <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
+                    {{ getRoleLabel(selectedAdmin.role) }}
+                  </span>
+                </div>
               </div>
 
               <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">

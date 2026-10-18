@@ -29,6 +29,26 @@ const availableRoles = computed(() => {
   return Array.from(roles).filter(Boolean).sort();
 });
 
+const getRoleBadgeColor = (role: string) => {
+  switch (role) {
+    case 'teacher': return 'bg-blue-50 text-blue-700 border-blue-200 role-badge-teacher';
+    case 'principal': return 'bg-amber-50 text-amber-700 border-amber-200 role-badge-principal';
+    case 'registrar': return 'bg-emerald-50 text-emerald-700 border-emerald-200 role-badge-registrar';
+    case 'studentaffair': return 'bg-pink-50 text-pink-700 border-pink-200 role-badge-studentaffair';
+    default: return 'bg-blue-50 text-blue-700 border-blue-200 role-badge-teacher';
+  }
+};
+
+const getRoleLabel = (role: string) => {
+  switch (role) {
+    case 'teacher': return 'Teacher';
+    case 'principal': return 'Principal';
+    case 'registrar': return 'Registrar';
+    case 'studentaffair': return 'Student Affairs';
+    default: return role;
+  }
+};
+
 const filteredSubAdmins = computed(() => {
   const q = pwMgmtSearch.value.toLowerCase();
   if (isRegistrar.value) {
@@ -176,7 +196,7 @@ const handleForceReset = async () => {
                 class="w-full flex items-center justify-between border border-gray-200 rounded-xl px-4 py-2.5 outline-none text-sm bg-gray-50 hover:bg-white text-gray-700 transition-colors cursor-pointer font-medium"
                 :class="{ 'border-[#003399] bg-white': isRoleDropdownOpen }"
               >
-                <span class="uppercase truncate pr-2">{{ roleFilter === 'all' ? 'All Roles' : roleFilter }}</span>
+                <span class="truncate pr-2">{{ roleFilter === 'all' ? 'All Roles' : getRoleLabel(roleFilter) }}</span>
                 <span class="transform transition-transform duration-300 ease-in-out flex items-center justify-center shrink-0" :class="{ 'rotate-180': isRoleDropdownOpen }">
                   <ChevronDown class="w-4 h-4 text-gray-500" />
                 </span>
@@ -203,9 +223,9 @@ const handleForceReset = async () => {
                     v-for="role in availableRoles" 
                     :key="role" 
                     @click="roleFilter = role; isRoleDropdownOpen = false"
-                    class="w-full text-left px-4 py-2.5 text-sm transition-colors uppercase font-medium"
+                    class="w-full text-left px-4 py-2.5 text-sm transition-colors font-medium"
                     :class="roleFilter === role ? 'bg-[#003399] text-white' : 'text-gray-700 hover:bg-gray-50 hover:text-[#003399]'"
-                  >{{ role }}</button>
+                  >{{ getRoleLabel(role) }}</button>
                 </div>
               </transition>
               
@@ -225,31 +245,35 @@ const handleForceReset = async () => {
             <button
               v-for="sa in filteredSubAdmins"
               :key="sa.id"
-              class="flex items-center justify-between p-4 rounded-xl border border-gray-200 hover:border-purple-300 hover:bg-purple-50/50 bg-white transition-all cursor-pointer group shadow-sm hover:shadow-md text-left"
+              class="flex items-center justify-between px-3 py-2.5 rounded-lg border border-[#66CCFF]/40 hover:bg-[#F0F8FF] bg-[#F8FBFF] transition-colors cursor-pointer group text-left"
               @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false"
             >
               <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                  <User class="w-5 h-5 text-white" />
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm" style="background: linear-gradient(135deg, #003399, #0044CC);">
+                  <User class="w-4 h-4 text-white" />
                 </div>
                 <div class="min-w-0">
-                  <p class="text-sm font-bold text-gray-800 truncate">{{ sa.fullName }}</p>
+                  <p class="text-sm font-bold text-[#003399] leading-tight truncate">{{ sa.fullName }}</p>
                   <div class="flex flex-col gap-0.5 mt-0.5">
                     <!-- Registrar view: show student ID + grade -->
                     <template v-if="isRegistrar">
-                      <span class="text-xs"><span class="font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded-md">{{ sa.studentId }}</span></span>
-                      <span class="text-[11px] text-gray-400">{{ sa.gradeLevel }} · {{ sa.section }}</span>
+                      <span class="text-xs"><span class="font-semibold text-[#003399] bg-blue-100/60 px-1.5 py-0.2 rounded">#{{ sa.studentId }}</span></span>
+                      <span class="text-xs text-gray-400 mt-0.5 leading-snug">{{ sa.gradeLevel }} · {{ sa.section }}</span>
                     </template>
                     <!-- Admin view: show role + email -->
                     <template v-else>
-                      <span class="text-xs"><span class="font-bold text-[#003399] bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded-md uppercase text-[10px]">{{ sa.role }}</span></span>
-                      <span class="text-[11px] text-gray-400 truncate max-w-[160px]">{{ sa.email }}</span>
+                      <div>
+                        <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border shadow-xs ${getRoleBadgeColor(sa.role)}`">
+                          {{ getRoleLabel(sa.role) }}
+                        </span>
+                      </div>
+                      <span class="text-xs text-gray-400 mt-0.5 leading-snug truncate max-w-[160px]">{{ sa.email }}</span>
                     </template>
                   </div>
                 </div>
               </div>
-              <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-purple-500 transition-colors flex-shrink-0 ml-2">
-                <Lock class="w-4 h-4" />
+              <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-[#003399] transition-colors flex-shrink-0 ml-2">
+                <Lock class="w-3.5 h-3.5" />
               </div>
             </button>
             <div v-if="filteredSubAdmins.length === 0" class="col-span-full flex flex-col items-center justify-center py-16 text-gray-400">

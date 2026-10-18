@@ -429,11 +429,12 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
         :icon="VoteIcon"
       />
 
-      <Card v-for="position in uniquePositions" :key="position" class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 rounded-2xl shadow-lg">
-        <div class="flex items-center justify-between mb-3 sm:mb-6">
-          <h3 class="text-[#003399]">{{ position }}</h3>
-          <span class="text-sm text-gray-600">Select 1 candidate</span>
+      <Card v-for="position in uniquePositions" :key="position" class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">{{ position }}</h3>
+          <span class="text-xs sm:text-sm text-gray-500 font-medium">Select 1 candidate</span>
         </div>
+        <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
 
         <div class="space-y-3">
           <button
