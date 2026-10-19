@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { CheckCircle2, XCircle, Calendar, Clock, Users } from 'lucide-vue-next';
+import { CheckCircle2, XCircle, Calendar, Clock, Users, Vote } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import PartyListDisplay from './PartyListDisplay.vue';
 import { candidateService } from '../services/candidateService';
@@ -316,6 +316,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
 
 <template>
   <div class="space-y-6">
+
     <!-- Statistics Cards -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 sm:p-6">

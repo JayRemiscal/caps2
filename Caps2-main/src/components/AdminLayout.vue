@@ -29,7 +29,12 @@ import {
   Loader2,
   Upload,
   Camera,
-  FileText
+  FileText,
+  TrendingUp,
+  Award,
+  Trophy,
+  GraduationCap,
+  Vote
 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
 
@@ -360,6 +365,105 @@ const pageTitle = computed(() => {
   return current ? current.label : props.organizationName;
 });
 
+const currentHeaderInfo = computed(() => {
+  switch (props.activeModule) {
+    case 'dashboard':
+      return {
+        title: 'Election Dashboard',
+        subtitle: 'Overview of Student Council Election System • Academic Year 2026-2027 • Mindanao Mission Academy',
+        icon: TrendingUp
+      };
+    case 'election':
+      return {
+        title: 'Election Setup',
+        subtitle: 'Configure your election settings and timeline',
+        icon: Settings
+      };
+    case 'positions':
+      return {
+        title: 'Position Management',
+        subtitle: 'View official positions and candidate counts for the election',
+        icon: List
+      };
+    case 'candidate-management':
+      return {
+        title: isMainAdmin.value ? 'Candidate Management' : isPrincipal.value ? 'Candidate Overview' : 'Approval Dashboard',
+        subtitle: isMainAdmin.value
+          ? 'Review applications, manage candidate approvals, and track status'
+          : isPrincipal.value ? 'View-only access to all candidate applications'
+          : 'Review applications as ' + getRoleDisplayName.value,
+        icon: Award
+      };
+    case 'student-management':
+      return {
+        title: 'Voter Management',
+        subtitle: 'Manage registered student voters, import records, and monitor turnout',
+        icon: UserCheck
+      };
+    case 'sub-admin-management':
+      return {
+        title: 'Sub-Admin Management',
+        subtitle: 'Manage staff accounts, assign roles, and configure system permissions',
+        icon: Shield
+      };
+    case 'password-management':
+      return {
+        title: 'Password Management',
+        subtitle: isRegistrar.value ? 'Force reset passwords for students' : 'Force reset passwords for sub-admins',
+        icon: Lock
+      };
+    case 'monitoring':
+      return {
+        title: 'Live Monitoring Dashboard',
+        subtitle: 'Real-time voter turnout and statistics',
+        icon: BarChart3
+      };
+    case 'post-election':
+      return {
+        title: 'Election Results',
+        subtitle: 'Official results of the CeSA Student Council Election',
+        icon: Trophy
+      };
+    case 'activity-logs':
+      return {
+        title: 'Activity Logs',
+        subtitle: 'Admin action history — all major events are recorded here',
+        icon: ClipboardList
+      };
+    case 'approval':
+      return {
+        title: 'Ballot Setup & Approvals',
+        subtitle: 'Configure election timelines, review candidate applications, and publish the official ballot',
+        icon: Vote
+      };
+    case 'teacher-dashboard':
+      return {
+        title: 'Teacher Dashboard',
+        subtitle: 'Recommend students for Student Council positions',
+        icon: GraduationCap
+      };
+    case 'registrar-dashboard':
+    case 'info-requests':
+      return {
+        title: 'Registrar Dashboard',
+        subtitle: 'Manage student records, verify eligibility, and process information requests',
+        icon: FileText
+      };
+    case 'studentaffair-dashboard':
+      return {
+        title: 'Student Affairs Dashboard',
+        subtitle: 'Monitor student candidacy conduct, discipline status, and election integrity',
+        icon: UserCheck
+      };
+    default:
+      return {
+        title: pageTitle.value,
+        subtitle: props.organizationName || 'Student Council Election System • Mindanao Mission Academy',
+        icon: LayoutDashboard
+      };
+  }
+});
+
 // ── Save profile name ──────────────────────────────────────────────
 const saveProfile = async () => {
   const trimmed = editName.value.trim();
@@ -500,110 +604,129 @@ const changePassword = async () => {
     <!-- Main Content -->
     <div class="flex-1 flex flex-col min-w-0 desktop-content-margin overflow-x-hidden">
       <!-- Top Bar -->
-      <header class="sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8">
-        <div class="flex items-center gap-3">
+      <header class="sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8 flex-shrink-0">
+        <!-- Left: Mobile Menu + Header -->
+        <div class="flex items-center gap-3 min-w-0 flex-1">
           <button 
             @click="isMobileMenuOpen = true" 
-            class="hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors"
+            class="hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
           >
             <Menu class="w-6 h-6" />
           </button>
-          <div>
-            <h2 class="text-[#003399] text-lg md:text-2xl font-bold line-clamp-1">{{ pageTitle }}</h2>
-            <div class="flex items-center gap-2 mt-1">
-              <span :class="['px-3 py-1 rounded-full text-xs font-semibold', phaseColor]">
-                {{ electionPhase }}
-              </span>
+
+          <slot name="header">
+            <!-- Dynamic Module Header in Top Bar (Title & Subtitle without icon) -->
+            <div class="min-w-0">
+              <h1 class="text-[#003399] text-base sm:text-lg md:text-xl font-bold leading-tight truncate">
+                {{ currentHeaderInfo.title }}
+              </h1>
+              <p class="text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug truncate">
+                {{ currentHeaderInfo.subtitle }}
+              </p>
             </div>
-          </div>
+          </slot>
         </div>
         
-        <template v-if="isMainAdmin">
-          <div class="relative">
-            <button
-              @click="toggleNotificationsMenu"
-              class="relative p-3 hover:bg-gray-100 rounded-full transition-colors"
-              :title="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
-            >
-              <Bell class="w-6 h-6 text-[#003399]" />
-              <span
-                v-if="unreadNotifCount > 0"
-                class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
-              >{{ unreadNotifCount }}</span>
-            </button>
+        <!-- Right: Phase Indicator near Notification Icon & Actions -->
+        <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0 shrink-0 ml-3">
+          <!-- Phase Indicator badge moved near notification icon -->
+          <span 
+            :class="[
+              'phase-indicator-badge inline-flex items-center justify-center px-4 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 select-none shadow-xs',
+              phaseColor
+            ]"
+            style="min-width: 72px; padding: 4px 16px; border-radius: 9999px; line-height: 1.25rem;"
+          >
+            {{ electionPhase }}
+          </span>
 
-            <!-- Notifications Dropdown -->
-            <div v-if="showNotificationsDropdown" style="min-width: 320px; width: 360px; max-width: 90vw;" class="absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col">
-              <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-4 py-3 flex justify-between items-center">
-                <h3 class="text-white font-bold">Notifications</h3>
-                <button @click="showNotificationsDropdown = false" class="text-white/80 hover:text-white transition-colors">
-                  <X class="w-4 h-4" />
-                </button>
-              </div>
-              
-              <div class="p-4 max-h-[60vh] overflow-y-auto">
-                <div v-if="!notificationPrefs.system" class="text-center py-6 text-gray-400">
-                  <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p class="text-sm">System notifications disabled.</p>
-                  <button @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true" class="text-[#003399] hover:underline mt-2 text-xs">Enable in Settings</button>
+          <template v-if="isMainAdmin">
+            <div class="relative">
+              <button
+                @click="toggleNotificationsMenu"
+                class="relative p-2.5 sm:p-3 hover:bg-gray-100 rounded-full transition-colors"
+                :title="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
+              >
+                <Bell class="w-5 h-5 sm:w-6 sm:h-6 text-[#003399]" />
+                <span
+                  v-if="unreadNotifCount > 0"
+                  class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
+                >{{ unreadNotifCount }}</span>
+              </button>
+
+              <!-- Notifications Dropdown -->
+              <div v-if="showNotificationsDropdown" style="min-width: 320px; width: 360px; max-width: 90vw;" class="absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col">
+                <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-4 py-3 flex justify-between items-center">
+                  <h3 class="text-white font-bold">Notifications</h3>
+                  <button @click="showNotificationsDropdown = false" class="text-white/80 hover:text-white transition-colors">
+                    <X class="w-4 h-4" />
+                  </button>
                 </div>
-                <div v-else-if="pendingApps.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
-                  <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p class="text-sm">No new notifications</p>
-                </div>
-                <div v-else class="space-y-3">
-                  <!-- Election Phase Notification -->
-                  <div v-if="electionPhase !== 'Election Not Started'" class="flex items-start gap-3 p-3 bg-orange-50 border border-orange-200 rounded-xl relative overflow-hidden">
-                    <div class="absolute left-0 top-0 bottom-0 w-1 bg-orange-500"></div>
-                    <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                      <Settings class="w-4 h-4 text-orange-600" />
-                    </div>
-                    <div class="flex-1 min-w-0">
-                      <p class="text-sm font-bold text-gray-800 truncate">Election Status Update</p>
-                      <p class="text-xs text-gray-600 mt-0.5 break-words">The current election phase is <strong class="text-orange-700">{{ electionPhase }}</strong>.</p>
-                    </div>
+                
+                <div class="p-4 max-h-[60vh] overflow-y-auto">
+                  <div v-if="!notificationPrefs.system" class="text-center py-6 text-gray-400">
+                    <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
+                    <p class="text-sm">System notifications disabled.</p>
+                    <button @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true" class="text-[#003399] hover:underline mt-2 text-xs">Enable in Settings</button>
                   </div>
+                  <div v-else-if="pendingApps.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
+                    <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
+                    <p class="text-sm">No new notifications</p>
+                  </div>
+                  <div v-else class="space-y-3">
+                    <!-- Election Phase Notification -->
+                    <div v-if="electionPhase !== 'Election Not Started'" class="flex items-start gap-3 p-3 bg-orange-50 border border-orange-200 rounded-xl relative overflow-hidden">
+                      <div class="absolute left-0 top-0 bottom-0 w-1 bg-orange-500"></div>
+                      <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Settings class="w-4 h-4 text-orange-600" />
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-bold text-gray-800 truncate">Election Status Update</p>
+                        <p class="text-xs text-gray-600 mt-0.5 break-words">The current election phase is <strong class="text-orange-700">{{ electionPhase }}</strong>.</p>
+                      </div>
+                    </div>
 
-                  <!-- Candidate Application Notifications -->
-                  <div 
-                    v-for="app in pendingApps" 
-                    :key="app.id"
-                    class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
-                    :class="readNotifs.includes(app.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50 border-blue-200 hover:bg-blue-100'"
-                    @click="markAsRead(app.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
-                  >
-                    <div v-if="!readNotifs.includes(app.id)" class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
-                    <div class="w-8 h-8 bg-white border border-blue-200 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden">
-                      <img v-if="app.photoUrl" :src="app.photoUrl" class="w-full h-full object-cover" />
-                      <User v-else class="w-4 h-4 text-blue-600" />
+                    <!-- Candidate Application Notifications -->
+                    <div 
+                      v-for="app in pendingApps" 
+                      :key="app.id"
+                      class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
+                      :class="readNotifs.includes(app.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50 border-blue-200 hover:bg-blue-100'"
+                      @click="markAsRead(app.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
+                    >
+                      <div v-if="!readNotifs.includes(app.id)" class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
+                      <div class="w-8 h-8 bg-white border border-blue-200 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden">
+                        <img v-if="app.photoUrl" :src="app.photoUrl" class="w-full h-full object-cover" />
+                        <User v-else class="w-4 h-4 text-blue-600" />
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-bold text-gray-800 truncate">New Application</p>
+                        <p class="text-xs text-gray-600 mt-0.5 break-words">
+                          <strong class="text-blue-800">{{ app.fullName }}</strong> applied for <strong>{{ app.positionApplying }}</strong>.
+                        </p>
+                        <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider font-semibold">
+                          {{ new Date(app.submittedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                        </p>
+                      </div>
+                      <ChevronRight class="w-4 h-4 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
                     </div>
-                    <div class="flex-1 min-w-0">
-                      <p class="text-sm font-bold text-gray-800 truncate">New Application</p>
-                      <p class="text-xs text-gray-600 mt-0.5 break-words">
-                        <strong class="text-blue-800">{{ app.fullName }}</strong> applied for <strong>{{ app.positionApplying }}</strong>.
-                      </p>
-                      <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider font-semibold">
-                        {{ new Date(app.submittedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
-                      </p>
-                    </div>
-                    <ChevronRight class="w-4 h-4 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </template>
-        <template v-else>
-          <slot name="header-actions">
-            <button
-              @click="emit('logout')"
-              class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md"
-            >
-              <LogOut class="w-4 h-4" />
-              Logout
-            </button>
-          </slot>
-        </template>
+          </template>
+          <template v-else>
+            <slot name="header-actions">
+              <button
+                @click="emit('logout')"
+                class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md"
+              >
+                <LogOut class="w-4 h-4" />
+                Logout
+              </button>
+            </slot>
+          </template>
+        </div>
       </header>
 
       <!-- Content Area -->
@@ -874,6 +997,20 @@ const changePassword = async () => {
 </template>
 
 <style scoped>
+.phase-indicator-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  padding: 4px 16px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+}
 @media (max-width: 767px) {
   .mobile-sidebar-hide {
     transform: translateX(-100%) !important;

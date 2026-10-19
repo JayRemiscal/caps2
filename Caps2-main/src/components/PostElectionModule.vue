@@ -513,64 +513,37 @@ const handleCloseArchive = () => {
 
     <div v-else class="space-y-6">
       
-      <!-- Page Header -->
-      <div class="bg-white border-2 border-[#003399]/20 p-3 sm:p-6 shadow-xl rounded-2xl w-full">
-        <div class="flex items-center justify-between gap-3 sm:gap-4">
-          <!-- Icon + Title -->
-          <div class="flex items-center gap-3 sm:gap-4 min-w-0">
-            <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
-              <Trophy class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
-            </div>
-            <div class="min-w-0">
-              <template v-if="!showArchive">
-                <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Election Results</h2>
-                <p class="text-gray-500 text-xs sm:text-base leading-snug">Official results of the CeSA Student Council Election</p>
-              </template>
-              <template v-else-if="showArchive && !viewingArchive">
-                <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Election Archives</h2>
-                <p class="text-gray-500 text-xs sm:text-base leading-snug">Browse all past election results</p>
-              </template>
-              <template v-else-if="viewingArchive">
-                <h2 class="text-[#003399] text-lg sm:text-3xl font-bold break-words leading-tight">{{ viewingArchive.title }}</h2>
-                <p class="text-gray-500 text-xs sm:text-base leading-snug">{{ viewingArchive.academicYear }} · {{ viewingArchive.date }}</p>
-              </template>
-            </div>
-          </div>
-          <!-- Action buttons -->
-          <div class="flex flex-wrap gap-2 flex-shrink-0">
-            <button
-              v-if="!viewingArchive"
-              @click="showArchive = !showArchive"
-              class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold transition-all text-xs sm:text-sm border-2"
-              :class="showArchive ? 'bg-[#003399] text-white border-[#003399]' : 'bg-white text-[#003399] border-[#003399] hover:bg-[#003399]/10'"
-            >
-              <Archive class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span class="hidden xs:inline">{{ showArchive ? 'Current Results' : 'View Archives' }}</span>
-              <span class="xs:hidden">{{ showArchive ? 'Results' : 'Archives' }}</span>
-            </button>
-            <button
-              v-if="viewingArchive"
-              @click="handleCloseArchive"
-              class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold text-[#003399] border-2 border-[#003399] hover:bg-[#003399]/10 transition-all text-xs sm:text-sm"
-            >
-              <Archive class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span class="hidden xs:inline">Back to Archives</span>
-              <span class="xs:hidden">Back</span>
-            </button>
-            <button
-              v-if="viewingArchive"
-              @click="handleDownloadArchiveReport(viewingArchive)"
-              class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold hover:bg-[#FFDD66] transition-all text-xs sm:text-sm border-2 border-[#FFCC33]"
-              style="background-color: #FFCC33; color: #003399;"
-            >
-              <Download class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span class="hidden xs:inline">Download Report</span>
-              <span class="xs:hidden">PDF</span>
-            </button>
-          </div>
-        </div>
-        <!-- Gradient divider -->
-        <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
+      <!-- Archive Controls Bar -->
+      <div class="mb-4 flex flex-wrap gap-2 justify-end">
+        <button
+          v-if="!viewingArchive"
+          @click="showArchive = !showArchive"
+          class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold transition-all text-xs sm:text-sm border-2"
+          :class="showArchive ? 'bg-[#003399] text-white border-[#003399]' : 'bg-white text-[#003399] border-[#003399] hover:bg-[#003399]/10'"
+        >
+          <Archive class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span class="hidden xs:inline">{{ showArchive ? 'Current Results' : 'View Archives' }}</span>
+          <span class="xs:hidden">{{ showArchive ? 'Results' : 'Archives' }}</span>
+        </button>
+        <button
+          v-if="viewingArchive"
+          @click="handleCloseArchive"
+          class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold text-[#003399] border-2 border-[#003399] hover:bg-[#003399]/10 transition-all text-xs sm:text-sm"
+        >
+          <Archive class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span class="hidden xs:inline">Back to Archives</span>
+          <span class="xs:hidden">Back</span>
+        </button>
+        <button
+          v-if="viewingArchive"
+          @click="handleDownloadArchiveReport(viewingArchive)"
+          class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold hover:bg-[#FFDD66] transition-all text-xs sm:text-sm border-2 border-[#FFCC33]"
+          style="background-color: #FFCC33; color: #003399;"
+        >
+          <Download class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <span class="hidden xs:inline">Download Report</span>
+          <span class="xs:hidden">PDF</span>
+        </button>
       </div>
 
 

@@ -77,7 +77,7 @@ const handleUpdateSubAdmin = async () => {
       section: editForm.value.role === 'teacher' && editForm.value.teacherType === 'adviser' ? editForm.value.section : undefined,
       subjectField: editForm.value.role === 'teacher' && editForm.value.teacherType === 'subject' ? editForm.value.subjectField : undefined,
     };
-    await authService.updateSubAdmin(editingAdmin.value.id, { ...updated, password: editForm.value.password || undefined });
+    await authService.updateSubAdmin(editingAdmin.value.id, updated);
     subAdmins.value = subAdmins.value.map(a => a.id === updated.id ? updated : a);
     activityLogService.log(props.adminEmail, 'admin', 'EDIT_SUBADMIN', `Updated account: ${updated.fullName} (${updated.email})`);
     alert('Sub-admin updated successfully');
@@ -484,30 +484,6 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     </template>
     <!-- Main content -->
     <template v-else>
-    <!-- ── Page Header (site-wide style) ── -->
-    <div>
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-3 sm:gap-4 md:gap-6 mb-2">
-            <!-- rotated icon box -->
-            <div class="w-9 h-9 sm:w-12 sm:h-12 lg:w-16 lg:h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0 flex-shrink-0">
-              <Shield class="w-4 h-4 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-white" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                <h2 class="text-[#003399] text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">Sub-Admin Management</h2>
-                <span v-if="isPrincipal" class="px-2 py-0.5 sm:px-3 sm:py-1 rounded-full text-xs sm:text-sm font-semibold bg-amber-100 text-amber-700">View-Only</span>
-              </div>
-              <p class="text-gray-500 font-medium mt-0.5 text-xs sm:text-sm leading-snug">
-                {{ subAdmins.length }} accounts · {{ teacherCount }} teachers · {{ principalCount }} principal(s)
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-      <!-- gradient rule -->
-      <div class="h-1 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
-    </div>
 
     <!-- View-Only Banner for Principal -->
     <div v-if="isPrincipal" class="p-4 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl">
@@ -611,12 +587,12 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
       <div class="flex flex-col sm:flex-row gap-2">
         <div class="relative flex-1">
-          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Search by name or email..."
             v-model="searchQuery"
-            class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
+            class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
           />
         </div>
         <select
@@ -635,8 +611,8 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     <!-- ── Sub-Admin List ── -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden pb-4">
       <div v-if="filteredSubAdmins.length === 0" class="flex flex-col items-center justify-center py-20 px-8 text-center">
-        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4">
-          <Shield class="w-8 h-8 text-[#003399]/30" />
+        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4 border border-blue-100 mx-auto">
+          <Shield class="w-8 h-8 text-[#003399]/40 translate-y-0.5" />
         </div>
         <h3 class="text-lg font-bold text-gray-800 mb-1">No Sub-Admins Yet</h3>
         <p class="text-gray-400 text-sm">Create sub-admin accounts to delegate approval workflow.</p>
@@ -1199,11 +1175,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             <input v-model="editForm.fullName" type="text" placeholder="Full name"
               class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
           </div>
-          <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1">Password</label>
-            <input v-model="editForm.password" type="text" placeholder="Password"
-              class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
-          </div>
+
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1">Role</label>
             <select v-model="editForm.role" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">

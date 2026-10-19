@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Vote, Calendar, Trophy, Users, LogOut, X, User, AlertCircle, UserCheck, Eye, Edit2, Lock, Activity, Bell, ChevronRight, ArrowLeft, Save, Upload, Camera } from 'lucide-vue-next';
+import { Vote, Calendar, Trophy, Users, LogOut, X, User, AlertCircle, UserCheck, Eye, EyeOff, Edit2, Lock, Activity, Bell, ChevronRight, ArrowLeft, Save, Upload, Camera } from 'lucide-vue-next';
 import { Card } from './ui/card';
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -52,6 +52,7 @@ const newPassword = ref('');
 const confirmPassword = ref('');
 const showCurrentPw = ref(false);
 const showNewPw = ref(false);
+const showConfirmPw = ref(false);
 const isSavingPassword = ref(false);
 const profilePhoto = ref(props.userPhoto || '');
 const isSavingPhoto = ref(false);
@@ -529,7 +530,13 @@ const getPhaseInfo = () => {
             </div>
             <div>
               <label class="text-sm font-medium text-gray-600 mb-1 block">Confirm New Password</label>
-              <input v-model="confirmPassword" type="password" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Confirm new password" />
+              <div class="relative">
+                <input v-model="confirmPassword" :type="showConfirmPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Confirm new password" />
+                <button @click="showConfirmPw = !showConfirmPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <EyeOff v-if="showConfirmPw" class="w-4 h-4" />
+                  <Eye v-else class="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
           <button @click="handleChangePassword" :disabled="isSavingPassword" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed">

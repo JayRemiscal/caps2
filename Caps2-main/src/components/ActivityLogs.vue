@@ -91,22 +91,15 @@ const formatDate = (iso: string) =>
 
 <template>
   <div class="space-y-6">
-    <!-- Header -->
-    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-2xl shadow-lg p-4 sm:p-6 text-white flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <ClipboardList class="w-8 h-8" />
-        <div>
-        <h2 class="text-lg sm:text-2xl font-bold">Activity Logs</h2>
-          <p class="text-[#99DDFF] text-sm mt-0.5">Admin action history — all major events are recorded here</p>
-        </div>
-      </div>
+    <!-- Top Controls -->
+    <div class="flex justify-end">
       <button
         @click="loadLogs"
         :disabled="isLoading"
-        class="flex items-center gap-2 px-4 py-2.5 bg-white/20 hover:bg-white/30 rounded-xl transition-all font-semibold disabled:opacity-50"
+        class="flex items-center gap-2 px-3 sm:px-4 py-2 bg-[#003399] hover:bg-[#002266] text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50 shadow-xs"
       >
-        <RefreshCw :class="['w-4 h-4', isLoading && 'animate-spin']" />
-        Refresh
+        <RefreshCw :class="['w-3.5 h-3.5 sm:w-4 sm:h-4', isLoading && 'animate-spin']" />
+        <span>Refresh</span>
       </button>
     </div>
 
@@ -128,11 +121,11 @@ const formatDate = (iso: string) =>
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="relative">
-          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             v-model="searchQuery"
             placeholder="Search by actor, action, or description..."
-            class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#003399]"
+            class="w-full pl-11 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#003399]"
           />
         </div>
         <select v-model="filterAction" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#003399]">

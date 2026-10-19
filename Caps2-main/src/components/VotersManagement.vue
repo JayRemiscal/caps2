@@ -600,29 +600,6 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     </div>
     <!-- Main content -->
     <template v-else>
-    <!-- ── Page Header (site-wide style) ── -->
-    <div class="mb-4">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-3 sm:gap-4 md:gap-6 mb-2">
-            <!-- rotated icon box -->
-            <div class="w-9 h-9 sm:w-12 sm:h-12 lg:w-16 lg:h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 transition-transform hover:rotate-0 flex-shrink-0">
-              <Users class="w-4 h-4 sm:w-6 sm:h-6 lg:w-8 lg:h-8 text-white" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <h1 class="text-[#003399] text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-tight">
-                {{ canEdit ? 'Voter Management' : 'Student Registry' }}
-              </h1>
-              <p class="text-gray-500 font-medium mt-0.5 text-xs sm:text-sm leading-snug">
-                {{ totalVoters }} registered · {{ votesCast }} voted · {{ turnoutRate }}% turnout
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-      <!-- gradient rule -->
-      <div class="h-1 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
-    </div>
 
     <!-- ── Stat Cards ── -->
     <div class="mb-4 sm:mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
@@ -742,24 +719,24 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
       </div>
 
       <!-- Search -->
-      <div class="px-4 sm:px-6 py-3 border-b border-gray-100">
+      <div class="px-4 sm:px-6 py-3 border-b border-gray-100 bg-white">
         <div class="relative">
+          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             v-model="searchTerm"
             placeholder="Search by name, student ID, or email..."
-            class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
+            class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none font-medium text-gray-800 placeholder-gray-400"
           />
-          <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         </div>
       </div>
 
       <!-- Grouped Student List -->
       <div v-if="filteredStudents.length === 0" class="flex flex-col items-center justify-center py-20 px-8 text-center">
-        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4">
-          <User class="w-8 h-8 text-[#003399]/30" />
+        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4 border border-blue-100 mx-auto">
+          <User class="w-8 h-8 text-[#003399]/40 translate-y-0.5" />
         </div>
-        <h3 class="text-lg font-bold text-gray-800 mb-1">No Students Found</h3>
-        <p class="text-gray-400 text-sm">Try adjusting your search query.</p>
+        <h3 class="text-base font-bold text-gray-800 mb-1">No Students Found</h3>
+        <p class="text-gray-400 text-xs sm:text-sm">Try adjusting your search query.</p>
       </div>
 
       <div v-else class="flex flex-col gap-3 p-4 sm:p-6 bg-gray-50/30">
@@ -769,22 +746,24 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
           <!-- Grade Level Header -->
           <button
             @click="toggleGrade(gradeGroup.grade)"
-            class="w-full flex items-center justify-between px-5 py-4 bg-white hover:bg-blue-50/30 transition-colors group relative"
+            class="w-full flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-white hover:bg-blue-50/40 transition-colors group relative text-left"
           >
             <!-- Accent border -->
             <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#003399] rounded-l-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
             
-            <div class="flex items-center gap-4">
-              <div class="w-12 h-12 bg-[#003399]/5 rounded-xl flex items-center justify-center border border-[#003399]/10 group-hover:scale-105 group-hover:bg-[#003399]/10 transition-all">
-                <Users class="w-6 h-6 text-[#003399]" />
+            <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+              <div class="w-9 h-9 sm:w-10 sm:h-10 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-center flex-shrink-0 shadow-xs group-hover:scale-105 group-hover:bg-blue-100 transition-all">
+                <Users class="w-4 h-4 sm:w-5 sm:h-5 text-[#003399]" />
               </div>
-              <div class="text-left">
-                <p class="font-bold text-lg text-gray-900 group-hover:text-[#003399] transition-colors">{{ gradeGroup.grade }}</p>
-                <p class="text-gray-500 text-sm mt-0.5">{{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)</p>
+              <div class="text-left min-w-0 flex-1">
+                <p class="font-bold text-sm sm:text-base text-[#003399] leading-tight truncate">{{ gradeGroup.grade }}</p>
+                <p class="text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug">
+                  {{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)
+                </p>
               </div>
             </div>
-            <div class="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center group-hover:bg-[#003399]/10 transition-colors">
-              <ChevronDown class="w-5 h-5 text-gray-400 group-hover:text-[#003399] transition-transform duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gray-50 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-50 transition-colors ml-2">
+              <ChevronDown class="w-4 h-4 text-gray-400 group-hover:text-[#003399] transition-transform duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
             </div>
           </button>
 
@@ -792,15 +771,15 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
           <div class="grid transition-all duration-500 ease-in-out bg-white border-t border-gray-50" :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }">
             <div class="overflow-hidden min-h-0 min-w-0">
               <div class="max-h-[60vh] overflow-y-auto">
-            <div class="px-6 py-3 border-b border-[#66CCFF]/30">
+            <div class="px-4 sm:px-6 py-2.5 border-b border-gray-100 bg-gray-50/40">
               <div class="relative">
+                <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input
                   :value="gradeSearchTerms[gradeGroup.grade]"
                   @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
                   :placeholder="`Search in ${gradeGroup.grade}...`"
-                  class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                  class="w-full pl-11 pr-3 py-2 text-xs sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 bg-white font-medium text-gray-800 placeholder-gray-400 transition-all"
                 />
-                <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               </div>
             </div>
 
@@ -811,23 +790,23 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                 <!-- Section Header -->
                 <button
                   @click="toggleSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
-                  class="w-full flex items-center justify-between px-6 py-3 bg-[#F0F8FF] hover:bg-[#E0F0FF] transition-colors"
+                  class="w-full flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-3 bg-blue-50/40 hover:bg-blue-100/60 transition-colors"
                 >
-                  <div class="flex items-center gap-3">
-                    <div class="w-7 h-7 bg-[#003399]/10 rounded-lg flex items-center justify-center">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-7 h-7 bg-[#003399]/10 rounded-lg flex items-center justify-center flex-shrink-0">
                       <Users class="w-3.5 h-3.5 text-[#003399]" />
                     </div>
-                    <div class="text-left">
-                      <p class="font-semibold text-[#003399]">Section {{ sectionGroup.name }}</p>
-                      <p class="text-gray-500 text-xs">
-                        <span v-if="getAdviser(sectionGroup.students[0])" class="font-medium text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
+                    <div class="text-left min-w-0 flex-1">
+                      <p class="font-bold text-sm text-[#003399] leading-tight">Section {{ sectionGroup.name }}</p>
+                      <p class="text-gray-500 font-medium text-xs mt-0.5 leading-snug">
+                        <span v-if="getAdviser(sectionGroup.students[0])" class="font-semibold text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
                         <span v-else class="italic">No Adviser &middot; </span>
                         {{ sectionGroup.students.length }} student(s) · {{ sectionGroup.students.filter(s => s.hasVoted).length }} voted
                       </p>
                     </div>
                   </div>
-                  <div class="flex items-center gap-2">
-                    <span class="hidden xs:inline-flex text-xs bg-[#003399]/10 text-[#003399] px-2 py-1 rounded-full font-medium">
+                  <div class="flex items-center gap-2 flex-shrink-0 ml-2">
+                    <span class="inline-flex text-xs bg-blue-100 text-[#003399] px-2.5 py-0.5 rounded-full font-bold shadow-xs">
                       {{ Math.round((sectionGroup.students.filter(s => s.hasVoted).length / sectionGroup.students.length) * 100) }}%
                       <span class="hidden sm:inline">&nbsp;turnout</span>
                     </span>

@@ -21,6 +21,7 @@ const resetTarget = ref<{id: string; name: string; email: string; type: 'subadmi
 const resetNewPassword = ref('');
 const resetConfirmPassword = ref('');
 const showResetPw = ref(false);
+const showResetConfirmPw = ref(false);
 const isResetting = ref(false);
 
 const availableRoles = computed(() => {
@@ -116,20 +117,6 @@ const handleForceReset = async () => {
   <div class="p-2 sm:p-8">
 
     <div class="bg-white border-2 border-[#003399]/20 p-3 sm:p-8 shadow-xl rounded-2xl w-full space-y-4 sm:space-y-6">
-      <!-- Header -->
-      <div class="flex items-center gap-3 sm:gap-4">
-        <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
-          <Lock class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
-        </div>
-        <div class="min-w-0">
-          <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Password Management</h2>
-          <p class="text-gray-500 text-xs sm:text-base leading-snug">
-            Force reset passwords for {{ isRegistrar ? 'students' : 'sub-admins' }}
-          </p>
-        </div>
-      </div>
-      <!-- Gradient divider -->
-      <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full"></div>
 
       <!-- Content -->
       <div class="space-y-4">
@@ -157,12 +144,18 @@ const handleForceReset = async () => {
           </div>
           <div>
             <label class="text-sm font-medium text-gray-600 mb-1 block">Confirm Password</label>
-            <input v-model="resetConfirmPassword" type="password" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Confirm new password" />
+            <div class="relative">
+              <input v-model="resetConfirmPassword" :type="showResetConfirmPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Confirm new password" />
+              <button type="button" @click="showResetConfirmPw = !showResetConfirmPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <EyeOff v-if="showResetConfirmPw" class="w-4 h-4" />
+                <Eye v-else class="w-4 h-4" />
+              </button>
+            </div>
             <p v-if="resetConfirmPassword && resetNewPassword !== resetConfirmPassword" class="text-xs text-red-500 mt-1">Passwords do not match</p>
             <p v-else-if="resetConfirmPassword && resetNewPassword === resetConfirmPassword" class="text-xs text-green-600 mt-1 flex items-center gap-1"><CheckCircle class="w-3 h-3" /> Passwords match</p>
           </div>
           <div class="flex flex-row gap-3 pt-4">
-            <button @click="resetTarget = null; resetNewPassword = ''; resetConfirmPassword = ''" class="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
+            <button @click="resetTarget = null; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false; showResetConfirmPw = false" class="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50 font-semibold transition-colors">Cancel</button>
             <button
               @click="handleForceReset"
               :disabled="isResetting || !resetNewPassword || resetNewPassword !== resetConfirmPassword"
@@ -181,11 +174,11 @@ const handleForceReset = async () => {
           <!-- Search bar -->
           <div class="flex flex-col sm:flex-row gap-2 w-full">
             <div class="relative flex-1 w-full min-w-0">
-              <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <input
                 v-model="pwMgmtSearch"
                 type="text"
-                class="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
+                class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
                 :placeholder="isRegistrar ? 'Search by name or student ID...' : 'Search by name or email...'"
               />
             </div>
@@ -246,7 +239,7 @@ const handleForceReset = async () => {
               v-for="sa in filteredSubAdmins"
               :key="sa.id"
               class="flex items-center justify-between px-3 py-2.5 rounded-lg border border-[#66CCFF]/40 hover:bg-[#F0F8FF] bg-[#F8FBFF] transition-colors cursor-pointer group text-left"
-              @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false"
+              @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false; showResetConfirmPw = false"
             >
               <div class="flex items-center gap-3 min-w-0">
                 <div class="w-9 h-9 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm" style="background: linear-gradient(135deg, #003399, #0044CC);">

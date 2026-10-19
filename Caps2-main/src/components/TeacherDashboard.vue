@@ -640,10 +640,6 @@ onUnmounted(() => {
 <template>
   <PageContainer>
     <div class="relative">
-      <PageHeader
-        title="Teacher Dashboard"
-        subtitle="Recommend students for Student Council positions"
-      />
       
       <!-- Top Right Action Buttons -->
       <div class="absolute top-0 right-0 z-10 flex items-center gap-2">
@@ -935,13 +931,13 @@ onUnmounted(() => {
       <div class="p-6">
         <!-- Search -->
         <div class="relative mb-5">
-          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text"
             v-model="allStudentsSearch"
             placeholder="Search by name, ID, grade or section..."
             autocomplete="off"
-            class="w-full pl-10 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]/40 focus:border-[#003399] bg-white placeholder:text-gray-400 transition"
+            class="w-full pl-11 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]/40 focus:border-[#003399] bg-white placeholder:text-gray-400 transition"
           />
         </div>
 
@@ -1083,12 +1079,12 @@ onUnmounted(() => {
 
           <div class="mb-4">
             <div class="relative">
-              <Search class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <Search class="absolute left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search by name or student ID..."
                 v-model="searchTerm"
-                class="w-full pl-10 pr-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] focus:border-transparent"
+                class="w-full pl-11 pr-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] focus:border-transparent"
               />
             </div>
           </div>

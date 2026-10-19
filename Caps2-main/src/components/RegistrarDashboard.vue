@@ -907,11 +907,6 @@ const handleSyncConnections = async () => {
 
       <!-- ── Info Requests Full Page ── -->
       <template v-if="currentView === 'info-requests'">
-        <PageHeader
-          title="Student Info Requests"
-          description="Review and fulfill or edit submitted student information requests"
-          :icon="ClipboardList"
-        />
 
         <!-- Summary stats -->
         <div class="grid grid-cols-2 gap-4">
@@ -933,12 +928,12 @@ const handleSyncConnections = async () => {
 
         <!-- Search Bar -->
         <div class="relative">
-          <Search class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
           <input
             v-model="infoRequestSearch"
             type="text"
             placeholder="Search requests by student name or ID..."
-            class="w-full pl-10 pr-4 py-3 bg-white border-2 border-[#003399]/20 focus:border-[#003399] rounded-xl outline-none transition-all shadow-sm focus:shadow-md"
+            class="w-full pl-11 pr-4 py-3 bg-white border-2 border-[#003399]/20 focus:border-[#003399] rounded-xl outline-none transition-all shadow-sm focus:shadow-md"
           />
         </div>
 
@@ -1027,11 +1022,6 @@ const handleSyncConnections = async () => {
 
       <!-- ── Main Registrar Dashboard ── -->
       <template v-else>
-        <PageHeader
-          title="Registrar Dashboard"
-          description="Manage student records and teacher-student relationships"
-          :icon="GraduationCap"
-        />
 
       <!-- Student Records Management -->
       <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
@@ -1235,12 +1225,12 @@ const handleSyncConnections = async () => {
           </div>
           <!-- Global Search -->
           <div class="relative flex-1 max-w-xs min-w-0">
-            <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             <input
               v-model="globalSearch"
               type="text"
               placeholder="Search all students..."
-              class="w-full pl-10 pr-9 py-2 border-2 border-[#66CCFF] rounded-xl focus:outline-none focus:border-[#003399] text-sm transition-colors"
+              class="w-full pl-11 pr-9 py-2 border-2 border-[#66CCFF] rounded-xl focus:outline-none focus:border-[#003399] text-sm transition-colors"
             />
             <button v-if="globalSearch" @click="globalSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
               <X class="w-4 h-4" />
@@ -1271,8 +1261,8 @@ const handleSyncConnections = async () => {
                   <Users class="w-4 h-4" />
                 </div>
                 <div class="text-left">
-                  <p class="font-bold">{{ gradeGroup.grade }}</p>
-                  <p class="text-white/70 text-xs">{{ gradeGroup.sections.reduce((a, s) => a + s.students.length, 0) }} students &middot; {{ gradeGroup.sections.length }} section(s)</p>
+                  <p class="font-bold text-sm sm:text-base leading-tight">{{ gradeGroup.grade }}</p>
+                  <p class="text-white/80 text-xs font-medium mt-0.5 leading-snug">{{ gradeGroup.sections.reduce((a, s) => a + s.students.length, 0) }} students &middot; {{ gradeGroup.sections.length }} section(s)</p>
                 </div>
               </div>
               <ChevronDown class="w-5 h-5 transition-all duration-300" :style="{ transform: expandedRGrades.has(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
@@ -1285,12 +1275,12 @@ const handleSyncConnections = async () => {
               <!-- Per-grade search -->
               <div class="px-5 py-3 border-b border-[#66CCFF]/30">
                 <div class="relative">
-                  <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                  <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                   <input
                     :value="gradeSearchTerms[gradeGroup.grade]"
                     @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
                     :placeholder="`Search in ${gradeGroup.grade}...`"
-                    class="w-full pl-10 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                    class="w-full pl-11 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
                   />
                 </div>
               </div>

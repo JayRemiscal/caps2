@@ -279,11 +279,6 @@ const handleDeleteAllRecords = async () => {
 <template>
   <PageContainer>
     <div class="space-y-8">
-      <PageHeader
-        title="Student Affair Dashboard"
-        description="Manage list of students with behavior records"
-        :icon="AlertTriangle"
-      />
 
       <Card class="bg-gradient-to-r from-[#003399] to-[#0044CC] border-2 border-[#003399] p-8 rounded-xl shadow-lg text-center">
         <p class="text-[#99DDFF] text-sm font-semibold uppercase tracking-wide mb-2">

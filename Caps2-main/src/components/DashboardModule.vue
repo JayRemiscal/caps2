@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, UserCheck, UserX, GraduationCap, Award, CheckCircle2, Clock, XCircle, Vote, Vote as VoteIcon, TrendingUp, Calendar } from 'lucide-vue-next';
-import PageHeader from './ui/page-header.vue';
 import StatsCard from './ui/stats-card.vue';
 import SectionHeader from './ui/section-header.vue';
 import PartyListDisplay from './PartyListDisplay.vue';
@@ -121,12 +120,6 @@ const positionCounts = computed(() => {
 
       <!-- Actual content -->
       <template v-else>
-      <!-- Header -->
-      <PageHeader
-        title="Election Dashboard"
-        description="Overview of Student Council Election System • Academic Year 2026-2027 • Mindanao Mission Academy"
-        :icon="TrendingUp"
-      />
 
       <!-- Voting Statistics -->
       <div>

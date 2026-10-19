@@ -161,6 +161,7 @@ const openEditDialog = (position: Position) => {
 
 <template>
   <div class="p-2 sm:p-8">
+
     <!-- Skeleton -->
     <div v-if="isLoading" class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 shadow-xl rounded-2xl space-y-4">
       <div class="flex items-center gap-3 sm:gap-4">
@@ -171,18 +172,6 @@ const openEditDialog = (position: Position) => {
       <Skeleton height="3rem" :count="8" />
     </div>
     <div v-else class="bg-white border-2 border-[#003399]/20 p-3 sm:p-8 shadow-xl rounded-2xl w-full">
-      <!-- Header -->
-      <div class="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-8">
-        <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg">
-          <Users class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
-        </div>
-        <div class="min-w-0">
-          <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Position Management</h2>
-          <p class="text-gray-500 text-xs sm:text-base leading-snug">View official positions and candidate counts for the election</p>
-        </div>
-      </div>
-      <!-- Divider (mobile only) -->
-      <div class="sm:hidden h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-3"></div>
 
       <!-- Desktop Table (sm and up) -->
       <div class="hidden sm:block overflow-x-auto">

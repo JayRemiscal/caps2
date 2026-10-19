@@ -156,11 +156,6 @@ onMounted(() => {
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-8"><Skeleton height="18rem" /><Skeleton height="18rem" /></div>
     </div>
     <template v-else>
-    <PageHeader
-      title="Live Monitoring Dashboard"
-      description="Real-time election monitoring and analytics"
-      :icon="BarChart3"
-    />
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
       <StatsCard
@@ -219,7 +214,7 @@ onMounted(() => {
         />
         <!-- Empty state when no votes have been cast yet -->
         <div v-if="hourlyData.every(d => d.votes === 0)" class="flex-1 mt-4 flex flex-col items-center justify-center h-64 text-center">
-          <div class="w-16 h-16 rounded-full bg-blue-50 border-2 border-[#003399]/20 flex items-center justify-center mb-4">
+          <div class="w-16 h-16 rounded-full bg-blue-50 border-2 border-[#003399]/20 flex items-center justify-center mb-4 mx-auto">
             <Activity class="w-8 h-8 text-[#003399]/40" />
           </div>
           <p class="text-[#003399] font-semibold text-sm">No votes recorded yet</p>
