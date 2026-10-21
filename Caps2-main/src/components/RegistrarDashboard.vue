@@ -939,84 +939,196 @@ const handleSyncConnections = async () => {
 
         <!-- Pending Requests Table -->
         <div class="bg-white border-2 border-amber-200 rounded-xl shadow overflow-hidden">
-          <div class="bg-amber-50 border-b border-amber-200 px-6 py-4 flex items-center gap-3">
+          <div class="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-3.5 sm:py-4 flex items-center gap-3">
             <Clock class="w-5 h-5 text-amber-600" />
-            <h3 class="text-amber-800 font-bold text-lg">Pending Requests</h3>
-            <span class="ml-auto bg-amber-200 text-amber-800 text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredPendingRequests.length }}</span>
+            <h3 class="text-amber-800 font-bold text-base sm:text-lg">Pending Requests</h3>
+            <span class="ml-auto bg-amber-200 text-amber-800 text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredPendingRequests.length }}</span>
           </div>
           <div v-if="filteredPendingRequests.length === 0" class="text-center py-12 text-gray-400">
             <CheckCircle class="w-12 h-12 mx-auto mb-3 text-green-300" />
             <p class="font-semibold">{{ infoRequestSearch ? 'No matching pending requests' : 'No pending requests' }}</p>
           </div>
-          <table v-else class="w-full">
-            <thead class="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Student</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Grade / Section</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Date Requested</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Notes</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Action</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-              <tr v-for="req in filteredPendingRequests" :key="req.id" class="hover:bg-amber-50 transition-colors">
-                <td class="px-4 py-3">
-                  <p class="font-semibold text-gray-900 text-sm">{{ req.studentName }}</p>
-                  <p class="text-xs text-gray-500">{{ req.studentId }}</p>
-                </td>
-                <td class="px-4 py-3 text-sm text-gray-700">{{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</td>
-                <td class="px-4 py-3 text-sm text-gray-500">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
-                <td class="px-4 py-3 text-sm text-gray-500 italic max-w-xs truncate">{{ req.notes || '—' }}</td>
-                <td class="px-4 py-3">
-                  <button @click="openFulfillModal(req)" class="px-3 py-1.5 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-colors">
-                    Fill In Info
+          <template v-else>
+            <!-- Desktop Table (sm and up) -->
+            <div class="hidden sm:block overflow-x-auto info-table-desktop">
+              <table class="w-full min-w-[640px]">
+                <thead class="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Student</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Grade / Section</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Date Requested</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Notes</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  <tr v-for="req in filteredPendingRequests" :key="req.id" class="hover:bg-amber-50/70 transition-colors">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <p class="font-semibold text-gray-900 text-sm leading-tight">{{ req.studentName }}</p>
+                      <p class="text-xs text-gray-500">ID: {{ req.studentId }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap font-medium">
+                      {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
+                    <td class="px-4 py-3 text-sm text-gray-500 italic max-w-xs truncate">{{ req.notes || '—' }}</td>
+                    <td class="px-4 py-3 text-center whitespace-nowrap">
+                      <button @click="openFulfillModal(req)" class="px-3.5 py-1.5 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-colors shadow-xs">
+                        Fill In Info
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile List (below sm) -->
+            <div class="sm:hidden divide-y divide-gray-100 bg-white info-cards-mobile">
+              <div
+                v-for="req in filteredPendingRequests"
+                :key="req.id"
+                class="p-4 hover:bg-amber-50/40 transition-colors space-y-2.5"
+              >
+                <!-- Top Row: Avatar + Student info + Action button -->
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
+                      <Clock class="w-4 h-4 text-amber-600" />
+                    </div>
+                    <div class="min-w-0">
+                      <p class="font-bold text-gray-900 text-sm leading-tight truncate">
+                        {{ req.studentName }}
+                      </p>
+                      <p class="text-xs text-gray-400 mt-0.5 font-medium">ID: #{{ req.studentId }}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    @click="openFulfillModal(req)"
+                    class="px-3 py-1.5 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-colors shadow-xs shrink-0 flex items-center gap-1"
+                  >
+                    Fill In Info →
                   </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </div>
+
+                <!-- Info Badges Row -->
+                <div class="flex flex-wrap items-center gap-1.5 pl-12 text-xs">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-semibold bg-gray-100 text-gray-700">
+                    {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
+                  </span>
+                  <span class="text-gray-400 ml-auto text-[11px] font-medium">
+                    {{ new Date(req.createdAt).toLocaleDateString() }}
+                  </span>
+                </div>
+
+                <!-- Optional Notes -->
+                <div v-if="req.notes" class="ml-12 bg-amber-50/80 border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-amber-900 italic">
+                  "{{ req.notes }}"
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
 
         <!-- Fulfilled Requests Table -->
         <div class="bg-white border-2 border-green-200 rounded-xl shadow overflow-hidden">
-          <div class="bg-green-50 border-b border-green-200 px-6 py-4 flex items-center gap-3">
+          <div class="bg-green-50 border-b border-green-200 px-4 sm:px-6 py-3.5 sm:py-4 flex items-center gap-3">
             <CheckCircle class="w-5 h-5 text-green-600" />
-            <h3 class="text-green-800 font-bold text-lg">Fulfilled Requests</h3>
-            <span class="ml-auto bg-green-200 text-green-800 text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredFulfilledRequests.length }}</span>
+            <h3 class="text-green-800 font-bold text-base sm:text-lg">Fulfilled Requests</h3>
+            <span class="ml-auto bg-green-200 text-green-800 text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredFulfilledRequests.length }}</span>
           </div>
           <div v-if="filteredFulfilledRequests.length === 0" class="text-center py-12 text-gray-400">
             <Clock class="w-12 h-12 mx-auto mb-3 text-gray-300" />
             <p class="font-semibold">{{ infoRequestSearch ? 'No matching fulfilled requests' : 'No fulfilled requests yet' }}</p>
           </div>
-          <table v-else class="w-full">
-            <thead class="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Student</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Grade / Section</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">GWA</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Behavior</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Date</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600">Action</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-              <tr v-for="req in filteredFulfilledRequests" :key="req.id" class="hover:bg-green-50 transition-colors">
-                <td class="px-4 py-3">
-                  <p class="font-semibold text-gray-900 text-sm">{{ req.studentName }}</p>
-                  <p class="text-xs text-gray-500">{{ req.studentId }}</p>
-                </td>
-                <td class="px-4 py-3 text-sm text-gray-700">{{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</td>
-                <td class="px-4 py-3 text-sm font-semibold text-gray-900">{{ req.gwa ?? '—' }}</td>
-                <td class="px-4 py-3 text-sm text-gray-700">{{ req.behaviorGrade ?? '—' }}</td>
-                <td class="px-4 py-3 text-sm text-gray-500">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
-                <td class="px-4 py-3">
-                  <button @click="openEditFulfilledModal(req)" class="px-3 py-1.5 text-xs font-bold text-green-700 border-2 border-green-400 hover:bg-green-500 hover:text-white rounded-lg transition-colors">
-                    ✎ Edit
+          <template v-else>
+            <!-- Desktop Table (sm and up) -->
+            <div class="hidden sm:block overflow-x-auto info-table-desktop">
+              <table class="w-full min-w-[640px]">
+                <thead class="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Student</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Grade / Section</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">GWA</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Behavior</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Date</th>
+                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  <tr v-for="req in filteredFulfilledRequests" :key="req.id" class="hover:bg-green-50/70 transition-colors">
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <p class="font-semibold text-gray-900 text-sm leading-tight">{{ req.studentName }}</p>
+                      <p class="text-xs text-gray-500">ID: {{ req.studentId }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap font-medium">
+                      {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
+                    </td>
+                    <td class="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{{ req.gwa ?? '—' }}</td>
+                    <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
+                      <span v-if="req.behaviorGrade" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">
+                        {{ req.behaviorGrade }}
+                      </span>
+                      <span v-else class="text-gray-400">—</span>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
+                    <td class="px-4 py-3 text-center whitespace-nowrap">
+                      <button @click="openEditFulfilledModal(req)" class="btn-edit-fulfilled px-3.5 py-1.5 text-xs font-bold rounded-lg shadow-xs flex items-center gap-1 mx-auto">
+                        <span>✎</span> Edit
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile List (below sm) -->
+            <div class="sm:hidden divide-y divide-gray-100 bg-white info-cards-mobile">
+              <div
+                v-for="req in filteredFulfilledRequests"
+                :key="req.id"
+                class="p-4 hover:bg-green-50/40 transition-colors space-y-2.5"
+              >
+                <!-- Top Row: Avatar + Student info + Edit button -->
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0 border border-green-200">
+                      <CheckCircle class="w-4 h-4 text-green-600" />
+                    </div>
+                    <div class="min-w-0">
+                      <p class="font-bold text-gray-900 text-sm leading-tight truncate">
+                        {{ req.studentName }}
+                      </p>
+                      <p class="text-xs text-gray-400 mt-0.5 font-medium">ID: #{{ req.studentId }}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    @click="openEditFulfilledModal(req)"
+                    class="btn-edit-fulfilled px-3 py-1.5 text-xs font-bold rounded-lg shadow-xs flex items-center gap-1 shrink-0"
+                  >
+                    <span>✎</span> Edit
                   </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                </div>
+
+                <!-- Info Badges Row -->
+                <div class="flex flex-wrap items-center gap-1.5 pl-12 text-xs">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-semibold bg-gray-100 text-gray-700">
+                    {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
+                  </span>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-bold bg-green-50 text-green-700 border border-green-200">
+                    GWA: {{ req.gwa ?? '—' }}
+                  </span>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                    Behavior: {{ req.behaviorGrade ?? '—' }}
+                  </span>
+                  <span class="text-gray-400 ml-auto text-[11px] font-medium">
+                    {{ new Date(req.createdAt).toLocaleDateString() }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
       </template>
 
@@ -1817,9 +1929,9 @@ const handleSyncConnections = async () => {
               <div class="mt-3 pt-2 border-t border-green-100">
                 <button
                   @click.stop="openEditFulfilledModal(req)"
-                  class="w-full py-1.5 text-xs font-bold text-green-700 bg-green-100 hover:bg-green-600 hover:text-white rounded-lg transition-all"
+                  class="btn-edit-fulfilled w-full py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-xs"
                 >
-                  ✎ Edit Submitted Info
+                  <span>✎</span> Edit Submitted Info
                 </button>
               </div>
             </div>
@@ -1942,4 +2054,42 @@ const handleSyncConnections = async () => {
 .slide-down-enter-active, .slide-down-leave-active { transition: all 0.25s ease; overflow: hidden; }
 .slide-down-enter-from, .slide-down-leave-to { opacity: 0; transform: translateY(-6px); max-height: 0; }
 .slide-down-enter-to, .slide-down-leave-from { opacity: 1; transform: translateY(0); max-height: 120px; }
+
+@media (min-width: 640px) {
+  .info-table-desktop {
+    display: block !important;
+  }
+  .info-cards-mobile {
+    display: none !important;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .info-table-desktop {
+    display: none !important;
+  }
+  .info-cards-mobile {
+    display: block !important;
+  }
+}
+
+.btn-edit-fulfilled {
+  background-color: #f0fdf4 !important;
+  color: #15803d !important;
+  border: 1.5px solid #86efac !important;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-edit-fulfilled:hover {
+  background-color: #16a34a !important;
+  color: #ffffff !important;
+  border-color: #16a34a !important;
+  box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25);
+}
+
+.btn-edit-fulfilled:active {
+  background-color: #15803d !important;
+  transform: scale(0.98);
+}
 </style>

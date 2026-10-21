@@ -15,6 +15,9 @@
       target: 'esnext',
       outDir: 'build',
     },
+    define: {
+      'window.__IS_VERCEL__': JSON.stringify(Boolean(process.env.VERCEL || process.env.VERCEL_ENV)),
+    },
     server: {
       host: true,       // Listen on all interfaces (0.0.0.0) — enables mobile access
       port: 3000,

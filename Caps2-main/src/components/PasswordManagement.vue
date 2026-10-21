@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
-import { Shield, User, Lock, CheckCircle, Loader2, Eye, EyeOff, Search, ChevronDown } from 'lucide-vue-next';
+import { ref, computed, watch, onMounted } from 'vue';
+import { Shield, User, Lock, CheckCircle, Loader2, Eye, EyeOff, Search, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
 
@@ -23,6 +23,10 @@ const resetConfirmPassword = ref('');
 const showResetPw = ref(false);
 const showResetConfirmPw = ref(false);
 const isResetting = ref(false);
+
+// Pagination state (10 items maximum per page)
+const pageSize = 10;
+const currentPage = ref(1);
 
 const availableRoles = computed(() => {
   if (isRegistrar.value) return [];
@@ -64,6 +68,53 @@ const filteredSubAdmins = computed(() => {
     const matchesRole = roleFilter.value === 'all' || s.role === roleFilter.value;
     return matchesSearch && matchesRole;
   });
+});
+
+const totalPages = computed(() => {
+  return Math.max(1, Math.ceil(filteredSubAdmins.value.length / pageSize));
+});
+
+const paginatedAccounts = computed(() => {
+  const start = (currentPage.value - 1) * pageSize;
+  return filteredSubAdmins.value.slice(start, start + pageSize);
+});
+
+// Reset to page 1 whenever search query or filter changes
+watch([pwMgmtSearch, roleFilter], () => {
+  currentPage.value = 1;
+});
+
+const nextPage = () => {
+  if (currentPage.value < totalPages.value) {
+    currentPage.value++;
+  }
+};
+
+const prevPage = () => {
+  if (currentPage.value > 1) {
+    currentPage.value--;
+  }
+};
+
+const goToPage = (page: number) => {
+  if (page >= 1 && page <= totalPages.value) {
+    currentPage.value = page;
+  }
+};
+
+const visiblePages = computed<(number | string)[]>(() => {
+  const total = totalPages.value;
+  const current = currentPage.value;
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, '...', total];
+  }
+  if (current >= total - 3) {
+    return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+  }
+  return [1, '...', current - 1, current, current + 1, '...', total];
 });
 
 const loadSubAdminsForReset = async () => {
@@ -234,46 +285,106 @@ const handleForceReset = async () => {
           </div>
 
           <!-- Account Cards -->
-          <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <button
-              v-for="sa in filteredSubAdmins"
-              :key="sa.id"
-              class="flex items-center justify-between px-3 py-2.5 rounded-lg border border-[#66CCFF]/40 hover:bg-[#F0F8FF] bg-[#F8FBFF] transition-colors cursor-pointer group text-left"
-              @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false; showResetConfirmPw = false"
-            >
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                  <User class="w-4 h-4 text-white" />
-                </div>
-                <div class="min-w-0">
-                  <p class="text-sm font-bold text-[#003399] leading-tight truncate">{{ sa.fullName }}</p>
-                  <div class="flex flex-col gap-0.5 mt-0.5">
-                    <!-- Registrar view: show student ID + grade -->
-                    <template v-if="isRegistrar">
-                      <span class="text-xs"><span class="font-semibold text-[#003399] bg-blue-100/60 px-1.5 py-0.2 rounded">#{{ sa.studentId }}</span></span>
-                      <span class="text-xs text-gray-400 mt-0.5 leading-snug">{{ sa.gradeLevel }} · {{ sa.section }}</span>
-                    </template>
-                    <!-- Admin view: show role + email -->
-                    <template v-else>
-                      <div>
-                        <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border shadow-xs ${getRoleBadgeColor(sa.role)}`">
-                          {{ getRoleLabel(sa.role) }}
-                        </span>
-                      </div>
-                      <span class="text-xs text-gray-400 mt-0.5 leading-snug truncate max-w-[160px]">{{ sa.email }}</span>
-                    </template>
+          <div v-else class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <button
+                v-for="sa in paginatedAccounts"
+                :key="sa.id"
+                class="flex items-center justify-between px-3 py-2.5 rounded-lg border border-[#66CCFF]/40 hover:bg-[#F0F8FF] bg-[#F8FBFF] transition-colors cursor-pointer group text-left"
+                @click="resetTarget = { id: isRegistrar ? sa.studentId : sa.id, name: sa.fullName, email: sa.email || sa.studentId, type: isRegistrar ? 'student' : 'subadmin' }; resetNewPassword = ''; resetConfirmPassword = ''; showResetPw = false; showResetConfirmPw = false"
+              >
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-xl flex items-center justify-center transition-all flex-shrink-0 shadow-sm" style="background: linear-gradient(135deg, #003399, #0044CC);">
+                    <User class="w-4 h-4 text-white" />
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-[#003399] leading-tight truncate">{{ sa.fullName }}</p>
+                    <div class="flex flex-col gap-0.5 mt-0.5">
+                      <!-- Registrar view: show student ID + grade -->
+                      <template v-if="isRegistrar">
+                        <span class="text-xs"><span class="font-semibold text-[#003399] bg-blue-100/60 px-1.5 py-0.2 rounded">#{{ sa.studentId }}</span></span>
+                        <span class="text-xs text-gray-400 mt-0.5 leading-snug">{{ sa.gradeLevel }} · {{ sa.section }}</span>
+                      </template>
+                      <!-- Admin view: show role + email -->
+                      <template v-else>
+                        <div>
+                          <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border shadow-xs ${getRoleBadgeColor(sa.role)}`">
+                            {{ getRoleLabel(sa.role) }}
+                          </span>
+                        </div>
+                        <span class="text-xs text-gray-400 mt-0.5 leading-snug truncate max-w-[160px]">{{ sa.email }}</span>
+                      </template>
+                    </div>
                   </div>
                 </div>
+                <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-[#003399] transition-colors flex-shrink-0 ml-2">
+                  <Lock class="w-3.5 h-3.5" />
+                </div>
+              </button>
+              <div v-if="filteredSubAdmins.length === 0" class="col-span-full flex flex-col items-center justify-center py-16 text-gray-400">
+                <div class="w-14 h-14 rounded-full bg-purple-50 flex items-center justify-center mb-3">
+                  <Shield class="w-7 h-7 text-purple-300" />
+                </div>
+                <p class="text-sm font-medium">{{ isRegistrar ? 'No students found.' : 'No sub-admins found.' }}</p>
               </div>
-              <div class="flex items-center gap-1.5 text-gray-300 group-hover:text-[#003399] transition-colors flex-shrink-0 ml-2">
-                <Lock class="w-3.5 h-3.5" />
+            </div>
+
+            <!-- Pagination Bar -->
+            <div
+              v-if="filteredSubAdmins.length > pageSize"
+              class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-gray-100"
+            >
+              <p class="text-xs text-gray-500 font-medium">
+                Showing
+                <span class="font-bold text-gray-800">{{ (currentPage - 1) * pageSize + 1 }}</span>
+                to
+                <span class="font-bold text-gray-800">{{ Math.min(currentPage * pageSize, filteredSubAdmins.length) }}</span>
+                of
+                <span class="font-bold text-gray-800">{{ filteredSubAdmins.length }}</span>
+                {{ isRegistrar ? 'students' : 'accounts' }}
+              </p>
+
+              <div class="flex items-center gap-1.5 flex-wrap justify-center">
+                <!-- Previous Button -->
+                <button
+                  @click="prevPage"
+                  :disabled="currentPage === 1"
+                  class="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:text-[#003399] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-600 transition-colors shadow-xs"
+                >
+                  <ChevronLeft class="w-4 h-4" />
+                  <span>Prev</span>
+                </button>
+
+                <!-- Page numbers -->
+                <div class="flex items-center gap-1">
+                  <button
+                    v-for="(p, idx) in visiblePages"
+                    :key="idx"
+                    @click="typeof p === 'number' && goToPage(p)"
+                    :disabled="p === '...'"
+                    :class="[
+                      'min-w-[32px] h-8 px-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center',
+                      p === currentPage
+                        ? 'bg-[#003399] text-white shadow-xs'
+                        : p === '...'
+                          ? 'text-gray-400 cursor-default'
+                          : 'text-gray-600 hover:bg-gray-100 hover:text-[#003399]'
+                    ]"
+                  >
+                    {{ p }}
+                  </button>
+                </div>
+
+                <!-- Next Button -->
+                <button
+                  @click="nextPage"
+                  :disabled="currentPage === totalPages"
+                  class="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 hover:text-[#003399] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-gray-600 transition-colors shadow-xs"
+                >
+                  <span>Next</span>
+                  <ChevronRight class="w-4 h-4" />
+                </button>
               </div>
-            </button>
-            <div v-if="filteredSubAdmins.length === 0" class="col-span-full flex flex-col items-center justify-center py-16 text-gray-400">
-              <div class="w-14 h-14 rounded-full bg-purple-50 flex items-center justify-center mb-3">
-                <Shield class="w-7 h-7 text-purple-300" />
-              </div>
-              <p class="text-sm font-medium">{{ isRegistrar ? 'No students found.' : 'No sub-admins found.' }}</p>
             </div>
           </div>
         </div>

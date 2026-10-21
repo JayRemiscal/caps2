@@ -47,6 +47,8 @@ import TeacherDashboard from './components/TeacherDashboard.vue';
 import RegistrarDashboard from './components/RegistrarDashboard.vue';
 import StudentAffairDashboard from './components/StudentAffairDashboard.vue';
 import ActivityLogs from './components/ActivityLogs.vue';
+import MaintenancePage from './components/MaintenancePage.vue';
+import { isMaintenanceActive } from './config/maintenance';
 
 type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'password-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'info-requests' | 'studentaffair-dashboard' | 'activity-logs';
 type UserRole = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair' | null;
@@ -609,11 +611,23 @@ const studentPageTitle = computed(() => {
   const item = getNavigationItems().find(i => i.id === activeModule.value);
   return item ? item.label : 'Student Portal';
 });
+
+const isBypassed = computed(() => {
+  return typeof window !== 'undefined' && sessionStorage.getItem('maintenance_bypass') === 'true';
+});
+
+const shouldShowMaintenance = computed(() => {
+  if (isBypassed.value) return false;
+  return isMaintenanceActive();
+});
 </script>
 
 <template>
 
-  <div v-if="!isLoggedIn">
+  <!-- Maintenance Mode Screen (activates on Vercel when enabled) -->
+  <MaintenancePage v-if="shouldShowMaintenance" />
+
+  <div v-else-if="!isLoggedIn">
     <LoginPage @login="handleLogin" />
   </div>
 

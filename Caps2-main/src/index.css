@@ -4813,3 +4813,31 @@ button:not(:disabled), a[href], [role='button']:not(:disabled), input[type='butt
   color: #be185d !important;
   border-color: #fbcfe8 !important;
 }
+
+/* Responsive visibility utilities */
+@media (min-width: 640px) {
+  .sm\:block { display: block !important; }
+  .sm\:hidden { display: none !important; }
+  .sm\:flex { display: flex !important; }
+  .sm\:inline-block { display: inline-block !important; }
+  .sm\:table { display: table !important; }
+  .sm\:grid { display: grid !important; }
+}
+
+@media (min-width: 768px) {
+  .md\:block { display: block !important; }
+  .md\:hidden { display: none !important; }
+  .md\:flex { display: flex !important; }
+  .md\:inline-block { display: inline-block !important; }
+  .md\:table { display: table !important; }
+  .md\:grid { display: grid !important; }
+}
+
+/* Green hover utilities */
+.hover\:bg-green-600:hover { background-color: #16a34a !important; }
+.hover\:bg-green-700:hover { background-color: #15803d !important; }
+.hover\:bg-green-500:hover { background-color: #22c55e !important; }
+.hover\:border-green-600:hover { border-color: #16a34a !important; }
+.hover\:border-green-500:hover { border-color: #22c55e !important; }
+
+
