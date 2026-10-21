@@ -625,7 +625,6 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
               <tr class="border-b-2 border-[#FFCC33]">
                 <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Sub-Admin</th>
                 <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Role</th>
-                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Assignment</th>
                 <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Date Created</th>
                 <th class="text-right text-[#003399] pb-3 pl-4 font-semibold uppercase text-xs tracking-wide">Actions</th>
               </tr>
@@ -652,15 +651,6 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                     {{ getRoleLabel(admin.role) }}
                   </span>
                 </td>
-                <td class="py-3 pr-4 text-xs text-gray-600">
-                  <span v-if="admin.role === 'teacher' && admin.teacherType === 'adviser' && admin.gradeLevel" class="font-medium text-[#003399] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded">
-                    Gr. {{ admin.gradeLevel }} - {{ admin.section }}
-                  </span>
-                  <span v-else-if="admin.role === 'teacher' && admin.subjectField" class="font-medium text-[#003399] bg-blue-50 border border-blue-100 px-2 py-0.5 rounded">
-                    {{ admin.subjectField }}
-                  </span>
-                  <span v-else class="text-gray-400">—</span>
-                </td>
                 <td class="py-3 pr-4 text-xs text-gray-500 whitespace-nowrap">
                   {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
                 </td>
@@ -668,7 +658,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                   <div class="flex items-center justify-end gap-1.5">
                     <button
                       @click="selectedAdmin = admin; showDetailsModal = true"
-                      class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all shadow-xs"
+                      class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs"
                       title="View Details"
                     >
                       <Eye class="w-4 h-4" />
@@ -676,7 +666,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                     <button
                       v-if="!isPrincipal"
                       @click="openEditModal(admin)"
-                      class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all shadow-xs"
+                      class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs"
                       title="Edit"
                     >
                       <Edit class="w-4 h-4" />
@@ -684,7 +674,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                     <button
                       v-if="!isPrincipal"
                       @click="handleDeleteSubAdmin(admin.id)"
-                      class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all shadow-xs"
+                      class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs"
                       title="Delete"
                     >
                       <Trash2 class="w-4 h-4" />
@@ -715,14 +705,8 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                 </div>
                 <!-- Email -->
                 <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ admin.email }}</p>
-                <!-- Assignment / Date -->
+                <!-- Date Created -->
                 <div class="mt-1 flex items-center gap-2 text-xs">
-                  <span v-if="admin.role === 'teacher' && admin.teacherType === 'adviser' && admin.gradeLevel" class="text-[10px] font-semibold text-[#003399] bg-blue-100/60 px-1.5 py-0.2 rounded">
-                    Gr. {{ admin.gradeLevel }} - {{ admin.section }}
-                  </span>
-                  <span v-else-if="admin.role === 'teacher' && admin.subjectField" class="text-[10px] font-semibold text-[#003399] bg-blue-100/60 px-1.5 py-0.2 rounded">
-                    {{ admin.subjectField }}
-                  </span>
                   <span class="text-[10px] text-gray-400">
                     {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
                   </span>
@@ -732,7 +716,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
               <div class="flex gap-1.5 flex-shrink-0 ml-1 items-center" @click.stop>
                 <button
                   @click.stop="selectedAdmin = admin; showDetailsModal = true"
-                  class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all shadow-xs"
+                  class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs"
                   title="View"
                 >
                   <Eye class="w-3.5 h-3.5" />
@@ -740,7 +724,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                 <button
                   v-if="!isPrincipal"
                   @click.stop="openEditModal(admin)"
-                  class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all shadow-xs"
+                  class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs"
                   title="Edit"
                 >
                   <Edit class="w-3.5 h-3.5" />
@@ -748,7 +732,7 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                 <button
                   v-if="!isPrincipal"
                   @click.stop="handleDeleteSubAdmin(admin.id)"
-                  class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all shadow-xs"
+                  class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs"
                   title="Delete"
                 >
                   <Trash2 class="w-3.5 h-3.5" />
@@ -1232,3 +1216,54 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     </BaseModal>
   </div>
 </template>
+
+<style scoped>
+/* Action Button Base and Hover Styles */
+.btn-action-view {
+  background-color: #eff6ff;
+  color: #2563eb;
+  border-color: #bfdbfe;
+}
+.btn-action-view:hover {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #2563eb !important;
+}
+.btn-action-view:hover :deep(svg),
+.btn-action-view:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+.btn-action-edit {
+  background-color: rgba(102, 204, 255, 0.2);
+  color: #003399;
+  border-color: #66ccff;
+}
+.btn-action-edit:hover {
+  background-color: #003399 !important;
+  color: #ffffff !important;
+  border-color: #003399 !important;
+}
+.btn-action-edit:hover :deep(svg),
+.btn-action-edit:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+.btn-action-delete {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+.btn-action-delete:hover {
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+}
+.btn-action-delete:hover :deep(svg),
+.btn-action-delete:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+</style>

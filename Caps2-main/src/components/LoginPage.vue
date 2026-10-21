@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2 } from 'lucide-vue-next';
+import { ref, onMounted, onUnmounted } from 'vue';
+import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Clock } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
 import { rbacService } from '../services/rbacService';
+import { rateLimitService, type RateLimitStatus } from '../services/rateLimitService';
 
 type Role = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair';
 
@@ -22,15 +23,73 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const identifier   = ref('');
-const password     = ref('');
-const showPw       = ref(false);
-const error        = ref('');
-const isLoading    = ref(false);
-const detectedRole = ref<string | null>(null);
+const identifier      = ref('');
+const password        = ref('');
+const showPw          = ref(false);
+const error           = ref('');
+const isLoading       = ref(false);
+const detectedRole    = ref<string | null>(null);
+const rateLimitStatus = ref<RateLimitStatus>(rateLimitService.check());
+
+let countdownTimer: ReturnType<typeof setInterval> | null = null;
+
+const updateRateLimit = () => {
+  rateLimitStatus.value = rateLimitService.check();
+  if (!rateLimitStatus.value.isBlocked && countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+    if (error.value.includes('locked')) {
+      error.value = '';
+    }
+  }
+};
+
+const startCountdown = () => {
+  if (countdownTimer) clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    updateRateLimit();
+  }, 1000);
+};
+
+onMounted(() => {
+  updateRateLimit();
+  if (rateLimitStatus.value.isBlocked) {
+    startCountdown();
+  }
+});
+
+onUnmounted(() => {
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+});
+
+const handleFailedAttempt = (customMsg: string) => {
+  const status = rateLimitService.recordFailure();
+  rateLimitStatus.value = status;
+  if (status.isBlocked) {
+    error.value = `Too many failed login attempts (10 of 10 reached). Access is locked for 15 minutes. Please try again in ${status.formattedWaitTime}.`;
+    startCountdown();
+  } else {
+    if (status.remainingAttempts <= 3) {
+      error.value = `${customMsg} (${status.remainingAttempts} attempt${status.remainingAttempts !== 1 ? 's' : ''} left before a 15-minute lockout)`;
+    } else {
+      error.value = customMsg;
+    }
+  }
+};
 
 const handleSubmit = async (e: Event) => {
   e.preventDefault();
+  updateRateLimit();
+
+  if (rateLimitStatus.value.isBlocked) {
+    error.value = `Too many failed login attempts. Access is locked. Please wait ${rateLimitStatus.value.formattedWaitTime} before trying again.`;
+    startCountdown();
+    return;
+  }
+
   error.value = '';
   detectedRole.value = null;
   isLoading.value = true;
@@ -41,6 +100,8 @@ const handleSubmit = async (e: Event) => {
   try {
     const adminName = await authService.loginAdmin(id, pw);
     if (adminName !== null) {
+      rateLimitService.recordSuccess();
+      updateRateLimit();
       detectedRole.value = rbacService.getRoleLabel('admin');
       props.onLogin('admin', adminName, id);
       return;
@@ -48,6 +109,8 @@ const handleSubmit = async (e: Event) => {
 
     const subAdmin = await authService.loginSubAdmin(id, pw);
     if (subAdmin) {
+      rateLimitService.recordSuccess();
+      updateRateLimit();
       detectedRole.value = rbacService.getRoleLabel(subAdmin.role);
       props.onLogin(subAdmin.role as Role, subAdmin.fullName, subAdmin.email, undefined, subAdmin.gradeLevel, subAdmin.section, subAdmin.id);
       return;
@@ -61,15 +124,17 @@ const handleSubmit = async (e: Event) => {
       }
       const passwordOk = await authService.loginStudent(id, pw);
       if (!passwordOk) {
-        error.value = 'Incorrect password. Default password is your Student ID.';
+        handleFailedAttempt('Incorrect password. Default password is your Student ID.');
         return;
       }
+      rateLimitService.recordSuccess();
+      updateRateLimit();
       detectedRole.value = rbacService.getRoleLabel('voter');
       props.onLogin('voter', student.fullName, student.email, student.studentId, student.gradeLevel, student.section);
       return;
     }
 
-    error.value = 'Account not found. Please check your credentials and try again.';
+    handleFailedAttempt('Account not found. Please check your credentials and try again.');
   } catch (err) {
     console.error('Login error:', err);
     error.value = 'System error. Please try again or contact the administrator.';
@@ -147,8 +212,24 @@ const handleSubmit = async (e: Event) => {
               <p class="form-sub">Sign in with your credentials to continue</p>
             </div>
 
+            <!-- Rate Limit Lockout Banner -->
+            <div v-if="rateLimitStatus.isBlocked" class="lockout-banner">
+              <div class="lockout-badge">
+                <Clock class="w-4 h-4 animate-pulse text-amber-700" />
+                <span>Rate Limit Lockout</span>
+              </div>
+              <p class="lockout-title">Too Many Failed Attempts</p>
+              <p class="lockout-desc">
+                For security, login is locked for 15 minutes after 10 failed attempts.
+              </p>
+              <div class="lockout-timer-box">
+                <span class="lockout-timer-label">Please wait:</span>
+                <span class="lockout-timer-val">{{ rateLimitStatus.formattedWaitTime }}</span>
+              </div>
+            </div>
+
             <!-- Error -->
-            <div v-if="error" class="form-error">
+            <div v-else-if="error" class="form-error">
               <AlertCircle class="error-icon" />
               <span>{{ error }}</span>
             </div>
@@ -166,6 +247,7 @@ const handleSubmit = async (e: Event) => {
                     placeholder="Enter your email or Student ID"
                     required
                     autocomplete="username"
+                    :disabled="isLoading || rateLimitStatus.isBlocked"
                   />
                 </div>
               </div>
@@ -182,8 +264,9 @@ const handleSubmit = async (e: Event) => {
                     placeholder="Enter your password"
                     required
                     autocomplete="current-password"
+                    :disabled="isLoading || rateLimitStatus.isBlocked"
                   />
-                  <button type="button" class="pw-toggle" @click="showPw = !showPw" tabindex="-1">
+                  <button type="button" class="pw-toggle" @click="showPw = !showPw" tabindex="-1" :disabled="rateLimitStatus.isBlocked">
                     <EyeOff v-if="showPw" class="pw-toggle-icon" />
                     <Eye v-else class="pw-toggle-icon" />
                   </button>
@@ -195,9 +278,15 @@ const handleSubmit = async (e: Event) => {
               </div>
 
               <!-- Submit -->
-              <button type="submit" class="submit-btn" :disabled="isLoading">
+              <button
+                type="submit"
+                class="submit-btn"
+                :class="{ 'submit-btn--locked': rateLimitStatus.isBlocked }"
+                :disabled="isLoading || rateLimitStatus.isBlocked"
+              >
                 <Loader2 v-if="isLoading" class="submit-spinner" />
-                <span>{{ isLoading ? 'Signing in…' : 'Sign In' }}</span>
+                <Clock v-else-if="rateLimitStatus.isBlocked" class="w-4 h-4 text-white" />
+                <span>{{ rateLimitStatus.isBlocked ? `Locked (${rateLimitStatus.formattedWaitTime})` : (isLoading ? 'Signing in…' : 'Sign In') }}</span>
               </button>
             </form>
 
@@ -279,6 +368,73 @@ const handleSubmit = async (e: Event) => {
 /* Error */
 .form-error { display: flex; align-items: flex-start; gap: 0.625rem; background: #fef2f2; border: 1.5px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 0.75rem; padding: 0.875rem 1rem; margin-bottom: 1.25rem; color: #dc2626; font-size: 0.875rem; }
 .error-icon { width: 1rem; height: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+/* Rate Limit Lockout Banner */
+.lockout-banner {
+  background: #fffbeb;
+  border: 1.5px solid #fde68a;
+  border-left: 4px solid #f59e0b;
+  border-radius: 0.875rem;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  animation: pulseLockout 2s infinite ease-in-out;
+}
+@keyframes pulseLockout {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.15); }
+}
+.lockout-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #b45309;
+  letter-spacing: 0.04em;
+}
+.lockout-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #92400e;
+  margin: 0;
+}
+.lockout-desc {
+  font-size: 0.78rem;
+  color: #78350f;
+  margin: 0;
+  line-height: 1.35;
+}
+.lockout-timer-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+  width: fit-content;
+}
+.lockout-timer-label {
+  font-size: 0.72rem;
+  color: #92400e;
+  font-weight: 600;
+}
+.lockout-timer-val {
+  font-family: monospace;
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: #78350f;
+}
+
+.submit-btn--locked {
+  background: linear-gradient(135deg, #d97706, #b45309) !important;
+  box-shadow: 0 4px 15px rgba(180, 83, 9, 0.3) !important;
+}
 
 /* Form */
 .form-body { display: flex; flex-direction: column; gap: 1.25rem; }
