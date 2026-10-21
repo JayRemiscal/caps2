@@ -13,7 +13,7 @@ import {
   X
 } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
-import { MAINTENANCE_DETAILS } from '../config/maintenance';
+import { MAINTENANCE_DETAILS, BYPASS_PASSCODES } from '../config/maintenance';
 
 const isRefreshing = ref(false);
 const showBypassModal = ref(false);
@@ -29,8 +29,10 @@ const handleRefresh = () => {
 
 const handleBypassSubmit = () => {
   bypassError.value = '';
-  // Default bypass passcode for admins/developers
-  if (bypassPassword.value === 'admin123' || bypassPassword.value === 'cesa2026') {
+  const entered = bypassPassword.value.trim();
+  
+  // Check against configured bypass passcodes in src/config/maintenance.ts
+  if (BYPASS_PASSCODES.includes(entered)) {
     sessionStorage.setItem('maintenance_bypass', 'true');
     window.location.reload();
   } else {

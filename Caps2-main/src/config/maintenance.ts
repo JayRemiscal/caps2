@@ -30,8 +30,18 @@ export const MAINTENANCE_DETAILS = {
   subtitle: "Mindanao Mission Academy · Central Student Association Portal",
   message: "We are currently performing essential system updates and optimizations to ensure the highest reliability and security for our election system.",
   estimatedTime: "We expect to be back online shortly. Thank you for your patience!",
-  contactEmail: "admin@mma.edu.ph",
+  contactEmail: "jay.remiscal@msunaawan.edu.ph",
 };
+
+/**
+ * Staff bypass passcodes to unlock the portal during maintenance.
+ * You can add, remove, or change any of these passcodes.
+ */
+export const BYPASS_PASSCODES: string[] = [
+  'pogi'
+
+];
+
 
 /**
  * Checks if the application is running in a Vercel environment or production remote host.
