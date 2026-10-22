@@ -22,7 +22,7 @@
 export const MAINTENANCE_ENABLED = true;
 
 /** Set to `true` if you want to preview the maintenance screen on localhost */
-export const PREVIEW_LOCALLY = true;
+export const PREVIEW_LOCALLY = false;
 
 /** Customizable details displayed on the maintenance screen */
 export const MAINTENANCE_DETAILS = {

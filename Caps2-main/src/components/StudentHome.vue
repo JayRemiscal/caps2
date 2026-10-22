@@ -252,11 +252,7 @@ const getPhaseInfo = () => {
 
       <!-- Actual content -->
       <template v-else>
-      <PageHeader
-        title="Student Portal"
-        description="Welcome to the MMA Student Council Election System"
-        :icon="Users"
-      />
+      <!-- Election Status Card -->
 
       <!-- Election Status Card -->
       <InfoCard
@@ -279,12 +275,12 @@ const getPhaseInfo = () => {
           :icon="Calendar"
           variant="compact"
         />
-        <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 rounded-2xl shadow-lg">
+        <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 rounded-2xl shadow-lg overflow-hidden">
           <div class="space-y-4">
             <!-- Election Title -->
-            <div v-if="electionConfig.title" class="mb-6 pb-4 border-b-2 border-[#66CCFF]/30">
-              <h3 class="text-lg sm:text-2xl text-[#003399] text-center">{{ electionConfig.title }}</h3>
-              <p v-if="electionConfig.description" class="text-sm text-gray-600 text-center mt-2">{{ electionConfig.description }}</p>
+            <div v-if="electionConfig.title" class="mb-6 pb-4 border-b-2 border-[#66CCFF]/30 overflow-hidden">
+              <h3 class="text-lg sm:text-2xl font-bold text-[#003399] text-center break-words break-all [overflow-wrap:anywhere]">{{ electionConfig.title }}</h3>
+              <p v-if="electionConfig.description" class="text-sm text-gray-600 text-center mt-2 break-words break-all [overflow-wrap:anywhere]">{{ electionConfig.description }}</p>
             </div>
             
             <div

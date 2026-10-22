@@ -1173,25 +1173,31 @@ const downloadApplication = async () => {
   <BaseModal v-else :open="true" @update:open="!$event && handleClose()" :maxWidth="latestRequest?.status !== 'fulfilled' ? '2xl' : '5xl'" :maxHeight="true">
       <template #header>
         <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-8 py-4 sm:py-6 relative flex-shrink-0 border-b-4 border-[#FFCC33] rounded-t-2xl z-10">
+      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b-4 border-[#FFCC33] rounded-t-2xl z-10">
+        <!-- Left: Logo + Title -->
+        <div class="flex items-center gap-3 min-w-0 flex-1 pr-2">
+          <div style="width: 42px; height: 42px; min-width: 42px; max-width: 42px; flex-shrink: 0; background-color: #ffffff; border-radius: 10px; padding: 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center;">
+            <img :src="mmaLogo" alt="MMA Logo" style="width: 100%; height: 100%; object-fit: contain;" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <h2 class="text-base sm:text-xl font-bold leading-tight truncate">
+              Candidacy Application Form
+            </h2>
+            <p class="text-[#66CCFF] text-xs sm:text-sm leading-snug truncate mt-0.5">
+              Student Council Election • Automatic Eligibility
+            </p>
+          </div>
+        </div>
+
+        <!-- Right: Close Button (flex-aligned, cannot overlap) -->
         <button
           @click="handleClose"
-          class="absolute top-4 right-4 text-white/80 hover:text-white hover:bg-white/20 rounded-lg p-2 transition-all"
+          class="text-white/80 hover:text-white hover:bg-white/20 rounded-lg p-1.5 sm:p-2 transition-all cursor-pointer flex-shrink-0 -mr-1"
           aria-label="Close"
         >
-          <X class="w-6 h-6" />
+          <X class="w-5 h-5 sm:w-6 sm:h-6" />
         </button>
-        
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 bg-white rounded-xl p-2 shadow-lg flex-shrink-0">
-            <img :src="mmaLogo" alt="MMA Logo" class="w-full h-full object-contain" />
-          </div>
-          <div>
-            <h2 class="text-lg sm:text-2xl font-bold mb-1">Candidacy Application Form</h2>
-            <p class="text-[#66CCFF] text-sm">Student Council Election • Automatic Eligibility Verification</p>
-          </div>
-        </div>
-        </div>
+      </div>
       </template>
 
       <div class="px-4 sm:px-8 py-4 sm:py-6 bg-gradient-to-b from-gray-50/30 to-white">
