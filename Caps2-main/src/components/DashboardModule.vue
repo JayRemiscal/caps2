@@ -161,11 +161,11 @@ const positionCounts = computed(() => {
           variant="compact"
         />
         <div class="space-y-4">
-          <div v-for="(item, index) in positionCounts" :key="`position-${item.position}-${index}`" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow group">
+          <div v-for="(item, index) in positionCounts" :key="`position-${item.position}-${index}`" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100">
             <div class="flex justify-between items-start mb-3 gap-4">
               <!-- Position Title -->
               <div class="flex-1">
-                <h4 class="text-gray-900 font-bold text-sm sm:text-base leading-snug group-hover:text-[#003399] transition-colors">
+                <h4 class="text-gray-900 font-bold text-sm sm:text-base leading-snug">
                   {{ item.position }}
                 </h4>
               </div>

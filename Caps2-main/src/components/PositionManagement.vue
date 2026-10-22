@@ -187,7 +187,7 @@ const openEditDialog = (position: Position) => {
             <tr v-if="positions.length === 0">
               <td colspan="3" class="text-center text-gray-500 py-12">No positions found.</td>
             </tr>
-            <tr v-else v-for="position in positions" :key="position.id" class="border-b border-[#66CCFF]/30 hover:bg-[#F0F8FF] transition-colors">
+            <tr v-else v-for="position in positions" :key="position.id" class="border-b border-[#66CCFF]/30">
               <td class="text-[#003399] font-semibold py-5 pr-6">{{ position.title }}</td>
               <td class="text-gray-600 py-5 pr-6">{{ position.description }}</td>
               <td class="py-5 pr-6">
@@ -207,7 +207,7 @@ const openEditDialog = (position: Position) => {
         <div
           v-for="position in positions"
           :key="position.id"
-          class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors"
+          class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF]"
         >
           <div class="flex items-center justify-between gap-2">
             <span class="text-[#003399] font-bold text-sm leading-tight">{{ position.title }}</span>
