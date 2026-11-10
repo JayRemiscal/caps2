@@ -472,6 +472,14 @@ const teacherCount = computed(() => subAdmins.value.filter(a => a.role === 'teac
 const principalCount = computed(() => subAdmins.value.filter(a => a.role === 'principal').length);
 const registrarCount = computed(() => subAdmins.value.filter(a => a.role === 'registrar').length);
 const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role === 'studentaffair').length);
+
+const roleFilterOptions = computed(() => [
+  { value: 'all', label: `All Roles (${subAdmins.value.length})` },
+  { value: 'teacher', label: `Teacher (${teacherCount.value})` },
+  { value: 'principal', label: `Principal (${principalCount.value})` },
+  { value: 'registrar', label: `Registrar (${registrarCount.value})` },
+  { value: 'studentaffair', label: `Student Affairs (${studentAffairCount.value})` }
+]);
 </script>
 
 <template>
@@ -479,7 +487,6 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
     <!-- Skeleton -->
     <template v-if="isLoading">
       <Skeleton height="6rem" />
-      <div class="grid grid-cols-5 gap-4"><Skeleton v-for="i in 5" :key="i" height="6rem" /></div>
       <Skeleton height="3rem" />
       <Skeleton height="4rem" :count="5" />
     </template>
@@ -550,40 +557,6 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
       </div>
     </div>
 
-    <!-- ── Stats ── -->
-    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
-        <div class="absolute top-0 left-0 w-1 h-full bg-[#003399] rounded-l-2xl"></div>
-        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Total</p>
-        <p class="text-[#003399] text-2xl sm:text-3xl font-extrabold">{{ subAdmins.length }}</p>
-        <p class="text-gray-400 text-[10px] mt-0.5">Sub-Admins</p>
-      </div>
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
-        <div class="absolute top-0 left-0 w-1 h-full bg-blue-400 rounded-l-2xl"></div>
-        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Teachers</p>
-        <p class="text-blue-600 text-2xl sm:text-3xl font-extrabold">{{ teacherCount }}</p>
-        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
-      </div>
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
-        <div class="absolute top-0 left-0 w-1 h-full bg-amber-400 rounded-l-2xl"></div>
-        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Principals</p>
-        <p class="text-amber-600 text-2xl sm:text-3xl font-extrabold">{{ principalCount }}</p>
-        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
-      </div>
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow">
-        <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500 rounded-l-2xl"></div>
-        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Registrars</p>
-        <p class="text-emerald-600 text-2xl sm:text-3xl font-extrabold">{{ registrarCount }}</p>
-        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
-      </div>
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow col-span-2 sm:col-span-1">
-        <div class="absolute top-0 left-0 w-1 h-full bg-pink-400 rounded-l-2xl"></div>
-        <p class="text-gray-500 text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1">Student Affairs</p>
-        <p class="text-pink-600 text-2xl sm:text-3xl font-extrabold">{{ studentAffairCount }}</p>
-        <p class="text-gray-400 text-[10px] mt-0.5">Accounts</p>
-      </div>
-    </div>
-
     <!-- ── Filters ── -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
       <div class="flex flex-col sm:flex-row gap-2">
@@ -596,16 +569,10 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
           />
         </div>
-        <div class="sm:w-44 flex-shrink-0">
+        <div class="sm:w-52 flex-shrink-0">
           <BaseSelect
             v-model="filterRole"
-            :options="[
-              { value: 'all', label: 'All Roles' },
-              { value: 'teacher', label: 'Teacher' },
-              { value: 'principal', label: 'Principal' },
-              { value: 'registrar', label: 'Registrar' },
-              { value: 'studentaffair', label: 'Student Affairs' }
-            ]"
+            :options="roleFilterOptions"
             variant="gray"
             rounded="rounded-xl"
             className="py-2.5 font-medium bg-gray-50 text-gray-700"

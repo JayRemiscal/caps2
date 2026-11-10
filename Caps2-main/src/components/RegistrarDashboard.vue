@@ -1330,31 +1330,30 @@ const handleSyncConnections = async () => {
 
       <!-- Student List -->
       <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg shrink-0">
-              <Users class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
-            </div>
-            <div>
-              <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">Student List ({{ students.length }})</h3>
-              <p class="text-gray-500 text-xs sm:text-sm leading-snug">Browse enrolled students organized by grade and section</p>
-            </div>
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-9 h-9 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg shrink-0">
+            <Users class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
           </div>
-          <!-- Global Search -->
-          <div class="relative flex-1 max-w-xs min-w-0">
-            <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-            <input
-              v-model="globalSearch"
-              type="text"
-              placeholder="Search all students..."
-              class="w-full pl-11 pr-9 py-2 border-2 border-[#66CCFF] rounded-xl focus:outline-none focus:border-[#003399] text-sm transition-colors"
-            />
-            <button v-if="globalSearch" @click="globalSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              <X class="w-4 h-4" />
-            </button>
+          <div>
+            <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">Student List ({{ students.length }})</h3>
+            <p class="text-gray-500 text-xs sm:text-sm leading-snug">Browse enrolled students organized by grade and section</p>
           </div>
         </div>
         <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
+
+        <!-- Global Search (Left-aligned) -->
+        <div class="relative w-full sm:max-w-md mb-4">
+          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <input
+            v-model="globalSearch"
+            type="text"
+            placeholder="Search all students..."
+            class="w-full pl-11 pr-9 py-2.5 border-2 border-[#66CCFF] rounded-xl focus:outline-none focus:border-[#003399] text-sm transition-colors"
+          />
+          <button v-if="globalSearch" @click="globalSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
         <p v-if="globalSearch" class="text-xs text-gray-500 mb-3">
           {{ students.filter(s => (s.lastName + s.firstName + s.middleName).toLowerCase().includes(globalSearch.toLowerCase()) || s.studentId.toLowerCase().includes(globalSearch.toLowerCase())).length }} result(s) for "{{ globalSearch }}"
         </p>

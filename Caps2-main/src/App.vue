@@ -840,46 +840,46 @@ const shouldShowMaintenance = computed(() => {
 
       <!-- Main Content -->
       <div class="flex-1 flex flex-col min-w-0 desktop-content-margin overflow-x-hidden">
-        <!-- Top Bar (Mirrors AdminLayout design) -->
-        <header class="sticky top-0 z-30 h-16 sm:h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-3 sm:px-6 md:px-8 flex-shrink-0">
+        <!-- Top Bar (Mirrors AdminLayout design exactly) -->
+        <header class="sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8 flex-shrink-0">
           <!-- Left: Mobile Menu + Dynamic Module Header in Top Bar -->
-          <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
             <button 
               @click="isMobileMenuOpen = true" 
-              class="hide-on-desktop p-1.5 -ml-1 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+              class="hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
               aria-label="Open navigation menu"
             >
-              <Menu class="w-5 h-5 sm:w-6 sm:h-6" />
+              <Menu class="w-6 h-6" />
             </button>
             <div class="min-w-0">
-              <h1 class="text-[#003399] text-sm sm:text-lg md:text-xl font-bold leading-tight truncate">
+              <h1 class="text-[#003399] text-base sm:text-lg md:text-xl font-bold leading-tight truncate">
                 {{ currentStudentHeaderInfo.title }}
               </h1>
-              <p class="text-gray-500 font-medium text-[11px] sm:text-sm mt-0.5 leading-snug truncate">
+              <p class="text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug truncate">
                 {{ currentStudentHeaderInfo.subtitle }}
               </p>
             </div>
           </div>
           
           <!-- Right: Phase Indicator & Logout Actions (matching Admin) -->
-          <div class="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 shrink-0 ml-2">
+          <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0 shrink-0 ml-3">
             <span 
               :class="[
-                'phase-indicator-badge inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap shrink-0 select-none shadow-xs text-[11px] sm:text-xs',
+                'phase-indicator-badge inline-flex items-center justify-center px-4 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 select-none shadow-xs',
                 getStudentPhaseColor()
               ]"
-              style="padding: 2px 10px; border-radius: 9999px; line-height: 1.15rem;"
+              style="min-width: 72px; padding: 4px 16px; border-radius: 9999px; line-height: 1.25rem;"
             >
               {{ electionPhase }}
             </span>
 
             <button
               @click="handleLogout"
-              class="flex items-center gap-1.5 p-2 sm:px-4 sm:py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md text-xs sm:text-sm font-semibold cursor-pointer"
+              class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md font-semibold text-sm cursor-pointer"
               title="Logout"
             >
               <LogOut class="w-4 h-4" />
-              <span class="hidden sm:inline">Logout</span>
+              <span>Logout</span>
             </button>
           </div>
         </header>
