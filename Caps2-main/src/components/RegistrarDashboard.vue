@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted, onUnmounted, computed, nextTick, watch } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
-  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle
+  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle, Check
 } from 'lucide-vue-next';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
@@ -17,6 +17,7 @@ import PageHeader from './ui/page-header.vue';
 import { Card } from './ui/card';
 import ActionButton from './ui/action-button.vue';
 import BaseModal from './common/BaseModal.vue';
+import BaseSelect from './common/BaseSelect.vue';
 
 interface Student {
   id: string;
@@ -69,6 +70,8 @@ const showAddForm = ref(false);
 const religionSearch = ref('');
 const showReligionDropdown = ref(false);
 const religionDropdownRef = ref<HTMLElement | null>(null);
+const showBehaviorDropdown = ref(false);
+const behaviorDropdownRef = ref<HTMLElement | null>(null);
 const viewingStudent = ref<Student | null>(null);
 const gradeSearchTerms = reactive<Record<string, string>>({
   'Grade 7': '',
@@ -139,13 +142,30 @@ const loadPendingRequests = async () => {
 const RELIGIONS_LIST = [
   'Roman Catholic', 'Born Again Christian', 'Iglesia ni Cristo (INC)',
   'Seventh-day Adventist', "Jehovah's Witnesses", 'Aglipayan (Philippine Independent Church)',
-  'Jesus Is Lord (JIL)', 'Baptist', 'Methodist', 'Sunni Islam', 'Shia Islam',
-  'Buddhism', 'Hinduism', 'Judaism', 'Atheist', 'Agnostic', 'Others/Not Specified'
+  'Jesus Is Lord (JIL)', 'Baptist', 'Methodist', 'Latter-day Saints (Mormons)',
+  'Sunni Islam', 'Shia Islam', 'Buddhism', 'Hinduism', 'Judaism', 'Sikhism',
+  'Atheist', 'Agnostic', 'Others/Not Specified'
+];
+
+const filteredReligionsList = computed(() => {
+  if (!religionSearch.value) return RELIGIONS_LIST;
+  const q = religionSearch.value.toLowerCase().trim();
+  return RELIGIONS_LIST.filter(r => r.toLowerCase().includes(q));
+});
+
+const BEHAVIOR_GRADES = [
+  { value: 'A', label: 'A — Excellent' },
+  { value: 'B', label: 'B — Good' },
+  { value: 'C', label: 'C — Fair' },
+  { value: 'D', label: 'D — Needs Improvement' },
 ];
 
 const openFulfillModal = (req: InfoRequest) => {
   fulfillingRequest.value = req;
   isEditMode.value = false;
+  showReligionDropdown.value = false;
+  showBehaviorDropdown.value = false;
+  religionSearch.value = '';
   // Pre-populate with the student's existing DB data so the registrar
   // can see current values and deliberately clear or update them.
   const existingStudent = students.value.find(s => s.studentId === req.studentId);
@@ -162,6 +182,9 @@ const openFulfillModal = (req: InfoRequest) => {
 const openEditFulfilledModal = (req: InfoRequest) => {
   fulfillingRequest.value = req;
   isEditMode.value = true;
+  showReligionDropdown.value = false;
+  showBehaviorDropdown.value = false;
+  religionSearch.value = '';
   // Pre-fill from the fulfilled request's saved data (not the live student record)
   fulfillForm.value = {
     gwa: req.gwa ?? '',
@@ -172,6 +195,14 @@ const openEditFulfilledModal = (req: InfoRequest) => {
     transferDate: (req as any).transferDate ?? '',
   };
 };
+
+watch(fulfillingRequest, (val) => {
+  if (!val) {
+    showReligionDropdown.value = false;
+    showBehaviorDropdown.value = false;
+    religionSearch.value = '';
+  }
+});
 
 const handleFulfillRequest = async () => {
   if (!fulfillingRequest.value) return;
@@ -478,8 +509,12 @@ onUnmounted(() => {
 });
 
 const handleClickOutside = (event: MouseEvent) => {
-  if (religionDropdownRef.value && !religionDropdownRef.value.contains(event.target as Node)) {
+  const target = event.target as Node;
+  if (religionDropdownRef.value && !religionDropdownRef.value.contains(target)) {
     showReligionDropdown.value = false;
+  }
+  if (behaviorDropdownRef.value && !behaviorDropdownRef.value.contains(target)) {
+    showBehaviorDropdown.value = false;
   }
 };
 
@@ -908,24 +943,6 @@ const handleSyncConnections = async () => {
       <!-- ── Info Requests Full Page ── -->
       <template v-if="currentView === 'info-requests'">
 
-        <!-- Summary stats -->
-        <div class="grid grid-cols-2 gap-4">
-          <div class="bg-amber-50 border-2 border-amber-200 rounded-xl p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
-            <div class="w-14 h-14 bg-amber-100 rounded-full flex items-center justify-center mb-3 border border-amber-200">
-              <Clock class="w-7 h-7 text-amber-600" />
-            </div>
-            <p class="text-3xl font-bold text-amber-700">{{ pendingRequests.length }}</p>
-            <p class="text-sm text-amber-600 font-semibold mt-1 uppercase tracking-wide">Pending</p>
-          </div>
-          <div class="bg-green-50 border-2 border-green-200 rounded-xl p-6 flex flex-col items-center justify-center text-center shadow-sm hover:shadow-md transition-shadow">
-            <div class="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mb-3 border border-green-200">
-              <CheckCircle class="w-7 h-7 text-green-600" />
-            </div>
-            <p class="text-3xl font-bold text-green-700">{{ fulfilledRequests.length }}</p>
-            <p class="text-sm text-green-600 font-semibold mt-1 uppercase tracking-wide">Fulfilled</p>
-          </div>
-        </div>
-
         <!-- Search Bar -->
         <div class="relative">
           <Search class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
@@ -1247,50 +1264,38 @@ const handleSyncConnections = async () => {
             </div>
             <div>
               <label class="block text-sm font-semibold text-[#003399] mb-2">Gender *</label>
-              <select
+              <BaseSelect
                 v-model="newStudent.gender"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              >
-                <option value="">Select Gender</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-              </select>
+                :options="['Male', 'Female']"
+                placeholder="Select Gender"
+                className="py-2 px-4"
+              />
             </div>
             <div>
               <label class="block text-sm font-semibold text-[#003399] mb-2">Grade Level *</label>
-              <select
+              <BaseSelect
                 v-model="newStudent.gradeLevel"
-                @change="(e) => {
-                  const val = (e.target as HTMLSelectElement).value;
-                  const avail = getAvailableSectionsForGrade(val);
+                :options="['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']"
+                placeholder="Select Grade"
+                className="py-2 px-4"
+                @change="(val) => {
+                  const avail = getAvailableSectionsForGrade(String(val));
                   const valid = avail.includes(newStudent.currentSection);
                   newStudent.currentSection = valid ? newStudent.currentSection : '';
                   newStudent.section = valid ? newStudent.currentSection : '';
                 }"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              >
-                <option value="">Select Grade</option>
-                <option value="Grade 7">Grade 7</option>
-                <option value="Grade 8">Grade 8</option>
-                <option value="Grade 9">Grade 9</option>
-                <option value="Grade 10">Grade 10</option>
-                <option value="Grade 11">Grade 11</option>
-                <option value="Grade 12">Grade 12</option>
-              </select>
+              />
             </div>
             <div>
               <label class="block text-sm font-semibold text-[#003399] mb-2">Section *</label>
-              <select
+              <BaseSelect
                 v-model="newStudent.currentSection"
-                @change="(e) => newStudent.section = (e.target as HTMLSelectElement).value"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
+                :options="getAvailableSectionsForGrade(newStudent.gradeLevel)"
                 :disabled="!newStudent.gradeLevel"
-              >
-                <option value="">
-                  {{ !newStudent.gradeLevel ? 'Select Grade Level First' : 'Select Section' }}
-                </option>
-                <option v-for="sec in getAvailableSectionsForGrade(newStudent.gradeLevel)" :key="sec" :value="sec">{{ sec }}</option>
-              </select>
+                :placeholder="!newStudent.gradeLevel ? 'Select Grade Level First' : 'Select Section'"
+                className="py-2 px-4"
+                @change="(val) => newStudent.section = String(val)"
+              />
               <p class="text-xs text-gray-500 mt-1">
                 {{ !newStudent.gradeLevel ? 'Please select a grade level first' : `Available sections: ${getAvailableSectionsForGrade(newStudent.gradeLevel).join(', ')}` }}
               </p>
@@ -1613,16 +1618,26 @@ const handleSyncConnections = async () => {
         </div>
         <div>
           <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level *</label>
-          <select v-model="editForm.gradeLevel" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
-            <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g">{{ g }}</option>
-          </select>
+          <BaseSelect
+            v-model="editForm.gradeLevel"
+            :options="['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']"
+            className="py-1.5"
+            @change="(val) => {
+              const avail = getAvailableSectionsForGrade(String(val));
+              if (!avail.includes(editForm.currentSection || '')) {
+                editForm.currentSection = '';
+              }
+            }"
+          />
         </div>
         <div class="col-span-2">
           <label class="block text-xs font-semibold text-gray-600 mb-1">Section *</label>
-          <select v-model="editForm.currentSection" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
-            <option value="">Select Section</option>
-            <option v-for="sec in getAvailableSectionsForGrade(editForm.gradeLevel || '')" :key="sec" :value="sec">{{ sec }}</option>
-          </select>
+          <BaseSelect
+            v-model="editForm.currentSection"
+            :options="getAvailableSectionsForGrade(editForm.gradeLevel || '')"
+            placeholder="Select Section"
+            className="py-1.5"
+          />
         </div>
         <div class="col-span-2 flex gap-3 pt-1">
           <button @click="handleUpdateStudent" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
@@ -1686,17 +1701,21 @@ const handleSyncConnections = async () => {
         <div class="space-y-3">
           <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Grade Level</label>
-            <select v-model="deleteGrade" @change="deleteSection = ''" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-red-500 hover:border-red-300 transition-colors shadow-sm bg-white">
-              <option value="">All Grades</option>
-              <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
-            </select>
+            <BaseSelect
+              v-model="deleteGrade"
+              :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
+              rounded="rounded-xl"
+              @change="deleteSection = ''"
+            />
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Section</label>
-            <select v-model="deleteSection" :disabled="!deleteGrade" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-red-500 hover:border-red-300 transition-colors shadow-sm bg-white disabled:opacity-60 disabled:bg-gray-100">
-              <option value="">All Sections</option>
-              <option v-for="s in deleteSections" :key="s" :value="s">Section {{ s }}</option>
-            </select>
+            <BaseSelect
+              v-model="deleteSection"
+              :disabled="!deleteGrade"
+              :options="[{ value: '', label: 'All Sections' }, ...deleteSections.map(s => ({ value: s, label: 'Section ' + s }))]"
+              rounded="rounded-xl"
+            />
           </div>
         </div>
 
@@ -1785,17 +1804,21 @@ const handleSyncConnections = async () => {
         <div class="space-y-3">
           <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Grade Level</label>
-            <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#003399] hover:border-blue-300 transition-colors shadow-sm bg-white">
-              <option value="">All Grades</option>
-              <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
-            </select>
+            <BaseSelect
+              v-model="exportGrade"
+              :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
+              rounded="rounded-xl"
+              @change="exportSection = ''"
+            />
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Section</label>
-            <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#003399] hover:border-blue-300 transition-colors shadow-sm bg-white disabled:opacity-60 disabled:bg-gray-100">
-              <option value="">All Sections</option>
-              <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
-            </select>
+            <BaseSelect
+              v-model="exportSection"
+              :disabled="!exportGrade"
+              :options="[{ value: '', label: 'All Sections' }, ...exportSections.map(s => ({ value: s, label: 'Section ' + s }))]"
+              rounded="rounded-xl"
+            />
           </div>
         </div>
         
@@ -1973,25 +1996,27 @@ const handleSyncConnections = async () => {
             class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-lg px-3 py-2 text-sm outline-none transition-colors"
           />
         </div>
+        <!-- Behaviour Grade -->
         <div>
           <label class="block text-xs font-semibold text-gray-600 mb-1">Behaviour Grade</label>
-          <select v-model="fulfillForm.behaviorGrade" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-lg px-3 py-2 text-sm outline-none transition-colors">
-            <option value="">Select</option>
-            <option value="A">A — Excellent</option>
-            <option value="B">B — Good</option>
-            <option value="C">C — Fair</option>
-            <option value="D">D — Needs Improvement</option>
-          </select>
+          <BaseSelect
+            v-model="fulfillForm.behaviorGrade"
+            :options="BEHAVIOR_GRADES"
+            placeholder="Select"
+          />
         </div>
       </div>
 
       <!-- Religion -->
       <div>
         <label class="block text-xs font-semibold text-gray-600 mb-1">Religion</label>
-        <select v-model="fulfillForm.religion" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-lg px-3 py-2 text-sm outline-none transition-colors">
-          <option value="">Select Religion</option>
-          <option v-for="r in RELIGIONS_LIST" :key="r" :value="r">{{ r }}</option>
-        </select>
+        <BaseSelect
+          v-model="fulfillForm.religion"
+          :options="RELIGIONS_LIST"
+          :searchable="true"
+          searchPlaceholder="Search religion..."
+          placeholder="Select Religion"
+        />
       </div>
 
       <!-- Baptized & Transferee -->

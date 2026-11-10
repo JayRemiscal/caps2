@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { X, CheckCircle2, XCircle, AlertTriangle, Shield, Users, Award, Info, Clock, AlertCircle, Send, User, Download, FileText } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import BaseModal from './common/BaseModal.vue';
+import BaseSelect from './common/BaseSelect.vue';
 interface Student {
   studentId: string;
   fullName: string;
@@ -1406,15 +1407,13 @@ const downloadApplication = async () => {
             </div>
           </div>
           <template v-else>
-            <select
+            <BaseSelect
               v-model="formData.positionApplying"
-              class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors"
-            >
-              <option value="">Select a position</option>
-              <option v-for="position in qualifiedPositions" :key="position.id" :value="position.title">
-                {{ position.title }}
-              </option>
-            </select>
+              :options="qualifiedPositions.map(p => ({ value: p.title, label: p.title }))"
+              placeholder="Select a position"
+              rounded="rounded-xl"
+              className="py-3 px-4 font-semibold text-gray-700"
+            />
             <div v-if="qualifiedPositions.length < positions.length" class="mt-3 bg-yellow-50 border-2 border-yellow-300 rounded-xl p-3">
               <div class="flex items-start gap-2">
                 <Info class="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
@@ -1619,14 +1618,16 @@ const downloadApplication = async () => {
               <p class="text-gray-600 text-sm mb-3">
                 Select a party to join, or choose to run as an independent candidate.
               </p>
-              <div class="flex flex-col sm:flex-row gap-3">
-                <select
-                  v-model="formData.partyAffiliation"
-                  class="flex-1 bg-white border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors font-bold text-gray-700"
-                >
-                  <option value="" disabled selected>Select an existing party</option>
-                  <option v-for="party in availableParties" :key="party" :value="party">{{ party }}</option>
-                </select>
+              <div class="flex flex-col sm:flex-row gap-3 items-stretch">
+                <div class="flex-1">
+                  <BaseSelect
+                    v-model="formData.partyAffiliation"
+                    :options="availableParties.map(p => ({ value: p, label: p }))"
+                    placeholder="Select an existing party"
+                    rounded="rounded-xl"
+                    className="py-3 px-4 font-bold text-gray-700"
+                  />
+                </div>
                 <button
                   @click="formData.partyAffiliation = 'Independent'"
                   class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-6 py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 border-2 border-gray-200"

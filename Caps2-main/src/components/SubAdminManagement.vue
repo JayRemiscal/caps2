@@ -8,6 +8,7 @@ import { recommendationService } from '../services/recommendationService';
 import { secondaryEmailService } from '../services/secondaryEmailService';
 import Skeleton from './ui/skeleton.vue';
 import BaseModal from './common/BaseModal.vue';
+import BaseSelect from './common/BaseSelect.vue';
 
 export type SubAdminRole = 'principal' | 'teacher' | 'registrar' | 'studentaffair';
 
@@ -595,16 +596,21 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
           />
         </div>
-        <select
-          v-model="filterRole"
-          class="sm:w-44 px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] transition-all outline-none appearance-none"
-        >
-          <option value="all">All Roles</option>
-          <option value="teacher">Teacher</option>
-          <option value="principal">Principal</option>
-          <option value="registrar">Registrar</option>
-          <option value="studentaffair">Student Affairs</option>
-        </select>
+        <div class="sm:w-44 flex-shrink-0">
+          <BaseSelect
+            v-model="filterRole"
+            :options="[
+              { value: 'all', label: 'All Roles' },
+              { value: 'teacher', label: 'Teacher' },
+              { value: 'principal', label: 'Principal' },
+              { value: 'registrar', label: 'Registrar' },
+              { value: 'studentaffair', label: 'Student Affairs' }
+            ]"
+            variant="gray"
+            rounded="rounded-xl"
+            className="py-2.5 font-medium bg-gray-50 text-gray-700"
+          />
+        </div>
       </div>
     </div>
 
@@ -808,15 +814,16 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
             <label class="block text-sm text-slate-700 mb-2">
               Role
             </label>
-            <select
+            <BaseSelect
               v-model="formData.role"
-              class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-            >
-              <option value="teacher">Teacher</option>
-              <option value="principal">Principal</option>
-              <option value="registrar">Registrar</option>
-              <option value="studentaffair">Student Affairs</option>
-            </select>
+              :options="[
+                { value: 'teacher', label: 'Teacher' },
+                { value: 'principal', label: 'Principal' },
+                { value: 'registrar', label: 'Registrar' },
+                { value: 'studentaffair', label: 'Student Affairs' }
+              ]"
+              className="py-2"
+            />
           </div>
 
           <template v-if="formData.role === 'teacher'">
@@ -824,13 +831,14 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
               <label class="block text-sm text-slate-700 mb-2">
                 Teacher Type
               </label>
-              <select
+              <BaseSelect
                 v-model="formData.teacherType"
-                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              >
-                <option value="adviser">Adviser</option>
-                <option value="subject">Subject</option>
-              </select>
+                :options="[
+                  { value: 'adviser', label: 'Adviser' },
+                  { value: 'subject', label: 'Subject' }
+                ]"
+                className="py-2"
+              />
             </div>
 
             <template v-if="formData.teacherType === 'adviser'">
@@ -838,34 +846,36 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
                 <label class="block text-sm text-slate-700 mb-2">
                   Grade Level
                 </label>
-                <select
+                <BaseSelect
                   v-model="formData.gradeLevel"
-                  class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
-                >
-                  <option value="">Select grade level</option>
-                  <option value="7">Grade 7</option>
-                  <option value="8">Grade 8</option>
-                  <option value="9">Grade 9</option>
-                  <option value="10">Grade 10</option>
-                  <option value="11">Grade 11</option>
-                  <option value="12">Grade 12</option>
-                </select>
+                  :options="[
+                    { value: '', label: 'Select grade level' },
+                    { value: '7', label: 'Grade 7' },
+                    { value: '8', label: 'Grade 8' },
+                    { value: '9', label: 'Grade 9' },
+                    { value: '10', label: 'Grade 10' },
+                    { value: '11', label: 'Grade 11' },
+                    { value: '12', label: 'Grade 12' }
+                  ]"
+                  placeholder="Select grade level"
+                  className="py-2"
+                />
               </div>
 
               <div>
                 <label class="block text-sm text-slate-700 mb-2">
                   Section
                 </label>
-                <select
+                <BaseSelect
                   v-model="formData.section"
                   :disabled="!formData.gradeLevel"
-                  class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white"
-                >
-                  <option value="">Select section</option>
-                  <option v-for="sec in GRADE_SECTIONS[formData.gradeLevel.replace('Grade ', '')] || []" :key="sec" :value="sec">
-                    {{ sec }}
-                  </option>
-                </select>
+                  :options="[
+                    { value: '', label: 'Select section' },
+                    ...(GRADE_SECTIONS[formData.gradeLevel.replace('Grade ', '')] || []).map(s => ({ value: s, label: s }))
+                  ]"
+                  placeholder="Select section"
+                  className="py-2"
+                />
               </div>
             </template>
 
@@ -1162,37 +1172,59 @@ const studentAffairCount = computed(() => subAdmins.value.filter(a => a.role ===
 
           <div>
             <label class="block text-sm font-semibold text-gray-700 mb-1">Role</label>
-            <select v-model="editForm.role" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
-              <option value="teacher">Teacher</option>
-              <option value="principal">Principal</option>
-              <option value="registrar">Registrar</option>
-              <option value="studentaffair">Student Affairs</option>
-            </select>
+            <BaseSelect
+              v-model="editForm.role"
+              :options="[
+                { value: 'teacher', label: 'Teacher' },
+                { value: 'principal', label: 'Principal' },
+                { value: 'registrar', label: 'Registrar' },
+                { value: 'studentaffair', label: 'Student Affairs' }
+              ]"
+              className="py-2"
+            />
           </div>
           <template v-if="editForm.role === 'teacher'">
             <div>
               <label class="block text-sm font-semibold text-gray-700 mb-1">Teacher Type</label>
-              <select v-model="editForm.teacherType" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
-                <option value="adviser">Adviser</option>
-                <option value="subject">Subject</option>
-              </select>
+              <BaseSelect
+                v-model="editForm.teacherType"
+                :options="[
+                  { value: 'adviser', label: 'Adviser' },
+                  { value: 'subject', label: 'Subject' }
+                ]"
+                className="py-2"
+              />
             </div>
             <template v-if="editForm.teacherType === 'adviser'">
               <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Grade Level</label>
-                <select v-model="editForm.gradeLevel" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
-                  <option value="">Select grade</option>
-                  <option v-for="g in ['7','8','9','10','11','12']" :key="g" :value="g">Grade {{ g }}</option>
-                </select>
+                <BaseSelect
+                  v-model="editForm.gradeLevel"
+                  :options="[
+                    { value: '', label: 'Select grade' },
+                    { value: '7', label: 'Grade 7' },
+                    { value: '8', label: 'Grade 8' },
+                    { value: '9', label: 'Grade 9' },
+                    { value: '10', label: 'Grade 10' },
+                    { value: '11', label: 'Grade 11' },
+                    { value: '12', label: 'Grade 12' }
+                  ]"
+                  placeholder="Select grade"
+                  className="py-2"
+                />
               </div>
               <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Section</label>
-                <select v-model="editForm.section" :disabled="!editForm.gradeLevel" class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm bg-white">
-                  <option value="">Select section</option>
-                  <option v-for="sec in GRADE_SECTIONS[(editForm.gradeLevel || '').replace('Grade ', '')] || []" :key="sec" :value="sec">
-                    {{ sec }}
-                  </option>
-                </select>
+                <BaseSelect
+                  v-model="editForm.section"
+                  :disabled="!editForm.gradeLevel"
+                  :options="[
+                    { value: '', label: 'Select section' },
+                    ...(GRADE_SECTIONS[(editForm.gradeLevel || '').replace('Grade ', '')] || []).map(sec => ({ value: sec, label: sec }))
+                  ]"
+                  placeholder="Select section"
+                  className="py-2"
+                />
               </div>
             </template>
             <div v-if="editForm.teacherType === 'subject'">

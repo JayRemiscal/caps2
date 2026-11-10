@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { ClipboardList, RefreshCw, Search, LogIn, LogOut, UserPlus, Trash2, Settings, XCircle, Trophy, Archive } from 'lucide-vue-next';
 import { activityLogService, type ActivityLog, type ActivityAction } from '../services/activityLogService';
+import BaseSelect from './common/BaseSelect.vue';
 
 const logs = ref<ActivityLog[]>([]);
 const isLoading = ref(true);
@@ -128,10 +129,15 @@ const formatDate = (iso: string) =>
             class="w-full pl-11 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#003399]"
           />
         </div>
-        <select v-model="filterAction" class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-[#003399]">
-          <option value="all">All Actions</option>
-          <option v-for="(meta, key) in actionMeta" :key="key" :value="key">{{ meta.label }}</option>
-        </select>
+        <BaseSelect
+          v-model="filterAction"
+          :options="[
+            { value: 'all', label: 'All Actions' },
+            ...Object.entries(actionMeta).map(([key, meta]) => ({ value: key, label: meta.label }))
+          ]"
+          variant="gray"
+          className="py-2"
+        />
       </div>
     </div>
 

@@ -16,6 +16,7 @@ import {
   X 
 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
+import BaseSelect from './common/BaseSelect.vue';
 import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
 
@@ -222,17 +223,21 @@ const handleForceReset = async () => {
         </div>
         
         <!-- Role Filter Dropdown (matching SubAdminManagement) -->
-        <select
-          v-if="!isRegistrar"
-          v-model="roleFilter"
-          class="sm:w-44 px-3 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] transition-all outline-none font-medium cursor-pointer text-gray-700"
-        >
-          <option value="all">All Roles</option>
-          <option value="teacher">Teacher</option>
-          <option value="principal">Principal</option>
-          <option value="registrar">Registrar</option>
-          <option value="studentaffair">Student Affairs</option>
-        </select>
+        <div v-if="!isRegistrar" class="sm:w-44 flex-shrink-0">
+          <BaseSelect
+            v-model="roleFilter"
+            :options="[
+              { value: 'all', label: 'All Roles' },
+              { value: 'teacher', label: 'Teacher' },
+              { value: 'principal', label: 'Principal' },
+              { value: 'registrar', label: 'Registrar' },
+              { value: 'studentaffair', label: 'Student Affairs' }
+            ]"
+            variant="gray"
+            rounded="rounded-xl"
+            className="py-2.5 font-medium bg-gray-50 text-gray-700"
+          />
+        </div>
       </div>
     </div>
 

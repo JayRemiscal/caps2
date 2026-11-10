@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Users, CheckCircle2, XCircle, Clock, GraduationCap, AlertTriangle, Eye, Trash2, Award } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
+import BaseSelect from './common/BaseSelect.vue';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 
@@ -338,15 +339,18 @@ const rejectedCount = computed(() => applications.value.filter(a => a.status ===
 
     <!-- Filter -->
     <div class="bg-white border-2 border-gray-200 rounded-xl p-4">
-      <select
-        v-model="filterStatus"
-        class="w-full md:w-64 px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:border-[#003399]"
-      >
-        <option value="all">All Applications ({{ applications.length }})</option>
-        <option value="pending">Pending ({{ pendingCount }})</option>
-        <option value="approved">Approved ({{ approvedCount }})</option>
-        <option value="rejected">Rejected ({{ rejectedCount }})</option>
-      </select>
+      <div class="w-full md:w-64">
+        <BaseSelect
+          v-model="filterStatus"
+          :options="[
+            { value: 'all', label: `All Applications (${applications.length})` },
+            { value: 'pending', label: `Pending (${pendingCount})` },
+            { value: 'approved', label: `Approved (${approvedCount})` },
+            { value: 'rejected', label: `Rejected (${rejectedCount})` }
+          ]"
+          className="py-2 px-4"
+        />
+      </div>
     </div>
 
     <!-- Applications List -->

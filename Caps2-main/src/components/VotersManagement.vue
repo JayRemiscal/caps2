@@ -9,6 +9,7 @@ import { incidentService } from '../services/incidentService';
 import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
 import BaseModal from './common/BaseModal.vue';
+import BaseSelect from './common/BaseSelect.vue';
 import { authService, type SubAdmin } from '../services/authService';
 import {
   Dialog,
@@ -1008,17 +1009,21 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
         <div class="p-4 space-y-3">
           <div>
             <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
-            <select v-model="exportGrade" @change="exportSection = ''" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399]">
-              <option value="">All Grades</option>
-              <option v-for="g in ['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']" :key="g" :value="g">{{ g }}</option>
-            </select>
+            <BaseSelect
+              v-model="exportGrade"
+              :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
+              className="py-1.5"
+              @change="exportSection = ''"
+            />
           </div>
           <div>
             <label class="block text-xs font-semibold text-gray-600 mb-1">Section</label>
-            <select v-model="exportSection" :disabled="!exportGrade" class="w-full border-2 border-[#66CCFF] rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-[#003399] disabled:opacity-50">
-              <option value="">All Sections</option>
-              <option v-for="s in exportSections" :key="s" :value="s">Section {{ s }}</option>
-            </select>
+            <BaseSelect
+              v-model="exportSection"
+              :disabled="!exportGrade"
+              :options="[{ value: '', label: 'All Sections' }, ...exportSections.map(s => ({ value: s, label: 'Section ' + s }))]"
+              className="py-1.5"
+            />
           </div>
           <p class="text-xs text-gray-500">
             <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All' }}</strong>
@@ -1079,50 +1084,35 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label for="gradeLevel" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Grade Level *</label>
-              <select
-                id="gradeLevel"
+              <label for="gradeLevel" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-1.5 block">Grade Level *</label>
+              <BaseSelect
                 v-model="formData.gradeLevel"
-                class="w-full border-2 border-[#66CCFF] rounded-md px-3 py-2 focus:outline-none focus:border-[#003399]"
-              >
-                <option value="">Select Grade Level</option>
-                <option value="Grade 7">Grade 7</option>
-                <option value="Grade 8">Grade 8</option>
-                <option value="Grade 9">Grade 9</option>
-                <option value="Grade 10">Grade 10</option>
-                <option value="Grade 11">Grade 11</option>
-                <option value="Grade 12">Grade 12</option>
-              </select>
+                :options="['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']"
+                placeholder="Select Grade Level"
+                className="py-2"
+              />
             </div>
             <div>
-              <label for="section" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Section *</label>
-              <select
-                id="section"
+              <label for="section" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-1.5 block">Section *</label>
+              <BaseSelect
                 v-model="formData.section"
                 :disabled="!formData.gradeLevel"
-                class="w-full border-2 border-[#66CCFF] rounded-md px-3 py-2 focus:outline-none focus:border-[#003399]"
-              >
-                <option value="">Select Section</option>
-                <option v-for="sec in GRADE_SECTIONS[formData.gradeLevel] || []" :key="sec" :value="sec">
-                  {{ sec }}
-                </option>
-              </select>
+                :options="GRADE_SECTIONS[formData.gradeLevel] || []"
+                placeholder="Select Section"
+                className="py-2"
+              />
             </div>
             <div>
-              <label for="previousSection" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+              <label for="previousSection" class="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 mb-1.5 block">
                 Previous Section <span v-if="formData.gradeLevel !== 'Grade 7'">*</span>
               </label>
-              <select
-                id="previousSection"
+              <BaseSelect
                 v-model="formData.previousSection"
                 :disabled="formData.gradeLevel === 'Grade 7' || !formData.gradeLevel"
-                :class="`w-full border-2 border-[#66CCFF] rounded-md px-3 py-2 focus:outline-none focus:border-[#003399] ${formData.gradeLevel === 'Grade 7' ? 'bg-gray-100 cursor-not-allowed opacity-50' : ''}`"
-              >
-                <option value="">Select Previous Section</option>
-                <option v-for="sec in GRADE_SECTIONS[getPreviousGrade(formData.gradeLevel)] || []" :key="sec" :value="sec">
-                  {{ sec }}
-                </option>
-              </select>
+                :options="GRADE_SECTIONS[getPreviousGrade(formData.gradeLevel)] || []"
+                placeholder="Select Previous Section"
+                className="py-2"
+              />
               <p v-if="formData.gradeLevel === 'Grade 7'" class="text-gray-500 text-xs mt-1">Not required for Grade 7</p>
             </div>
           </div>
