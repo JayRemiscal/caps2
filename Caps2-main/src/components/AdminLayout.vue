@@ -44,6 +44,9 @@ interface Props {
   userEmail?: string;
   userRole?: 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair';
   userId?: string; // sub_admins.id for non-admin roles
+  userGradeLevel?: string;
+  userSection?: string;
+  userSubject?: string;
   organizationName?: string;
   electionPhase?: string;
 }
@@ -255,10 +258,30 @@ const setAppHeight = () => {
   document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`);
 };
 
+const subAdminDetails = ref<any>(null);
+
+const loadSubAdminDetails = async () => {
+  if (props.userRole === 'teacher' || props.userId) {
+    try {
+      const admins = await authService.getAllSubAdmins();
+      const me = admins.find(a => 
+        (props.userId && a.id === props.userId) || 
+        (props.userEmail && a.email?.toLowerCase().trim() === props.userEmail.toLowerCase().trim())
+      );
+      if (me) {
+        subAdminDetails.value = me;
+      }
+    } catch (e) {
+      console.warn('Could not load sub-admin details:', e);
+    }
+  }
+};
+
 onMounted(() => {
   setAppHeight();
   window.addEventListener('resize', setAppHeight);
   window.addEventListener('orientationchange', setAppHeight);
+  loadSubAdminDetails();
   if (isMainAdmin.value) {
     checkPendingApplications();
     window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
@@ -276,6 +299,7 @@ onUnmounted(() => {
 const openSettings = () => {
   activeSettingsView.value = 'menu';
   loadPhoto();
+  loadSubAdminDetails();
   showUserMenu.value = true;
 };
 const closeSettings = () => {
@@ -291,6 +315,29 @@ const isRegistrar = computed(() => props.userRole === 'registrar');
 const isStudentAffair = computed(() => props.userRole === 'studentaffair');
 
 const getRoleDisplayName = computed(() => rbacService.getRoleLabel(props.userRole));
+
+const teacherPositionLabel = computed(() => {
+  const teacher = subAdminDetails.value;
+  const grade = props.userGradeLevel || teacher?.gradeLevel;
+  const type = teacher?.teacherType || (grade ? 'adviser' : 'subject');
+  if (type === 'adviser' || grade) {
+    return 'Adviser';
+  }
+  return 'Subject Teacher';
+});
+
+const teacherSubject = computed(() => {
+  if (teacherPositionLabel.value === 'Adviser') return '';
+  return props.userSubject || subAdminDetails.value?.subjectField || '';
+});
+
+const teacherGrade = computed(() => {
+  return props.userGradeLevel || subAdminDetails.value?.gradeLevel || '';
+});
+
+const teacherSectionName = computed(() => {
+  return props.userSection || subAdminDetails.value?.section || '';
+});
 
 const phaseColor = computed(() => {
   switch (props.electionPhase) {
@@ -716,15 +763,7 @@ const changePassword = async () => {
             </div>
           </template>
           <template v-else>
-            <slot name="header-actions">
-              <button
-                @click="emit('logout')"
-                class="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md"
-              >
-                <LogOut class="w-4 h-4" />
-                Logout
-              </button>
-            </slot>
+            <slot name="header-actions"></slot>
           </template>
         </div>
       </header>
@@ -852,6 +891,32 @@ const changePassword = async () => {
               <p class="text-xs text-gray-400 mb-1">Role</p>
               <p class="text-gray-800 font-semibold">{{ getRoleDisplayName }}</p>
             </div>
+
+            <!-- Teacher Position & Details -->
+            <template v-if="userRole === 'teacher'">
+              <div class="bg-gray-50 rounded-xl px-4 py-3">
+                <p class="text-xs text-gray-400 mb-1">Teacher Position</p>
+                <p class="text-[#003399] font-bold">{{ teacherPositionLabel }}</p>
+              </div>
+
+              <!-- If Subject Teacher -->
+              <div v-if="teacherPositionLabel !== 'Adviser' && teacherSubject" class="bg-gray-50 rounded-xl px-4 py-3">
+                <p class="text-xs text-gray-400 mb-1">Subject Field</p>
+                <p class="text-gray-800 font-semibold">{{ teacherSubject }}</p>
+              </div>
+
+              <!-- If Adviser -->
+              <div v-if="teacherGrade" class="bg-gray-50 rounded-xl px-4 py-3">
+                <p class="text-xs text-gray-400 mb-1">Advisory Grade Level</p>
+                <p class="text-gray-800 font-semibold">Grade {{ teacherGrade }}</p>
+              </div>
+
+              <div v-if="teacherSectionName" class="bg-gray-50 rounded-xl px-4 py-3">
+                <p class="text-xs text-gray-400 mb-1">Advisory Section</p>
+                <p class="text-gray-800 font-semibold">{{ teacherSectionName }}</p>
+              </div>
+            </template>
+
             <div v-if="userEmail" class="bg-gray-50 rounded-xl px-4 py-3">
               <p class="text-xs text-gray-400 mb-1">Email Address</p>
               <p class="text-gray-800 font-semibold">{{ userEmail }}</p>

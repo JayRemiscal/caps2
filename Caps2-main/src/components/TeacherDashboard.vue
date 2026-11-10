@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, reactive, watch, onMounted, onUnmounted, computed } from 'vue';
 import {
   Users, Send, CheckCircle2, Clock, Award, Search, UserPlus,
   FileText, X, CheckSquare, Square, Trash2, Bell, Upload,
@@ -89,7 +89,6 @@ const behaviorGrade = ref<'A' | 'B' | 'C' | 'D'>('C');
 
 const notifications = ref<any[]>([]);
 const showNotifications = ref(false);
-const showProfile = ref(false);
 const submitFormRef = ref<HTMLElement | null>(null);
 const isSubmitting = ref(false);
 const showViewModal = ref(false);
@@ -103,96 +102,158 @@ const currentStudentSearch = ref('');
 const previousStudentSearch = ref('');
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
 
+const getGradeNumber = (gradeLevel: string): number => {
+  const match = (gradeLevel || '').match(/\d+/);
+  return match ? parseInt(match[0]) : 0;
+};
+
 const filteredCurrentStudents = computed(() => {
   const q = currentStudentSearch.value.trim().toLowerCase();
-  if (!q) return currentStudents.value;
-  return currentStudents.value.filter(s =>
-    s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
-  );
+  let list = currentStudents.value;
+  if (q) {
+    list = list.filter(s =>
+      s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
+    );
+  }
+  return [...list].sort((a, b) => {
+    const secA = (a.currentSection || a.section || '').trim();
+    const secB = (b.currentSection || b.section || '').trim();
+    const secDiff = secA.localeCompare(secB, undefined, { numeric: true, sensitivity: 'base' });
+    if (secDiff !== 0) return secDiff;
+    return (a.fullName || '').localeCompare(b.fullName || '');
+  });
 });
 
 const filteredPreviousStudents = computed(() => {
   const q = previousStudentSearch.value.trim().toLowerCase();
-  if (!q) return previousStudents.value;
-  return previousStudents.value.filter(s =>
-    s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
-  );
+  let list = previousStudents.value;
+  if (q) {
+    list = list.filter(s =>
+      s.fullName.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q)
+    );
+  }
+  return [...list].sort((a, b) => {
+    const gradeA = getGradeNumber(a.gradeLevel);
+    const gradeB = getGradeNumber(b.gradeLevel);
+    if (gradeA !== gradeB) return gradeA - gradeB;
+    const secA = (a.currentSection || a.section || '').trim();
+    const secB = (b.currentSection || b.section || '').trim();
+    const secDiff = secA.localeCompare(secB, undefined, { numeric: true, sensitivity: 'base' });
+    if (secDiff !== 0) return secDiff;
+    return (a.fullName || '').localeCompare(b.fullName || '');
+  });
 });
 
-// ── All Students list (Student List tab) ──
+// ── Registrar-style Grouped Student List state ──
+const GRADE_ORDER = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
 const allStudentsSearch = ref('');
+const gradeSearchTerms = reactive<Record<string, string>>({
+  'Grade 7': '',
+  'Grade 8': '',
+  'Grade 9': '',
+  'Grade 10': '',
+  'Grade 11': '',
+  'Grade 12': '',
+});
+
+const expandedGrades = ref<Set<string>>(new Set());
+const expandedSections = ref<Set<string>>(new Set());
+
+const toggleGrade = (g: string) => {
+  if (expandedGrades.value.has(g)) {
+    expandedGrades.value.delete(g);
+  } else {
+    expandedGrades.value.add(g);
+  }
+  expandedGrades.value = new Set(expandedGrades.value);
+};
+
+const toggleSection = (k: string) => {
+  if (expandedSections.value.has(k)) {
+    expandedSections.value.delete(k);
+  } else {
+    expandedSections.value.add(k);
+  }
+  expandedSections.value = new Set(expandedSections.value);
+};
+
+const handleGradeSearch = (grade: string, value: string) => {
+  gradeSearchTerms[grade] = value;
+  if (value.trim()) {
+    expandedGrades.value.add(grade);
+    expandedGrades.value = new Set(expandedGrades.value);
+    const gradeEntry = groupedStudents.value.find(g => g.grade === grade);
+    if (gradeEntry) {
+      const newSections = new Set(expandedSections.value);
+      gradeEntry.sections.forEach(sec => newSections.add(`${grade}|${sec.name}`));
+      expandedSections.value = newSections;
+    }
+  }
+};
+
+const groupedStudents = computed(() => {
+  const map: Record<string, Record<string, Student[]>> = {};
+  for (const s of students.value) {
+    const g = s.gradeLevel || 'Unknown Grade';
+    const sec = s.currentSection || s.section || 'Unknown Section';
+    if (!map[g]) map[g] = {};
+    if (!map[g][sec]) map[g][sec] = [];
+    map[g][sec].push(s);
+  }
+
+  const grades = Object.keys(map).sort((a, b) => {
+    const ia = GRADE_ORDER.indexOf(a);
+    const ib = GRADE_ORDER.indexOf(b);
+    if (ia === -1 && ib === -1) return (getGradeNumber(a) - getGradeNumber(b)) || a.localeCompare(b);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+
+  const globalTerm = allStudentsSearch.value.toLowerCase().trim();
+  return grades.map(grade => {
+    const term = globalTerm || (gradeSearchTerms[grade] || '').toLowerCase().trim();
+    return {
+      grade,
+      sections: Object.keys(map[grade]).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).map(sec => {
+        const list = map[grade][sec];
+        const filtered = term
+          ? list.filter(s =>
+              s.fullName.toLowerCase().includes(term) ||
+              s.studentId.toLowerCase().includes(term) ||
+              (s.email && s.email.toLowerCase().includes(term))
+            )
+          : list;
+        return {
+          name: sec,
+          students: [...filtered].sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''))
+        };
+      }).filter(sg => sg.students.length > 0)
+    };
+  }).filter(g => g.sections.length > 0);
+});
+
+const totalFilteredStudentsCount = computed(() => {
+  return groupedStudents.value.reduce((total, g) => {
+    return total + g.sections.reduce((secTotal, s) => secTotal + s.students.length, 0);
+  }, 0);
+});
+
 const allStudentsFiltered = computed(() => {
-  const q = allStudentsSearch.value.trim().toLowerCase();
-  if (!q) return students.value;
-  return students.value.filter(s =>
-    s.fullName.toLowerCase().includes(q) ||
-    s.studentId.toLowerCase().includes(q) ||
-    s.gradeLevel.toLowerCase().includes(q) ||
-    (s.currentSection || s.section || '').toLowerCase().includes(q)
-  );
+  return groupedStudents.value.flatMap(g => g.sections.flatMap(s => s.students));
 });
 
-// ── Subject Teacher: grouped Student List state ──
-const subjectStudentSearch = ref('');
-const expandedGrades = ref<Record<string, boolean>>({});
-const expandedSections = ref<Record<string, boolean>>({});
-
-// Students pool for "Student List" tab when teacher is a subject teacher
-// (uses otherStudents which holds all students for no-grade, or currentStudents for grade-only)
-const subjectTeacherStudents = computed(() => {
-  // grade-only subject teacher uses currentStudents; no-grade uses otherStudents
-  return props.teacherGradeLevel && !props.teacherSection
-    ? currentStudents.value
-    : otherStudents.value;
-});
-
-// Filter by search term, then group by grade → section
-const subjectStudentsByGradeSection = computed(() => {
-  const q = subjectStudentSearch.value.trim().toLowerCase();
-  const pool = subjectTeacherStudents.value.filter(s =>
-    !q ||
-    s.fullName.toLowerCase().includes(q) ||
-    s.studentId.toLowerCase().includes(q) ||
-    s.gradeLevel.toLowerCase().includes(q) ||
-    (s.currentSection || s.section || '').toLowerCase().includes(q)
-  );
-
-  // Build a Map: gradeLabel → Map<sectionLabel, students[]>
-  const gradeMap = new Map<string, Map<string, Student[]>>();
-  for (const s of pool) {
-    const grade = s.gradeLevel || 'Unknown Grade';
-    const section = s.currentSection || s.section || 'Unknown Section';
-    if (!gradeMap.has(grade)) gradeMap.set(grade, new Map());
-    const secMap = gradeMap.get(grade)!;
-    if (!secMap.has(section)) secMap.set(section, []);
-    secMap.get(section)!.push(s);
+// Auto-expand all grade/section accordions when global search is active
+watch(allStudentsSearch, (val) => {
+  if (val.trim()) {
+    expandedGrades.value = new Set(GRADE_ORDER);
+    const secs = new Set<string>();
+    groupedStudents.value.forEach(g =>
+      g.sections.forEach(s => secs.add(`${g.grade}|${s.name}`))
+    );
+    expandedSections.value = secs;
   }
-
-  // Convert to sorted array structure
-  const result: { grade: string; sections: { section: string; students: Student[] }[] }[] = [];
-  const sortedGrades = [...gradeMap.keys()].sort((a, b) => getGradeNumber(a) - getGradeNumber(b));
-  for (const grade of sortedGrades) {
-    const secMap = gradeMap.get(grade)!;
-    const sections = [...secMap.keys()].sort().map(section => ({
-      section,
-      students: secMap.get(section)!,
-    }));
-    result.push({ grade, sections });
-  }
-  return result;
 });
-
-const toggleGrade = (grade: string) => {
-  expandedGrades.value[grade] = !expandedGrades.value[grade];
-};
-const isGradeExpanded = (grade: string) => !!expandedGrades.value[grade];
-
-const sectionKey = (grade: string, section: string) => `${grade}__${section}`;
-const toggleSection = (grade: string, section: string) => {
-  const key = sectionKey(grade, section);
-  expandedSections.value[key] = !expandedSections.value[key];
-};
-const isSectionExpanded = (grade: string, section: string) => !!expandedSections.value[sectionKey(grade, section)];
 
 type DashboardTab = 'students' | 'recommend' | 'history';
 const activeTab = ref<DashboardTab>('recommend');
@@ -200,11 +261,6 @@ const activeTab = ref<DashboardTab>('recommend');
 const showErrorModal = ref(false);
 const csvErrors = ref<string[]>([]);
 const csvSuccessCount = ref(0);
-
-const getGradeNumber = (gradeLevel: string): number => {
-  const match = gradeLevel.match(/\d+/);
-  return match ? parseInt(match[0]) : 0;
-};
 
 // Sort students by behavior grade: A (best) → B → C → D → unset (worst)
 const behaviorOrder: Record<string, number> = { A: 1, B: 2, C: 3, D: 4 };
@@ -629,6 +685,19 @@ onMounted(async () => {
   await loadElectionPhase();
   window.addEventListener('studentsUpdated', handleStudentsUpdated);
   window.addEventListener('notificationsUpdated', handleNotificationsUpdated);
+
+  // Default expand teacher's assigned grade/section, or Grade 7 if not assigned
+  if (props.teacherGradeLevel) {
+    const formattedGrade = props.teacherGradeLevel.startsWith('Grade')
+      ? props.teacherGradeLevel
+      : `Grade ${props.teacherGradeLevel}`;
+    expandedGrades.value.add(formattedGrade);
+    if (props.teacherSection) {
+      expandedSections.value.add(`${formattedGrade}|${props.teacherSection}`);
+    }
+  } else if (GRADE_ORDER.length > 0) {
+    expandedGrades.value.add(GRADE_ORDER[0]);
+  }
 });
 
 onUnmounted(() => {
@@ -639,147 +708,6 @@ onUnmounted(() => {
 
 <template>
   <PageContainer>
-    <div class="relative">
-      
-      <!-- Top Right Action Buttons -->
-      <div class="absolute top-0 right-0 z-10 flex items-center gap-2">
-        <button
-          @click="showProfile = !showProfile"
-          class="relative p-3 hover:bg-gray-100 rounded-full transition-colors"
-          title="Account Settings"
-        >
-          <User class="w-6 h-6 text-[#003399]" />
-        </button>
-        
-
-        
-        <div v-if="showProfile">
-          <div class="fixed inset-0 z-20" @click="showProfile = false" />
-          
-          <div class="absolute right-0 top-16 w-96 bg-white rounded-xl shadow-2xl border-2 border-[#003399]/20 z-30 overflow-hidden">
-            <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] p-6">
-              <div class="flex items-center gap-4">
-                <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg">
-                  <User class="w-8 h-8 text-[#003399]" />
-                </div>
-                <div class="flex-1">
-                  <h3 class="text-white text-xl font-bold">{{ teacherName }}</h3>
-                  <p class="text-white/80 text-sm">{{ teacherGradeLevel ? 'Adviser' : 'Subject Teacher' }}</p>
-                </div>
-              </div>
-            </div>
-            
-            <div class="p-6 space-y-4">
-              <div>
-                <h4 class="text-[#003399] font-bold text-sm mb-4 flex items-center gap-2">
-                  <Award class="w-4 h-4" />
-                  Account Information
-                </h4>
-                
-                <div class="space-y-3">
-                  <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <User class="w-5 h-5 text-[#003399] mt-0.5" />
-                    <div class="flex-1">
-                      <p class="text-xs text-gray-500 font-medium">Full Name</p>
-                      <p class="text-gray-900 font-semibold">{{ teacherName }}</p>
-                    </div>
-                  </div>
-                  
-                  <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <Mail class="w-5 h-5 text-[#003399] mt-0.5" />
-                    <div class="flex-1">
-                      <p class="text-xs text-gray-500 font-medium">Email Address</p>
-                      <p class="text-gray-900 font-semibold break-all">{{ teacherEmail }}</p>
-                    </div>
-                  </div>
-                  
-                  <div v-if="teacherGradeLevel" class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <GraduationCap class="w-5 h-5 text-[#003399] mt-0.5" />
-                    <div class="flex-1">
-                      <p class="text-xs text-gray-500 font-medium">Grade Level</p>
-                      <p class="text-gray-900 font-semibold">{{ teacherGradeLevel }}</p>
-                    </div>
-                  </div>
-                  
-                  <div v-if="teacherSection" class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <BookOpen class="w-5 h-5 text-[#003399] mt-0.5" />
-                    <div class="flex-1">
-                      <p class="text-xs text-gray-500 font-medium">Section</p>
-                      <p class="text-gray-900 font-semibold">{{ teacherSection }}</p>
-                    </div>
-                  </div>
-                  
-                  <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <Award class="w-5 h-5 text-[#003399] mt-0.5" />
-                    <div class="flex-1">
-                      <p class="text-xs text-gray-500 font-medium">Role</p>
-                      <p class="text-gray-900 font-semibold">{{ teacherGradeLevel ? 'Adviser' : 'Subject Teacher' }}</p>
-                    </div>
-                  </div>
-                  
-                  <div class="flex items-start gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
-                    <BookOpen class="w-5 h-5 text-green-600 mt-0.5" />
-                    <div class="flex-1">
-                      <p class="text-xs text-green-700 font-medium">
-                        ✨ You can recommend ANY student who meets the GWA and Behavior grade requirements.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              
-              <div class="pt-4 border-t border-gray-200">
-                <h4 class="text-[#003399] font-bold text-sm mb-3">Quick Statistics</h4>
-                
-                <!-- Adviser Statistics -->
-                <div v-if="teacherGradeLevel" class="space-y-2">
-                  <div class="grid grid-cols-2 gap-2 mb-2">
-                    <div class="text-center p-3 bg-green-50 rounded-lg border border-green-200">
-                      <p class="text-2xl font-bold text-green-700">{{ previousStudents.length }}</p>
-                      <p class="text-xs text-green-600 font-medium">Previous</p>
-                    </div>
-                    <div class="text-center p-3 bg-blue-50 rounded-lg border border-blue-200">
-                      <p class="text-2xl font-bold text-blue-700">{{ currentStudents.length }}</p>
-                      <p class="text-xs text-blue-600 font-medium">Current</p>
-                    </div>
-                  </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <div class="text-center p-3 bg-yellow-50 rounded-lg border border-yellow-200">
-                      <p class="text-2xl font-bold text-yellow-700">{{ otherStudents.length }}</p>
-                      <p class="text-xs text-yellow-600 font-medium">Other</p>
-                    </div>
-                    <div class="text-center p-3 bg-purple-50 rounded-lg border border-purple-200">
-                      <p class="text-2xl font-bold text-purple-700">{{ submittedCount }}</p>
-                      <p class="text-xs text-purple-600 font-medium">Recommended</p>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Subject Teacher Statistics -->
-                <div v-else class="grid grid-cols-2 gap-2">
-                  <div class="text-center p-3 bg-green-50 rounded-lg border border-green-200">
-                    <p class="text-2xl font-bold text-green-700">{{ recommendableStudents.length }}</p>
-                    <p class="text-xs text-green-600 font-medium">Enrolled Students</p>
-                  </div>
-                  <div class="text-center p-3 bg-purple-50 rounded-lg border border-purple-200">
-                    <p class="text-2xl font-bold text-purple-700">{{ submittedCount }}</p>
-                    <p class="text-xs text-purple-600 font-medium">Recommended</p>
-                  </div>
-                </div>
-              </div>
-              
-              <button
-                @click="showProfile = false"
-                class="w-full px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
       <StatsCard title="Enrolled Students" :value="recommendableStudents.length" subtitle="Grades may vary" color="green" :icon="Users" />
       <StatsCard title="Recommendations Made" :value="submittedCount" subtitle="Total submitted" color="purple" :icon="Send" />
@@ -923,94 +851,181 @@ onUnmounted(() => {
             </div>
           </div>
           <span class="bg-white/20 text-white text-sm font-bold px-4 py-1.5 rounded-full backdrop-blur-sm">
-            {{ allStudentsFiltered.length }} shown
+            {{ totalFilteredStudentsCount }} shown
           </span>
         </div>
       </div>
 
       <div class="p-6">
-        <!-- Search -->
-        <div class="relative mb-5">
+        <!-- Global Search -->
+        <div class="relative mb-4">
           <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             type="text"
             v-model="allStudentsSearch"
-            placeholder="Search by name, ID, grade or section..."
+            placeholder="Search all students..."
             autocomplete="off"
-            class="w-full pl-11 pr-4 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]/40 focus:border-[#003399] bg-white placeholder:text-gray-400 transition"
+            class="w-full pl-11 pr-9 py-2.5 border-2 border-[#66CCFF] rounded-xl focus:outline-none focus:border-[#003399] text-sm transition-colors"
           />
+          <button v-if="allStudentsSearch" @click="allStudentsSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+            <X class="w-4 h-4" />
+          </button>
         </div>
+        <p v-if="allStudentsSearch" class="text-xs text-gray-500 mb-3">
+          {{ totalFilteredStudentsCount }} result(s) for "{{ allStudentsSearch }}"
+        </p>
 
         <!-- Empty state -->
-        <div v-if="allStudentsFiltered.length === 0" class="text-center py-14">
-          <div class="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Users class="w-8 h-8 text-gray-400" />
-          </div>
-          <p class="text-gray-500 font-semibold mb-1">No students found</p>
+        <div v-if="groupedStudents.length === 0" class="text-center py-12 text-gray-500">
+          <Users class="w-16 h-16 mx-auto mb-4 opacity-30" />
+          <p class="font-semibold text-gray-500 mb-1">No students found</p>
           <p class="text-sm text-gray-400">Try a different search term.</p>
         </div>
 
-        <!-- Table -->
-        <div v-else class="overflow-x-auto rounded-xl border border-gray-200">
-          <table class="w-full">
-            <thead class="bg-[#003399]/5 border-b-2 border-[#003399]/20">
-              <tr>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Student ID</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Full Name</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Grade Level</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Section</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">GWA</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Behavior</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-              <tr
-                v-for="student in allStudentsFiltered"
-                :key="student.studentId"
-                class="hover:bg-[#003399]/5 transition-colors"
-              >
-                <td class="px-4 py-3 text-sm text-gray-700 font-mono">{{ student.studentId }}</td>
-                <td class="px-4 py-3 text-sm text-gray-900 font-semibold">{{ student.fullName }}</td>
-                <td class="px-4 py-3 text-sm text-gray-600">{{ student.gradeLevel }}</td>
-                <td class="px-4 py-3 text-sm">
-                  <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-[#003399]/10 text-[#003399]">
-                    {{ student.currentSection || student.section }}
-                  </span>
-                </td>
-                <td class="px-4 py-3 text-sm">
-                  <span v-if="student.gwa" class="inline-flex items-center gap-1 px-2.5 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold">{{ student.gwa.toFixed(2) }}%</span>
-                  <span v-else class="text-gray-400 italic text-xs">Not set</span>
-                </td>
-                <td class="px-4 py-3 text-sm">
-                  <span v-if="student.behaviorGrade" :class="`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border ${getBehaviorBadge(student.behaviorGrade).color}`">{{ getBehaviorBadge(student.behaviorGrade).label }}</span>
-                  <span v-else class="text-gray-400 italic text-xs">Not set</span>
-                </td>
-                <td class="px-4 py-3">
-                  <span v-if="recommendations.some(r => r.studentId === student.studentId)"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-gray-200 text-gray-600">
-                    <CheckCircle2 class="w-3 h-3" /> Recommended
-                  </span>
-                  <span v-else-if="getStudentRecStatus(student) === 'Highly Recommended' || getStudentRecStatus(student) === 'Recommended'"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                    <CheckCircle2 class="w-3 h-3" /> Can Recommend
-                  </span>
-                  <span v-else-if="getStudentRecStatus(student) === 'Not Yet Requested'"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
-                    <Clock class="w-3 h-3" /> Not Yet Requested
-                  </span>
-                  <span v-else-if="getStudentRecStatus(student) === 'Pending Request'"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
-                    <Clock class="w-3 h-3" /> Pending Request
-                  </span>
-                  <span v-else
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-600">
-                    <XCircle class="w-3 h-3" /> Not Eligible
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div v-else class="space-y-3">
+          <!-- Grade Level Group -->
+          <div v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="border-2 border-[#003399]/20 rounded-xl overflow-hidden">
+
+            <!-- Grade Header -->
+            <button
+              @click="toggleGrade(gradeGroup.grade)"
+              class="w-full flex items-center justify-between px-5 py-3 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white hover:from-[#002266] hover:to-[#003399] transition-all"
+            >
+              <div class="flex items-center gap-3">
+                <div class="w-7 h-7 bg-white/20 rounded-lg flex items-center justify-center">
+                  <Users class="w-4 h-4" />
+                </div>
+                <div class="text-left">
+                  <p class="font-bold text-sm sm:text-base leading-tight">{{ gradeGroup.grade }}</p>
+                  <p class="text-white/80 text-xs font-medium mt-0.5 leading-snug">
+                    {{ gradeGroup.sections.reduce((a, s) => a + s.students.length, 0) }} students &middot; {{ gradeGroup.sections.length }} section(s)
+                  </p>
+                </div>
+              </div>
+              <ChevronDown
+                class="w-5 h-5 transition-all duration-300"
+                :style="{ transform: expandedGrades.has(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }"
+              />
+            </button>
+
+            <!-- Grade Expanded Content -->
+            <div
+              class="grid transition-all duration-500 ease-in-out bg-white"
+              :style="{ gridTemplateRows: expandedGrades.has(gradeGroup.grade) ? '1fr' : '0fr', opacity: expandedGrades.has(gradeGroup.grade) ? 1 : 0 }"
+            >
+              <div class="overflow-hidden min-h-0 min-w-0">
+                <div class="max-h-[60vh] overflow-y-auto">
+                  <!-- Per-grade search -->
+                  <div class="px-5 py-3 border-b border-[#66CCFF]/30">
+                    <div class="relative">
+                      <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                      <input
+                        :value="gradeSearchTerms[gradeGroup.grade]"
+                        @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
+                        :placeholder="`Search in ${gradeGroup.grade}...`"
+                        class="w-full pl-11 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
+                      />
+                    </div>
+                  </div>
+
+                  <!-- Sections -->
+                  <div class="divide-y divide-gray-100">
+                    <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
+
+                      <!-- Section Header -->
+                      <button
+                        @click="toggleSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
+                        class="w-full flex items-center justify-between px-5 py-2.5 bg-[#F0F8FF] hover:bg-[#E0F0FF] transition-colors"
+                      >
+                        <div class="flex items-center gap-3">
+                          <div class="w-6 h-6 bg-[#003399]/10 rounded-md flex items-center justify-center">
+                            <Users class="w-3 h-3 text-[#003399]" />
+                          </div>
+                          <div class="text-left">
+                            <p class="font-semibold text-[#003399] text-sm">Section {{ sectionGroup.name }}</p>
+                            <p class="text-gray-500 text-xs">
+                              {{ sectionGroup.students.length }} student(s)
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronDown
+                          class="w-4 h-4 text-[#003399] transition-all duration-300"
+                          :style="{ transform: expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }"
+                        />
+                      </button>
+
+                      <!-- Student Table -->
+                      <div
+                        class="grid transition-all duration-500 ease-in-out"
+                        :style="{ gridTemplateRows: expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }"
+                      >
+                        <div class="overflow-hidden min-h-0 min-w-0">
+                          <div class="overflow-x-auto" v-if="expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
+                            <table class="w-full">
+                              <thead>
+                                <tr class="bg-gray-50 border-b border-gray-200">
+                                  <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
+                                  <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Full Name</th>
+                                  <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
+                                  <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">GWA</th>
+                                  <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Behavior</th>
+                                  <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody class="divide-y divide-gray-100">
+                                <tr
+                                  v-for="(student, idx) in sectionGroup.students"
+                                  :key="student.studentId"
+                                  :class="['border-b border-gray-100 hover:bg-[#F0F8FF] transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
+                                >
+                                  <td class="py-3 px-4 text-gray-800 font-mono text-sm whitespace-nowrap">{{ student.studentId }}</td>
+                                  <td class="py-3 px-4 font-semibold text-gray-900 text-sm whitespace-nowrap">{{ student.fullName }}</td>
+                                  <td class="py-3 px-4 text-gray-600 text-sm whitespace-nowrap">{{ student.email }}</td>
+                                  <td class="py-3 px-4 text-sm whitespace-nowrap">
+                                    <span v-if="student.gwa" class="inline-flex items-center gap-1 px-2.5 py-1 bg-green-100 text-green-800 rounded-full text-xs font-semibold">{{ student.gwa.toFixed(2) }}%</span>
+                                    <span v-else class="text-gray-400 italic text-xs">Not set</span>
+                                  </td>
+                                  <td class="py-3 px-4 text-sm whitespace-nowrap">
+                                    <span v-if="student.behaviorGrade" :class="`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border ${getBehaviorBadge(student.behaviorGrade).color}`">{{ getBehaviorBadge(student.behaviorGrade).label }}</span>
+                                    <span v-else class="text-gray-400 italic text-xs">Not set</span>
+                                  </td>
+                                  <td class="py-3 px-4 text-center whitespace-nowrap">
+                                    <span v-if="recommendations.some(r => r.studentId === student.studentId)"
+                                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-gray-200 text-gray-600">
+                                      <CheckCircle2 class="w-3.5 h-3.5" /> Recommended
+                                    </span>
+                                    <span v-else-if="getStudentRecStatus(student) === 'Highly Recommended' || getStudentRecStatus(student) === 'Recommended'"
+                                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                                      <CheckCircle2 class="w-3.5 h-3.5" /> Can Recommend
+                                    </span>
+                                    <span v-else-if="getStudentRecStatus(student) === 'Not Yet Requested'"
+                                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                                      <Clock class="w-3.5 h-3.5" /> Not Yet Requested
+                                    </span>
+                                    <span v-else-if="getStudentRecStatus(student) === 'Pending Request'"
+                                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                                      <Clock class="w-3.5 h-3.5" /> Pending Request
+                                    </span>
+                                    <span v-else
+                                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-red-100 text-red-600">
+                                      <XCircle class="w-3.5 h-3.5" /> Not Eligible
+                                    </span>
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+
+          </div>
         </div>
       </div>
     </Card>

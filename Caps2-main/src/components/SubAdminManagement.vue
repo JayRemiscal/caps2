@@ -956,7 +956,7 @@ const roleFilterOptions = computed(() => [
             </div>
 
             <!-- Teacher-specific fields -->
-            <div v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || selectedAdmin.subjectField)" 
+            <div v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || (selectedAdmin.teacherType !== 'adviser' && selectedAdmin.subjectField))" 
                  :class="['grid grid-cols-1 gap-2.5 mt-2.5', (selectedAdmin.gradeLevel && selectedAdmin.section) ? 'sm:grid-cols-2' : 'grid-cols-1']">
               <div v-if="selectedAdmin.gradeLevel" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
                 <label class="text-xs text-blue-700 font-semibold">Grade Level</label>
@@ -966,7 +966,7 @@ const roleFilterOptions = computed(() => [
                 <label class="text-xs text-blue-700 font-semibold">Section</label>
                 <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.section }}</p>
               </div>
-              <div v-if="selectedAdmin.subjectField" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
+              <div v-if="selectedAdmin.teacherType !== 'adviser' && !selectedAdmin.gradeLevel && selectedAdmin.subjectField" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
                 <label class="text-xs text-blue-700 font-semibold">Subject Field</label>
                 <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.subjectField }}</p>
               </div>
