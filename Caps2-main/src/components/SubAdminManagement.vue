@@ -563,7 +563,13 @@ const roleFilterOptions = computed(() => [
         <div class="relative flex-1">
           <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
-            type="text"
+            type="search"
+            name="search_subadmins_field"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            :readonly="showEditModal || showAddModal || showDetailsModal"
             placeholder="Search by name or email..."
             v-model="searchQuery"
             class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
@@ -885,106 +891,98 @@ const roleFilterOptions = computed(() => [
 
 
     <!-- Details Modal -->
-    <BaseModal :open="showDetailsModal && !!selectedAdmin" @update:open="!$event && (showDetailsModal = false, selectedAdmin = null)" maxWidth="2xl">
+    <BaseModal :open="showDetailsModal && !!selectedAdmin" @update:open="!$event && (showDetailsModal = false, selectedAdmin = null)" maxWidth="md">
       <template #header v-if="selectedAdmin">
         <!-- Header -->
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-12 h-12 bg-white/20 backdrop-blur rounded-full flex items-center justify-center">
-              <User class="w-6 h-6 text-white" />
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-5 py-3.5 flex items-center justify-between rounded-t-2xl">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 bg-white/20 backdrop-blur rounded-xl flex items-center justify-center">
+              <User class="w-5 h-5 text-white" />
             </div>
             <div>
-              <h2 class="text-white text-xl font-bold">Account Details</h2>
-              <p class="text-[#99DDFF] text-sm">{{ selectedAdmin.fullName }}</p>
+              <h2 class="text-white text-base font-bold leading-tight">Account Details</h2>
+              <p class="text-[#99DDFF] text-xs leading-tight">{{ selectedAdmin.fullName }}</p>
             </div>
           </div>
           <button
             @click="showDetailsModal = false; selectedAdmin = null;"
-            class="p-2 hover:bg-white/10 rounded-lg transition-colors"
+            class="p-1.5 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
           >
-            <X class="w-5 h-5 text-white" />
+            <X class="w-4 h-4 text-white" />
           </button>
         </div>
       </template>
 
       <template #default v-if="selectedAdmin">
         <!-- Body -->
-        <div class="p-6 space-y-6">
-          <!-- Profile Section -->
-          <div class="flex items-center gap-4 p-4 bg-gradient-to-br from-[#F0F8FF] to-white rounded-xl border-2 border-[#66CCFF]">
-            <div class="w-20 h-20 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-full flex items-center justify-center shadow-lg">
-              <User class="w-10 h-10 text-white" />
+        <div class="p-4 sm:p-5 space-y-4">
+          <!-- Profile Section (Compact) -->
+          <div class="flex items-center gap-3 p-3 bg-gradient-to-br from-[#F0F8FF] to-white rounded-xl border border-[#66CCFF]/60 shadow-xs">
+            <div class="w-11 h-11 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-xl flex items-center justify-center shadow-xs shrink-0">
+              <User class="w-6 h-6 text-white" />
             </div>
-            <div class="flex-1">
-              <h3 class="text-[#003399] text-2xl font-bold mb-1">{{ selectedAdmin.fullName }}</h3>
-              <span :class="`inline-flex px-3 py-1 rounded-full text-sm font-bold border shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
+            <div class="flex-1 min-w-0">
+              <h3 class="text-[#003399] text-base font-bold truncate leading-tight">{{ selectedAdmin.fullName }}</h3>
+              <span :class="`inline-flex px-2 py-0.5 rounded-full text-xs font-bold border mt-1 shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
                 {{ getRoleLabel(selectedAdmin.role) }}
               </span>
             </div>
           </div>
 
           <!-- Account Information -->
-          <div class="space-y-4">
-            <h3 class="text-[#003399] font-bold text-lg border-b-2 border-[#66CCFF] pb-2">Account Information</h3>
+          <div class="space-y-2.5">
+            <h3 class="text-[#003399] font-bold text-sm border-b border-[#66CCFF]/40 pb-1.5">Account Information</h3>
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <div class="flex items-center gap-2 mb-2">
-                  <Mail class="w-4 h-4 text-[#003399]"/>
-                  <label class="text-sm text-gray-600 font-semibold">Email Address</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
+                <div class="flex items-center gap-1.5 mb-1">
+                  <Mail class="w-3.5 h-3.5 text-[#003399]"/>
+                  <label class="text-xs text-gray-500 font-semibold">Email Address</label>
                 </div>
-                <p class="text-gray-900 font-medium">{{ selectedAdmin.email }}</p>
+                <p class="text-gray-900 font-medium text-sm truncate">{{ selectedAdmin.email }}</p>
               </div>
 
-              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <div class="flex items-center gap-2 mb-2">
-                  <Shield class="w-4 h-4 text-[#003399]"/>
-                  <label class="text-sm text-gray-600 font-semibold">Role</label>
+              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
+                <div class="flex items-center gap-1.5 mb-1">
+                  <Shield class="w-3.5 h-3.5 text-[#003399]"/>
+                  <label class="text-xs text-gray-500 font-semibold">Role</label>
                 </div>
                 <div>
-                  <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
+                  <span :class="`inline-flex px-2 py-0.5 rounded-full text-xs font-bold border shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
                     {{ getRoleLabel(selectedAdmin.role) }}
                   </span>
                 </div>
-              </div>
-
-              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <div class="flex items-center gap-2 mb-2">
-                  <User class="w-4 h-4 text-[#003399]"/>
-                  <label class="text-sm text-gray-600 font-semibold">Account ID</label>
-                </div>
-                <p class="text-gray-900 font-mono text-sm">{{ selectedAdmin.id }}</p>
               </div>
             </div>
 
             <!-- Teacher-specific fields -->
             <div v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || selectedAdmin.subjectField)" 
-                 :class="['grid grid-cols-1 gap-4 mt-4', (selectedAdmin.gradeLevel && selectedAdmin.section) ? 'md:grid-cols-2' : 'md:grid-cols-1']">
-              <div v-if="selectedAdmin.gradeLevel" class="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                <label class="text-sm text-blue-700 font-semibold">Grade Level</label>
-                <p class="text-blue-900 font-bold text-lg">{{ selectedAdmin.gradeLevel }}</p>
+                 :class="['grid grid-cols-1 gap-2.5 mt-2.5', (selectedAdmin.gradeLevel && selectedAdmin.section) ? 'sm:grid-cols-2' : 'grid-cols-1']">
+              <div v-if="selectedAdmin.gradeLevel" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
+                <label class="text-xs text-blue-700 font-semibold">Grade Level</label>
+                <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.gradeLevel }}</p>
               </div>
-              <div v-if="selectedAdmin.section" class="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                <label class="text-sm text-blue-700 font-semibold">Section</label>
-                <p class="text-blue-900 font-bold text-lg">{{ selectedAdmin.section }}</p>
+              <div v-if="selectedAdmin.section" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
+                <label class="text-xs text-blue-700 font-semibold">Section</label>
+                <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.section }}</p>
               </div>
-              <div v-if="selectedAdmin.subjectField" class="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                <label class="text-sm text-blue-700 font-semibold">Subject Field</label>
-                <p class="text-blue-900 font-bold text-lg">{{ selectedAdmin.subjectField }}</p>
+              <div v-if="selectedAdmin.subjectField" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
+                <label class="text-xs text-blue-700 font-semibold">Subject Field</label>
+                <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.subjectField }}</p>
               </div>
             </div>
           </div>
 
           <!-- System Information -->
-          <div class="space-y-4">
-            <h3 class="text-[#003399] font-bold text-lg border-b-2 border-[#66CCFF] pb-2">System Information</h3>
+          <div class="space-y-2.5">
+            <h3 class="text-[#003399] font-bold text-sm border-b border-[#66CCFF]/40 pb-1.5">System Information</h3>
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <label class="text-sm text-gray-600 font-semibold">Created At</label>
-                <p class="text-gray-900 font-medium">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
+                <label class="text-xs text-gray-500 font-semibold">Created At</label>
+                <p class="text-gray-900 font-medium text-xs mt-0.5">
                   {{ new Date(selectedAdmin.createdAt).toLocaleString('en-US', {
-                    month: 'long',
+                    month: 'short',
                     day: 'numeric',
                     year: 'numeric',
                     hour: 'numeric',
@@ -994,103 +992,103 @@ const roleFilterOptions = computed(() => [
                 </p>
               </div>
 
-              <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <label class="text-sm text-gray-600 font-semibold">Created By</label>
-                <p class="text-gray-900 font-medium">{{ selectedAdmin.createdBy }}</p>
+              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
+                <label class="text-xs text-gray-500 font-semibold">Created By</label>
+                <p class="text-gray-900 font-medium text-xs mt-0.5 truncate">{{ selectedAdmin.createdBy }}</p>
               </div>
             </div>
           </div>
 
           <!-- Role Permissions -->
-          <div class="space-y-4">
-            <h3 class="text-[#003399] font-bold text-lg border-b-2 border-[#66CCFF] pb-2">Role Permissions</h3>
+          <div class="space-y-2">
+            <h3 class="text-[#003399] font-bold text-sm border-b border-[#66CCFF]/40 pb-1.5">Role Permissions</h3>
             
-            <div class="p-4 bg-gradient-to-br from-purple-50 to-blue-50 rounded-lg border border-purple-200">
-              <ul v-if="selectedAdmin.role === 'teacher'" class="space-y-2 text-sm text-gray-700">
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+            <div class="p-3 bg-gradient-to-br from-purple-50/70 to-blue-50/70 rounded-xl border border-purple-200/80">
+              <ul v-if="selectedAdmin.role === 'teacher'" class="space-y-1.5 text-xs text-gray-700">
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>View student Previous General Percentage (set by Registrar only)</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>Make recommendations for students in Grade {{ selectedAdmin.gradeLevel }} - Section {{ selectedAdmin.section }}</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>View candidacy applications</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot approve/reject applications</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot manage student accounts</span>
                 </li>
               </ul>
-              <ul v-else-if="selectedAdmin.role === 'principal'" class="space-y-2 text-sm text-gray-700">
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+              <ul v-else-if="selectedAdmin.role === 'principal'" class="space-y-1.5 text-xs text-gray-700">
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>View all candidacy applications</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>View monitoring dashboard</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>View election results and archives</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot approve/reject applications</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot modify election settings</span>
                 </li>
               </ul>
-              <ul v-else-if="selectedAdmin.role === 'registrar'" class="space-y-2 text-sm text-gray-700">
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+              <ul v-else-if="selectedAdmin.role === 'registrar'" class="space-y-1.5 text-xs text-gray-700">
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>Add and manage student records</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>Import/export student data via Excel</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>Send notifications to teachers</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot approve candidacy applications</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot modify election settings</span>
                 </li>
               </ul>
-              <ul v-else-if="selectedAdmin.role === 'studentaffair'" class="space-y-2 text-sm text-gray-700">
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+              <ul v-else-if="selectedAdmin.role === 'studentaffair'" class="space-y-1.5 text-xs text-gray-700">
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>Record student behavior</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>View student behavior reports</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-green-600 mt-0.5">✓</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-green-600 font-bold">✓</span>
                   <span>Monitor disciplinary records</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot manage student accounts</span>
                 </li>
-                <li class="flex items-start gap-2">
-                  <span class="text-red-600 mt-0.5">✗</span>
+                <li class="flex items-start gap-1.5">
+                  <span class="text-red-600 font-bold">✗</span>
                   <span>Cannot modify system settings</span>
                 </li>
               </ul>
@@ -1102,10 +1100,10 @@ const roleFilterOptions = computed(() => [
 
       <template #footer v-if="selectedAdmin">
         <!-- Footer -->
-        <div class="bg-white border-t border-slate-200 px-6 py-4 flex justify-end gap-3">
+        <div class="bg-white border-t border-slate-200 px-5 py-3 flex justify-end gap-3 rounded-b-2xl">
           <button
             @click="showDetailsModal = false; selectedAdmin = null;"
-            class="px-6 py-2 bg-[#003399] text-white rounded-lg hover:bg-[#002266] transition-colors font-semibold"
+            class="px-5 py-2 bg-[#003399] hover:bg-[#002266] text-white rounded-xl transition-colors font-semibold text-sm cursor-pointer shadow-sm"
           >
             Close
           </button>

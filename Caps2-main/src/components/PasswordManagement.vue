@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { 
   Shield, 
   User, 
@@ -156,7 +156,28 @@ onMounted(() => {
   loadSubAdminsForReset();
 });
 
+let savedSearchBeforeModal = '';
+
+watch(showResetModal, (isOpen) => {
+  if (isOpen) {
+    savedSearchBeforeModal = pwMgmtSearch.value;
+  } else {
+    if (savedSearchBeforeModal !== undefined && pwMgmtSearch.value !== savedSearchBeforeModal) {
+      pwMgmtSearch.value = savedSearchBeforeModal;
+    }
+  }
+});
+
+watch(pwMgmtSearch, (newVal) => {
+  if (showResetModal.value && newVal !== savedSearchBeforeModal) {
+    nextTick(() => {
+      pwMgmtSearch.value = savedSearchBeforeModal;
+    });
+  }
+});
+
 const openResetModal = (account: any) => {
+  savedSearchBeforeModal = pwMgmtSearch.value;
   resetTarget.value = {
     id: isRegistrar.value ? account.studentId : account.id,
     name: account.fullName,
@@ -169,6 +190,24 @@ const openResetModal = (account: any) => {
   showResetPw.value = false;
   showResetConfirmPw.value = false;
   showResetModal.value = true;
+
+  // Protect background table from browser autofill
+  setTimeout(() => {
+    if (showResetModal.value) {
+      if (pwMgmtSearch.value !== savedSearchBeforeModal) {
+        pwMgmtSearch.value = savedSearchBeforeModal;
+      }
+      resetNewPassword.value = '';
+      resetConfirmPassword.value = '';
+    }
+  }, 50);
+  setTimeout(() => {
+    if (showResetModal.value) {
+      if (pwMgmtSearch.value !== savedSearchBeforeModal) {
+        pwMgmtSearch.value = savedSearchBeforeModal;
+      }
+    }
+  }, 150);
 };
 
 const closeResetModal = () => {
@@ -217,7 +256,14 @@ const handleForceReset = async () => {
           <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           <input
             v-model="pwMgmtSearch"
-            type="text"
+            type="search"
+            name="subadmin_password_search_filter"
+            id="subadmin_password_search_filter"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            :readonly="showResetModal"
             :placeholder="isRegistrar ? 'Search by name or student ID...' : 'Search by name or email...'"
             class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
           />
@@ -538,6 +584,8 @@ const handleForceReset = async () => {
               <input 
                 v-model="resetNewPassword" 
                 :type="showResetPw ? 'text' : 'password'" 
+                name="new_password_reset_field"
+                autocomplete="new-password"
                 class="w-full border-2 border-[#66CCFF]/60 focus:border-[#003399] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors pr-11" 
                 placeholder="Min. 6 characters" 
               />
@@ -559,6 +607,8 @@ const handleForceReset = async () => {
               <input 
                 v-model="resetConfirmPassword" 
                 :type="showResetConfirmPw ? 'text' : 'password'" 
+                name="confirm_password_reset_field"
+                autocomplete="new-password"
                 class="w-full border-2 border-[#66CCFF]/60 focus:border-[#003399] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors pr-11" 
                 placeholder="Confirm new password" 
               />
