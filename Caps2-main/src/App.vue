@@ -913,15 +913,27 @@ const shouldShowMaintenance = computed(() => {
                 : 'text-white hover:bg-white/10'
             }`"
           >
-            <div class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border border-white/30">
+            <div 
+              class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border"
+              :class="activeModule === 'profile' ? 'border-[#003399]/20' : 'border-white/30'"
+            >
               <img v-if="currentStudentPhoto" :src="currentStudentPhoto" alt="Photo" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full bg-white/20 flex items-center justify-center">
+              <div 
+                v-else 
+                class="w-full h-full flex items-center justify-center"
+                :class="activeModule === 'profile' ? 'bg-[#003399]/10 text-[#003399]' : 'bg-white/20 text-white'"
+              >
                 <User class="w-4 h-4" />
               </div>
             </div>
-            <div class="flex-1 text-left">
-              <p class="text-sm font-semibold leading-tight">{{ userName }}</p>
-              <p class="text-[11px] text-white/70 leading-tight">Student</p>
+            <div class="flex-1 text-left min-w-0">
+              <p class="text-sm font-semibold leading-tight truncate">{{ userName }}</p>
+              <p 
+                class="text-[11px] leading-tight font-medium"
+                :class="activeModule === 'profile' ? 'text-[#003399]/70' : 'text-white/70'"
+              >
+                Student
+              </p>
             </div>
           </button>
         </div>

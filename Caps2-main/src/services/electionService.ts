@@ -30,15 +30,33 @@ function toConfig(row: any): ElectionConfig {
   };
 }
 
+let cachedConfig: ElectionConfig | null = null;
+let lastConfigFetch = 0;
+
 export const electionService = {
-  async getConfig(): Promise<ElectionConfig | null> {
+  invalidateCache(): void {
+    cachedConfig = null;
+    lastConfigFetch = 0;
+  },
+
+  async getConfig(forceRefresh = false): Promise<ElectionConfig | null> {
+    if (!forceRefresh && cachedConfig && (Date.now() - lastConfigFetch < 10000)) {
+      return { ...cachedConfig };
+    }
     const { data, error } = await supabase
       .from('election_config').select('*').order('id', { ascending: false }).limit(1).maybeSingle();
-    if (error || !data) return null;
-    return toConfig(data);
+    if (error || !data) {
+      cachedConfig = null;
+      return null;
+    }
+    cachedConfig = toConfig(data);
+    lastConfigFetch = Date.now();
+    return { ...cachedConfig };
   },
 
   async saveConfig(config: ElectionConfig): Promise<void> {
+    cachedConfig = null;
+    lastConfigFetch = 0;
     const row = {
       election_name: config.electionName,
       description: config.description ?? null,
@@ -60,12 +78,16 @@ export const electionService = {
   },
 
   async setPublished(id: number, published: boolean): Promise<void> {
+    cachedConfig = null;
+    lastConfigFetch = 0;
     const { error } = await supabase
       .from('election_config').update({ ballot_published: published }).eq('id', id);
     if (error) throw error;
   },
 
   async setResultsPublished(id: number, published: boolean): Promise<void> {
+    cachedConfig = null;
+    lastConfigFetch = 0;
     const { error } = await supabase
       .from('election_config').update({ results_published: published }).eq('id', id);
     if (error) throw error;

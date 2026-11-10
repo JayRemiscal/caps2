@@ -76,22 +76,51 @@ const canSeeResults = computed(() => isResultsPublished.value || canViewUnpublis
 
 const electionConfigId = ref<number | undefined>(undefined);
 
-const checkPublicationStatus = async () => {
+const syncElectionConfig = (config: any) => {
+  if (config) {
+    electionConfigId.value = config.id;
+    isResultsPublished.value = config.resultsPublished ?? false;
+    isVotingEnded.value = new Date() > new Date(config.votingEnd);
+    const now = new Date();
+    const preStart = new Date(config.preElectionStart);
+    const preEnd = new Date(config.preElectionEnd);
+    const votingStart = new Date(config.votingStart);
+    const votingEnd = new Date(config.votingEnd);
+    const postStart = new Date(config.postElectionStart);
+    if (now >= postStart) currentPhase.value = 'post-election';
+    else if (now >= votingStart && now <= votingEnd) currentPhase.value = 'voting';
+    else if (now >= preStart && now <= preEnd) currentPhase.value = 'pre-election';
+    else currentPhase.value = 'none';
+  } else {
+    electionConfigId.value = undefined;
+    isResultsPublished.value = false;
+    isVotingEnded.value = false;
+    currentPhase.value = 'none';
+  }
+};
+
+const checkElectionConfig = async () => {
   try {
     const config = await electionService.getConfig();
-    if (config) {
-      electionConfigId.value = config.id;
-      isResultsPublished.value = config.resultsPublished ?? false;
-    }
+    syncElectionConfig(config);
   } catch (error) {
-    console.error('Failed to check publication status:', error);
+    console.error('Failed to check election config:', error);
+  }
+};
+
+const checkPublicationStatus = checkElectionConfig;
+const checkPhase = checkElectionConfig;
+const checkVotingStatus = checkElectionConfig;
+
+const handleResultsPublicationChanged = async () => {
+  await checkElectionConfig();
+  if (canSeeResults.value) {
+    await loadResults();
   }
 };
 
 const handleStorageChange = async () => {
-  await checkPublicationStatus();
-  await checkPhase();
-  await checkVotingStatus();
+  await checkElectionConfig();
   await loadResults();
 };
 
@@ -121,28 +150,29 @@ const loadArchivedElections = async () => {
 
 onMounted(async () => {
   try {
-    await checkPublicationStatus();
-    await checkPhase();
-    await checkVotingStatus();
-    await loadResults();
-    await loadArchivedElections();
+    const config = await electionService.getConfig();
+    syncElectionConfig(config);
+
+    await Promise.all([
+      loadResults(),
+      loadArchivedElections(),
+    ]);
   } finally {
     isLoading.value = false;
   }
 
   window.addEventListener('storage', handleStorageChange);
-  window.addEventListener('resultsPublicationChanged', checkPublicationStatus);
+  window.addEventListener('resultsPublicationChanged', handleResultsPublicationChanged);
   window.addEventListener('votesUpdated', loadResults);
   window.addEventListener('candidatesUpdated', loadResults);
 
   const interval = setInterval(async () => {
-    await checkPhase();
-    await checkVotingStatus();
+    await checkElectionConfig();
   }, 60000);
 
   onUnmounted(() => {
     window.removeEventListener('storage', handleStorageChange);
-    window.removeEventListener('resultsPublicationChanged', checkPublicationStatus);
+    window.removeEventListener('resultsPublicationChanged', handleResultsPublicationChanged);
     window.removeEventListener('votesUpdated', loadResults);
     window.removeEventListener('candidatesUpdated', loadResults);
     clearInterval(interval);
@@ -213,31 +243,6 @@ const confirmResolveTie = async () => {
   }
 };
 
-const checkPhase = async () => {
-  try {
-    const config = await electionService.getConfig();
-    if (!config) { currentPhase.value = 'none'; return; }
-    const now = new Date();
-    const preStart = new Date(config.preElectionStart);
-    const preEnd = new Date(config.preElectionEnd);
-    const votingStart = new Date(config.votingStart);
-    const votingEnd = new Date(config.votingEnd);
-    const postStart = new Date(config.postElectionStart);
-    if (now >= postStart) currentPhase.value = 'post-election';
-    else if (now >= votingStart && now <= votingEnd) currentPhase.value = 'voting';
-    else if (now >= preStart && now <= preEnd) currentPhase.value = 'pre-election';
-    else currentPhase.value = 'none';
-  } catch { currentPhase.value = 'none'; }
-};
-
-const checkVotingStatus = async () => {
-  try {
-    const config = await electionService.getConfig();
-    if (!config) { isVotingEnded.value = false; return; }
-    isVotingEnded.value = new Date() > new Date(config.votingEnd);
-  } catch { isVotingEnded.value = false; }
-};
-
 const POSITION_ORDER = [
   'President',
   'Vice President for Religious Affairs',
@@ -250,16 +255,28 @@ const POSITION_ORDER = [
 ];
 
 const loadResults = async () => {
+  if (!canSeeResults.value) {
+    results.value = [];
+    totalVotes.value = 0;
+    validVotes.value = 0;
+    invalidVotes.value = 0;
+    notVoted.value = 0;
+    turnoutRate.value = '0.0%';
+    return;
+  }
   try {
-    const tally = await voteService.getTally();
-    const allStudents = await studentService.getAll();
+    const [tally, allStudents, totalVotesCast, allApplications, allCandidates] = await Promise.all([
+      voteService.getTally(),
+      studentService.getAll(),
+      voteService.getTotalVoters(),
+      candidateService.getAllApplications(),
+      candidateService.getAllCandidates(),
+    ]);
+
     const activeStudents = allStudents.filter(s => !s.status || s.status === 'active');
     const totalRegisteredVoters = activeStudents.length;
-    const totalVotesCast = await voteService.getTotalVoters();
-    const allApplications = await candidateService.getAllApplications();
 
     // Fetch candidate photos and party associations so they display correctly in results
-    const allCandidates = await candidateService.getAllCandidates();
     const photoMap: Record<string, string> = {};
     const partyMap: Record<string, string> = {};
     allCandidates.forEach(c => { 
