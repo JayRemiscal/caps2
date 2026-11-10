@@ -8,6 +8,7 @@ import { candidateService } from '../services/candidateService';
 import { incidentService } from '../services/incidentService';
 import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
+import StatsCard from './ui/stats-card.vue';
 import BaseModal from './common/BaseModal.vue';
 import BaseSelect from './common/BaseSelect.vue';
 import { authService, type SubAdmin } from '../services/authService';
@@ -603,65 +604,35 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     <template v-else>
 
     <!-- ── Stat Cards ── -->
-    <div class="mb-4 sm:mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-      <!-- Registered -->
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow flex items-center justify-between sm:flex-col sm:items-start sm:justify-start">
-        <div class="absolute top-0 left-0 w-1 h-full bg-[#003399] rounded-l-2xl"></div>
-        <div class="flex items-center gap-3 sm:mb-2">
-          <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 border border-blue-100 group-hover:bg-blue-100 transition-colors">
-            <Users class="w-5 h-5 text-[#003399]" />
-          </div>
-          <div>
-            <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Registered</p>
-            <p class="text-gray-400 text-[11px] mt-0.5 font-medium sm:hidden">Total voters enrolled</p>
-          </div>
-        </div>
-        <div class="text-right sm:text-left">
-          <p class="text-[#003399] text-2xl sm:text-3xl font-extrabold">{{ totalVoters }}</p>
-          <p class="hidden sm:block text-gray-400 text-xs mt-0.5 font-medium">Total voters enrolled</p>
-        </div>
-      </div>
-      <!-- Voted -->
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow flex items-center justify-between sm:flex-col sm:items-start sm:justify-start">
-        <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500 rounded-l-2xl"></div>
-        <div class="flex items-center gap-3 sm:mb-2">
-          <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0 border border-emerald-100 group-hover:bg-emerald-100 transition-colors">
-            <CheckCircle class="w-5 h-5 text-emerald-600" />
-          </div>
-          <div>
-            <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Voted</p>
-            <p class="text-gray-400 text-[11px] mt-0.5 font-medium sm:hidden">Ballots cast</p>
-          </div>
-        </div>
-        <div class="text-right sm:text-left">
-          <p class="text-emerald-600 text-2xl sm:text-3xl font-extrabold">{{ votesCast }}</p>
-          <p class="hidden sm:block text-gray-400 text-xs mt-0.5 font-medium">Ballots cast</p>
-        </div>
-      </div>
-      <!-- Turnout -->
-      <div class="relative bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5 overflow-hidden group hover:shadow-md transition-shadow flex items-center justify-between sm:flex-col sm:items-start sm:justify-start">
-        <div class="absolute top-0 left-0 w-1 h-full bg-[#FFCC33] rounded-l-2xl"></div>
-        <div class="flex items-center gap-3 sm:mb-2">
-          <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0 border border-amber-100 group-hover:bg-amber-100 transition-colors">
-            <TrendingUp class="w-5 h-5 text-amber-600" />
-          </div>
-          <div>
-            <p class="text-gray-500 text-xs font-bold uppercase tracking-widest">Turnout</p>
-            <p class="text-gray-400 text-[11px] mt-0.5 font-medium sm:hidden">Participation rate</p>
-          </div>
-        </div>
-        <div class="text-right sm:text-left">
-          <p class="text-amber-600 text-2xl sm:text-3xl font-extrabold">{{ turnoutRate }}%</p>
-          <p class="hidden sm:block text-gray-400 text-xs mt-0.5 font-medium">Participation rate</p>
-        </div>
-      </div>
+    <div class="mb-4 sm:mb-6 grid grid-cols-3 gap-2 sm:gap-6">
+      <StatsCard
+        title="Registered"
+        :value="totalVoters"
+        :icon="Users"
+        color="blue"
+        description="Total enrolled voters"
+      />
+      <StatsCard
+        title="Voted"
+        :value="votesCast"
+        :icon="CheckCircle"
+        color="green"
+        description="Ballots cast"
+      />
+      <StatsCard
+        title="Turnout"
+        :value="`${turnoutRate}%`"
+        :icon="TrendingUp"
+        color="yellow"
+        description="Participation rate"
+      />
     </div>
 
-    <!-- ── Voter List ── -->
+    <!-- ── Student List ── -->
     <div class="bg-white border border-gray-100 shadow-sm rounded-2xl">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between p-4 sm:p-6 gap-4 border-b border-gray-100">
         <div>
-          <h3 class="text-[#003399] text-lg sm:text-xl font-extrabold mb-0.5">Voter List</h3>
+          <h3 class="text-[#003399] text-lg sm:text-xl font-extrabold mb-0.5">Student List</h3>
           <p class="text-gray-500 text-xs sm:text-sm font-medium">All registered students and their voting status</p>
         </div>
         

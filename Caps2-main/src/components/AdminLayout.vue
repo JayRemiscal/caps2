@@ -396,7 +396,7 @@ const currentHeaderInfo = computed(() => {
       };
     case 'student-management':
       return {
-        title: 'Voter Management',
+        title: 'Student Management',
         subtitle: 'Manage registered student voters, import records, and monitor turnout',
         icon: UserCheck
       };
