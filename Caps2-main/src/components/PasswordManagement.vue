@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
 import BaseSelect from './common/BaseSelect.vue';
+import Skeleton from './ui/skeleton.vue';
 import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
 
@@ -29,7 +30,7 @@ const isRegistrar = computed(() => props.userRole === 'registrar');
 // Password Management state
 const subAdminsList = ref<any[]>([]);
 const studentsList = ref<any[]>([]);
-const isLoadingSubAdmins = ref(false);
+const isLoadingSubAdmins = ref(true);
 const pwMgmtSearch = ref('');
 const roleFilter = ref('all');
 
@@ -244,10 +245,44 @@ const handleForceReset = async () => {
     <!-- ── Account Table Card (matching SubAdminManagement) ── -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden pb-4">
       
-      <!-- Loading State -->
-      <div v-if="isLoadingSubAdmins" class="flex flex-col items-center justify-center py-20 text-gray-400">
-        <Loader2 class="w-8 h-8 animate-spin text-[#003399] opacity-50 mb-2" />
-        <p class="text-sm">Loading accounts...</p>
+      <!-- Skeleton Loading State -->
+      <div v-if="isLoadingSubAdmins" class="p-4 sm:p-6 space-y-4">
+        <!-- Desktop Table Skeleton (sm and up) -->
+        <div class="hidden sm:block space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b-2 border-[#FFCC33]/50">
+            <Skeleton width="6rem" height="1rem" />
+            <Skeleton width="4rem" height="1rem" />
+            <Skeleton width="5rem" height="1rem" />
+            <Skeleton width="4rem" height="1rem" />
+          </div>
+          <div v-for="i in 6" :key="i" class="flex items-center justify-between py-3 border-b border-gray-100 last:border-0">
+            <div class="flex items-center gap-3">
+              <Skeleton width="2rem" height="2rem" className="rounded-full flex-shrink-0" />
+              <div class="space-y-1.5">
+                <Skeleton width="9rem" height="0.875rem" />
+                <Skeleton width="6rem" height="0.75rem" />
+              </div>
+            </div>
+            <Skeleton width="4.5rem" height="1.5rem" className="rounded-full" />
+            <Skeleton width="5rem" height="0.875rem" />
+            <Skeleton width="6rem" height="2rem" className="rounded-xl" />
+          </div>
+        </div>
+
+        <!-- Mobile Card Skeletons (below sm) -->
+        <div class="sm:hidden space-y-2.5">
+          <div v-for="i in 5" :key="i" class="border border-[#66CCFF]/30 rounded-lg p-3 bg-[#F8FBFF] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <Skeleton width="8rem" height="1rem" />
+              <Skeleton width="3.5rem" height="1.25rem" className="rounded-full" />
+            </div>
+            <Skeleton width="11rem" height="0.75rem" />
+            <div class="flex items-center justify-between pt-1">
+              <Skeleton width="5rem" height="0.75rem" />
+              <Skeleton width="5rem" height="1.75rem" className="rounded-lg" />
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Empty State -->
