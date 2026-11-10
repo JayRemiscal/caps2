@@ -16,7 +16,8 @@ import {
   BarChart3,
   Menu,
   ClipboardList,
-  Bell
+  Bell,
+  GraduationCap
 } from 'lucide-vue-next';
 import { candidateService } from './services/candidateService';
 import { studentService } from './services/studentService';
@@ -25,6 +26,7 @@ import { rbacService } from './services/rbacService';
 import { activityLogService } from './services/activityLogService';
 import { authService } from './services/authService';
 import { infoRequestService } from './services/infoRequestService';
+import { notificationService } from './services/notificationService';
 
 import MonitoringDashboard from './components/MonitoringDashboard.vue';
 import CandidateManagement from './components/CandidateManagement.vue';
@@ -322,6 +324,93 @@ watch(currentStudentId, () => {
     calculatePendingPresidentApprovals();
   }
 }, { immediate: true });
+
+// ── Student Notifications (mirrors AdminLayout Notification Center) ──
+const studentNotifications = ref<any[]>([]);
+const showStudentNotifications = ref(false);
+const studentNotifDropdownRef = ref<HTMLElement | null>(null);
+
+const unreadStudentNotifCount = computed(() => {
+  return studentNotifications.value.filter(n => !n.read).length;
+});
+
+const loadStudentNotifications = async () => {
+  if (userRole.value !== 'voter' || !currentStudentId.value) {
+    studentNotifications.value = [];
+    return;
+  }
+  try {
+    studentNotifications.value = await notificationService.getByRecipient(currentStudentId.value);
+  } catch (e) {
+    console.error('Failed to load student notifications:', e);
+  }
+};
+
+const handleMarkStudentNotifRead = async (id: string) => {
+  try {
+    await notificationService.markAsRead(id);
+    await loadStudentNotifications();
+    window.dispatchEvent(new Event('notificationsUpdated'));
+  } catch (e) {
+    console.error('Failed to mark notification read:', e);
+  }
+};
+
+const handleDismissStudentNotif = async (id: string) => {
+  try {
+    await notificationService.delete(id);
+    await loadStudentNotifications();
+    window.dispatchEvent(new Event('notificationsUpdated'));
+  } catch (e) {
+    console.error('Failed to dismiss notification:', e);
+  }
+};
+
+const handleMarkAllStudentNotifsRead = async () => {
+  try {
+    const unread = studentNotifications.value.filter(n => !n.read);
+    await Promise.all(unread.map(n => notificationService.markAsRead(n.id)));
+    await loadStudentNotifications();
+    window.dispatchEvent(new Event('notificationsUpdated'));
+  } catch (e) {
+    console.error('Failed to mark all read:', e);
+  }
+};
+
+const handleClearReadStudentNotifs = async () => {
+  try {
+    const readOnes = studentNotifications.value.filter(n => n.read);
+    await Promise.all(readOnes.map(n => notificationService.delete(n.id)));
+    await loadStudentNotifications();
+    window.dispatchEvent(new Event('notificationsUpdated'));
+  } catch (e) {
+    console.error('Failed to clear read notifications:', e);
+  }
+};
+
+const handleStudentNotifClickOutside = (e: MouseEvent) => {
+  if (showStudentNotifications.value && studentNotifDropdownRef.value && !studentNotifDropdownRef.value.contains(e.target as Node)) {
+    showStudentNotifications.value = false;
+  }
+};
+
+watch([currentStudentId, userRole], () => {
+  if (currentStudentId.value && userRole.value === 'voter') {
+    loadStudentNotifications();
+  }
+}, { immediate: true });
+
+onMounted(() => {
+  window.addEventListener('notificationsUpdated', loadStudentNotifications);
+  window.addEventListener('recommendationsUpdated', loadStudentNotifications);
+  document.addEventListener('mousedown', handleStudentNotifClickOutside);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('notificationsUpdated', loadStudentNotifications);
+  window.removeEventListener('recommendationsUpdated', loadStudentNotifications);
+  document.removeEventListener('mousedown', handleStudentNotifClickOutside);
+});
 
 const calculateElectionPhase = async (): Promise<string> => {
   try {
@@ -861,7 +950,7 @@ const shouldShowMaintenance = computed(() => {
             </div>
           </div>
           
-          <!-- Right: Phase Indicator & Logout Actions (matching Admin) -->
+          <!-- Right: Phase Indicator, Notification Bell & Logout Actions (matching Admin exactly) -->
           <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0 shrink-0 ml-3">
             <span 
               :class="[
@@ -872,6 +961,127 @@ const shouldShowMaintenance = computed(() => {
             >
               {{ electionPhase }}
             </span>
+
+            <!-- Student Notifications Bell (mirrors Admin) -->
+            <div class="relative" ref="studentNotifDropdownRef">
+              <button
+                @click="showStudentNotifications = !showStudentNotifications"
+                class="relative p-2.5 sm:p-3 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
+                :title="`${unreadStudentNotifCount} unread notification${unreadStudentNotifCount !== 1 ? 's' : ''}`"
+              >
+                <Bell class="w-5 h-5 sm:w-6 sm:h-6 text-[#003399]" />
+                <span
+                  v-if="unreadStudentNotifCount > 0"
+                  class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white animate-pulse"
+                >{{ unreadStudentNotifCount }}</span>
+              </button>
+
+              <!-- Notifications Dropdown -->
+              <div 
+                v-if="showStudentNotifications" 
+                style="min-width: 320px; width: 380px; max-width: 90vw;" 
+                class="absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col"
+              >
+                <!-- Header -->
+                <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-4 py-3 flex justify-between items-center text-white">
+                  <div class="flex items-center gap-2">
+                    <Bell class="w-4 h-4 text-[#FFCC33]" />
+                    <h3 class="font-bold text-sm">Notifications</h3>
+                    <span v-if="unreadStudentNotifCount > 0" class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">
+                      {{ unreadStudentNotifCount }} new
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button
+                      v-if="unreadStudentNotifCount > 0"
+                      @click="handleMarkAllStudentNotifsRead"
+                      class="text-xs hover:underline text-white/90 font-medium cursor-pointer"
+                    >
+                      Mark all read
+                    </button>
+                    <button @click="showStudentNotifications = false" class="text-white/80 hover:text-white p-1 cursor-pointer">
+                      <X class="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Notification Items List -->
+                <div class="p-3 max-h-[60vh] overflow-y-auto space-y-2.5">
+                  <div v-if="studentNotifications.length === 0" class="text-center py-10 text-gray-400">
+                    <Bell class="w-10 h-10 mx-auto mb-2 opacity-30 text-[#003399]" />
+                    <p class="text-sm font-medium text-gray-600">All caught up!</p>
+                    <p class="text-xs text-gray-400 mt-0.5">No notifications right now.</p>
+                  </div>
+
+                  <div
+                    v-for="notif in studentNotifications"
+                    :key="notif.id"
+                    :class="[
+                      'flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group transition-all',
+                      !notif.read ? 'bg-blue-50/70 border-blue-200' : 'bg-white border-gray-200 hover:bg-gray-50'
+                    ]"
+                  >
+                    <!-- Left Accent Strip -->
+                    <div 
+                      class="absolute left-0 top-0 bottom-0 w-1" 
+                      :class="!notif.read ? 'bg-[#003399]' : 'bg-transparent'"
+                    ></div>
+
+                    <!-- Icon Avatar -->
+                    <div 
+                      class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
+                      :class="!notif.read ? 'bg-blue-100 text-[#003399]' : 'bg-gray-100 text-gray-500'"
+                    >
+                      <GraduationCap v-if="notif.from === 'Recommendation' || (notif.title || '').includes('Recommendation')" class="w-4 h-4" />
+                      <Bell v-else class="w-4 h-4" />
+                    </div>
+
+                    <!-- Content -->
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center justify-between gap-2">
+                        <p class="text-sm font-bold text-gray-800 truncate">{{ notif.title }}</p>
+                        <button
+                          @click.stop="handleDismissStudentNotif(notif.id)"
+                          class="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-500 transition-opacity rounded cursor-pointer"
+                          title="Dismiss"
+                        >
+                          <X class="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <p class="text-xs text-gray-600 mt-0.5 leading-snug break-words">{{ notif.message }}</p>
+                      
+                      <div class="flex items-center justify-between mt-2 pt-1 border-t border-gray-100">
+                        <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">
+                          {{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                        </span>
+                        
+                        <button
+                          v-if="!notif.read"
+                          @click.stop="handleMarkStudentNotifRead(notif.id)"
+                          class="text-[11px] text-[#003399] hover:underline font-bold cursor-pointer"
+                        >
+                          Mark read
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Footer -->
+                <div v-if="studentNotifications.length > 0" class="px-4 py-2.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-xs">
+                  <span class="text-gray-400 font-medium">
+                    {{ studentNotifications.length }} total notification{{ studentNotifications.length !== 1 ? 's' : '' }}
+                  </span>
+                  <button
+                    v-if="studentNotifications.some(n => n.read)"
+                    @click="handleClearReadStudentNotifs"
+                    class="text-red-500 hover:text-red-700 font-semibold cursor-pointer"
+                  >
+                    Clear read
+                  </button>
+                </div>
+              </div>
+            </div>
 
             <button
               @click="handleLogout"
