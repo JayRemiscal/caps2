@@ -42,6 +42,7 @@ interface Student {
   isTransferee?: boolean;
   enrolledDate?: string;
   votedAt?: string;
+  profilePhoto?: string;
 }
 
 interface TeacherRecommendation {
@@ -124,9 +125,25 @@ const handleUpdateProfile = async () => {
   if (!student.value) return;
   try {
     await studentService.update(student.value.id!, {
-      ...(profilePhoto.value ? { profilePhoto: profilePhoto.value } : {}),
+      profilePhoto: profilePhoto.value || '',
     });
+    // Explicitly sync to candidate & candidacy_applications tables so changes take effect everywhere
+    if (student.value.studentId) {
+      try {
+        const { supabase } = await import('../lib/supabase');
+        await Promise.all([
+          supabase.from('candidates').update({ photo_url: profilePhoto.value || null }).eq('student_id', student.value.studentId),
+          supabase.from('candidacy_applications').update({ photo_url: profilePhoto.value || null }).eq('student_id', student.value.studentId),
+        ]);
+        candidateService.invalidateCache();
+      } catch (err) {
+        console.warn('Candidate photo sync warning:', err);
+      }
+    }
+    student.value.profilePhoto = profilePhoto.value;
     window.dispatchEvent(new Event('studentsUpdated'));
+    window.dispatchEvent(new Event('candidatesUpdated'));
+    profileMode.value = 'view';
     alert('Profile updated successfully!');
   } catch (e) {
     console.error('Failed to update profile:', e);
@@ -162,11 +179,11 @@ const handlePasswordChange = async () => {
   }
 };
 
-onMounted(async () => {
+const loadStudentData = async () => {
   try {
     const [all, allCandidates] = await Promise.all([
-      studentService.getAll(),
-      candidateService.getAllCandidates(),
+      studentService.getAll(true),
+      candidateService.getAllCandidates(true),
     ]);
     const currentStudent = all.find((s: any) => String(s.studentId).trim() === String(props.studentId).trim());
     if (currentStudent) {
@@ -180,21 +197,30 @@ onMounted(async () => {
         candidatePosition: candidateEntry?.position ?? (currentStudent as any).candidatePosition,
         candidateStatus: candidateEntry?.status ?? (currentStudent as any).candidateStatus,
       } as any;
-      profilePhoto.value = (currentStudent as any).profilePhoto || '';
+      // Show student profile photo, or fallback to candidate photo if already submitted
+      profilePhoto.value = (currentStudent as any).profilePhoto || candidateEntry?.photoUrl || '';
     }
   } catch (e) {
     console.error('Failed to load student data:', e);
   }
+};
+
+onMounted(async () => {
+  await loadStudentData();
   await loadRecommendations();
   await loadNotifications();
 
   window.addEventListener('recommendationsUpdated', loadRecommendations);
   window.addEventListener('notificationsUpdated', loadNotifications);
+  window.addEventListener('studentsUpdated', loadStudentData);
+  window.addEventListener('candidatesUpdated', loadStudentData);
 });
 
 onUnmounted(() => {
   window.removeEventListener('recommendationsUpdated', loadRecommendations);
   window.removeEventListener('notificationsUpdated', loadNotifications);
+  window.removeEventListener('studentsUpdated', loadStudentData);
+  window.removeEventListener('candidatesUpdated', loadStudentData);
 });
 </script>
 

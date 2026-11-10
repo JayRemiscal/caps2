@@ -35,7 +35,7 @@ export interface CandidacyApplication {
   isDraft?: boolean;
 }
 
-function toCandidate(row: any, phone?: string): Candidate {
+function toCandidate(row: any, phone?: string, studentPhoto?: string): Candidate {
   return {
     id: row.id,
     studentId: row.student_id,
@@ -45,7 +45,7 @@ function toCandidate(row: any, phone?: string): Candidate {
     gradeLevel: row.grade_level,
     position: row.position,
     platform: row.platform ?? undefined,
-    photoUrl: row.photo_url ?? undefined,
+    photoUrl: studentPhoto || row.photo_url || undefined,
     partyAffiliation: row.party_affiliation ?? undefined,
     status: row.status,
     applicationDate: row.application_date,
@@ -53,7 +53,7 @@ function toCandidate(row: any, phone?: string): Candidate {
   };
 }
 
-function toApplication(row: any): CandidacyApplication {
+function toApplication(row: any, studentPhoto?: string): CandidacyApplication {
   return {
     id: row.id,
     studentId: row.student_id,
@@ -63,7 +63,7 @@ function toApplication(row: any): CandidacyApplication {
     positionApplying: row.position_applying,
     platformStatement: row.platform_statement ?? undefined,
     partyAffiliation: row.party_affiliation ?? undefined,
-    photoUrl: row.photo_url ?? undefined,
+    photoUrl: studentPhoto || row.photo_url || undefined,
     reasonForJoining: row.reason_for_joining ?? undefined,
     status: row.status,
     submittedDate: row.submitted_date ?? undefined,
@@ -82,6 +82,13 @@ let lastCandidatesFetch = 0;
 
 export const candidateService = {
   // ── Candidacy Applications ──────────────────────────────────────
+  invalidateCache(): void {
+    candidatesCache = null;
+    applicationsCache = null;
+    lastCandidatesFetch = 0;
+    lastApplicationsFetch = 0;
+  },
+
   async getAllApplications(forceRefresh = false): Promise<CandidacyApplication[]> {
     if (!forceRefresh && applicationsCache && (Date.now() - lastApplicationsFetch < 60000)) {
       return [...applicationsCache];
@@ -89,7 +96,25 @@ export const candidateService = {
     const { data, error } = await supabase
       .from('candidacy_applications').select('*').order('submitted_date', { ascending: false });
     if (error) throw error;
-    applicationsCache = (data ?? []).map(toApplication);
+    const rows = data ?? [];
+
+    const studentIds = [...new Set(rows.map((r: any) => r.student_id).filter(Boolean))];
+    let photoMap: Record<string, string> = {};
+    if (studentIds.length > 0) {
+      const { data: students } = await supabase
+        .from('students')
+        .select('student_id, profile_photo')
+        .in('student_id', studentIds);
+      if (students) {
+        for (const s of students) {
+          if (s.student_id && s.profile_photo) {
+            photoMap[s.student_id] = s.profile_photo;
+          }
+        }
+      }
+    }
+
+    applicationsCache = rows.map((r: any) => toApplication(r, photoMap[r.student_id]));
     lastApplicationsFetch = Date.now();
     return [...applicationsCache];
   },
@@ -193,24 +218,28 @@ export const candidateService = {
     if (error) throw error;
     const rows = data ?? [];
 
-    // Enrich with contact_number from students table
+    // Enrich with contact_number and profile_photo from students table
     const studentIds = [...new Set(rows.map((r: any) => r.student_id).filter(Boolean))];
     let phoneMap: Record<string, string> = {};
+    let photoMap: Record<string, string> = {};
     if (studentIds.length > 0) {
       const { data: students } = await supabase
         .from('students')
-        .select('student_id, contact_number')
+        .select('student_id, contact_number, profile_photo')
         .in('student_id', studentIds);
       if (students) {
         for (const s of students) {
           if (s.student_id && s.contact_number) {
             phoneMap[s.student_id] = s.contact_number;
           }
+          if (s.student_id && s.profile_photo) {
+            photoMap[s.student_id] = s.profile_photo;
+          }
         }
       }
     }
 
-    candidatesCache = rows.map((r: any) => toCandidate(r, phoneMap[r.student_id]));
+    candidatesCache = rows.map((r: any) => toCandidate(r, phoneMap[r.student_id], photoMap[r.student_id]));
     lastCandidatesFetch = Date.now();
     return [...candidatesCache];
   },

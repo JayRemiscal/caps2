@@ -82,8 +82,20 @@ const handleSaveProfile = async () => {
       ...(editName.value.trim() ? { fullName: editName.value.trim() } : {}),
       profilePhoto: profilePhoto.value || undefined,
     });
+    // Sync candidate tables
+    try {
+      const { supabase } = await import('../lib/supabase');
+      await Promise.all([
+        supabase.from('candidates').update({ photo_url: profilePhoto.value || null }).eq('student_id', props.studentId),
+        supabase.from('candidacy_applications').update({ photo_url: profilePhoto.value || null }).eq('student_id', props.studentId),
+      ]);
+      const { candidateService } = await import('../services/candidateService');
+      candidateService.invalidateCache();
+    } catch {}
+
     alert('Profile saved!');
     window.dispatchEvent(new Event('studentsUpdated'));
+    window.dispatchEvent(new Event('candidatesUpdated'));
     goBack();
   } catch (err) {
     console.error(err);

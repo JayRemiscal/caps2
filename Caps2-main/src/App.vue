@@ -218,7 +218,7 @@ onMounted(() => {
   const handleStudentsUpdated = async () => {
     if (currentStudentId.value && userRole.value === 'voter') {
       try {
-        const allStudents = await studentService.getAll();
+        const allStudents = await studentService.getAll(true);
         const currentStudent = allStudents.find(s => String(s.studentId).trim() === String(currentStudentId.value).trim());
         if (currentStudent) {
           if (currentStudent.fullName !== userName.value) userName.value = currentStudent.fullName;
