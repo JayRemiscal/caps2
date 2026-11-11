@@ -43,13 +43,14 @@ export const authService = {
   /** Login as admin — returns display name or null if credentials invalid. */
   async loginAdmin(email: string, password: string): Promise<string | null> {
     const DEFAULT_ADMIN = { email: 'admin@mma.edu', password: 'admin123' };
+    const cleanEmail = email.trim().toLowerCase();
 
     try {
       // Query by email ONLY — never send the password as a query filter
       const { data, error } = await supabase
         .from('admin_accounts')
         .select('email, password, full_name')
-        .eq('email', email)
+        .ilike('email', cleanEmail)
         .maybeSingle();
 
       if (!error && data) {
@@ -66,7 +67,7 @@ export const authService = {
     }
 
     // Hardcoded fallback for first-run / connection issues
-    if (email === DEFAULT_ADMIN.email && password === DEFAULT_ADMIN.password) {
+    if (cleanEmail === DEFAULT_ADMIN.email && password === DEFAULT_ADMIN.password) {
       return 'CeSA Admin';
     }
     return null;
@@ -75,11 +76,12 @@ export const authService = {
   /** Verify current admin password. */
   async verifyAdminPassword(email: string, password: string): Promise<boolean> {
     const DEFAULT_ADMIN = { email: 'admin@mma.edu', password: 'admin123' };
+    const cleanEmail = email.trim().toLowerCase();
     try {
       const { data, error } = await supabase
         .from('admin_accounts')
         .select('email, password')
-        .eq('email', email)
+        .ilike('email', cleanEmail)
         .maybeSingle();
       if (!error && data) {
         return verifyPassword(password, data.password ?? '');
@@ -87,32 +89,34 @@ export const authService = {
     } catch {
       // Fall through to hardcoded check
     }
-    return email === DEFAULT_ADMIN.email && password === DEFAULT_ADMIN.password;
+    return cleanEmail === DEFAULT_ADMIN.email && password === DEFAULT_ADMIN.password;
   },
 
   /** Update admin display name. */
   async updateAdminName(email: string, newName: string): Promise<void> {
+    const cleanEmail = email.trim().toLowerCase();
     const { data, error: updateError } = await supabase
       .from('admin_accounts')
-      .update({ full_name: newName })
-      .eq('email', email)
+      .update({ full_name: newName.trim() })
+      .ilike('email', cleanEmail)
       .select();
 
     if (updateError) throw new Error(`Failed to update name: ${updateError.message}`);
 
     if (!data || data.length === 0) {
       const { data: existing } = await supabase
-        .from('admin_accounts').select('password').eq('email', email).maybeSingle();
+        .from('admin_accounts').select('password').ilike('email', cleanEmail).maybeSingle();
       const { error: upsertError } = await supabase
         .from('admin_accounts')
-        .upsert({ email, full_name: newName, password: existing?.password ?? 'admin123' }, { onConflict: 'email' });
+        .upsert({ email: cleanEmail, full_name: newName.trim(), password: existing?.password ?? 'admin123' }, { onConflict: 'email' });
       if (upsertError) throw new Error(`Failed to save name: ${upsertError.message}`);
     }
   },
 
   /** Update admin password — hashes the new password before saving. */
   async updateAdminPassword(email: string, currentPassword: string, newPassword: string): Promise<void> {
-    const valid = await this.verifyAdminPassword(email, currentPassword);
+    const cleanEmail = email.trim().toLowerCase();
+    const valid = await this.verifyAdminPassword(cleanEmail, currentPassword);
     if (!valid) throw new Error('Current password is incorrect.');
 
     const hashed = await hashPassword(newPassword);
@@ -120,7 +124,7 @@ export const authService = {
     const { data, error: updateError } = await supabase
       .from('admin_accounts')
       .update({ password: hashed })
-      .eq('email', email)
+      .ilike('email', cleanEmail)
       .select();
 
     if (updateError) throw new Error(`Failed to update password: ${updateError.message}`);
@@ -128,7 +132,7 @@ export const authService = {
     if (!data || data.length === 0) {
       const { error: upsertError } = await supabase
         .from('admin_accounts')
-        .upsert({ email, password: hashed, full_name: 'CeSA Admin' }, { onConflict: 'email' });
+        .upsert({ email: cleanEmail, password: hashed, full_name: 'CeSA Admin' }, { onConflict: 'email' });
       if (upsertError) throw new Error(`Failed to save password: ${upsertError.message}`);
     }
   },
@@ -173,10 +177,11 @@ export const authService = {
    * then verifies with bcrypt client-side.
    */
   async loginSubAdmin(email: string, password: string): Promise<SubAdmin | null> {
+    const cleanEmail = email.trim().toLowerCase();
     const { data, error } = await supabase
       .from('sub_admins')
       .select('*')
-      .eq('email', email)
+      .ilike('email', cleanEmail)
       .maybeSingle();
     if (error || !data) return null;
 
@@ -193,10 +198,13 @@ export const authService = {
    * Default password = studentId (when no custom password is set in DB).
    */
   async loginStudent(studentId: string, password: string): Promise<boolean> {
+    const cleanId = studentId.trim();
+    const cleanPw = password.trim();
+
     const { data, error } = await supabase
       .from('students')
       .select('student_id, password, status')
-      .eq('student_id', studentId)
+      .eq('student_id', cleanId)
       .eq('status', 'active')
       .maybeSingle();
     if (error || !data) return false;
@@ -204,24 +212,25 @@ export const authService = {
     const stored = data.password ?? null;
     if (stored) {
       // Custom password set — verify with bcrypt (handles both legacy plain and hashed)
-      return verifyPassword(password, stored);
+      return verifyPassword(cleanPw, stored);
     }
     // No custom password — default is the student ID itself
-    return password === data.student_id;
+    return cleanPw === (data.student_id ?? '').trim();
   },
 
   /** Update student password — verifies current, then hashes and saves new. */
   async updateStudentPassword(studentId: string, currentPassword: string, newPassword: string): Promise<void> {
+    const cleanId = studentId.trim();
     const { data, error } = await supabase
       .from('students')
       .select('id, student_id, password')
-      .eq('student_id', studentId)
+      .eq('student_id', cleanId)
       .eq('status', 'active')
       .maybeSingle();
     if (error || !data) throw new Error('Student not found.');
 
     const stored = (data.password ?? '').trim();
-    const defaultPw = data.student_id.trim();
+    const defaultPw = (data.student_id ?? '').trim();
     const entered = currentPassword.trim();
 
     let valid: boolean;
@@ -232,7 +241,7 @@ export const authService = {
     }
     if (!valid) throw new Error('Current password is incorrect.');
 
-    const hashed = await hashPassword(newPassword);
+    const hashed = await hashPassword(newPassword.trim());
     const { error: updateError } = await supabase
       .from('students')
       .update({ password: hashed })

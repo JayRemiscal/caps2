@@ -280,19 +280,6 @@ const handleDeleteAllRecords = async () => {
   <PageContainer>
     <div class="space-y-8">
 
-      <Card class="bg-gradient-to-r from-[#003399] to-[#0044CC] border-2 border-[#003399] p-8 rounded-xl shadow-lg text-center">
-        <p class="text-[#99DDFF] text-sm font-semibold uppercase tracking-wide mb-2">
-          STUDENTS WITH BEHAVIOR RECORDS
-        </p>
-        <p class="text-6xl font-bold text-white">{{ studentsWithRecords }}</p>
-      </Card>
-
-      <Card class="bg-blue-50 border-2 border-blue-200 p-4 rounded-xl">
-        <p class="text-sm text-blue-900">
-          <strong>Note:</strong> Student Affairs only documents behavior incidents. Previous Behavior Grades are assigned by the Registrar only.
-        </p>
-      </Card>
-
       <Card class="bg-white border-2 border-[#003399]/20 p-6 rounded-xl shadow-lg">
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div class="flex items-center gap-3">

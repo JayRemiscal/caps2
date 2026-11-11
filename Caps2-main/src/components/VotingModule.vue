@@ -122,7 +122,8 @@ const checkAutoAuth = async () => {
     try {
       const student = await studentService.getById(props.currentStudentId);
       if (student) {
-        if (student.hasVoted) {
+        const alreadyVoted = student.hasVoted || await voteService.hasVoted(student.studentId);
+        if (alreadyVoted) {
           hasVoted.value = true;
           return;
         }
@@ -170,7 +171,8 @@ const handleSendOTP = async (e?: Event) => {
       authError.value = 'Student ID not found. Only registered students can vote.';
       return;
     }
-    if (student.hasVoted) {
+    const alreadyVoted = student.hasVoted || await voteService.hasVoted(student.studentId);
+    if (alreadyVoted) {
       hasVoted.value = true;
       return;
     }

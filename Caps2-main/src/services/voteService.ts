@@ -28,6 +28,13 @@ export const voteService = {
     for (const candidateId of Object.values(choices)) {
       await supabase.rpc('increment_vote_count', { candidate_id_param: candidateId });
     }
+
+    // Synchronize has_voted flag in students table
+    try {
+      await supabase.from('students').update({ has_voted: true }).eq('student_id', studentId);
+    } catch (e) {
+      console.warn('Failed to update student has_voted flag:', e);
+    }
   },
 
   async getTally(): Promise<{ position: string; candidateId: string; candidateName: string; partyAffiliation: string | null; totalVotes: number }[]> {
