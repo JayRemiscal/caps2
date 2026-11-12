@@ -19,7 +19,7 @@
  */
 
 /** Set to `true` to activate maintenance mode when deployed to Vercel */
-export const MAINTENANCE_ENABLED = true;
+export const MAINTENANCE_ENABLED = false;
 
 /** Set to `true` if you want to preview the maintenance screen on localhost */
 export const PREVIEW_LOCALLY = false;
