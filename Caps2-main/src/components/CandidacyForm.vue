@@ -1996,29 +1996,13 @@ const downloadApplication = async () => {
       <button @click="showRequestModal = false" class="relative z-10 p-2 hover:bg-white/20 rounded-full transition-colors"><X class="w-5 h-5" /></button>
     </div>
 
-    <div class="p-6 sm:p-8 space-y-7 bg-[#F8FAFC]">
+    <div class="p-6 sm:p-8 space-y-6 bg-[#F8FAFC]">
       <p class="text-gray-600 text-sm text-center leading-relaxed max-w-[420px] mx-auto">
-        The registrar will securely verify your records and fill in the following details for your application. 
-        <span class="block mt-2 text-amber-700 bg-amber-50 rounded-lg p-2 font-medium border border-amber-200 shadow-sm">
+        The registrar will securely verify and update your records for your application. 
+        <span class="block mt-2 text-amber-700 bg-amber-50 rounded-lg p-2.5 font-medium border border-amber-200 shadow-sm text-xs">
           Note: Your GWA and Behaviour will be based on your grades from the last school year.
         </span>
       </p>
-      
-      <!-- Premium Boxes -->
-      <div class="flex flex-wrap justify-center gap-3 sm:gap-4">
-        <div v-for="field in ['GWA', 'Behaviour', 'Religion', 'Baptized', 'Transferee']" :key="field"
-          class="group relative flex flex-col items-center justify-center w-[100px] h-[90px] bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1 cursor-default overflow-hidden">
-          <!-- Subtle glow -->
-          <div class="absolute inset-0 bg-gradient-to-br from-[#003399]/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-          
-          <div class="relative z-10 w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center mb-1.5 group-hover:scale-110 transition-transform duration-300 shadow-inner">
-            <CheckCircle2 class="w-5 h-5 text-[#003399]" />
-          </div>
-          <span class="relative z-10 text-[11px] font-extrabold text-gray-700 group-hover:text-[#003399] transition-colors leading-tight px-1 text-center">
-            {{ field }}
-          </span>
-        </div>
-      </div>
 
       <!-- Notes field -->
       <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden focus-within:border-[#003399] focus-within:ring-1 focus-within:ring-[#003399] transition-all">
