@@ -6,6 +6,7 @@ import PartyListDisplay from './PartyListDisplay.vue';
 import { candidateService } from '../services/candidateService';
 import type { CandidacyApplication } from '../services/candidateService';
 import { electionService } from '../services/electionService';
+import { partyService } from '../services/partyService';
 import { notificationService } from '../services/notificationService';
 import { emailService } from '../services/emailService';
 import { supabase } from '../lib/supabase';
@@ -248,7 +249,9 @@ const handleApprove = async (app: ApprovalEntry) => {
 
     // null/empty partyAffiliation also means Independent
     const isIndependent = !app.partyAffiliation || app.partyAffiliation.trim().toLowerCase() === 'independent';
-    const nextStatus = isIndependent ? 'approved' : 'pending_president_approval';
+    const isPresident = app.positionApplying === 'President';
+    // Presidential candidates don't wait for president approval; they ARE the president
+    const nextStatus = (isIndependent || isPresident) ? 'approved' : 'pending_president_approval';
 
     if (existing) {
       // Update the existing record's status
@@ -268,6 +271,18 @@ const handleApprove = async (app: ApprovalEntry) => {
         status: nextStatus,
         applicationDate: app.submittedDate ?? new Date().toISOString(),
       });
+    }
+
+    // If approving a President with a party, also approve their created party
+    if (isPresident && !isIndependent && app.studentId) {
+      try {
+        const party = await partyService.getPartyByCreator(app.studentId);
+        if (party && party.status !== 'approved') {
+          await partyService.updatePartyStatus(party.id, 'approved', 'CeSA Admin');
+        }
+      } catch (partyErr) {
+        console.error('Failed to auto-approve party for president:', partyErr);
+      }
     }
 
     // Reflect in local state

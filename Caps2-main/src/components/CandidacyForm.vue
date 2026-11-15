@@ -401,7 +401,12 @@ const handleCreateParty = async () => {
     // Check if student already created a party
     const existing = await partyService.getPartyByCreator(props.currentStudent.studentId);
     if (existing) {
-      alert(`You already created "${existing.partyName}". Each President can only create ONE party.`); return;
+      formData.value.partyAffiliation = existing.partyName;
+      newPartyName.value = '';
+      showCreateParty.value = false;
+      await loadPartyList();
+      alert(`You already created "${existing.partyName}". Your party affiliation is now set to "${existing.partyName}".`);
+      return;
     }
     await partyService.upsertParty({
       id: `party_${Date.now()}`,
@@ -660,12 +665,25 @@ const checkEligibility = (): { eligible: boolean; checks: EligibilityCheck[]; re
 };
 
 // Re-check eligibility when position or recommendations change
-watch([() => formData.value.positionApplying, receivedRecommendations, () => props.currentStudent], () => {
+watch([() => formData.value.positionApplying, receivedRecommendations, () => props.currentStudent], async () => {
   if (formData.value.positionApplying && props.currentStudent) {
     const result = checkEligibility();
     eligibilityChecks.value = result.checks;
     isEligible.value = result.eligible;
     rejectionReason.value = result.rejectionReason;
+
+    // If running as President, auto-load their created party if one exists in database
+    if (formData.value.positionApplying === 'President') {
+      try {
+        const existingParty = await partyService.getPartyByCreator(props.currentStudent.studentId);
+        if (existingParty && (!formData.value.partyAffiliation || formData.value.partyAffiliation === 'Independent')) {
+          formData.value.partyAffiliation = existingParty.partyName;
+          showCreateParty.value = false;
+        }
+      } catch (err) {
+        console.error('Failed to load president created party on position change:', err);
+      }
+    }
   }
 });
 
@@ -678,6 +696,19 @@ onMounted(async () => {
     checkPartyMembershipStatus(),
     checkInfoRequest(),
   ]);
+
+  // If student previously created a party as President, pre-populate it
+  if (props.currentStudent) {
+    try {
+      const existingParty = await partyService.getPartyByCreator(props.currentStudent.studentId);
+      if (existingParty && (!formData.value.partyAffiliation || formData.value.partyAffiliation === 'Independent')) {
+        formData.value.partyAffiliation = existingParty.partyName;
+        showCreateParty.value = false;
+      }
+    } catch (err) {
+      console.error('Failed to check existing party on mount:', err);
+    }
+  }
   try {
     const incidents = await incidentService.getAll();
     const affairIncidents = incidents.filter((r: any) => r.recordType === 'incident');
@@ -706,6 +737,19 @@ const handleSubmit = async () => {
   if (isSubmitting.value) return;
   if (!props.currentStudent) { alert('Student data not found'); return; }
   if (!formData.value.positionApplying) { alert('Please select a position you are applying for'); return; }
+
+  // If applying for President, check if they created a party so it doesn't fall back to Independent
+  if (formData.value.positionApplying === 'President') {
+    try {
+      const createdParty = await partyService.getPartyByCreator(props.currentStudent.studentId);
+      if (createdParty && createdParty.partyName && (!formData.value.partyAffiliation || formData.value.partyAffiliation === 'Independent')) {
+        formData.value.partyAffiliation = createdParty.partyName;
+      }
+    } catch (err) {
+      console.warn('Failed to verify party creator on submit:', err);
+    }
+  }
+
   if (!formData.value.partyAffiliation) { alert('Please select or create a party affiliation'); return; }
   if (!formData.value.platformStatement || formData.value.platformStatement.trim().length < 50) {
     alert('Platform statement must be at least 50 characters'); return;
