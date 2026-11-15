@@ -4834,6 +4834,12 @@ button:not(:disabled), a[href], [role='button']:not(:disabled), input[type='butt
 }
 
 /* Green hover utilities */
+.bg-emerald-600 { background-color: #059669 !important; }
+.hover\:bg-emerald-700:hover { background-color: #047857 !important; }
+.bg-green-600 { background-color: #16a34a !important; }
+.hover\:bg-green-700:hover { background-color: #15803d !important; }
+.bg-emerald-500 { background-color: #10b981 !important; }
+.text-emerald-600 { color: #059669 !important; }
 .hover\:bg-green-600:hover { background-color: #16a34a !important; }
 .hover\:bg-green-700:hover { background-color: #15803d !important; }
 .hover\:bg-green-500:hover { background-color: #22c55e !important; }
@@ -4857,5 +4863,19 @@ button:not(:disabled), a[href], [role='button']:not(:disabled), input[type='butt
 .hover\:bg-red-500:hover { background-color: #ef4444 !important; }
 .hover\:border-red-600:hover { border-color: #dc2626 !important; }
 .hover\:border-red-700:hover { border-color: #b91c1c !important; }
+
+/* Micro icon & dimension helpers */
+.w-2\.5 { width: 0.625rem !important; }
+.h-2\.5 { height: 0.625rem !important; }
+.w-3\.5 { width: 0.875rem !important; }
+.h-3\.5 { height: 0.875rem !important; }
+
+/* Micro typography helpers */
+.text-\[9px\] { font-size: 9px !important; line-height: 12px !important; }
+.text-\[9\.5px\] { font-size: 9.5px !important; line-height: 13px !important; }
+.text-\[10px\] { font-size: 10px !important; line-height: 14px !important; }
+.text-\[11px\] { font-size: 11px !important; line-height: 15px !important; }
+
+
 
 

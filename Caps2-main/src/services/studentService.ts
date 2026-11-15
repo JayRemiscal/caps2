@@ -229,7 +229,39 @@ export const studentService = {
     if (updates.isBaptized !== undefined) row.is_baptized = updates.isBaptized ?? null;
     if (updates.password !== undefined) row.password = updates.password || null;
     if (updates.behaviorGrade !== undefined) row.behavior_grade = updates.behaviorGrade || null;
-    if (updates.profilePhoto !== undefined) row.profile_photo = updates.profilePhoto;
+    if (updates.profilePhoto !== undefined) {
+      row.profile_photo = updates.profilePhoto;
+      // Auto-sync to candidate and candidacy_applications tables so changes immediately update candidacy profile
+      try {
+        const { data: sData } = await supabase
+          .from('students')
+          .select('student_id, email')
+          .eq('id', id)
+          .maybeSingle();
+        if (sData) {
+          const photoVal = updates.profilePhoto || null;
+          const sid = sData.student_id ? String(sData.student_id).trim() : null;
+          const semail = sData.email ? String(sData.email).trim() : null;
+
+          const syncPromises: Promise<any>[] = [];
+          if (sid) {
+            syncPromises.push(
+              supabase.from('candidates').update({ photo_url: photoVal }).eq('student_id', sid),
+              supabase.from('candidacy_applications').update({ photo_url: photoVal }).eq('student_id', sid)
+            );
+          }
+          if (semail) {
+            syncPromises.push(
+              supabase.from('candidates').update({ photo_url: photoVal }).eq('email', semail),
+              supabase.from('candidacy_applications').update({ photo_url: photoVal }).eq('email', semail)
+            );
+          }
+          await Promise.all(syncPromises);
+        }
+      } catch (syncErr) {
+        console.warn('Auto-sync candidate photo warning:', syncErr);
+      }
+    }
     const { error } = await supabase.from('students').update(row).eq('id', id);
     if (error) throw error;
     studentCache = null;

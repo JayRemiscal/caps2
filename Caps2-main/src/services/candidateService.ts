@@ -9,6 +9,7 @@ export interface Candidate {
   gradeLevel: string;
   position: string;
   platform?: string;
+  photo?: string;
   photoUrl?: string;
   partyAffiliation?: string;
   status: 'pending' | 'submitted' | 'approved' | 'rejected' | 'pending_president_approval';
@@ -25,6 +26,7 @@ export interface CandidacyApplication {
   positionApplying: string;
   platformStatement?: string;
   partyAffiliation?: string;
+  photo?: string;
   photoUrl?: string;
   reasonForJoining?: string;
   status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'pending';
@@ -36,6 +38,7 @@ export interface CandidacyApplication {
 }
 
 function toCandidate(row: any, phone?: string, studentPhoto?: string): Candidate {
+  const photo = studentPhoto || row.photo_url || undefined;
   return {
     id: row.id,
     studentId: row.student_id,
@@ -45,7 +48,8 @@ function toCandidate(row: any, phone?: string, studentPhoto?: string): Candidate
     gradeLevel: row.grade_level,
     position: row.position,
     platform: row.platform ?? undefined,
-    photoUrl: studentPhoto || row.photo_url || undefined,
+    photo: photo,
+    photoUrl: photo,
     partyAffiliation: row.party_affiliation ?? undefined,
     status: row.status,
     applicationDate: row.application_date,
@@ -54,6 +58,7 @@ function toCandidate(row: any, phone?: string, studentPhoto?: string): Candidate
 }
 
 function toApplication(row: any, studentPhoto?: string): CandidacyApplication {
+  const photo = studentPhoto || row.photo_url || undefined;
   return {
     id: row.id,
     studentId: row.student_id,
@@ -63,7 +68,8 @@ function toApplication(row: any, studentPhoto?: string): CandidacyApplication {
     positionApplying: row.position_applying,
     platformStatement: row.platform_statement ?? undefined,
     partyAffiliation: row.party_affiliation ?? undefined,
-    photoUrl: studentPhoto || row.photo_url || undefined,
+    photo: photo,
+    photoUrl: photo,
     reasonForJoining: row.reason_for_joining ?? undefined,
     status: row.status,
     submittedDate: row.submitted_date ?? undefined,
@@ -98,36 +104,70 @@ export const candidateService = {
     if (error) throw error;
     const rows = data ?? [];
 
-    const studentIds = [...new Set(rows.map((r: any) => r.student_id).filter(Boolean))];
+    const studentIds = [...new Set(rows.map((r: any) => String(r.student_id || '').trim()).filter(Boolean))];
+    const emails = [...new Set(rows.map((r: any) => String(r.email || '').trim().toLowerCase()).filter(Boolean))];
     let photoMap: Record<string, string> = {};
-    if (studentIds.length > 0) {
-      const { data: students } = await supabase
-        .from('students')
-        .select('student_id, profile_photo')
-        .in('student_id', studentIds);
-      if (students) {
-        for (const s of students) {
-          if (s.student_id && s.profile_photo) {
-            photoMap[s.student_id] = s.profile_photo;
+    let photoByEmail: Record<string, string> = {};
+
+    if (studentIds.length > 0 || emails.length > 0) {
+      if (studentIds.length > 0) {
+        const { data: studentsById } = await supabase
+          .from('students')
+          .select('student_id, email, profile_photo')
+          .in('student_id', studentIds);
+        if (studentsById) {
+          for (const s of studentsById) {
+            const sid = String(s.student_id || '').trim();
+            const semail = String(s.email || '').trim().toLowerCase();
+            if (sid && s.profile_photo) photoMap[sid] = s.profile_photo;
+            if (semail && s.profile_photo) photoByEmail[semail] = s.profile_photo;
+          }
+        }
+      }
+      if (emails.length > 0) {
+        const { data: studentsByEmail } = await supabase
+          .from('students')
+          .select('student_id, email, profile_photo')
+          .in('email', emails);
+        if (studentsByEmail) {
+          for (const s of studentsByEmail) {
+            const sid = String(s.student_id || '').trim();
+            const semail = String(s.email || '').trim().toLowerCase();
+            if (sid && s.profile_photo) photoMap[sid] = s.profile_photo;
+            if (semail && s.profile_photo) photoByEmail[semail] = s.profile_photo;
           }
         }
       }
     }
 
-    applicationsCache = rows.map((r: any) => toApplication(r, photoMap[r.student_id]));
+    applicationsCache = rows.map((r: any) => {
+      const sid = String(r.student_id || '').trim();
+      const semail = String(r.email || '').trim().toLowerCase();
+      const livePhoto = photoMap[sid] || photoByEmail[semail] || r.photo_url || undefined;
+      return toApplication(r, livePhoto);
+    });
     lastApplicationsFetch = Date.now();
     return [...applicationsCache];
   },
 
   async getApplicationByStudent(studentId: string): Promise<CandidacyApplication | null> {
+    const trimmedId = String(studentId || '').trim();
     const { data, error } = await supabase
       .from('candidacy_applications').select('*')
-      .eq('student_id', studentId)
+      .eq('student_id', trimmedId)
       .order('submitted_date', { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (error) return null;
-    return data ? toApplication(data) : null;
+    if (error || !data) return null;
+
+    // Fetch live profile photo from students table
+    const { data: student } = await supabase
+      .from('students')
+      .select('profile_photo')
+      .eq('student_id', trimmedId)
+      .maybeSingle();
+
+    return toApplication(data, student?.profile_photo || undefined);
   },
 
   async upsertApplication(app: CandidacyApplication): Promise<void> {
@@ -218,28 +258,53 @@ export const candidateService = {
     if (error) throw error;
     const rows = data ?? [];
 
-    // Enrich with contact_number and profile_photo from students table
-    const studentIds = [...new Set(rows.map((r: any) => r.student_id).filter(Boolean))];
+    // Enrich with contact_number and live profile_photo from students table (by student_id and email)
+    const studentIds = [...new Set(rows.map((r: any) => String(r.student_id || '').trim()).filter(Boolean))];
+    const emails = [...new Set(rows.map((r: any) => String(r.email || '').trim().toLowerCase()).filter(Boolean))];
     let phoneMap: Record<string, string> = {};
     let photoMap: Record<string, string> = {};
-    if (studentIds.length > 0) {
-      const { data: students } = await supabase
-        .from('students')
-        .select('student_id, contact_number, profile_photo')
-        .in('student_id', studentIds);
-      if (students) {
-        for (const s of students) {
-          if (s.student_id && s.contact_number) {
-            phoneMap[s.student_id] = s.contact_number;
+    let photoByEmail: Record<string, string> = {};
+
+    if (studentIds.length > 0 || emails.length > 0) {
+      if (studentIds.length > 0) {
+        const { data: studentsById } = await supabase
+          .from('students')
+          .select('student_id, email, contact_number, profile_photo')
+          .in('student_id', studentIds);
+        if (studentsById) {
+          for (const s of studentsById) {
+            const sid = String(s.student_id || '').trim();
+            const semail = String(s.email || '').trim().toLowerCase();
+            if (sid && s.contact_number) phoneMap[sid] = s.contact_number;
+            if (sid && s.profile_photo) photoMap[sid] = s.profile_photo;
+            if (semail && s.profile_photo) photoByEmail[semail] = s.profile_photo;
           }
-          if (s.student_id && s.profile_photo) {
-            photoMap[s.student_id] = s.profile_photo;
+        }
+      }
+      if (emails.length > 0) {
+        const { data: studentsByEmail } = await supabase
+          .from('students')
+          .select('student_id, email, contact_number, profile_photo')
+          .in('email', emails);
+        if (studentsByEmail) {
+          for (const s of studentsByEmail) {
+            const sid = String(s.student_id || '').trim();
+            const semail = String(s.email || '').trim().toLowerCase();
+            if (sid && s.contact_number) phoneMap[sid] = s.contact_number;
+            if (sid && s.profile_photo) photoMap[sid] = s.profile_photo;
+            if (semail && s.profile_photo) photoByEmail[semail] = s.profile_photo;
           }
         }
       }
     }
 
-    candidatesCache = rows.map((r: any) => toCandidate(r, phoneMap[r.student_id], photoMap[r.student_id]));
+    candidatesCache = rows.map((r: any) => {
+      const sid = String(r.student_id || '').trim();
+      const semail = String(r.email || '').trim().toLowerCase();
+      const livePhoto = photoMap[sid] || photoByEmail[semail] || r.photo_url || undefined;
+      const phone = phoneMap[sid] || undefined;
+      return toCandidate(r, phone, livePhoto);
+    });
     lastCandidatesFetch = Date.now();
     return [...candidatesCache];
   },

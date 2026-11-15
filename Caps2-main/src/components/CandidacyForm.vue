@@ -110,6 +110,162 @@ const studentProfilePhoto = ref(''); // profile photo loaded from students table
 const isSubmitting = ref(false);
 const candidateStatus = ref<'pending' | 'submitted' | 'pending_president_approval' | 'approved' | 'rejected' | null>(null);
 
+// ── Question 2 (Three Things CeSA can do) State & Logic ──
+const threeThings = ref<[string, string, string]>(['', '', '']);
+const activeItemIndex = ref<number>(0);
+const threeThingsWarning = ref<string>('');
+let threeThingsWarningTimer: any = null;
+
+const item0Ref = ref<HTMLTextAreaElement | null>(null);
+const item1Ref = ref<HTMLTextAreaElement | null>(null);
+const item2Ref = ref<HTMLTextAreaElement | null>(null);
+
+const showThreeThingsWarning = (msg: string) => {
+  threeThingsWarning.value = msg;
+  if (threeThingsWarningTimer) clearTimeout(threeThingsWarningTimer);
+  threeThingsWarningTimer = setTimeout(() => {
+    threeThingsWarning.value = '';
+  }, 3500);
+};
+
+const syncReasonForJoining = () => {
+  const parts: string[] = [];
+  if (threeThings.value[0].trim()) parts.push(`1. ${threeThings.value[0].trim()}`);
+  if (threeThings.value[1].trim()) parts.push(`2. ${threeThings.value[1].trim()}`);
+  if (threeThings.value[2].trim()) parts.push(`3. ${threeThings.value[2].trim()}`);
+  formData.value.reasonForJoining = parts.join('\n');
+};
+
+const handleThreeThingsInput = (index: number) => {
+  if (threeThingsWarning.value) threeThingsWarning.value = '';
+  syncReasonForJoining();
+};
+
+const handleThreeThingsEnter = (index: number) => {
+  const currentVal = threeThings.value[index].trim();
+  if (!currentVal) {
+    showThreeThingsWarning(`Please type something for number ${index + 1} first.`);
+    if (index === 0) item0Ref.value?.focus();
+    else if (index === 1) item1Ref.value?.focus();
+    else item2Ref.value?.focus();
+    return;
+  }
+
+  if (index === 0) {
+    activeItemIndex.value = 1;
+    item1Ref.value?.focus();
+  } else if (index === 1) {
+    activeItemIndex.value = 2;
+    item2Ref.value?.focus();
+  } else if (index === 2) {
+    item2Ref.value?.blur();
+    threeThingsWarning.value = '';
+  }
+  syncReasonForJoining();
+};
+
+const handleThreeThingsClick = (targetIndex: number) => {
+  if (targetIndex === 0) {
+    activeItemIndex.value = 0;
+    item0Ref.value?.focus();
+    return;
+  }
+
+  if (targetIndex === 1) {
+    if (!threeThings.value[0].trim()) {
+      showThreeThingsWarning('Please enter words in number 1 first.');
+      activeItemIndex.value = 0;
+      item0Ref.value?.focus();
+      return;
+    }
+    activeItemIndex.value = 1;
+    item1Ref.value?.focus();
+    return;
+  }
+
+  if (targetIndex === 2) {
+    if (!threeThings.value[0].trim()) {
+      showThreeThingsWarning('Please enter words in number 1 first.');
+      activeItemIndex.value = 0;
+      item0Ref.value?.focus();
+      return;
+    }
+    if (!threeThings.value[1].trim()) {
+      showThreeThingsWarning('Please enter words in number 2 first.');
+      activeItemIndex.value = 1;
+      item1Ref.value?.focus();
+      return;
+    }
+    activeItemIndex.value = 2;
+    item2Ref.value?.focus();
+    return;
+  }
+};
+
+const handleThreeThingsFocus = (targetIndex: number) => {
+  if (targetIndex === 1 && !threeThings.value[0].trim()) {
+    showThreeThingsWarning('Please enter words in number 1 first.');
+    item0Ref.value?.focus();
+    return;
+  }
+  if (targetIndex === 2) {
+    if (!threeThings.value[0].trim()) {
+      showThreeThingsWarning('Please enter words in number 1 first.');
+      item0Ref.value?.focus();
+      return;
+    }
+    if (!threeThings.value[1].trim()) {
+      showThreeThingsWarning('Please enter words in number 2 first.');
+      item1Ref.value?.focus();
+      return;
+    }
+  }
+  activeItemIndex.value = targetIndex;
+};
+
+const handleThreeThingsBackspace = (index: number, event: KeyboardEvent) => {
+  if (threeThings.value[index] === '' && index > 0) {
+    event.preventDefault();
+    if (index === 1) {
+      activeItemIndex.value = 0;
+      item0Ref.value?.focus();
+    } else if (index === 2) {
+      activeItemIndex.value = 1;
+      item1Ref.value?.focus();
+    }
+  }
+};
+
+const threeThingsFilledCount = computed(() => {
+  return threeThings.value.filter(t => t.trim().length > 0).length;
+});
+
+watch(() => formData.value.reasonForJoining, (newVal) => {
+  if (!newVal) {
+    threeThings.value = ['', '', ''];
+    return;
+  }
+  const currentFormatted = [
+    threeThings.value[0].trim() ? `1. ${threeThings.value[0].trim()}` : '',
+    threeThings.value[1].trim() ? `2. ${threeThings.value[1].trim()}` : '',
+    threeThings.value[2].trim() ? `3. ${threeThings.value[2].trim()}` : '',
+  ].filter(Boolean).join('\n');
+
+  if (newVal !== currentFormatted) {
+    const lines = newVal.split('\n').map(l => l.trim()).filter(Boolean);
+    const parsed: [string, string, string] = ['', '', ''];
+    let idx = 0;
+    for (const line of lines) {
+      const cleaned = line.replace(/^\d+[\.\)]\s*/, '').trim();
+      if (idx < 3) {
+        parsed[idx] = cleaned || line;
+        idx++;
+      }
+    }
+    threeThings.value = parsed;
+  }
+}, { immediate: true });
+
 const latestRequest = ref<InfoRequest | null>(null);
 const showRequestModal = ref(false);
 const requestNotes = ref('');
@@ -532,11 +688,14 @@ onMounted(async () => {
   window.addEventListener('recommendationsUpdated', loadTeacherRecommendations);
 
   // Load profile photo for the candidate photo
-  if (props.currentStudent?.studentId) {
-    try {
-      const s = await studentService.getById(props.currentStudent.studentId);
-      if (s) studentProfilePhoto.value = (s as any).profilePhoto || '';
-    } catch { /* ignore */ }
+  if (props.currentStudent) {
+    studentProfilePhoto.value = (props.currentStudent as any).profilePhoto || '';
+    if (props.currentStudent.studentId) {
+      try {
+        const s = await studentService.getById(props.currentStudent.studentId);
+        if (s && (s as any).profilePhoto) studentProfilePhoto.value = (s as any).profilePhoto;
+      } catch { /* ignore */ }
+    }
   }
 });
 
@@ -552,8 +711,19 @@ const handleSubmit = async () => {
   if (!formData.value.platformStatement || formData.value.platformStatement.trim().length < 50) {
     alert('Platform statement must be at least 50 characters'); return;
   }
-  if (!formData.value.reasonForJoining || formData.value.reasonForJoining.trim().length < 10) {
-    alert('Please list three things you think the Central Student Assembly can do'); return;
+  if (threeThingsFilledCount.value < 3 || !formData.value.reasonForJoining || formData.value.reasonForJoining.trim().length < 10) {
+    alert('Please list all three things you think the Central Student Assembly can do');
+    if (!threeThings.value[0].trim()) {
+      activeItemIndex.value = 0;
+      item0Ref.value?.focus();
+    } else if (!threeThings.value[1].trim()) {
+      activeItemIndex.value = 1;
+      item1Ref.value?.focus();
+    } else {
+      activeItemIndex.value = 2;
+      item2Ref.value?.focus();
+    }
+    return;
   }
 
   const eligibilityResult = checkEligibility();
@@ -681,6 +851,7 @@ const handleWithdrawCandidacy = async () => {
     existingApplicationData.value = null;
     candidateStatus.value = null;
     formData.value = { positionApplying: '', partyAffiliation: '', platformStatement: '', reasonForJoining: '' };
+    threeThings.value = ['', '', ''];
     
     alert('You have successfully withdrawn your candidacy.');
     
@@ -1661,12 +1832,111 @@ const downloadApplication = async () => {
           <label class="block text-[#003399] font-bold mb-2">
             2. List three things you think the Central Student Assembly can do to help Mindanao Mission Academy and our community: *
           </label>
-          <textarea
-            v-model="formData.reasonForJoining"
-            placeholder="1.&#10;2.&#10;3."
-            rows="5"
-            class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors resize-none"
-          />
+
+          <div class="border-2 border-[#66CCFF] rounded-xl bg-white p-3.5 sm:p-4 focus-within:border-[#003399] transition-all shadow-xs">
+            <div class="space-y-2.5">
+              <!-- Item 1 -->
+              <div
+                @click="handleThreeThingsClick(0)"
+                class="flex items-start gap-2.5 p-2 rounded-lg transition-all"
+                :class="activeItemIndex === 0 ? 'bg-blue-50/70 ring-1 ring-[#003399]/20' : 'hover:bg-gray-50/60'"
+              >
+                <span class="flex-shrink-0 w-6 font-bold text-sm sm:text-base pt-1 select-none transition-colors"
+                  :class="threeThings[0].trim() ? 'text-[#003399]' : 'text-gray-400'">
+                  1.
+                </span>
+                <textarea
+                  ref="item0Ref"
+                  v-model="threeThings[0]"
+                  @focus="handleThreeThingsFocus(0)"
+                  @input="handleThreeThingsInput(0)"
+                  @keydown.enter.exact.prevent="handleThreeThingsEnter(0)"
+                  rows="2"
+                  placeholder="Enter the first thing..."
+                  class="flex-1 bg-transparent text-sm sm:text-base text-gray-800 placeholder-gray-400 focus:outline-none resize-none leading-relaxed"
+                />
+                <span v-if="threeThings[0].trim()" class="text-emerald-600 pt-1 flex-shrink-0">
+                  <CheckCircle2 class="w-4 h-4" />
+                </span>
+              </div>
+
+              <!-- Item 2 -->
+              <div
+                @click="handleThreeThingsClick(1)"
+                class="flex items-start gap-2.5 p-2 rounded-lg transition-all cursor-pointer"
+                :class="[
+                  activeItemIndex === 1 ? 'bg-blue-50/70 ring-1 ring-[#003399]/20' : 'hover:bg-gray-50/60',
+                  !threeThings[0].trim() ? 'opacity-55' : ''
+                ]"
+              >
+                <span class="flex-shrink-0 w-6 font-bold text-sm sm:text-base pt-1 select-none transition-colors"
+                  :class="threeThings[1].trim() ? 'text-[#003399]' : 'text-gray-400'">
+                  2.
+                </span>
+                <textarea
+                  ref="item1Ref"
+                  v-model="threeThings[1]"
+                  @focus="handleThreeThingsFocus(1)"
+                  @input="handleThreeThingsInput(1)"
+                  @keydown.enter.exact.prevent="handleThreeThingsEnter(1)"
+                  @keydown.backspace="handleThreeThingsBackspace(1, $event)"
+                  :disabled="!threeThings[0].trim()"
+                  rows="2"
+                  :placeholder="threeThings[0].trim() ? 'Enter the second thing...' : 'Complete #1 first...'"
+                  class="flex-1 bg-transparent text-sm sm:text-base text-gray-800 placeholder-gray-400 focus:outline-none resize-none leading-relaxed disabled:cursor-not-allowed"
+                />
+                <span v-if="threeThings[1].trim()" class="text-emerald-600 pt-1 flex-shrink-0">
+                  <CheckCircle2 class="w-4 h-4" />
+                </span>
+              </div>
+
+              <!-- Item 3 -->
+              <div
+                @click="handleThreeThingsClick(2)"
+                class="flex items-start gap-2.5 p-2 rounded-lg transition-all cursor-pointer"
+                :class="[
+                  activeItemIndex === 2 ? 'bg-blue-50/70 ring-1 ring-[#003399]/20' : 'hover:bg-gray-50/60',
+                  (!threeThings[0].trim() || !threeThings[1].trim()) ? 'opacity-55' : ''
+                ]"
+              >
+                <span class="flex-shrink-0 w-6 font-bold text-sm sm:text-base pt-1 select-none transition-colors"
+                  :class="threeThings[2].trim() ? 'text-[#003399]' : 'text-gray-400'">
+                  3.
+                </span>
+                <textarea
+                  ref="item2Ref"
+                  v-model="threeThings[2]"
+                  @focus="handleThreeThingsFocus(2)"
+                  @input="handleThreeThingsInput(2)"
+                  @keydown.enter.exact.prevent="handleThreeThingsEnter(2)"
+                  @keydown.backspace="handleThreeThingsBackspace(2, $event)"
+                  :disabled="!threeThings[0].trim() || !threeThings[1].trim()"
+                  rows="2"
+                  :placeholder="(threeThings[0].trim() && threeThings[1].trim()) ? 'Enter the third thing...' : 'Complete #1 and #2 first...'"
+                  class="flex-1 bg-transparent text-sm sm:text-base text-gray-800 placeholder-gray-400 focus:outline-none resize-none leading-relaxed disabled:cursor-not-allowed"
+                />
+                <span v-if="threeThings[2].trim()" class="text-emerald-600 pt-1 flex-shrink-0">
+                  <CheckCircle2 class="w-4 h-4" />
+                </span>
+              </div>
+            </div>
+
+            <!-- Helper text & status footer -->
+            <div class="mt-2.5 pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div v-if="threeThingsWarning" class="text-amber-600 font-semibold flex items-center gap-1.5 animate-pulse">
+                <AlertCircle class="w-3.5 h-3.5 flex-shrink-0" />
+                <span>{{ threeThingsWarning }}</span>
+              </div>
+              <div v-else class="text-gray-400 flex items-center gap-1">
+                <span>Press</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-gray-100 border border-gray-200 text-[10px] font-mono text-gray-600">Enter ↵</kbd>
+                <span>or click to advance to next number</span>
+              </div>
+              <span class="font-bold text-xs" :class="threeThingsFilledCount === 3 ? 'text-emerald-600' : 'text-gray-400'">
+                {{ threeThingsFilledCount }} / 3 completed
+              </span>
+            </div>
+          </div>
         </div>
 
         <!-- Teacher Recommendations Count -->

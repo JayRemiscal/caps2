@@ -145,6 +145,69 @@ const eligibilityChecks = computed(() => {
   return checks;
 });
 
+const formattedCandidateReason = computed(() => {
+  if (!viewingCandidateReason.value) return '';
+  const lines = viewingCandidateReason.value.split('\n').map(l => l.trim()).filter(Boolean);
+  const hasNumbers = lines.some(l => /^\d+[\.\)]/.test(l));
+  if (hasNumbers) {
+    return viewingCandidateReason.value;
+  }
+  return lines.map((l, i) => `${i + 1}. ${l}`).join('\n');
+});
+
+// ── Cached candidate details for instant View Details loading ──
+const isLoadingDetails = ref(false);
+const candidateDetailsCache = new Map<string, {
+  reviewerNote: string;
+  reasonForJoining: string;
+  studentProfile: any;
+  incidentCount: number;
+  recommendations: any[];
+}>();
+
+const preloadCandidateDetails = async (candidate: Candidate) => {
+  if (!candidate?.studentId) return null;
+  const cached = candidateDetailsCache.get(candidate.studentId);
+  if (cached) return cached;
+
+  try {
+    const [appRes, student, incidents, recs] = await Promise.all([
+      supabase
+        .from('candidacy_applications')
+        .select('reviewer_note, reason_for_joining')
+        .eq('student_id', candidate.studentId)
+        .maybeSingle(),
+      studentService.getById(candidate.studentId).catch(() => null),
+      incidentService.getByStudent(candidate.studentId).catch(() => []),
+      recommendationService.getByStudent(candidate.studentId).catch(() => []),
+    ]);
+
+    const reviewerNote = candidate.status === 'rejected' ? (appRes.data?.reviewer_note || '') : '';
+    const reasonForJoining = appRes.data?.reason_for_joining || '';
+    const incidentCount = (incidents || []).filter((i: any) => i.recordType === 'incident').length;
+    const recommendations = recs || [];
+
+    if (student && (student as any).profilePhoto) {
+      candidate.photo = (student as any).profilePhoto;
+      candidate.photoUrl = (student as any).profilePhoto;
+    }
+
+    const payload = {
+      reviewerNote,
+      reasonForJoining,
+      studentProfile: student,
+      incidentCount,
+      recommendations,
+    };
+
+    candidateDetailsCache.set(candidate.studentId, payload);
+    return payload;
+  } catch (err) {
+    console.error('Failed to preload candidate details:', err);
+    return null;
+  }
+};
+
 // Fetch rejection reason and other application details when viewing a candidate
 const fetchViewingCandidateNote = async (candidate: typeof viewingCandidate.value) => {
   if (!candidate) {
@@ -153,42 +216,51 @@ const fetchViewingCandidateNote = async (candidate: typeof viewingCandidate.valu
     viewingStudentProfile.value = null;
     viewingStudentIncidentCount.value = 0;
     viewingStudentRecommendations.value = [];
+    isLoadingDetails.value = false;
     return;
   }
-  try {
-    const { data } = await supabase
-      .from('candidacy_applications')
-      .select('reviewer_note, reason_for_joining')
-      .eq('student_id', candidate.studentId)
-      .maybeSingle();
-      
-    if (candidate.status === 'rejected') {
-      viewingCandidateNote.value = data?.reviewer_note || '';
-    } else {
-      viewingCandidateNote.value = '';
-    }
-    viewingCandidateReason.value = data?.reason_for_joining || '';
 
-    try {
-      const student = await studentService.getById(candidate.studentId);
-      viewingStudentProfile.value = student;
-      const incidents = await incidentService.getByStudent(candidate.studentId);
-      viewingStudentIncidentCount.value = incidents.filter(i => i.recordType === 'incident').length;
-      
-      const recs = await recommendationService.getByStudent(candidate.studentId);
-      viewingStudentRecommendations.value = recs;
-    } catch (e) { console.error('Failed to load extra profile data', e); }
-
-  } catch { 
-    viewingCandidateNote.value = ''; 
-    viewingCandidateReason.value = '';
-    viewingStudentProfile.value = null;
-    viewingStudentIncidentCount.value = 0;
-    viewingStudentRecommendations.value = [];
+  // 1. Instant cache hit — 0ms
+  const cached = candidateDetailsCache.get(candidate.studentId);
+  if (cached) {
+    viewingCandidateNote.value = cached.reviewerNote;
+    viewingCandidateReason.value = cached.reasonForJoining;
+    viewingStudentProfile.value = cached.studentProfile;
+    viewingStudentIncidentCount.value = cached.incidentCount;
+    viewingStudentRecommendations.value = cached.recommendations;
+    isLoadingDetails.value = false;
+    return;
   }
+
+  // 2. Fetch in parallel with loading state
+  isLoadingDetails.value = true;
+  const payload = await preloadCandidateDetails(candidate);
+  if (payload && viewingCandidate.value?.studentId === candidate.studentId) {
+    viewingCandidateNote.value = payload.reviewerNote;
+    viewingCandidateReason.value = payload.reasonForJoining;
+    viewingStudentProfile.value = payload.studentProfile;
+    viewingStudentIncidentCount.value = payload.incidentCount;
+    viewingStudentRecommendations.value = payload.recommendations;
+  }
+  isLoadingDetails.value = false;
 };
 
 watch(viewingCandidate, fetchViewingCandidateNote);
+
+// Background preload candidate details when user expands a candidate row
+watch(expandedCandidate, (newId) => {
+  if (newId) {
+    const cand = props.candidates.find(c => c.id === newId);
+    if (cand) preloadCandidateDetails(cand);
+  }
+});
+
+// Background preload candidate details when candidates change or load
+watch(() => props.candidates, (candList) => {
+  if (candList && candList.length > 0) {
+    candList.slice(0, 10).forEach(c => preloadCandidateDetails(c));
+  }
+}, { immediate: true });
 
 
 
@@ -327,6 +399,7 @@ const handleApprove = async (candidate: Candidate) => {
         await candidateService.updateApplicationStatus(
           candidate.id, 'approved', props.userName || 'CeSA Admin'
         );
+        candidateDetailsCache.delete(candidate.studentId);
         const updatedCandidates = props.candidates.map(c =>
           c.id === candidate.id
             ? { ...c, approvalHistory: [...history, newHistoryEntry], status: 'approved' as const }
@@ -340,6 +413,7 @@ const handleApprove = async (candidate: Candidate) => {
         await candidateService.updateApplicationStatus(
           candidate.id, 'approved', props.userName || 'CeSA Admin'
         );
+        candidateDetailsCache.delete(candidate.studentId);
         // Mark locally as forwarded
         forwardedToPresidentIds.value = new Set([...forwardedToPresidentIds.value, candidate.id]);
         const updatedCandidates = props.candidates.map(c =>
@@ -382,6 +456,7 @@ const handleReject = async (candidate: Candidate) => {
       candidateService.updateApplicationStatus(candidate.id, 'rejected', props.userName, reason),
       candidateService.updateApplicationStatusByStudentId(candidate.studentId, 'rejected', props.userName, reason),
     ]);
+    candidateDetailsCache.delete(candidate.studentId);
 
     if (candidate.position === 'President' && candidate.partyAffiliation) {
       const deletedParty = candidate.partyAffiliation;
@@ -667,7 +742,7 @@ const pendingCount = computed(() => {
                   class="w-4 h-4 rounded-full bg-[#003399]/10 hover:bg-red-100 hover:text-red-500 flex items-center justify-center text-[#003399] cursor-pointer transition-colors"
                   title="Clear filter"
                 >
-                  <X class="w-2.5 h-2.5" />
+                  <X class="w-2.5 h-2.5" style="width: 10px; height: 10px;" />
                 </span>
                 <ChevronDown
                   class="w-3.5 h-3.5 transition-transform duration-200"
@@ -740,45 +815,47 @@ const pendingCount = computed(() => {
           <!-- Party Header Row -->
           <div
             @click="toggleParty(party)"
-            class="relative flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5 sm:py-4 cursor-pointer select-none group transition-colors"
+            class="relative flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-3.5 cursor-pointer select-none group transition-colors"
             :class="party === 'Independent'
               ? 'bg-amber-50/70 hover:bg-amber-100/60'
               : 'bg-white hover:bg-blue-50/30'"
           >
             <!-- left accent bar -->
-            <div class="absolute left-0 top-0 bottom-0 w-1 rounded-l-2xl"
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-2xl"
               :class="party === 'Independent' ? 'bg-amber-400' : 'bg-[#003399]'">
             </div>
 
             <!-- Icon -->
-            <div class="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105"
+            <div class="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105"
               :class="party === 'Independent' ? 'bg-amber-100 border-amber-300' : 'bg-blue-50 border-blue-200'">
-              <User v-if="party === 'Independent'" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
-              <Users v-else class="w-4 h-4 sm:w-5 sm:h-5 text-[#003399]" />
+              <User v-if="party === 'Independent'" class="w-4 h-4 text-amber-600" style="width: 16px; height: 16px;" />
+              <Users v-else class="w-4 h-4 text-[#003399]" style="width: 16px; height: 16px;" />
             </div>
 
             <!-- Name + status summary -->
-            <div class="flex-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-bold text-sm sm:text-base leading-tight"
-                  :class="party === 'Independent' ? 'text-amber-800' : 'text-[#003399]'">{{ party }}</span>
-                <span v-if="party === 'Independent'"
-                  class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-full shadow-xs">
-                  <User class="w-2.5 h-2.5" /> No Party
+            <div class="flex-1 min-w-0 flex flex-col justify-center">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-sm sm:text-base leading-none"
+                  :class="party === 'Independent' ? 'text-amber-900' : 'text-[#003399]'">{{ party }}</span>
+                <span v-if="filterStage === 'pending-admin' && partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')"
+                  class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 bg-amber-100/90 text-amber-800 border border-amber-300 rounded-full shadow-xs leading-none">
+                  <Clock class="w-3 h-3 text-amber-700 flex-shrink-0" style="width: 12px; height: 12px;" />
+                  <span>Pending</span>
                 </span>
-                <span v-if="partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')"
-                  class="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded-full shadow-xs">
-                  <Clock class="w-2.5 h-2.5" /> Review
+                <span v-else-if="filterStage === 'approved' && partyCandidates.length > 0 && partyCandidates.every(c => getApprovalStage(c) === 'approved')"
+                  class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 bg-emerald-100/90 text-emerald-800 border border-emerald-300 rounded-full shadow-xs leading-none">
+                  <CheckCircle2 class="w-3 h-3 text-emerald-700 flex-shrink-0" style="width: 12px; height: 12px;" />
+                  <span>Approved</span>
                 </span>
               </div>
               <!-- mini member-status dots -->
-              <div class="flex items-center gap-1.5 mt-1">
-                <span class="text-xs text-gray-400 font-medium">{{ partyCandidates.length }} member{{ partyCandidates.length !== 1 ? 's' : '' }}</span>
+              <div class="flex items-center gap-1.5 mt-1 leading-none">
+                <span class="text-[11px] sm:text-xs text-gray-400 font-medium leading-none">{{ partyCandidates.length }} candidate{{ partyCandidates.length !== 1 ? 's' : '' }}</span>
                 <span class="flex items-center gap-0.5">
                   <span
                     v-for="c in partyCandidates" :key="c.id"
                     :title="c.fullName + ' — ' + getStageInfo(getApprovalStage(c)).shortLabel"
-                    class="w-2 h-2 rounded-full border border-white/70 shadow-xs"
+                    class="w-1.5 h-1.5 rounded-full border border-white/70 shadow-xs"
                     :class="{
                       'bg-amber-400':  getApprovalStage(c) === 'pending-admin',
                       'bg-purple-400': getApprovalStage(c) === 'waiting-president',
@@ -816,11 +893,12 @@ const pendingCount = computed(() => {
                   <!-- ── Candidate Summary Row ── -->
                   <div
                     @click="expandedCandidate = expandedCandidate === candidate.id ? null : candidate.id"
-                    class="flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-3.5 cursor-pointer hover:bg-gray-50/70 transition-colors"
+                    class="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50/70 transition-colors"
                   >
                     <!-- Avatar -->
                     <div
-                      class="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white text-xs sm:text-sm font-extrabold shadow-xs overflow-hidden"
+                      class="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white text-xs font-extrabold shadow-xs overflow-hidden border border-gray-200"
+                      style="width: 38px; height: 38px; min-width: 38px; min-height: 38px;"
                       :class="{
                         'bg-amber-500':   getApprovalStage(candidate) === 'pending-admin',
                         'bg-purple-600':  getApprovalStage(candidate) === 'waiting-president',
@@ -828,8 +906,9 @@ const pendingCount = computed(() => {
                         'bg-red-600':     getApprovalStage(candidate) === 'rejected',
                       }"
                     >
-                      <img v-if="candidate.photo" :src="candidate.photo" :alt="candidate.fullName"
-                        class="w-full h-full object-cover"
+                      <img v-if="candidate.photo || candidate.photoUrl" :src="candidate.photo || candidate.photoUrl" :alt="candidate.fullName"
+                        class="w-full h-full object-cover rounded-full"
+                        style="width: 100%; height: 100%; object-fit: cover;"
                         @error="(e) => { (e.target as HTMLElement).style.display='none' }"
                       />
                       <span v-else>{{ candidate.fullName.split(' ').filter(Boolean).map((n: string) => n[0]).slice(0,2).join('') }}</span>
@@ -837,17 +916,20 @@ const pendingCount = computed(() => {
 
                     <!-- Info -->
                     <div class="flex-1 min-w-0">
-                      <div class="flex items-center justify-between gap-2">
-                        <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ candidate.fullName }}</span>
-                        <div class="flex items-center gap-1 text-[#003399] flex-shrink-0">
-                          <span class="font-semibold text-xs">#{{ candidate.studentId }}</span>
-                        </div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-[#003399] font-bold text-xs sm:text-sm leading-tight truncate">{{ candidate.fullName }}</span>
                       </div>
-                      <div class="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-gray-100 text-gray-600 border border-gray-200">
+                      <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span
+                          style="font-size: 10px; line-height: 13px;"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200"
+                        >
                           {{ candidate.gradeLevel }}
                         </span>
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-blue-50 text-[#003399] border border-blue-200 truncate max-w-[150px] sm:max-w-none">
+                        <span
+                          style="font-size: 10px; line-height: 13px;"
+                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-[#003399] border border-blue-200 truncate max-w-[150px] sm:max-w-none"
+                        >
                           {{ candidate.position }}
                         </span>
                       </div>
@@ -855,12 +937,12 @@ const pendingCount = computed(() => {
 
                     <!-- Status + toggle -->
                     <div class="flex items-center gap-2 flex-shrink-0">
-                      <span class="inline-flex items-center justify-center gap-1 text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full border shadow-xs"
+                      <span class="inline-flex items-center justify-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-xs"
                         :class="getStageInfo(getApprovalStage(candidate)).color">
-                        <component :is="getStageInfo(getApprovalStage(candidate)).icon" class="w-3.5 h-3.5 flex-shrink-0" />
-                        <span class="hidden sm:inline">{{ getStageInfo(getApprovalStage(candidate)).shortLabel }}</span>
+                        <component :is="getStageInfo(getApprovalStage(candidate)).icon" class="w-3 h-3 flex-shrink-0" style="width: 12px; height: 12px;" />
+                        <span>{{ getStageInfo(getApprovalStage(candidate)).shortLabel }}</span>
                       </span>
-                      <div class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-[#003399]/10 text-gray-500 hover:text-[#003399] flex items-center justify-center transition-colors flex-shrink-0">
+                      <div class="w-6 h-6 rounded-md bg-gray-100 hover:bg-[#003399]/10 text-gray-500 hover:text-[#003399] flex items-center justify-center transition-colors flex-shrink-0">
                         <ChevronDown class="w-3.5 h-3.5 transition-transform duration-300"
                           :style="{ transform: expandedCandidate === candidate.id ? 'rotate(180deg)' : 'none' }" />
                       </div>
@@ -873,26 +955,18 @@ const pendingCount = computed(() => {
                     :style="{ gridTemplateRows: expandedCandidate === candidate.id ? '1fr' : '0fr', opacity: expandedCandidate === candidate.id ? 1 : 0 }"
                   >
                     <div class="overflow-hidden min-h-0">
-                      <div class="px-4 sm:px-5 pb-4 pt-1 space-y-2.5" @click.stop>
+                      <div class="px-3.5 sm:px-4 pb-3 pt-1 space-y-2" @click.stop>
 
                         <!-- Divider -->
                         <div class="h-px bg-gray-100"></div>
 
-                        <!-- Email chip — full width -->
-                        <div class="flex items-center gap-2.5 px-3 py-2 bg-[#F8FBFF] rounded-xl border border-[#66CCFF]/30 text-xs text-gray-600 font-medium min-w-0">
-                          <div class="w-6 h-6 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
-                            <Mail class="w-3.5 h-3.5 text-[#003399]" />
-                          </div>
-                          <span class="truncate">{{ candidate.email }}</span>
-                        </div>
-
                         <!-- Approval Timeline — compact chips -->
                         <div v-if="candidate.approvalHistory && candidate.approvalHistory.length > 0"
                           class="space-y-1.5">
-                          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider px-1">Approval Timeline</p>
-                          <div class="space-y-1.5">
+                          <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider px-1">Approval Timeline</p>
+                          <div class="space-y-1">
                             <div v-for="(entry, i) in candidate.approvalHistory" :key="i"
-                              class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs"
+                              class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs"
                               :class="entry.action === 'approved'
                                 ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
                                 : 'bg-red-50 border border-red-200 text-red-700'"
@@ -903,33 +977,40 @@ const pendingCount = computed(() => {
                                 {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}
                               </span>
                               <span class="text-gray-500">by {{ entry.role }}</span>
-                              <span class="ml-auto text-gray-400 font-medium">{{ new Date(entry.timestamp).toLocaleDateString() }}</span>
+                              <span class="ml-auto text-gray-400 font-medium text-[11px]">{{ new Date(entry.timestamp).toLocaleDateString() }}</span>
                             </div>
                             <div v-if="candidate.approvalHistory[candidate.approvalHistory.length-1]?.comments"
-                              class="px-3 py-2 bg-gray-50 rounded-xl border border-gray-100 text-xs text-gray-500 italic">
+                              class="px-2.5 py-1.5 bg-gray-50 rounded-lg border border-gray-100 text-xs text-gray-500 italic">
                               "{{ candidate.approvalHistory[candidate.approvalHistory.length-1].comments }}"
                             </div>
                           </div>
                         </div>
 
                         <!-- Actions -->
-                        <div class="flex items-center gap-2 pt-0.5">
+                        <div class="flex items-center gap-1.5 sm:gap-2 pt-0.5">
                           <button @click="viewingCandidate = candidate"
-                            class="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white text-xs font-bold rounded-xl transition-all shadow-xs flex-1 justify-center">
-                            <Eye class="w-3.5 h-3.5" /> View Details
+                            @mouseenter="preloadCandidateDetails(candidate)"
+                            @focus="preloadCandidateDetails(candidate)"
+                            class="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 bg-[#003399] hover:bg-[#002266] text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs flex-1 justify-center whitespace-nowrap min-h-[34px]">
+                            <Eye class="w-3.5 h-3.5 flex-shrink-0" />
+                            <span class="whitespace-nowrap">View Details</span>
                           </button>
                           <template v-if="canApprove(candidate) && !isPrincipal">
                             <button @click="handleApprove(candidate)"
-                              class="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs flex-1 justify-center">
-                              <CheckCircle2 class="w-3.5 h-3.5" /> Approve
+                              style="background-color: #16a34a;"
+                              class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs flex-1 justify-center cursor-pointer whitespace-nowrap min-h-[34px]">
+                              <CheckCircle2 class="w-3.5 h-3.5 flex-shrink-0" />
+                              <span>Approve</span>
                             </button>
                             <button @click="showRejectModal = candidate.id"
-                              class="flex items-center gap-1.5 px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs flex-1 justify-center">
-                              <XCircle class="w-3.5 h-3.5" /> Reject
+                              style="background-color: #dc2626;"
+                              class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs flex-1 justify-center cursor-pointer whitespace-nowrap min-h-[34px]">
+                              <XCircle class="w-3.5 h-3.5 flex-shrink-0" />
+                              <span>Reject</span>
                             </button>
                           </template>
                           <button v-if="isMainAdmin" @click="handleDeleteCandidate(candidate.id)"
-                            class="w-9 h-9 flex items-center justify-center bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-xl border border-red-200 transition-all flex-shrink-0 shadow-xs"
+                            class="w-8 h-8 flex items-center justify-center bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-lg border border-red-200 transition-all flex-shrink-0 shadow-xs cursor-pointer min-h-[34px]"
                             title="Delete Candidate">
                             <Trash2 class="w-3.5 h-3.5" />
                           </button>
@@ -954,7 +1035,7 @@ const pendingCount = computed(() => {
     ══════════════════════════════════════════ -->
     <BaseModal :open="!!viewingCandidate" @update:open="!$event && (viewingCandidate = null)" maxWidth="3xl" :maxHeight="true">
       <template #header>
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 flex items-center justify-between rounded-t-2xl">
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between rounded-t-2xl">
           <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
             <Award class="w-5 h-5 text-white" /> Candidate Details
           </h2>
@@ -964,16 +1045,16 @@ const pendingCount = computed(() => {
         </div>
       </template>
 
-      <div v-if="viewingCandidate" class="p-5 space-y-5">
+      <div v-if="viewingCandidate" class="p-4 sm:p-5 space-y-4 sm:space-y-5">
 
         <!-- Profile header -->
-        <div class="flex flex-col sm:flex-row gap-5 items-start">
+        <div class="flex flex-col sm:flex-row gap-4 sm:gap-5 items-center sm:items-start text-center sm:text-left">
           <div class="flex-shrink-0 mx-auto sm:mx-0">
-            <ImageWithFallback v-if="viewingCandidate.photo"
-              :src="viewingCandidate.photo" :alt="viewingCandidate.fullName"
-              class="w-24 h-24 rounded-2xl object-cover shadow-lg border-4 border-white ring-2 ring-[#003399]/20" />
+            <ImageWithFallback v-if="viewingCandidate.photo || viewingCandidate.photoUrl"
+              :src="viewingCandidate.photo || viewingCandidate.photoUrl" :alt="viewingCandidate.fullName"
+              class="w-16 h-16 sm:w-24 sm:h-24 rounded-full object-cover shadow-lg border-4 border-white ring-2 ring-[#003399]/20" />
             <div v-else
-              class="w-24 h-24 rounded-2xl flex items-center justify-center text-white text-3xl font-extrabold shadow-md"
+              class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center text-white text-2xl sm:text-3xl font-extrabold shadow-md"
               :class="{
                 'bg-amber-500':   getApprovalStage(viewingCandidate) === 'pending-admin',
                 'bg-purple-600':  getApprovalStage(viewingCandidate) === 'waiting-president',
@@ -984,9 +1065,9 @@ const pendingCount = computed(() => {
             </div>
           </div>
           <div class="flex-1 w-full">
-            <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-2 sm:gap-3">
               <div>
-                <h3 class="text-xl sm:text-2xl font-extrabold text-[#003399] leading-tight">{{ viewingCandidate.fullName }}</h3>
+                <h3 class="text-lg sm:text-2xl font-extrabold text-[#003399] leading-tight">{{ viewingCandidate.fullName }}</h3>
                 <p class="text-gray-500 font-semibold text-xs sm:text-sm mt-0.5">{{ viewingCandidate.position }}</p>
               </div>
               <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border shadow-xs"
@@ -995,13 +1076,13 @@ const pendingCount = computed(() => {
                 {{ getStageInfo(getApprovalStage(viewingCandidate)).label }}
               </span>
             </div>
-            <div class="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-xs">
-              <div><p class="text-gray-400 font-medium mb-0.5">Student ID</p><p class="font-bold text-gray-800">#{{ viewingCandidate.studentId }}</p></div>
+            <div class="mt-3 grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-2 text-left text-[11px] sm:text-xs">
+              <div><p class="text-gray-400 font-medium mb-0.5">Student ID</p><p class="font-bold text-gray-800">#{{ viewingCandidate.studentId || viewingStudentProfile?.studentId }}</p></div>
               <div v-if="viewingCandidate.lrn"><p class="text-gray-400 font-medium mb-0.5">LRN</p><p class="font-bold text-gray-800">{{ viewingCandidate.lrn }}</p></div>
               <div><p class="text-gray-400 font-medium mb-0.5">Grade Level</p><p class="font-bold text-gray-800">{{ viewingCandidate.gradeLevel }}</p></div>
               <div v-if="viewingCandidate.age"><p class="text-gray-400 font-medium mb-0.5">Age</p><p class="font-bold text-gray-800">{{ viewingCandidate.age }}</p></div>
               <div><p class="text-gray-400 font-medium mb-0.5">Party</p><p class="font-bold text-gray-800">{{ viewingCandidate.partyAffiliation || 'Independent' }}</p></div>
-              <div><p class="text-gray-400 font-medium mb-0.5">Email</p><p class="font-bold text-gray-800 break-all">{{ viewingCandidate.email }}</p></div>
+              <div><p class="text-gray-400 font-medium mb-0.5">Email</p><p class="font-bold text-gray-800 break-all">{{ viewingCandidate.email || viewingStudentProfile?.email || 'N/A' }}</p></div>
               <div v-if="viewingCandidate.religion"><p class="text-gray-400 font-medium mb-0.5">Religion</p><p class="font-bold text-gray-800">{{ viewingCandidate.religion }}</p></div>
               <div v-if="viewingCandidate.isTransferee !== undefined"><p class="text-gray-400 font-medium mb-0.5">Transferee</p><p class="font-bold text-gray-800">{{ viewingCandidate.isTransferee ? 'Yes' : 'No' }}</p></div>
               <div><p class="text-gray-400 font-medium mb-0.5">Applied</p><p class="font-bold text-gray-800">{{ new Date(viewingCandidate.applicationDate).toLocaleDateString() }}</p></div>
@@ -1009,8 +1090,30 @@ const pendingCount = computed(() => {
           </div>
         </div>
 
+        <!-- Eligibility Checklist Skeleton while loading -->
+        <div v-if="isLoadingDetails && !viewingStudentProfile" class="space-y-2 py-1">
+          <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin"></span>
+            Loading Eligibility Checks...
+          </p>
+          <div class="rounded-xl border border-gray-100 overflow-hidden divide-y divide-gray-50 animate-pulse">
+            <div class="h-9 bg-gray-50/80 px-4 flex items-center gap-3">
+              <div class="w-4 h-4 bg-gray-200 rounded-full"></div>
+              <div class="h-3 bg-gray-200 rounded w-48"></div>
+            </div>
+            <div class="h-9 bg-gray-50/80 px-4 flex items-center gap-3">
+              <div class="w-4 h-4 bg-gray-200 rounded-full"></div>
+              <div class="h-3 bg-gray-200 rounded w-64"></div>
+            </div>
+            <div class="h-9 bg-gray-50/80 px-4 flex items-center gap-3">
+              <div class="w-4 h-4 bg-gray-200 rounded-full"></div>
+              <div class="h-3 bg-gray-200 rounded w-52"></div>
+            </div>
+          </div>
+        </div>
+
         <!-- Eligibility Checklist -->
-        <div v-if="viewingStudentProfile">
+        <div v-else-if="viewingStudentProfile">
           <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
             <CheckCheck class="w-3.5 h-3.5 text-[#003399]" /> Eligibility Checklist
           </p>
@@ -1045,9 +1148,9 @@ const pendingCount = computed(() => {
 
         <!-- 3 things for MMA -->
         <div v-if="viewingCandidateReason">
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Three Things CSA Can Do for MMA</p>
+          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Three Things CeSA Can Do for MMA</p>
           <div class="border-l-4 border-[#003399] bg-[#F8FBFF] rounded-r-xl pl-4 pr-4 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words border border-gray-100">
-            {{ viewingCandidateReason }}
+            {{ formattedCandidateReason }}
           </div>
         </div>
 

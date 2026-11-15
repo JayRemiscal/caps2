@@ -502,10 +502,14 @@ onMounted(() => {
 onMounted(() => {
   const loadCandidates = async () => {
     try {
-      const fromDb = (await candidateService.getAllCandidates()) as any[];
+      const fromDb = (await candidateService.getAllCandidates(true)) as any[];
       // Only replace mock data if Supabase actually returns candidates
       if (fromDb && fromDb.length > 0) {
-        candidates.value = fromDb;
+        candidates.value = fromDb.map(c => ({
+          ...c,
+          photo: c.photo || c.photoUrl || '',
+          photoUrl: c.photoUrl || c.photo || '',
+        }));
       }
       // If DB is empty, keep the rich mock data for dev/demo purposes
     } catch (error) {
@@ -519,10 +523,12 @@ onMounted(() => {
   const handleCandidatesUpdate = () => loadCandidates();
 
   window.addEventListener('candidatesUpdated', handleCandidatesUpdate);
+  window.addEventListener('studentsUpdated', handleCandidatesUpdate);
   window.addEventListener('ballotSetupChanged', handleCandidatesUpdate);
 
   onUnmounted(() => {
     window.removeEventListener('candidatesUpdated', handleCandidatesUpdate);
+    window.removeEventListener('studentsUpdated', handleCandidatesUpdate);
     window.removeEventListener('ballotSetupChanged', handleCandidatesUpdate);
   });
 });
