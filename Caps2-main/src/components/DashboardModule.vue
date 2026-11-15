@@ -194,7 +194,7 @@ const positionCounts = computed(() => {
           :icon="Award"
           variant="compact"
         />
-        <PartyListDisplay :showOnlyApproved="false" :previewMode="true" />
+        <PartyListDisplay :showOnlyApproved="true" :candidates="candidates" />
       </div>
       </template>
     </div>

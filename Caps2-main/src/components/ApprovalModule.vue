@@ -568,7 +568,7 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
     <!-- Party List Display -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
       <h2 class="text-slate-900 mb-6">Party Lists & Members</h2>
-      <PartyListDisplay :showOnlyApproved="false" :previewMode="true" />
+      <PartyListDisplay :showOnlyApproved="true" />
     </div>
 
     <!-- Candidates by Position -->

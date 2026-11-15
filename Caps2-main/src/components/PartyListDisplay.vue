@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, watch, onMounted, onUnmounted } from 'vue';
 import { Users, ChevronDown, ChevronUp, Award, User, BookOpen } from 'lucide-vue-next';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
@@ -23,87 +23,142 @@ interface Party {
   presidentCandidate?: Candidate;
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   showOnlyApproved?: boolean;
   hidePlatform?: boolean;
   previewMode?: boolean;
-}>();
+  candidates?: any[];
+}>(), {
+  showOnlyApproved: true,
+});
 
 const parties = ref<Party[]>([]);
 const independentCandidates = ref<Candidate[]>([]);
 const expandedParty = ref<string | null>(null);
-const expandedIndependent = ref<string | null>(null);
 
 const MOCK_PARTIES: Party[] = [];
-
 const MOCK_INDEPENDENTS: Candidate[] = [];
 
-const loadParties = async () => {
-  // Preview mode: use mock data instead of Supabase
-  if (props.previewMode) {
-    parties.value = MOCK_PARTIES;
-    independentCandidates.value = MOCK_INDEPENDENTS;
+const processCandidates = async (allCandidates: any[]) => {
+  if (!allCandidates || allCandidates.length === 0) {
+    parties.value = [];
+    independentCandidates.value = [];
     return;
   }
-  try {
-    // Load all candidates from Supabase
-    const allCandidates = await candidateService.getAllCandidates();
-    const candidates = props.showOnlyApproved
-      ? allCandidates.filter(c => c.status === 'approved')
-      : allCandidates.filter(c => c.status !== 'rejected');
 
-    // Load approved parties to get the official party name order
+  const normalized: Candidate[] = allCandidates.map((c: any) => ({
+    id: c.id,
+    studentId: c.studentId || c.student_id,
+    fullName: c.fullName || c.full_name,
+    gradeLevel: c.gradeLevel || c.grade_level,
+    position: c.position || c.positionApplying || c.position_applying,
+    partyAffiliation: c.partyAffiliation || c.party_affiliation,
+    platform: c.platform || c.platformStatement || c.platform_statement || c.reasonForJoining || c.reason_for_joining,
+    photoUrl: c.photoUrl || c.photo_url || c.photo,
+    status: c.status,
+    applicationDate: c.applicationDate || c.application_date || c.submittedDate || c.submitted_date || new Date().toISOString(),
+  }));
+
+  const isOnlyApproved = props.showOnlyApproved !== false;
+  const filteredCandidates = isOnlyApproved
+    ? normalized.filter(c => String(c.status || '').toLowerCase() === 'approved')
+    : normalized.filter(c => String(c.status || '').toLowerCase() !== 'rejected');
+
+  // Load approved parties to get the official party name order
+  let approvedPartyNames: string[] = [];
+  try {
     const dbParties = await partyService.getAllParties();
-    const approvedPartyNames = dbParties
+    approvedPartyNames = dbParties
       .filter(p => p.status === 'approved')
       .map(p => p.partyName);
+  } catch {
+    approvedPartyNames = [];
+  }
 
-    // Group candidates by party affiliation
-    const partyMap = new Map<string, Candidate[]>();
-    const indeps: Candidate[] = [];
+  // Group candidates by party affiliation
+  const partyMap = new Map<string, Candidate[]>();
+  const indeps: Candidate[] = [];
 
-    candidates.forEach(c => {
-      const key = c.partyAffiliation || 'Independent';
-      if (key === 'Independent') {
-        indeps.push(c as unknown as Candidate);
-      } else {
-        if (!partyMap.has(key)) partyMap.set(key, []);
-        partyMap.get(key)!.push(c as unknown as Candidate);
-      }
-    });
+  filteredCandidates.forEach(c => {
+    const partyName = (c.partyAffiliation || '').trim();
+    if (!partyName || partyName.toLowerCase() === 'independent') {
+      indeps.push(c);
+    } else {
+      if (!partyMap.has(partyName)) partyMap.set(partyName, []);
+      partyMap.get(partyName)!.push(c);
+    }
+  });
 
-    const partyList: Party[] = [];
+  const partyList: Party[] = [];
 
-    // Add approved parties first (in registration order)
-    approvedPartyNames.forEach(name => {
-      const members = partyMap.get(name);
-      if (members && members.length > 0) {
-        partyList.push({
-          name,
-          members,
-          presidentCandidate: members.find(m => m.position === 'President'),
-        });
-        partyMap.delete(name);
-      }
-    });
-
-    // Add remaining unapproved parties still with candidates
-    partyMap.forEach((members, name) => {
+  // Add approved parties first (in registration order)
+  approvedPartyNames.forEach(name => {
+    const members = partyMap.get(name);
+    if (members && members.length > 0) {
       partyList.push({
         name,
         members,
         presidentCandidate: members.find(m => m.position === 'President'),
       });
-    });
+      partyMap.delete(name);
+    }
+  });
 
-    partyList.sort((a, b) => b.members.length - a.members.length);
-    parties.value = partyList;
-    independentCandidates.value = indeps;
+  // Add remaining parties
+  partyMap.forEach((members, name) => {
+    partyList.push({
+      name,
+      members,
+      presidentCandidate: members.find(m => m.position === 'President'),
+    });
+  });
+
+  partyList.sort((a, b) => b.members.length - a.members.length);
+  parties.value = partyList;
+  independentCandidates.value = indeps;
+};
+
+const loadParties = async () => {
+  // If candidates were passed from parent, use them
+  if (props.candidates && props.candidates.length > 0) {
+    await processCandidates(props.candidates);
+    return;
+  }
+
+  // Preview mode: use mock data only if populated
+  if (props.previewMode && (MOCK_PARTIES.length > 0 || MOCK_INDEPENDENTS.length > 0)) {
+    parties.value = MOCK_PARTIES;
+    independentCandidates.value = MOCK_INDEPENDENTS;
+    return;
+  }
+
+  try {
+    // 1. Try candidates table
+    let allCandidates = (await candidateService.getAllCandidates(true)) as any[];
+
+    // 2. Fallback to candidacy_applications if candidates table is empty
+    if (!allCandidates || allCandidates.length === 0) {
+      try {
+        const apps = await candidateService.getAllApplications(true);
+        allCandidates = apps;
+      } catch (err) {
+        console.error('Failed to load fallback applications:', err);
+      }
+    }
+
+    await processCandidates(allCandidates || []);
   } catch (error) {
     console.error('Failed to load parties:', error);
     parties.value = [];
+    independentCandidates.value = [];
   }
 };
+
+watch(() => props.candidates, (newVal) => {
+  if (newVal) {
+    processCandidates(newVal);
+  }
+}, { deep: true });
 
 onMounted(() => {
   loadParties();
@@ -301,78 +356,128 @@ const sortMembers = (members: Candidate[]) => {
       </div>
     </div>
   </div>
-    </div>
-  </div>
+</div>
 
-  <!-- Independent Candidates Section -->
-    <div v-if="independentCandidates.length > 0" class="space-y-4 pt-4 border-t border-gray-100">
-      <div class="flex items-center gap-2 mb-4">
-        <div class="w-7 h-7 bg-[#003399]/10 rounded-lg flex items-center justify-center">
-          <User class="w-4 h-4 text-[#003399]" />
-        </div>
-        <h3 class="text-[#003399] font-bold text-base">
-          Independent Candidates
-        </h3>
-      </div>
-    <div class="space-y-4">
-      <div 
-        v-for="candidate in sortMembers(independentCandidates)" 
-        :key="candidate.id"
-        class="bg-white border-2 border-[#66CCFF]/20 rounded-lg p-4 hover:border-[#003399] transition-all"
+    <!-- ── Independent Faction Card ── -->
+    <div
+      v-if="independentCandidates.length > 0"
+      class="bg-white border-2 border-amber-300/60 overflow-hidden shadow-md hover:shadow-xl transition-all rounded-xl"
+    >
+      <!-- Independent Header -->
+      <button
+        @click="toggleParty('Independent')"
+        class="w-full p-4 sm:p-6 flex items-center justify-between hover:bg-amber-50/50 transition-colors focus:outline-none gap-3"
       >
-        <div class="flex items-start gap-3 sm:gap-4">
-          <!-- Photo -->
-          <div class="flex-shrink-0">
-            <img
-              v-if="candidate.photoUrl"
-              :src="candidate.photoUrl"
-              :alt="candidate.fullName"
-              class="w-12 h-12 sm:w-16 sm:h-16 rounded-lg object-cover border-2 border-[#66CCFF]"
-            />
-            <div v-else class="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center">
-              <span class="text-white text-base sm:text-xl font-bold">
-                {{ candidate.fullName.charAt(0) }}
+        <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-amber-500 to-amber-600 rounded-lg flex-shrink-0 flex items-center justify-center shadow-md">
+            <User class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+          </div>
+          <div class="text-left min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-base sm:text-xl font-bold text-amber-900 break-words">Independent</h3>
+              <span class="text-[10px] font-bold px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded-full">
+                Non-Affiliated
               </span>
             </div>
+            <p class="text-xs sm:text-sm text-gray-600 mt-0.5">
+              {{ independentCandidates.length }} {{ independentCandidates.length === 1 ? 'candidate' : 'candidates' }}
+              <span class="ml-1 text-amber-700 font-medium">• Individual Candidates</span>
+            </p>
           </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <span class="text-xs sm:text-sm text-gray-500 hidden sm:block">
+            {{ expandedParty === 'Independent' ? 'Hide Candidates' : 'Show Candidates' }}
+          </span>
+          <ChevronUp v-if="expandedParty === 'Independent'" class="w-5 h-5 text-amber-700" />
+          <ChevronDown v-else class="w-5 h-5 text-amber-700" />
+        </div>
+      </button>
 
-          <!-- Candidate Info -->
-          <div class="flex-1 min-w-0 overflow-hidden">
-            <!-- Clickable header row -->
-            <button
-              @click="toggleMember(candidate.id)"
-              class="w-full text-left focus:outline-none"
-            >
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <h5 class="text-[#003399] font-bold text-sm sm:text-base break-words leading-snug">{{ candidate.fullName }}</h5>
-                  <p class="text-gray-500 text-xs mt-0.5">{{ candidate.position }}</p>
-                </div>
-                <ChevronDown
-                  :class="['w-4 h-4 text-[#003399] flex-shrink-0 mt-1 transition-transform duration-300', expandedMember === candidate.id ? 'rotate-180' : '']"
-                />
-              </div>
-              <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                <span>ID: {{ candidate.studentId }}</span>
-                <span>•</span>
-                <span>{{ candidate.gradeLevel }}</span>
-              </div>
-            </button>
+      <!-- Independent Members List -->
+      <div
+        class="grid transition-all duration-500 ease-in-out"
+        :style="{ gridTemplateRows: expandedParty === 'Independent' ? '1fr' : '0fr', opacity: expandedParty === 'Independent' ? 1 : 0 }"
+      >
+        <div class="overflow-hidden min-h-0">
+          <div class="border-t-2 border-amber-200/60 bg-gradient-to-br from-amber-50/40 to-white p-6">
+            <div class="mb-4">
+              <h4 class="text-amber-900 font-bold flex items-center gap-2 mb-4">
+                <User class="w-5 h-5 text-amber-600" />
+                Independent Candidates ({{ independentCandidates.length }})
+              </h4>
+            </div>
 
-            <!-- Platform dropdown -->
-            <div
-              v-if="!hidePlatform && candidate.platform"
-              class="grid transition-all duration-300 ease-in-out"
-              :style="{ gridTemplateRows: expandedMember === candidate.id ? '1fr' : '0fr', opacity: expandedMember === candidate.id ? 1 : 0 }"
-            >
-              <div class="overflow-hidden min-h-0">
-                <div class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
-                  <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30 bg-[#F0F8FF]">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                    <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
+            <!-- Sort members by position priority -->
+            <div class="grid gap-4">
+              <div
+                v-for="member in sortMembers(independentCandidates)"
+                :key="member.id"
+                class="bg-white border-2 border-amber-200/60 rounded-lg p-4 hover:border-amber-400 transition-all shadow-xs"
+              >
+                <div class="flex items-start gap-3 sm:gap-4">
+                  <!-- Photo -->
+                  <div class="flex-shrink-0">
+                    <img
+                      v-if="member.photoUrl"
+                      :src="member.photoUrl"
+                      :alt="member.fullName"
+                      class="w-12 h-12 sm:w-16 sm:h-16 rounded-lg object-cover border-2 border-amber-300"
+                    />
+                    <div v-else class="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-amber-400 to-amber-600 rounded-lg flex items-center justify-center">
+                      <span class="text-white text-base sm:text-xl font-bold">
+                        {{ member.fullName.charAt(0) }}
+                      </span>
+                    </div>
                   </div>
-                  <div class="bg-[#F8FBFF] px-3 py-2.5">
-                    <p class="text-sm text-gray-700 break-words leading-relaxed">{{ candidate.platform }}</p>
+
+                  <!-- Member Info -->
+                  <div class="flex-1 min-w-0 overflow-hidden">
+                    <button
+                      @click="toggleMember(member.id)"
+                      class="w-full text-left focus:outline-none"
+                    >
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <h5 class="text-[#003399] font-bold text-sm sm:text-base break-words leading-snug">{{ member.fullName }}</h5>
+                          <div class="flex items-center gap-2 mt-0.5">
+                            <span class="text-xs font-semibold px-2 py-0.5 bg-blue-50 text-[#003399] rounded border border-blue-200">
+                              {{ member.position }}
+                            </span>
+                            <span class="text-[10px] text-amber-800 font-medium px-1.5 py-0.5 bg-amber-50 rounded border border-amber-200">
+                              Independent
+                            </span>
+                          </div>
+                        </div>
+                        <ChevronDown
+                          :class="['w-4 h-4 text-[#003399] flex-shrink-0 mt-1 transition-transform duration-300', expandedMember === member.id ? 'rotate-180' : '']"
+                        />
+                      </div>
+                      <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
+                        <span>ID: {{ member.studentId }}</span>
+                        <span>•</span>
+                        <span>{{ member.gradeLevel }}</span>
+                      </div>
+                    </button>
+
+                    <!-- Platform dropdown -->
+                    <div
+                      v-if="!hidePlatform && member.platform"
+                      class="grid transition-all duration-300 ease-in-out"
+                      :style="{ gridTemplateRows: expandedMember === member.id ? '1fr' : '0fr', opacity: expandedMember === member.id ? 1 : 0 }"
+                    >
+                      <div class="overflow-hidden min-h-0">
+                        <div class="mt-3 rounded-xl overflow-hidden border border-amber-200">
+                          <div class="px-3 py-1.5 flex items-center gap-2 border-b border-amber-200/60 bg-amber-50/60">
+                            <BookOpen class="w-3.5 h-3.5 text-amber-700 flex-shrink-0" />
+                            <p class="text-[10px] text-amber-800 uppercase font-bold tracking-widest">Platform</p>
+                          </div>
+                          <div class="bg-amber-50/20 px-3 py-2.5">
+                            <p class="text-sm text-gray-700 break-words leading-relaxed whitespace-pre-wrap">{{ member.platform }}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -380,7 +485,7 @@ const sortMembers = (members: Candidate[]) => {
           </div>
         </div>
       </div>
-      </div>
     </div>
   </div>
+</div>
 </template>

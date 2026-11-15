@@ -601,10 +601,10 @@ const changePassword = async () => {
       style="height: var(--app-h, 100vh);"
     >
       <!-- Logo -->
-      <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] px-2 bg-white/10 flex-shrink-0 gap-1.5">
+      <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] pl-3.5 pr-2 bg-white/10 flex-shrink-0 gap-2" style="padding-left: 14px; padding-right: 8px;">
         <div class="flex items-center gap-2 min-w-0 flex-1">
-          <img src="../assets/logo.png" alt="MMA Logo" class="w-7 h-7 object-contain drop-shadow-md flex-shrink-0" />
-          <h1 class="text-white font-bold text-[11px] leading-tight tracking-tighter flex-1">Mindanao Mission Academy</h1>
+          <img src="../assets/logo.png" alt="MMA Logo" class="w-7.5 h-7.5 object-contain drop-shadow-md flex-shrink-0" style="width: 30px; height: 30px;" />
+          <h1 class="text-white font-bold text-sm leading-tight tracking-tight flex-1" style="font-size: 14px; line-height: 1.25;">Mindanao Mission Academy</h1>
         </div>
 
       </div>
