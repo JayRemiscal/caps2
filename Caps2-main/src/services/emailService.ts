@@ -70,24 +70,33 @@ export const emailService = {
 
   /**
    * 3. Student Grade / Record Verification Request to Registrar
+   * Sent to ALL accounts with role 'registrar'.
    */
   sendRegistrarAlert: async (studentName: string, studentId: string, gradeLevel: string, section: string, notes: string = '') => {
-    let toEmail = 'ivancarl.graciano@msunaawan.edu.ph'; // default fallback
+    let registrarEmails: string[] = [];
     try {
       const { authService } = await import('./authService');
       const allSubAdmins = await authService.getAllSubAdmins(true);
-      const registrarEmails = allSubAdmins
-        .filter(a => a.role === 'registrar' && a.email && a.email.trim() !== '')
+      registrarEmails = allSubAdmins
+        .filter(a => a.role?.toLowerCase() === 'registrar' && a.email && a.email.trim() !== '')
         .map(a => a.email!.trim());
-
-      if (registrarEmails.length > 0) {
-        toEmail = registrarEmails.join(',');
-      }
     } catch (fetchErr) {
       console.error('[emailService] Failed to fetch registrar emails from DB, using fallback:', fetchErr);
     }
 
-    return sendElectionEmail(toEmail, 'grade_request', {
+    if (registrarEmails.length === 0) {
+      // Fallback registrar emails (only registrars, never admin)
+      registrarEmails = [
+        'abestaf2@gmail.com',
+        'rene@mma.com',
+        'ivan.lantape@gmail.com',
+        'pyap720@gmail.com'
+      ];
+    }
+
+    const uniqueRegistrars = Array.from(new Set(registrarEmails));
+
+    return sendElectionEmail(uniqueRegistrars, 'grade_request', {
       student_name: studentName,
       student_id: studentId,
       grade_level: gradeLevel,

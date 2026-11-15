@@ -510,37 +510,50 @@ Deno.serve(async (req: Request) => {
 
     const sesClient = getSESClient();
 
-    const command = new SendEmailCommand({
-      Source: SENDER,
-      Destination: {
-        ToAddresses: recipients,
-      },
-      Message: {
-        Subject: {
-          Data: emailContent.subject,
-          Charset: 'UTF-8',
-        },
-        Body: {
-          Html: {
-            Data: emailContent.html,
-            Charset: 'UTF-8',
+    // Send to each recipient individually so one failing address doesn't block the rest
+    const results = await Promise.allSettled(
+      recipients.map(async (recipient) => {
+        const command = new SendEmailCommand({
+          Source: SENDER,
+          Destination: {
+            ToAddresses: [recipient],
           },
-          Text: {
-            Data: emailContent.text,
-            Charset: 'UTF-8',
+          Message: {
+            Subject: {
+              Data: emailContent.subject,
+              Charset: 'UTF-8',
+            },
+            Body: {
+              Html: {
+                Data: emailContent.html,
+                Charset: 'UTF-8',
+              },
+              Text: {
+                Data: emailContent.text,
+                Charset: 'UTF-8',
+              },
+            },
           },
-        },
-      },
-    });
+        });
+        const res = await sesClient.send(command);
+        return { recipient, messageId: res.MessageId };
+      })
+    );
 
-    const result = await sesClient.send(command);
+    const successful = results
+      .filter((r): r is PromiseFulfilledResult<{ recipient: string; messageId: string | undefined }> => r.status === 'fulfilled')
+      .map(r => r.value);
+    const failed = results
+      .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+      .map(r => r.reason?.message || String(r.reason));
 
-    console.log(`[SES Success] Sent "${type}" to [${recipients.join(', ')}]. MessageId: ${result.MessageId}`);
+    console.log(`[SES Result] Sent "${type}" to ${successful.length}/${recipients.length} recipients.`);
 
     return new Response(JSON.stringify({
-      success: true,
-      messageId: result.MessageId,
-      recipients,
+      success: successful.length > 0,
+      sentCount: successful.length,
+      successful,
+      failed,
       type,
     }), {
       status: 200,
