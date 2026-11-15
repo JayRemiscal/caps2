@@ -1,6 +1,10 @@
 // Supabase Edge Function: send-election-email
-// Uses Amazon SES via @aws-sdk/client-ses in Deno
+// Uses Amazon SES via @aws-sdk/client-ses in Deno runtime
 
+// Ambient declaration for editors without Deno language support
+declare const Deno: any;
+
+// @ts-ignore: Deno npm import specifier used by Supabase Edge Functions
 import { SESClient, SendEmailCommand } from 'npm:@aws-sdk/client-ses@^3.700.0';
 
 export const corsHeaders = {
