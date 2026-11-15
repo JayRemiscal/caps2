@@ -6,6 +6,8 @@ import PartyListDisplay from './PartyListDisplay.vue';
 import { candidateService } from '../services/candidateService';
 import type { CandidacyApplication } from '../services/candidateService';
 import { electionService } from '../services/electionService';
+import { notificationService } from '../services/notificationService';
+import { emailService } from '../services/emailService';
 import { supabase } from '../lib/supabase';
 
 // Extended type: candidacy_applications row + live candidate table status
@@ -190,6 +192,14 @@ const handlePublishBallot = async () => {
   try {
     await electionService.setPublished(electionConfigId.value, true);
     ballotPublished.value = true;
+
+    // Broadcast in-app notification to all students and faculty
+    const notifTitle = 'Voting Is Now Live! 🗳️';
+    const notifMessage = 'The official ballot has been published and the election is now live! Log in to cast your vote.';
+    notificationService.broadcastToAll(notifTitle, notifMessage, 'voting_started').catch(err => {
+      console.error('Failed broadcasting voting started notification:', err);
+    });
+
     alert('Ballot has been published! Students can now view candidates during the voting phase.');
   } catch (error) {
     console.error('Failed to publish ballot:', error);
@@ -264,6 +274,19 @@ const handleApprove = async (app: ApprovalEntry) => {
     candidates.value = candidates.value.map(c =>
       c.id === app.id ? { ...c, candidateStatus: nextStatus } : c
     );
+
+    // If fully approved (e.g. Independent candidate), send approval email to candidate
+    if (nextStatus === 'approved' && app.email) {
+      emailService.sendCandidacyResult(
+        app.email,
+        app.fullName,
+        app.positionApplying,
+        app.partyAffiliation || 'Independent',
+        'approved',
+        'CeSA Admin'
+      ).catch(e => console.error('Failed to send approval email:', e));
+    }
+
     setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
   } catch (error) {
     console.error('Failed to approve candidate:', error);

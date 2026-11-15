@@ -9,8 +9,6 @@ import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
 import { emailService } from '../services/emailService';
 import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
-import { registrarEmailService } from '../services/registrarEmailService';
-import { studentFulfillmentEmailService } from '../services/studentFulfillmentEmailService';
 
 import PageContainer from './ui/page-container.vue';
 import PageHeader from './ui/page-header.vue';
@@ -242,7 +240,7 @@ const handleFulfillRequest = async () => {
       
       // Auto email student if this is a first-time fulfillment
       if (!isEditMode.value && student.email) {
-        studentFulfillmentEmailService.sendStudentFulfillmentAlert(student.email, fulfillingRequest.value!.studentName)
+        emailService.sendStudentFulfillmentAlert(student.email, fulfillingRequest.value!.studentName)
           .catch(err => console.error("Failed to send fulfillment email:", err));
       }
     }

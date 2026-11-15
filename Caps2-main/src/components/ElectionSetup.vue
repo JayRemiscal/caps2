@@ -3,6 +3,8 @@ import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock, X, Lock } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
 import { electionService } from '../services/electionService';
+import { notificationService } from '../services/notificationService';
+import { emailService } from '../services/emailService';
 import { supabase } from '../lib/supabase';
 import { activityLogService } from '../services/activityLogService';
 import {
@@ -252,6 +254,29 @@ const handleSave = async () => {
       props.adminEmail!, 'admin', 'CONFIGURE_ELECTION',
       `Election settings saved: "${config.value.title}" — Candidacy: ${config.value.preElectionStart?.split('T')[0]}, Voting: ${config.value.votingStart?.split('T')[0]}`
     );
+
+    // Broadcast in-app notification to all students and faculty
+    const candidacyDates = `${config.value.preElectionStart?.split('T')[0] || ''} to ${config.value.preElectionEnd?.split('T')[0] || ''}`;
+    const votingDates = `${config.value.votingStart?.split('T')[0] || ''} to ${config.value.votingEnd?.split('T')[0] || ''}`;
+    const notifTitle = `Election Scheduled: ${config.value.title}`;
+    const notifMessage = `The CeSA election "${config.value.title}" has been configured. Filing of Candidacy runs from ${candidacyDates}. Voting will open on ${votingDates}.`;
+
+    notificationService.broadcastToAll(notifTitle, notifMessage, 'election_configured').catch(err => {
+      console.error('Failed broadcasting election configured notification:', err);
+    });
+
+    // Send announcement email to admin
+    if (props.adminEmail) {
+      emailService.sendElectionAnnouncement(
+        props.adminEmail,
+        notifTitle,
+        notifMessage,
+        config.value.title,
+        'Election Configured',
+        `Candidacy Filing: ${candidacyDates}\nVoting Period: ${votingDates}`
+      ).catch(e => console.error('Failed sending admin announcement email:', e));
+    }
+
     alert('Election settings saved successfully');
   } catch (error) {
     console.error('Failed to save election config:', error);

@@ -171,6 +171,8 @@ onUnmounted(() => {
   window.removeEventListener('partiesUpdated', loadParties);
 });
 
+const expandedIndependent = ref<string | null>(null);
+
 const toggleParty = (partyName: string) => {
   expandedParty.value = expandedParty.value === partyName ? null : partyName;
 };
@@ -373,12 +375,7 @@ const sortMembers = (members: Candidate[]) => {
             <User class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
           </div>
           <div class="text-left min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <h3 class="text-base sm:text-xl font-bold text-amber-900 break-words">Independent</h3>
-              <span class="text-[10px] font-bold px-2 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded-full">
-                Non-Affiliated
-              </span>
-            </div>
+            <h3 class="text-base sm:text-xl font-bold text-amber-900 break-words">Independent</h3>
             <p class="text-xs sm:text-sm text-gray-600 mt-0.5">
               {{ independentCandidates.length }} {{ independentCandidates.length === 1 ? 'candidate' : 'candidates' }}
               <span class="ml-1 text-amber-700 font-medium">• Individual Candidates</span>

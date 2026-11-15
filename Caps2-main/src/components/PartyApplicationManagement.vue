@@ -5,6 +5,8 @@ import BaseModal from './common/BaseModal.vue';
 import BaseSelect from './common/BaseSelect.vue';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
+import { notificationService } from '../services/notificationService';
+import { emailService } from '../services/emailService';
 
 interface Student {
   studentId: string;
@@ -178,6 +180,33 @@ const handleApprove = async (application: PartyApplication) => {
 
     window.dispatchEvent(new Event('candidatesUpdated'));
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
+
+    // Send approved result email to the student
+    if (application.studentEmail) {
+      emailService.sendCandidacyResult(
+        application.studentEmail,
+        application.studentName,
+        application.position || 'Member',
+        application.partyName,
+        'approved',
+        props.currentStudent.fullName
+      ).catch(e => console.error('Failed to send party approval result email:', e));
+    }
+
+    // In-app notification
+    try {
+      await notificationService.create({
+        id: `notif_${Date.now()}_p_app`,
+        recipientType: 'student',
+        recipientId: application.studentId,
+        title: 'Party Application Approved! 🎉',
+        message: `Your application to join ${application.partyName} as ${application.position || 'Member'} was approved by ${props.currentStudent.fullName}. You are now on the official ballot.`,
+        isRead: false,
+        notificationType: 'party',
+        relatedId: application.id
+      });
+    } catch (ne) { console.error('Failed to create in-app notification:', ne); }
+
     alert(`âœ“ Approved ${application.studentName} for ${application.position} in ${application.partyName}!`);
     viewingApplication.value = null;
     await loadApplications();
@@ -209,6 +238,34 @@ const handleReject = async (application: PartyApplication) => {
 
     window.dispatchEvent(new Event('candidatesUpdated'));
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
+
+    // Send rejection result email to the student
+    if (application.studentEmail) {
+      emailService.sendCandidacyResult(
+        application.studentEmail,
+        application.studentName,
+        application.position || 'Member',
+        application.partyName,
+        'rejected',
+        props.currentStudent.fullName,
+        reason
+      ).catch(e => console.error('Failed to send party rejection result email:', e));
+    }
+
+    // In-app notification
+    try {
+      await notificationService.create({
+        id: `notif_${Date.now()}_p_rej`,
+        recipientType: 'student',
+        recipientId: application.studentId,
+        title: 'Party Application Declined',
+        message: `Your application to join ${application.partyName} was declined by ${props.currentStudent.fullName}.${reason ? ` Reason: "${reason}"` : ''}`,
+        isRead: false,
+        notificationType: 'party',
+        relatedId: application.id
+      });
+    } catch (ne) { console.error('Failed to create in-app notification:', ne); }
+
     alert(`Rejected ${application.studentName}'s application`);
     viewingApplication.value = null;
     rejectNote.value = '';

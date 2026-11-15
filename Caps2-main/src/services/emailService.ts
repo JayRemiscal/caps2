@@ -1,77 +1,230 @@
-import emailjs from '@emailjs/browser';
+import { supabase } from '../lib/supabase';
 
-// TODO: Replace these with your actual EmailJS credentials
-const EMAILJS_SERVICE_ID = 'service_ytqhryj' as string;
-const EMAILJS_TEMPLATE_ID = 'template_lb0l0js' as string;
-const EMAILJS_CREDENTIALS_TEMPLATE_ID = 'template_wj0z95k' as string;
-const EMAILJS_PUBLIC_KEY = '7oMmaRxthWwpjx4XC' as string;
+export type ElectionEmailType =
+  | 'voting_otp'
+  | 'admin_notification'
+  | 'grade_request'
+  | 'record_fulfillment'
+  | 'candidacy_submitted'
+  | 'candidacy_result'
+  | 'teacher_recommendation'
+  | 'party_application'
+  | 'election_announcement'
+  | 'account_credentials'
+  | 'general';
+
+/**
+ * Invokes the Supabase Edge Function 'send-election-email' powered by Amazon SES.
+ */
+export async function sendElectionEmail(
+  to: string | string[],
+  type: ElectionEmailType,
+  data: Record<string, any> = {}
+) {
+  try {
+    const { data: responseData, error } = await supabase.functions.invoke('send-election-email', {
+      body: { to, type, data }
+    });
+
+    if (error) {
+      console.error(`[emailService] Failed sending "${type}" email to`, to, error);
+      throw error;
+    }
+
+    return responseData;
+  } catch (err: any) {
+    console.error(`[emailService] Edge function invocation error:`, err);
+    throw new Error(err?.message || 'Failed to send election email through Amazon SES.');
+  }
+}
 
 export const emailService = {
-  sendOTP: async (email: string, otp: string, studentName: string) => {
-    try {
-      if (EMAILJS_SERVICE_ID === 'YOUR_SERVICE_ID' || EMAILJS_TEMPLATE_ID === 'YOUR_TEMPLATE_ID') {
-        console.warn('⚠️ EmailJS not fully configured! Stubbing OTP sending.');
-        console.warn(`[STUB] Simulated OTP for ${email}: ${otp}`);
-        // Simulate a tiny delay
-        await new Promise(r => setTimeout(r, 800));
-        return true;
-      }
-
-      const templateParams = {
-        to_email: email,
-        voter_name: studentName,        // Matches {{voter_name}}
-        passcode: otp,                  // Matches {{passcode}}
-        election_name: 'Student Council Election', // Matches {{election_name}}
-        'expiration time': '10',        // Matches {{expiration time}}
-        MMA: 'MMA',                     // Matches {{MMA}}
-        reply_to: 'admin@school.edu'
-      };
-
-      await emailjs.send(
-        EMAILJS_SERVICE_ID,
-        EMAILJS_TEMPLATE_ID,
-        templateParams,
-        EMAILJS_PUBLIC_KEY
-      );
-
-      return true;
-    } catch (error: any) {
-      console.error('Failed to send OTP email:', error);
-      const msg = error?.text || error?.message || 'Unknown EmailJS error';
-      throw new Error(msg);
-    }
+  /**
+   * 1. Voting One-Time Passcode (OTP)
+   */
+  sendOTP: async (email: string, otp: string, studentName: string, electionName?: string) => {
+    return sendElectionEmail(email, 'voting_otp', {
+      voter_name: studentName,
+      student_name: studentName,
+      passcode: otp,
+      otp: otp,
+      election_name: electionName || 'Student Council Election',
+      expiration_time: '10 minutes',
+      portal_link: 'https://mma-ems.online'
+    });
   },
 
-  sendCredentials: async (email: string, studentName: string, identifier: string, password?: string) => {
+  /**
+   * 2. Admin Alert on New Candidacy Application
+   */
+  sendAdminAlert: async (studentName: string, position: string, party: string, date?: string, toEmail?: string) => {
+    const targetEmail = toEmail || 'jay.remiscal@msunaawan.edu.ph';
+    return sendElectionEmail(targetEmail, 'admin_notification', {
+      student_name: studentName,
+      position,
+      party: party || 'Independent',
+      date: date || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 3. Student Grade / Record Verification Request to Registrar
+   */
+  sendRegistrarAlert: async (studentName: string, studentId: string, gradeLevel: string, section: string, notes: string = '') => {
+    let toEmail = 'ivancarl.graciano@msunaawan.edu.ph'; // default fallback
     try {
-      if (EMAILJS_SERVICE_ID === 'YOUR_SERVICE_ID' || EMAILJS_CREDENTIALS_TEMPLATE_ID === 'YOUR_CREDENTIALS_TEMPLATE_ID') {
-        console.warn('⚠️ EmailJS credentials template not fully configured! Stubbing sending.');
-        console.warn(`[STUB] Simulated Credentials Email for ${email}: ID=${identifier}`);
-        await new Promise(r => setTimeout(r, 800));
-        return true;
+      const { authService } = await import('./authService');
+      const allSubAdmins = await authService.getAllSubAdmins(true);
+      const registrarEmails = allSubAdmins
+        .filter(a => a.role === 'registrar' && a.email && a.email.trim() !== '')
+        .map(a => a.email!.trim());
+
+      if (registrarEmails.length > 0) {
+        toEmail = registrarEmails.join(',');
       }
-
-      const templateParams = {
-        to_email: email,
-        student_name: studentName, // Template Variable: {{student_name}}
-        student_id: identifier,     // Template Variable: {{student_id}}
-        password: password || identifier, // Template Variable: {{password}}
-        EMS: 'CeSA Election Management System', // Template Variable: {{EMS}}
-        reply_to: 'admin@school.edu'
-      };
-
-      await emailjs.send(
-        EMAILJS_SERVICE_ID,
-        EMAILJS_CREDENTIALS_TEMPLATE_ID,
-        templateParams,
-        EMAILJS_PUBLIC_KEY
-      );
-
-      return true;
-    } catch (error: any) {
-      console.error('Failed to send credentials email:', error);
-      const msg = error?.text || error?.message || 'Unknown EmailJS error';
-      throw new Error(msg);
+    } catch (fetchErr) {
+      console.error('[emailService] Failed to fetch registrar emails from DB, using fallback:', fetchErr);
     }
+
+    return sendElectionEmail(toEmail, 'grade_request', {
+      student_name: studentName,
+      student_id: studentId,
+      grade_level: gradeLevel,
+      section: section,
+      fields_to_update: 'GWA, Behavior Grade, Religion, Baptized status, Transferee status' + (notes ? `\n\nAdditional Notes from student:\n${notes}` : ''),
+      notes: notes,
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      portal_name: 'CeSA Election Management System',
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 4. Candidacy Application Submission Confirmation to Student
+   */
+  sendCandidacySubmitted: async (email: string, studentName: string, studentId: string, position: string, party: string) => {
+    if (!email) return false;
+    return sendElectionEmail(email, 'candidacy_submitted', {
+      student_name: studentName,
+      student_id: studentId,
+      position,
+      party: party || 'Independent',
+      submission_date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 5. Candidacy Application Result Notification (Approved / Declined)
+   */
+  sendCandidacyResult: async (
+    email: string,
+    studentName: string,
+    position: string,
+    party: string,
+    status: 'approved' | 'rejected' | 'declined',
+    reviewerName?: string,
+    reviewerNote?: string
+  ) => {
+    if (!email) return false;
+    return sendElectionEmail(email, 'candidacy_result', {
+      student_name: studentName,
+      position,
+      party: party || 'Independent',
+      status,
+      reviewer_name: reviewerName || 'CeSA Election Committee',
+      reviewer_note: reviewerNote || '',
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 6. Teacher Recommendation Notification to Student
+   */
+  sendTeacherRecommendationAlert: async (
+    email: string,
+    studentName: string,
+    teacherName: string,
+    remarks: string
+  ) => {
+    if (!email) return false;
+    return sendElectionEmail(email, 'teacher_recommendation', {
+      student_name: studentName,
+      teacher_name: teacherName,
+      remarks,
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 7. Party Member Application Notification to Party President
+   */
+  sendPartyApplicationAlert: async (
+    presidentEmail: string,
+    presidentName: string,
+    partyName: string,
+    applicantName: string,
+    applicantPosition: string,
+    applicantGrade?: string
+  ) => {
+    if (!presidentEmail) return false;
+    return sendElectionEmail(presidentEmail, 'party_application', {
+      president_name: presidentName,
+      party_name: partyName,
+      applicant_name: applicantName,
+      applicant_position: applicantPosition,
+      applicant_grade: applicantGrade || '',
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 8. Student Fulfillment Alert (When Registrar completes records)
+   */
+  sendStudentFulfillmentAlert: async (studentEmail: string, studentName: string) => {
+    if (!studentEmail) return false;
+    return sendElectionEmail(studentEmail, 'record_fulfillment', {
+      student_name: studentName,
+      completion_date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 9. Election Configured / Started Announcement Alert
+   */
+  sendElectionAnnouncement: async (
+    recipientEmail: string | string[],
+    title: string,
+    message: string,
+    electionName: string,
+    phase: string,
+    dates?: string
+  ) => {
+    if (!recipientEmail || (Array.isArray(recipientEmail) && recipientEmail.length === 0)) return false;
+    return sendElectionEmail(recipientEmail, 'election_announcement', {
+      title,
+      message,
+      election_name: electionName,
+      phase,
+      dates,
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 10. Student Account Creation & Credentials Email (SES)
+   */
+  sendCredentials: async (email: string, studentName: string, identifier: string, password?: string) => {
+    if (!email) return false;
+    return sendElectionEmail(email, 'account_credentials', {
+      student_name: studentName,
+      student_id: identifier,
+      password: password || identifier,
+      portal_link: 'https://mma-ems.online'
+    });
   }
 };

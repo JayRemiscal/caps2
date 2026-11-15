@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import { authService } from '../services/authService';
 import { activityLogService } from '../services/activityLogService';
 import { recommendationService } from '../services/recommendationService';
-import { secondaryEmailService } from '../services/secondaryEmailService';
+import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
 import BaseModal from './common/BaseModal.vue';
 import BaseSelect from './common/BaseSelect.vue';
@@ -165,7 +165,7 @@ const handleAddSubAdmin = async () => {
     subAdmins.value.push(newSubAdminBase);
     
     // Dispatch credentials email
-    secondaryEmailService.sendCredentials(
+    emailService.sendCredentials(
       newSubAdminBase.email,
       newSubAdminBase.fullName,
       newSubAdminBase.email, // Use email as login identifier
@@ -441,7 +441,7 @@ const handleImport = (event: Event) => {
           savedSubAdmins.push(safeAdmin);
           
           // Blast credential emails out!
-          secondaryEmailService.sendCredentials(
+          emailService.sendCredentials(
              admin.email,
              admin.fullName, 
              admin.email, 

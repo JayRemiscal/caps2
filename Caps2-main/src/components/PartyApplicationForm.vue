@@ -4,6 +4,7 @@ import { X, Users, Send, AlertTriangle, CheckCircle2 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
+import { emailService } from '../services/emailService';
 
 interface Student {
   studentId: string;
@@ -25,6 +26,7 @@ interface Party {
   name: string;
   presidentId: string;
   presidentName: string;
+  presidentEmail?: string;
   partyId: string;
 }
 
@@ -46,7 +48,13 @@ const loadAvailableParties = async () => {
     availableParties.value = presidents
       .map(p => {
         const party = partiesRaw.find(pt => pt.creatorStudentId === p.studentId && pt.status === 'approved');
-        return party ? { name: party.partyName, presidentId: p.studentId, presidentName: p.fullName, partyId: party.id } : null;
+        return party ? {
+          name: party.partyName,
+          presidentId: p.studentId,
+          presidentName: p.fullName,
+          presidentEmail: p.email,
+          partyId: party.id
+        } : null;
       })
       .filter(Boolean) as Party[];
   } catch (error) {
@@ -85,6 +93,18 @@ const handleSubmit = async () => {
     // Add student as a pending member
     await partyService.addMember(selectedPartyInfo.partyId, props.currentStudent.studentId);
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
+
+    // Notify party president via email alert
+    if (selectedPartyInfo.presidentEmail) {
+      emailService.sendPartyApplicationAlert(
+        selectedPartyInfo.presidentEmail,
+        selectedPartyInfo.presidentName,
+        selectedPartyInfo.name,
+        props.currentStudent.fullName,
+        'Member',
+        props.currentStudent.gradeLevel
+      ).catch(e => console.error('Failed to notify party president:', e));
+    }
 
     alert(`âœ“ Application submitted to join ${selectedParty.value}!`);
     emit('close');

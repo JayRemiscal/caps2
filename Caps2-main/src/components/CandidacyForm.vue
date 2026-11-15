@@ -29,8 +29,7 @@ import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
 import { incidentService } from '../services/incidentService';
 import { studentService } from '../services/studentService';
-import { secondaryEmailService } from '../services/secondaryEmailService';
-import { registrarEmailService } from '../services/registrarEmailService';
+import { emailService } from '../services/emailService';
 import { activityLogService } from '../services/activityLogService';
 import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
 import { Lock, ClipboardList } from 'lucide-vue-next';
@@ -291,9 +290,9 @@ const handleSubmitRequest = async () => {
       notes: requestNotes.value,
     });
 
-    // Notify the registrar via EmailJS
+    // Notify the registrar via SES
     try {
-      await registrarEmailService.sendRegistrarAlert(
+      await emailService.sendRegistrarAlert(
         props.currentStudent.fullName,
         props.currentStudent.studentId,
         props.currentStudent.gradeLevel,
@@ -787,7 +786,7 @@ const handleSubmit = async () => {
       const emailEnabled = localStorage.getItem('admin_notif_email') !== 'false';
       if (emailEnabled) {
         const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-        await secondaryEmailService.sendAdminAlert(
+        await emailService.sendAdminAlert(
           props.currentStudent.fullName,
           formData.value.positionApplying,
           formData.value.partyAffiliation || 'Independent',
@@ -796,7 +795,21 @@ const handleSubmit = async () => {
       }
     } catch (e: any) {
       console.error('Failed to send admin email alert:', e);
-      alert('Debug: EmailJS failed to send the notification. Error: ' + (e.message || 'Unknown error'));
+    }
+
+    // Trigger candidacy submission confirmation to student
+    try {
+      if (props.currentStudent.email) {
+        await emailService.sendCandidacySubmitted(
+          props.currentStudent.email,
+          props.currentStudent.fullName,
+          props.currentStudent.studentId,
+          formData.value.positionApplying,
+          formData.value.partyAffiliation || 'Independent'
+        );
+      }
+    } catch (e: any) {
+      console.error('Failed to send student confirmation email:', e);
     }
 
     alert('📋 Application submitted! Your application is now under review by the CeSA admin. You will be notified once a decision is made.');

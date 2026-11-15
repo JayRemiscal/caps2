@@ -16,6 +16,7 @@ import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { candidateService } from '../services/candidateService';
 import { notificationService } from '../services/notificationService';
+import { emailService } from '../services/emailService';
 import { electionService } from '../services/electionService';
 import { infoRequestService } from '../services/infoRequestService';
 import BaseModal from './common/BaseModal.vue';
@@ -459,6 +460,17 @@ const handleSubmitRecommendation = async () => {
         });
       } catch (notifErr) {
         console.warn('Failed to send recommendation notification:', notifErr);
+      }
+
+      // Send email alert to student via Amazon SES
+      const studentObj = selectedStudents.value.find(s => s.studentId === rec.studentId);
+      if (studentObj?.email) {
+        emailService.sendTeacherRecommendationAlert(
+          studentObj.email,
+          studentObj.fullName,
+          rec.teacherName,
+          rec.remarks
+        ).catch(err => console.error('Failed to send teacher recommendation email:', err));
       }
     }
     await loadRecommendations(); // reload from DB — avoids duplicate from local push

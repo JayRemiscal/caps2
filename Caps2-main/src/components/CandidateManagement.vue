@@ -8,6 +8,8 @@ import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { incidentService } from '../services/incidentService';
 import { recommendationService } from '../services/recommendationService';
+import { notificationService } from '../services/notificationService';
+import { emailService } from '../services/emailService';
 import { supabase } from '../lib/supabase';
 
 interface ApprovalHistoryEntry {
@@ -392,6 +394,32 @@ const handleApprove = async (candidate: Candidate) => {
       emit('update:candidates', updatedCandidates);
       showSuccessNotification('Presidential candidate approved! Their party is now active and on the ballot.');
 
+      // Send approved result notification to the student
+      if (candidate.email) {
+        emailService.sendCandidacyResult(
+          candidate.email,
+          candidate.fullName,
+          candidate.position,
+          candidate.partyAffiliation || 'Independent',
+          'approved',
+          props.userName || 'CeSA Election Committee'
+        ).catch(e => console.error('Failed to send candidacy result email:', e));
+      }
+
+      // In-app notification to candidate
+      try {
+        await notificationService.create({
+          id: `notif_${Date.now()}_app`,
+          recipientType: 'student',
+          recipientId: candidate.studentId,
+          title: 'Candidacy Application Approved! 🎉',
+          message: `Congratulations! Your presidential application (${candidate.partyAffiliation || 'Independent'}) has been approved. You are now officially on the ballot.`,
+          isRead: false,
+          notificationType: 'candidacy',
+          relatedId: candidate.id
+        });
+      } catch (ne) { console.error('Failed to create in-app notification:', ne); }
+
     } else {
       if (candidate.partyAffiliation === 'Independent' || !candidate.partyAffiliation) {
         // Independent candidate: fully approve them immediately
@@ -407,6 +435,32 @@ const handleApprove = async (candidate: Candidate) => {
         );
         emit('update:candidates', updatedCandidates);
         showSuccessNotification('Independent candidate fully approved! They are now on the ballot.');
+
+        // Send approved result notification to independent candidate
+        if (candidate.email) {
+          emailService.sendCandidacyResult(
+            candidate.email,
+            candidate.fullName,
+            candidate.position,
+            candidate.partyAffiliation || 'Independent',
+            'approved',
+            props.userName || 'CeSA Election Committee'
+          ).catch(e => console.error('Failed to send candidacy result email:', e));
+        }
+
+        // In-app notification to independent candidate
+        try {
+          await notificationService.create({
+            id: `notif_${Date.now()}_ind_app`,
+            recipientType: 'student',
+            recipientId: candidate.studentId,
+            title: 'Candidacy Application Approved! 🎉',
+            message: `Congratulations! Your independent candidacy for ${candidate.position} has been approved. You are now officially on the ballot.`,
+            isRead: false,
+            notificationType: 'candidacy',
+            relatedId: candidate.id
+          });
+        } catch (ne) { console.error('Failed to create in-app notification:', ne); }
       } else {
         // Non-president, party member: only forward to party president
         // Update candidacy_application to 'approved' — no candidates table change needed
@@ -457,6 +511,33 @@ const handleReject = async (candidate: Candidate) => {
       candidateService.updateApplicationStatusByStudentId(candidate.studentId, 'rejected', props.userName, reason),
     ]);
     candidateDetailsCache.delete(candidate.studentId);
+
+    // Send candidacy rejection notification to student
+    if (candidate.email) {
+      emailService.sendCandidacyResult(
+        candidate.email,
+        candidate.fullName,
+        candidate.position,
+        candidate.partyAffiliation || 'Independent',
+        'rejected',
+        props.userName || 'CeSA Election Committee',
+        reason
+      ).catch(e => console.error('Failed to send rejection result email:', e));
+    }
+
+    // In-app notification
+    try {
+      await notificationService.create({
+        id: `notif_${Date.now()}_rej`,
+        recipientType: 'student',
+        recipientId: candidate.studentId,
+        title: 'Candidacy Application Status: Declined',
+        message: `Your candidacy application for ${candidate.position} was not approved.${reason ? ` Reason: "${reason}"` : ''}`,
+        isRead: false,
+        notificationType: 'candidacy',
+        relatedId: candidate.id
+      });
+    } catch (ne) { console.error('Failed to create in-app notification:', ne); }
 
     if (candidate.position === 'President' && candidate.partyAffiliation) {
       const deletedParty = candidate.partyAffiliation;
