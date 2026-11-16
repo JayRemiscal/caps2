@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. RBAC MODULE TESTS
+// 1. RBAC & AUTHORIZATION MATRIX
 // ─────────────────────────────────────────────────────────────────────────────
 const ROLE_PERMISSIONS = {
   admin: [
@@ -94,7 +94,7 @@ test('RBAC: Happy Paths - Standard Role Permissions', () => {
   assert.equal(rbacService.can('admin', 'view:dashboard'), true);
   assert.equal(rbacService.can('admin', 'edit:election'), true);
   assert.equal(rbacService.can('principal', 'approve:candidates'), true);
-  assert.equal(rbacService.can('principal', 'edit:election'), false); // Principal cannot edit election
+  assert.equal(rbacService.can('principal', 'edit:election'), false);
   assert.equal(rbacService.can('teacher', 'view:teacher-dashboard'), true);
   assert.equal(rbacService.can('teacher', 'view:dashboard'), false);
   assert.equal(rbacService.can('registrar', 'view:registrar-dashboard'), true);
@@ -126,7 +126,7 @@ test('RBAC: Boundary & Negative Cases', () => {
   assert.equal(rbacService.can(null, 'view:dashboard'), false);
   assert.equal(rbacService.can(undefined, 'view:dashboard'), false);
   assert.equal(rbacService.can('', 'view:dashboard'), false);
-  assert.equal(rbacService.can('ADMIN', 'view:dashboard'), false); // Case-sensitive check
+  assert.equal(rbacService.can('ADMIN', 'view:dashboard'), false);
   assert.equal(rbacService.can('superadmin', 'view:dashboard'), false);
   assert.equal(rbacService.can('hacker\'; DROP TABLE students;--', 'view:dashboard'), false);
   assert.equal(rbacService.canAccessModule(null, 'home'), false);
@@ -225,11 +225,10 @@ test('RateLimit: Happy Path - 10 Allowed Attempts Before Lockout', () => {
     assert.equal(status.remainingAttempts, 10 - i);
   }
 
-  // 10th failure -> locks out
   const lockedStatus = limiter.recordFailure(now);
   assert.equal(lockedStatus.isBlocked, true);
   assert.equal(lockedStatus.remainingAttempts, 0);
-  assert.equal(lockedStatus.retryAfterSeconds, 900); // 15 mins = 900s
+  assert.equal(lockedStatus.retryAfterSeconds, 900);
   assert.equal(lockedStatus.formattedWaitTime, '15m');
 });
 
@@ -241,7 +240,6 @@ test('RateLimit: Lockout Window Expiration & Sliding Window', () => {
   for (let i = 0; i < 10; i++) limiter.recordFailure(now);
   assert.equal(limiter.check(now).isBlocked, true);
 
-  // After 15 minutes + 1 second, lockout expires
   const afterLockout = now + 15 * 60 * 1000 + 1000;
   const statusAfter = limiter.check(afterLockout);
   assert.equal(statusAfter.isBlocked, false);
@@ -257,6 +255,17 @@ test('RateLimit: Corrupted Storage Recovery', () => {
   assert.equal(status.remainingAttempts, 10);
 });
 
+test('RateLimit: Duration Formatting Edge Cases', () => {
+  const storage = new MockLocalStorage();
+  const limiter = createRateLimiter(storage);
+  assert.equal(limiter.formatDuration(0), '0s');
+  assert.equal(limiter.formatDuration(-10), '0s');
+  assert.equal(limiter.formatDuration(45), '45s');
+  assert.equal(limiter.formatDuration(60), '1m');
+  assert.equal(limiter.formatDuration(75), '1m 15s');
+  assert.equal(limiter.formatDuration(900), '15m');
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. CANDIDACY ELIGIBILITY RULES ENGINE
 // ─────────────────────────────────────────────────────────────────────────────
@@ -264,30 +273,25 @@ function evaluateEligibility(student, positionTitle, incidentStudentIds, recomme
   if (!student) return { eligible: false, reasons: ['Missing student'] };
   const reasons = [];
 
-  // GWA Check: >= 80
   const hasGWA = student.gwa !== undefined && student.gwa !== null && student.gwa !== '';
   const gwaNum = Number(student.gwa);
   if (!hasGWA || isNaN(gwaNum) || gwaNum < 80) {
     reasons.push('GWA must be at least 80.0');
   }
 
-  // Incident Records Check
   if (incidentStudentIds.includes(student.studentId)) {
     reasons.push('Disciplinary record found in Student Affairs');
   }
 
-  // Behavior Grade Check: Must be 'A' or 'B'
   const behaviorGrade = student.behaviorGrade ? String(student.behaviorGrade).toUpperCase() : '';
   if (behaviorGrade !== 'A' && behaviorGrade !== 'B') {
     reasons.push('Behavior grade must be A or B');
   }
 
-  // Minimum Teacher Recommendations: >= 2
   if ((recommendations?.length || 0) < 2) {
     reasons.push('Requires at least 2 teacher recommendations');
   }
 
-  // Transferee Rule: If transferee, must have studied for >= 1 full year
   if (student.isTransferee) {
     if (!student.transferDate) {
       reasons.push('Transferee missing transfer date');
@@ -305,8 +309,6 @@ function evaluateEligibility(student, positionTitle, incidentStudentIds, recomme
     }
   }
 
-  // Position Specific Restrictions:
-  // President & VP for Religious Affairs: SDA Baptized & Senior High (Grade 11/12)
   const requiresSDA = positionTitle === 'President' || positionTitle === 'Vice President for Religious Affairs';
   const requiresSeniorHigh = requiresSDA || (typeof positionTitle === 'string' && positionTitle.includes('Vice President'));
 
@@ -392,16 +394,13 @@ test('Eligibility: Transferee 1-Year Residency Rule', () => {
 
   const base = { studentId: '2024-005', gradeLevel: 'Grade 11', gwa: 85, behaviorGrade: 'A', isTransferee: true };
 
-  // 6 months ago -> fail
   const resFail = evaluateEligibility({ ...base, transferDate: pastSixMonths }, 'Secretary', [], [{}, {}]);
   assert.equal(resFail.eligible, false);
   assert.ok(resFail.reasons.some(r => r.includes('1 academic year')));
 
-  // 2 years ago -> pass
   const resPass = evaluateEligibility({ ...base, transferDate: pastTwoYears }, 'Secretary', [], [{}, {}]);
   assert.equal(resPass.eligible, true);
 
-  // Missing transferDate -> fail
   const resMissing = evaluateEligibility({ ...base, transferDate: '' }, 'Secretary', [], [{}, {}]);
   assert.equal(resMissing.eligible, false);
 });
@@ -409,15 +408,12 @@ test('Eligibility: Transferee 1-Year Residency Rule', () => {
 test('Eligibility: SDA Baptism Requirement for President & VP Religious Affairs', () => {
   const base = { studentId: '2024-006', gradeLevel: 'Grade 11', gwa: 85, behaviorGrade: 'A' };
 
-  // Catholic student applying for President -> fail
   const resNonSDA = evaluateEligibility({ ...base, religion: 'Roman Catholic', isBaptized: true }, 'President', [], [{}, {}]);
   assert.equal(resNonSDA.eligible, false);
 
-  // SDA student but unbaptized -> fail
   const resUnbaptized = evaluateEligibility({ ...base, religion: 'Seventh-day Adventist', isBaptized: false }, 'President', [], [{}, {}]);
   assert.equal(resUnbaptized.eligible, false);
 
-  // Non-SDA applying for general position (e.g. Secretary) -> pass
   const resSec = evaluateEligibility({ ...base, religion: 'Roman Catholic', isBaptized: true }, 'Secretary', [], [{}, {}]);
   assert.equal(resSec.eligible, true);
 });
@@ -431,15 +427,12 @@ test('Eligibility: Senior High Standing Requirement for VP and President', () =>
     isBaptized: true
   };
 
-  // Grade 10 student applying for President -> fail
   const resG10Pres = evaluateEligibility({ ...base, gradeLevel: 'Grade 10' }, 'President', [], [{}, {}]);
   assert.equal(resG10Pres.eligible, false);
 
-  // Grade 10 student applying for VP -> fail
   const resG10VP = evaluateEligibility({ ...base, gradeLevel: 'Grade 10' }, 'Vice President for Internal Affairs', [], [{}, {}]);
   assert.equal(resG10VP.eligible, false);
 
-  // Grade 10 student applying for Grade 10 Representative -> pass
   const resG10Rep = evaluateEligibility({ ...base, gradeLevel: 'Grade 10' }, 'Grade 10 Representative', [], [{}, {}]);
   assert.equal(resG10Rep.eligible, true);
 });
@@ -546,7 +539,6 @@ test('Vote Tallying: Multi-Candidate Race & Tie Handling', () => {
     { id: 'c3', name: 'Charlie', votes: 20 },
   ];
   const results = calculateTallyResults(candidates, 150);
-  // Both Alice and Bob share top votes
   assert.equal(results[0].votes, 50);
   assert.equal(results[1].votes, 50);
   assert.equal(results[0].isWinner, true);
@@ -562,7 +554,7 @@ test('Vote Tallying: Zero Votes Edge Case (No division by zero)', () => {
   const results = calculateTallyResults(candidates, 0);
   assert.equal(results[0].percentage, 0);
   assert.equal(results[0].turnoutPct, '0.0');
-  assert.equal(results[0].isWinner, false); // No winner if 0 votes
+  assert.equal(results[0].isWinner, false);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -622,4 +614,133 @@ test('XSS Sanitization in Names and Statements', () => {
   const escaped = escapeHtml(maliciousInput);
   assert.equal(escaped, '&lt;script&gt;alert(&quot;XSS&quot;)&lt;/script&gt;');
   assert.doesNotMatch(escaped, /<script>/);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 8. TIE-BREAKER LOOKUP & RESOLUTION ENGINE
+// ─────────────────────────────────────────────────────────────────────────────
+test('Tie-Breaker: Resolves via either Candidacy ID or Student ID', () => {
+  const mockApplications = [
+    { id: 'app_123', student_id: 'stud_456', reviewer_note: 'Initial review note' },
+    { id: 'app_789', student_id: 'stud_999', reviewer_note: '' },
+  ];
+
+  function resolveTie(idOrStudentId) {
+    const app = mockApplications.find(a => a.id === idOrStudentId || a.student_id === idOrStudentId);
+    if (!app) throw new Error('Application not found');
+    if (!app.reviewer_note.includes('[TIE_BREAKER_WINNER]')) {
+      app.reviewer_note = app.reviewer_note ? `${app.reviewer_note} [TIE_BREAKER_WINNER]` : '[TIE_BREAKER_WINNER]';
+    }
+    return app;
+  }
+
+  // Lookup by app ID
+  const resolvedById = resolveTie('app_123');
+  assert.ok(resolvedById.reviewer_note.includes('[TIE_BREAKER_WINNER]'));
+
+  // Lookup by student ID
+  const resolvedByStudentId = resolveTie('stud_999');
+  assert.ok(resolvedByStudentId.reviewer_note.includes('[TIE_BREAKER_WINNER]'));
+
+  // Negative: Non-existent ID throws
+  assert.throws(() => resolveTie('non_existent'), /Application not found/);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 9. VOTING BALLOT SUBMISSION VALIDATION
+// ─────────────────────────────────────────────────────────────────────────────
+test('Ballot Validation: Rejects Empty Ballots with Descriptive Error', () => {
+  function validateBallotSubmission(choices, confirmationText) {
+    if (!choices || Object.keys(choices).length === 0) {
+      return { valid: false, error: 'Please select at least one candidate before submitting.' };
+    }
+    if ((confirmationText || '').trim().toUpperCase() !== 'CONFIRM') {
+      return { valid: false, error: 'Please type "CONFIRM" exactly to proceed with vote submission.' };
+    }
+    return { valid: true, error: null };
+  }
+
+  // Case 1: Empty choices
+  assert.deepEqual(validateBallotSubmission({}, 'CONFIRM'), {
+    valid: false,
+    error: 'Please select at least one candidate before submitting.'
+  });
+
+  // Case 2: Invalid confirm text
+  assert.deepEqual(validateBallotSubmission({ President: 'c_1' }, 'YES'), {
+    valid: false,
+    error: 'Please type "CONFIRM" exactly to proceed with vote submission.'
+  });
+
+  // Case 3: Valid submission
+  assert.deepEqual(validateBallotSubmission({ President: 'c_1' }, 'confirm'), {
+    valid: true,
+    error: null
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 10. FILE IMPORT DATA NORMALIZATION (EXCEL & CSV)
+// ─────────────────────────────────────────────────────────────────────────────
+test('File Import: Robust Header & Row Parsing', () => {
+  const headers = ['Full Name', 'Email', 'Grade Level', 'Section', 'Previous Section'];
+  const normalized = headers.map(h => h.trim().toLowerCase());
+
+  const nameIdx = normalized.findIndex(h => h.includes('full') && h.includes('name'));
+  const emailIdx = normalized.findIndex(h => h.includes('email'));
+  const gradeIdx = normalized.findIndex(h => h.includes('grade'));
+  const sectionIdx = normalized.findIndex(h => h.includes('section') && !h.includes('prev'));
+
+  assert.equal(nameIdx, 0);
+  assert.equal(emailIdx, 1);
+  assert.equal(gradeIdx, 2);
+  assert.equal(sectionIdx, 3);
+
+  // Row normalization with special characters and commas
+  const sampleRow = ['Dela Cruz, Maria', 'maria@school.edu', 'Grade 10', 'St. Luke'];
+  assert.equal(sampleRow[nameIdx], 'Dela Cruz, Maria');
+  assert.equal(sampleRow[emailIdx], 'maria@school.edu');
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 11. TIMESTAMPTZ NORMALIZATION FOR POSTGRES
+// ─────────────────────────────────────────────────────────────────────────────
+test('Timestamptz: Empty Strings Normalized to Null', () => {
+  function sanitizeTimestamptz(val) {
+    if (!val || typeof val !== 'string' || val.trim() === '') return null;
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  }
+
+  assert.equal(sanitizeTimestamptz(''), null);
+  assert.equal(sanitizeTimestamptz('   '), null);
+  assert.equal(sanitizeTimestamptz(null), null);
+  assert.equal(sanitizeTimestamptz(undefined), null);
+  assert.equal(sanitizeTimestamptz('invalid-date'), null);
+  assert.equal(sanitizeTimestamptz('2026-10-15T08:00:00Z'), '2026-10-15T08:00:00.000Z');
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 12. NOTIFICATION RECIPIENT TYPE CONSTRAINT ENFORCEMENT
+// ─────────────────────────────────────────────────────────────────────────────
+test('Notification Constraint: Enforces valid recipient_type check', () => {
+  const ALLOWED_RECIPIENT_TYPES = ['admin', 'student', 'teacher'];
+
+  function validateNotification(notif) {
+    if (!notif.recipientType || !ALLOWED_RECIPIENT_TYPES.includes(notif.recipientType)) {
+      throw new Error(`Invalid recipient_type "${notif.recipientType}". Allowed: ${ALLOWED_RECIPIENT_TYPES.join(', ')}`);
+    }
+    if (!notif.recipientId) {
+      throw new Error('Recipient ID is required');
+    }
+    return true;
+  }
+
+  assert.equal(validateNotification({ recipientType: 'student', recipientId: '2024-001' }), true);
+  assert.equal(validateNotification({ recipientType: 'admin', recipientId: 'all' }), true);
+  assert.equal(validateNotification({ recipientType: 'teacher', recipientId: 'teacher@mma.edu' }), true);
+
+  assert.throws(() => validateNotification({ recipientType: 'principal', recipientId: 'all' }), /Invalid recipient_type/);
+  assert.throws(() => validateNotification({ recipientType: 'registrar', recipientId: 'all' }), /Invalid recipient_type/);
+  assert.throws(() => validateNotification({ recipientType: 'studentaffair', recipientId: 'all' }), /Invalid recipient_type/);
 });
