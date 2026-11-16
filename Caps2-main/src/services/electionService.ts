@@ -60,13 +60,13 @@ export const electionService = {
     const row = {
       election_name: config.electionName,
       description: config.description ?? null,
-      pre_election_start: config.preElectionStart,
-      pre_election_end: config.preElectionEnd,
-      voting_start: config.votingStart,
-      voting_end: config.votingEnd,
-      post_election_start: config.postElectionStart,
-      post_election_end: config.postElectionEnd ?? null,
-      ballot_published: config.ballotPublished,
+      pre_election_start: config.preElectionStart || null,
+      pre_election_end: config.preElectionEnd || null,
+      voting_start: config.votingStart || null,
+      voting_end: config.votingEnd || null,
+      post_election_start: config.postElectionStart || null,
+      post_election_end: config.postElectionEnd || null,
+      ballot_published: config.ballotPublished ?? false,
     };
     if (config.id) {
       const { error } = await supabase.from('election_config').update(row).eq('id', config.id);

@@ -210,20 +210,21 @@ export const candidateService = {
     applicationsCache = null;
   },
 
-  async resolveTieBreaker(applicationId: string): Promise<void> {
+  async resolveTieBreaker(idOrStudentId: string): Promise<void> {
     const { data: app, error: fetchError } = await supabase
       .from('candidacy_applications')
-      .select('reviewer_note')
-      .eq('id', applicationId)
-      .single();
+      .select('id, reviewer_note')
+      .or(`id.eq.${idOrStudentId},student_id.eq.${idOrStudentId}`)
+      .limit(1)
+      .maybeSingle();
       
-    if (fetchError) throw fetchError;
+    if (fetchError || !app) throw fetchError || new Error('Application record not found');
     
-    const note = app?.reviewer_note || '';
+    const note = app.reviewer_note || '';
     if (!note.includes('[TIE_BREAKER_WINNER]')) {
       const { error: updateError } = await supabase.from('candidacy_applications').update({
         reviewer_note: note ? `${note} [TIE_BREAKER_WINNER]` : '[TIE_BREAKER_WINNER]'
-      }).eq('id', applicationId);
+      }).eq('id', app.id);
       if (updateError) throw updateError;
       applicationsCache = null;
     }

@@ -64,7 +64,7 @@ onMounted(async () => {
     positions.value = dbPositions.map(p => ({
       id: p.id,
       title: p.title,
-      description: DEFAULT_POSITIONS.find(d => d.id === p.id)?.description ?? '',
+      description: DEFAULT_POSITIONS.find(d => d.id === p.id || d.title.toLowerCase() === p.title.toLowerCase())?.description ?? '',
       candidateCount: candidates.filter(c => c.position === p.title && c.status === 'approved').length,
     }));
   } catch (error) {

@@ -228,6 +228,10 @@ const handleVoteSelection = (position: string, candidateId: string) => {
 };
 
 const handleSubmitVote = () => {
+  if (Object.keys(selectedCandidates.value).length === 0) {
+    alert('Please select at least one candidate before submitting your ballot.');
+    return;
+  }
   showVerificationModal.value = true;
   verificationStudentId.value = '';
   verificationError.value = '';
@@ -240,22 +244,25 @@ const handleVerifyAndSubmit = async () => {
     return;
   }
 
-  if (Object.keys(selectedCandidates.value).length > 0) {
-    isSubmittingVote.value = true;
-    try {
-      await voteService.castVote(currentVoterId.value, selectedCandidates.value);
-      await studentService.markVoted(currentVoterId.value);
-      showVerificationModal.value = false;
-      hasVoted.value = true;
-      window.dispatchEvent(new Event('studentsUpdated'));
-      window.dispatchEvent(new Event('voteSubmitted'));
-      window.dispatchEvent(new Event('votesUpdated'));
-    } catch (error) {
-      console.error('Failed to submit vote:', error);
-      verificationError.value = 'Failed to submit vote. Please try again.';
-    } finally {
-      isSubmittingVote.value = false;
-    }
+  if (Object.keys(selectedCandidates.value).length === 0) {
+    verificationError.value = 'Please select at least one candidate before submitting your vote.';
+    return;
+  }
+
+  isSubmittingVote.value = true;
+  try {
+    await voteService.castVote(currentVoterId.value, selectedCandidates.value);
+    await studentService.markVoted(currentVoterId.value);
+    showVerificationModal.value = false;
+    hasVoted.value = true;
+    window.dispatchEvent(new Event('studentsUpdated'));
+    window.dispatchEvent(new Event('voteSubmitted'));
+    window.dispatchEvent(new Event('votesUpdated'));
+  } catch (error) {
+    console.error('Failed to submit vote:', error);
+    verificationError.value = 'Failed to submit vote. Please try again.';
+  } finally {
+    isSubmittingVote.value = false;
   }
 };
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue';
 import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown, TrendingUp } from 'lucide-vue-next';
+import * as XLSX from 'xlsx';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
 import { partyService } from '../services/partyService';
@@ -355,15 +356,22 @@ const handleImport = (e: Event) => {
   const reader = new FileReader();
   reader.onload = async (event) => {
     try {
-      const text = event.target?.result as string;
-      const lines = text.split('\n').filter(line => line.trim());
+      const data = new Uint8Array(event.target?.result as ArrayBuffer);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      if (!firstSheetName) {
+        alert('File contains no sheets');
+        return;
+      }
+      const worksheet = workbook.Sheets[firstSheetName];
+      const rawRows: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
       
-      if (lines.length < 2) {
-        alert('Invalid file format');
+      if (!rawRows || rawRows.length < 2) {
+        alert('File is empty or missing data rows');
         return;
       }
 
-      const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+      const headers = (rawRows[0] || []).map((h: any) => String(h || '').trim().toLowerCase());
       
       const nameIdx = headers.findIndex(h => h.includes('name') && !h.includes('full'));
       const fullNameIdx = headers.findIndex(h => h.includes('full') && h.includes('name'));
@@ -375,7 +383,7 @@ const handleImport = (e: Event) => {
       const actualNameIdx = fullNameIdx !== -1 ? fullNameIdx : nameIdx;
 
       if (actualNameIdx === -1 || emailIdx === -1 || gradeLevelIdx === -1 || sectionIdx === -1) {
-        alert('CSV must have ALL required columns: Full Name, Email, Grade Level, Section');
+        alert('File must have ALL required columns: Full Name, Email, Grade Level, Section');
         return;
       }
 
@@ -383,8 +391,10 @@ const handleImport = (e: Event) => {
       let currentId = parseInt(generateNextStudentId());
       let skippedRows = 0;
       
-      for (let i = 1; i < lines.length; i++) {
-        const values = lines[i].split(',').map(v => v.trim());
+      for (let i = 1; i < rawRows.length; i++) {
+        const row = rawRows[i];
+        if (!row || row.length === 0) continue;
+        const values = row.map((v: any) => String(v ?? '').trim());
         
         if (values[actualNameIdx] && values[emailIdx] && values[gradeLevelIdx] && values[sectionIdx]) {
           const studentId = currentId.toString();
@@ -444,7 +454,7 @@ const handleImport = (e: Event) => {
       console.error(error);
     }
   };
-  reader.readAsText(file);
+  reader.readAsArrayBuffer(file);
   target.value = '';
 };
 
