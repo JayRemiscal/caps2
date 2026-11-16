@@ -646,7 +646,7 @@ const changePassword = async () => {
     <!-- Sidebar -->
     <aside
       :class="[
-        'fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-hidden transition-transform duration-300 ease-in-out',
+        'app-sidebar fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-hidden transition-transform duration-300 ease-in-out',
         isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
       ]"
       style="height: var(--app-h, 100vh);"
@@ -702,12 +702,13 @@ const changePassword = async () => {
     <!-- Main Content -->
     <div class="flex-1 flex flex-col min-w-0 desktop-content-margin overflow-x-hidden">
       <!-- Top Bar -->
-      <header class="sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8 flex-shrink-0">
+      <header class="app-topbar sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8 flex-shrink-0">
         <!-- Left: Mobile Menu + Header -->
-        <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="topbar-left flex items-center gap-3 min-w-0 flex-1">
           <button 
             @click="isMobileMenuOpen = true" 
-            class="hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+            class="topbar-menu-btn hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+            aria-label="Open navigation menu"
           >
             <Menu class="w-6 h-6" />
           </button>
@@ -715,10 +716,10 @@ const changePassword = async () => {
           <slot name="header">
             <!-- Dynamic Module Header in Top Bar (Title & Subtitle without icon) -->
             <div class="min-w-0">
-              <h1 class="text-[#003399] text-base sm:text-lg md:text-xl font-bold leading-tight truncate">
+              <h1 class="topbar-title text-[#003399] text-base sm:text-lg md:text-xl font-bold leading-tight truncate">
                 {{ currentHeaderInfo.title }}
               </h1>
-              <p class="text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug truncate">
+              <p class="topbar-subtitle text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug truncate">
                 {{ currentHeaderInfo.subtitle }}
               </p>
             </div>
@@ -726,14 +727,13 @@ const changePassword = async () => {
         </div>
         
         <!-- Right: Phase Indicator near Notification Icon & Actions -->
-        <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0 shrink-0 ml-3">
+        <div class="topbar-actions flex items-center gap-2 sm:gap-3 flex-shrink-0 shrink-0 ml-3">
           <!-- Phase Indicator badge moved near notification icon -->
           <span 
             :class="[
-              'phase-indicator-badge inline-flex items-center justify-center px-4 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 select-none shadow-xs',
+              'phase-indicator-badge inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap shrink-0 select-none shadow-xs',
               phaseColor
             ]"
-            style="min-width: 72px; padding: 4px 16px; border-radius: 9999px; line-height: 1.25rem;"
           >
             {{ electionPhase }}
           </span>
@@ -742,18 +742,18 @@ const changePassword = async () => {
             <div class="relative">
               <button
                 @click="toggleNotificationsMenu"
-                class="relative p-2.5 sm:p-3 hover:bg-gray-100 rounded-full transition-colors"
+                class="topbar-bell relative p-2.5 sm:p-3 hover:bg-gray-100 rounded-full transition-colors"
                 :title="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
               >
                 <Bell class="w-5 h-5 sm:w-6 sm:h-6 text-[#003399]" />
                 <span
                   v-if="unreadNotifCount > 0"
-                  class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
+                  class="topbar-bell-count absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
                 >{{ unreadNotifCount }}</span>
               </button>
 
               <!-- Notifications Dropdown -->
-              <div v-if="showNotificationsDropdown" style="min-width: 320px; width: 360px; max-width: 90vw;" class="absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col">
+              <div v-if="showNotificationsDropdown" class="notif-dropdown notif-dropdown--admin absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col">
                 <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-4 py-3 flex justify-between items-center">
                   <h3 class="text-white font-bold">Notifications</h3>
                   <button @click="showNotificationsDropdown = false" class="text-white/80 hover:text-white transition-colors">

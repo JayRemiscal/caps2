@@ -361,6 +361,28 @@ const handleSubmit = async (e: Event) => {
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 .card-body { padding: 2.25rem; }
 
+/* Small phones → ultra-narrow (down to 200px) */
+@media (max-width: 479px) {
+  .login-root { padding: 0.75rem; }
+  .card-body { padding: 1.25rem; }
+  .form-card { border-radius: 1.25rem; }
+  .form-title { font-size: 1.5rem; }
+  .mobile-logo { gap: 0.75rem; margin-bottom: 1rem; }
+  .mobile-logo-ring { width: 3.5rem; height: 3.5rem; }
+}
+@media (max-width: 319px) {
+  .login-root { padding: 0.5rem; }
+  .card-body { padding: 0.875rem; }
+  .form-card { border-radius: 1rem; }
+  .form-header { margin-bottom: 1rem; }
+  .form-title { font-size: 1.2rem; }
+  .form-sub { font-size: 0.75rem; }
+  .mobile-logo { flex-direction: column; text-align: center; }
+  .mobile-logo-ring { width: 3rem; height: 3rem; }
+  .mobile-logo-title { font-size: 0.9rem; }
+  .orb { display: none; }
+}
+
 .form-header  { margin-bottom: 1.75rem; }
 .form-title   { font-size: 1.85rem; font-weight: 900; color: #003399; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
 .form-sub     { color: #6b7280; font-size: 0.875rem; margin: 0; }
