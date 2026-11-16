@@ -302,6 +302,44 @@ const handleApprove = async (app: ApprovalEntry) => {
       ).catch(e => console.error('Failed to send approval email:', e));
     }
 
+    // If forwarded to party president for review/approval, alert the party president
+    if (nextStatus === 'pending_president_approval' && app.partyAffiliation) {
+      try {
+        const party = await partyService.getPartyByName(app.partyAffiliation);
+        if (party && party.creatorStudentId) {
+          // 1. In-App notification for the party president
+          await notificationService.create({
+            id: `notif_${Date.now()}_party_fwd`,
+            recipientType: 'student',
+            recipientId: party.creatorStudentId,
+            title: 'Party Application Ready for Review',
+            message: `${app.fullName} has applied to run for ${app.positionApplying} in ${party.partyName} and has been approved by admin. Please review and accept them in Pre-Election.`,
+            isRead: false,
+            notificationType: 'party_application',
+            relatedId: app.id,
+          });
+
+          // 2. Email alert to the party president
+          const { studentService } = await import('../services/studentService');
+          const president = await studentService.getById(party.creatorStudentId);
+          if (president?.email) {
+            emailService.sendPartyApplicationAlert(
+              president.email,
+              president.fullName,
+              party.partyName,
+              app.fullName,
+              app.positionApplying,
+              app.gradeLevel
+            ).catch(err => console.error('Failed to email party president on admin forward:', err));
+          }
+        }
+      } catch (err) {
+        console.error('Failed to alert party president of verified candidate:', err);
+      }
+    }
+
+    window.dispatchEvent(new Event('notificationsUpdated'));
+    window.dispatchEvent(new Event('partyApplicationsUpdated'));
     setTimeout(() => window.dispatchEvent(new CustomEvent('candidatesUpdated')), 100);
   } catch (error) {
     console.error('Failed to approve candidate:', error);

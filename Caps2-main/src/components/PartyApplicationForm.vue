@@ -5,6 +5,7 @@ import BaseModal from './common/BaseModal.vue';
 import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 import { emailService } from '../services/emailService';
+import { notificationService } from '../services/notificationService';
 
 interface Student {
   studentId: string;
@@ -94,7 +95,22 @@ const handleSubmit = async () => {
     await partyService.addMember(selectedPartyInfo.partyId, props.currentStudent.studentId);
     window.dispatchEvent(new Event('partyApplicationsUpdated'));
 
-    // Notify party president via email alert
+    // 1. In-App notification for the party president's notification bell
+    if (selectedPartyInfo.presidentId) {
+      await notificationService.create({
+        id: `notif_${Date.now()}_party_join`,
+        recipientType: 'student',
+        recipientId: selectedPartyInfo.presidentId,
+        title: 'New Member Application',
+        message: `${props.currentStudent.fullName} has applied to join your party (${selectedPartyInfo.name}). Please review and accept them in Pre-Election.`,
+        isRead: false,
+        notificationType: 'party_application',
+        relatedId: selectedPartyInfo.partyId,
+      }).catch(e => console.error('Failed to notify party president via in-app notification:', e));
+      window.dispatchEvent(new Event('notificationsUpdated'));
+    }
+
+    // 2. Notify party president via email alert
     if (selectedPartyInfo.presidentEmail) {
       emailService.sendPartyApplicationAlert(
         selectedPartyInfo.presidentEmail,
@@ -106,7 +122,7 @@ const handleSubmit = async () => {
       ).catch(e => console.error('Failed to notify party president:', e));
     }
 
-    alert(`âœ“ Application submitted to join ${selectedParty.value}!`);
+    alert(`✓ Application submitted to join ${selectedParty.value}!`);
     emit('close');
   } catch (error) {
     console.error('Failed to submit application:', error);

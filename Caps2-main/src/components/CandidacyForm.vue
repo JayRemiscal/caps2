@@ -857,6 +857,42 @@ const handleSubmit = async () => {
       console.error('Failed to send student confirmation email:', e);
     }
 
+    // Trigger notification and email to party president if applying under an existing party
+    const targetParty = formData.value.partyAffiliation;
+    if (targetParty && targetParty !== 'Independent' && formData.value.positionApplying !== 'President') {
+      try {
+        const partyObj = await partyService.getPartyByName(targetParty);
+        if (partyObj && partyObj.creatorStudentId && partyObj.creatorStudentId !== props.currentStudent.studentId) {
+          // 1. In-App notification for the party president's bell
+          await notificationService.create({
+            id: `notif_${Date.now()}_party_app`,
+            recipientType: 'student',
+            recipientId: partyObj.creatorStudentId,
+            title: 'New Party Member Application',
+            message: `${props.currentStudent.fullName} has applied to run for ${formData.value.positionApplying} under your party (${partyObj.partyName}).`,
+            isRead: false,
+            notificationType: 'party_application',
+            relatedId: appId,
+          });
+
+          // 2. Email alert to the party president
+          const presidentUser = await studentService.getById(partyObj.creatorStudentId);
+          if (presidentUser?.email) {
+            emailService.sendPartyApplicationAlert(
+              presidentUser.email,
+              presidentUser.fullName,
+              partyObj.partyName,
+              props.currentStudent.fullName,
+              formData.value.positionApplying,
+              props.currentStudent.gradeLevel
+            ).catch(err => console.error('Failed to email party president:', err));
+          }
+        }
+      } catch (partyAlertErr) {
+        console.error('Failed to notify party president:', partyAlertErr);
+      }
+    }
+
     alert('📋 Application submitted! Your application is now under review by the CeSA admin. You will be notified once a decision is made.');
     
     try {

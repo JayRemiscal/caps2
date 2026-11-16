@@ -38,6 +38,14 @@ export const partyService = {
     return data ? toParty(data) : null;
   },
 
+  async getPartyByName(partyName: string): Promise<Party | null> {
+    if (!partyName || !partyName.trim()) return null;
+    const { data, error } = await supabase
+      .from('parties').select('*').ilike('party_name', partyName.trim()).maybeSingle();
+    if (error) return null;
+    return data ? toParty(data) : null;
+  },
+
   async upsertParty(party: Party): Promise<void> {
     const { error } = await supabase.from('parties').upsert({
       id: party.id,

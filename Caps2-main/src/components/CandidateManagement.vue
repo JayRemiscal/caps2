@@ -475,6 +475,43 @@ const handleApprove = async (candidate: Candidate) => {
         );
         emit('update:candidates', updatedCandidates);
         showSuccessNotification('Application forwarded to party president for final approval.');
+
+        // Alert party president via in-app notification and email
+        if (candidate.partyAffiliation) {
+          try {
+            const { partyService } = await import('../services/partyService');
+            const party = await partyService.getPartyByName(candidate.partyAffiliation);
+            if (party && party.creatorStudentId) {
+              // 1. In-App notification for the party president's bell
+              await notificationService.create({
+                id: `notif_${Date.now()}_party_fwd`,
+                recipientType: 'student',
+                recipientId: party.creatorStudentId,
+                title: 'Party Application Ready for Review',
+                message: `${candidate.fullName} has applied to run for ${candidate.position} in ${party.partyName} and has been approved by admin. Please review and accept them in Pre-Election.`,
+                isRead: false,
+                notificationType: 'party_application',
+                relatedId: candidate.id,
+              });
+
+              // 2. Email alert to the party president
+              const { studentService } = await import('../services/studentService');
+              const president = await studentService.getById(party.creatorStudentId);
+              if (president?.email) {
+                emailService.sendPartyApplicationAlert(
+                  president.email,
+                  president.fullName,
+                  party.partyName,
+                  candidate.fullName,
+                  candidate.position,
+                  candidate.gradeLevel
+                ).catch(err => console.error('Failed to email party president on admin forward:', err));
+              }
+            }
+          } catch (err) {
+            console.error('Failed to alert party president of verified candidate:', err);
+          }
+        }
       }
     }
 
