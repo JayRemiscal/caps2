@@ -108,12 +108,15 @@ const handlePhotoChange = async (e: Event) => {
 
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
+import { notificationService } from '../services/notificationService';
+import { supabase } from '../lib/supabase';
 
-// Notification preferences — persisted in localStorage
+// Notification preferences — persisted in localStorage & Supabase database
 const notificationPrefs = ref({
   system: localStorage.getItem('admin_notif_system') !== 'false',
   email: localStorage.getItem('admin_notif_email') !== 'false'
 });
+let prefsChannel: any = null;
 
 // Password Management state
 const subAdminsList = ref<any[]>([]);
@@ -182,9 +185,12 @@ const handleForceReset = async () => {
   }
 };
 
-const toggleNotif = (key: 'system' | 'email') => {
+const toggleNotif = async (key: 'system' | 'email') => {
   notificationPrefs.value[key] = !notificationPrefs.value[key];
-  localStorage.setItem(`admin_notif_${key}`, String(notificationPrefs.value[key]));
+  await notificationService.setAdminPreferences({
+    system: notificationPrefs.value.system,
+    email: notificationPrefs.value.email
+  });
 };
 
 // Check for pending candidacy applications
@@ -277,11 +283,53 @@ const loadSubAdminDetails = async () => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
   setAppHeight();
   window.addEventListener('resize', setAppHeight);
   window.addEventListener('orientationchange', setAppHeight);
   loadSubAdminDetails();
+
+  // Load admin notification preferences from database across all devices
+  try {
+    const remotePrefs = await notificationService.getAdminPreferences();
+    notificationPrefs.value = remotePrefs;
+  } catch (err) {
+    console.warn('Failed to load remote notification preferences:', err);
+  }
+
+  // Subscribe to realtime changes so all open devices stay in sync
+  try {
+    prefsChannel = supabase
+      .channel('admin_prefs_sync')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: 'id=eq.admin_notification_preferences'
+        },
+        (payload: any) => {
+          if (payload.new && payload.new.message) {
+            try {
+              const remotePrefs = JSON.parse(payload.new.message);
+              notificationPrefs.value = {
+                system: remotePrefs.system !== false,
+                email: remotePrefs.email !== false,
+              };
+              localStorage.setItem('admin_notif_system', String(notificationPrefs.value.system));
+              localStorage.setItem('admin_notif_email', String(notificationPrefs.value.email));
+            } catch (e) {
+              console.error('Failed to parse realtime preferences update:', e);
+            }
+          }
+        }
+      )
+      .subscribe();
+  } catch (chanErr) {
+    console.warn('Failed to subscribe to preference updates:', chanErr);
+  }
+
   if (isMainAdmin.value) {
     checkPendingApplications();
     window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
@@ -290,6 +338,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  if (prefsChannel) {
+    supabase.removeChannel(prefsChannel);
+  }
   window.removeEventListener('resize', setAppHeight);
   window.removeEventListener('orientationchange', setAppHeight);
   window.removeEventListener('partyApplicationsUpdated', checkPendingApplications);

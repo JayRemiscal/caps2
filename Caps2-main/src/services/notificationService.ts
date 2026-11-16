@@ -135,5 +135,57 @@ export const notificationService = {
     } catch (error) {
       console.error('Failed to broadcast notification:', error);
     }
+  },
+
+  /**
+   * Get Admin Notification Preferences from Supabase (shared across all devices)
+   */
+  async getAdminPreferences(): Promise<{ system: boolean; email: boolean }> {
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('message')
+        .eq('id', 'admin_notification_preferences')
+        .maybeSingle();
+
+      if (!error && data?.message) {
+        const parsed = JSON.parse(data.message);
+        const system = parsed.system !== false;
+        const email = parsed.email !== false;
+        localStorage.setItem('admin_notif_system', String(system));
+        localStorage.setItem('admin_notif_email', String(email));
+        return { system, email };
+      }
+    } catch (e) {
+      console.warn('[notificationService] Error reading admin preferences from DB:', e);
+    }
+
+    // Fallback to localStorage or default to true
+    return {
+      system: localStorage.getItem('admin_notif_system') !== 'false',
+      email: localStorage.getItem('admin_notif_email') !== 'false',
+    };
+  },
+
+  /**
+   * Save Admin Notification Preferences to Supabase (broadcasted to all devices)
+   */
+  async setAdminPreferences(prefs: { system: boolean; email: boolean }): Promise<void> {
+    localStorage.setItem('admin_notif_system', String(prefs.system));
+    localStorage.setItem('admin_notif_email', String(prefs.email));
+
+    try {
+      await supabase.from('notifications').upsert({
+        id: 'admin_notification_preferences',
+        recipient_type: 'admin',
+        recipient_id: 'admin_settings',
+        title: 'admin_notif_prefs',
+        message: JSON.stringify(prefs),
+        is_read: true,
+        notification_type: 'announcement',
+      });
+    } catch (e) {
+      console.error('[notificationService] Failed to save admin preferences to DB:', e);
+    }
   }
 };

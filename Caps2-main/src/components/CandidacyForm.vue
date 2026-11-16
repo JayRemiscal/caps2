@@ -30,6 +30,7 @@ import { partyService } from '../services/partyService';
 import { incidentService } from '../services/incidentService';
 import { studentService } from '../services/studentService';
 import { emailService } from '../services/emailService';
+import { notificationService } from '../services/notificationService';
 import { activityLogService } from '../services/activityLogService';
 import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
 import { Lock, ClipboardList } from 'lucide-vue-next';
@@ -827,8 +828,8 @@ const handleSubmit = async () => {
     
     // Trigger admin email alert
     try {
-      const emailEnabled = localStorage.getItem('admin_notif_email') !== 'false';
-      if (emailEnabled) {
+      const prefs = await notificationService.getAdminPreferences();
+      if (prefs.email) {
         const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
         await emailService.sendAdminAlert(
           props.currentStudent.fullName,
