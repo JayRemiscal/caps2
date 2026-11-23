@@ -382,7 +382,7 @@ const handleDeleteAllRecords = async () => {
 
       <!-- Add Behavior Record Modal -->
       <BaseModal v-model:open="showAddModal" maxWidth="md">
-          <div class="flex items-center justify-between p-6 border-b-2 border-[#66CCFF] rounded-t-2xl">
+          <div class="flex items-center justify-between p-6 border-b border-gray-100 rounded-t-2xl">
             <h3 class="text-[#003399] text-xl font-bold">Add Behavior Record</h3>
             <button
               @click="showAddModal = false; newRecord = { studentId: '', studentName: '', reason: '' }; studentSearch = ''; showStudentDropdown = false"

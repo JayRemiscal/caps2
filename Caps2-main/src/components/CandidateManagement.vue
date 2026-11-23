@@ -311,8 +311,8 @@ const getStageInfo = (stage: ApprovalStage) => {
       return {
         label: 'Waiting for President Approval',
         shortLabel: 'Waiting for President',
-        color: 'bg-purple-50 text-purple-700 border-purple-200',
-        bgGradient: 'from-purple-500 to-purple-600',
+        color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        bgGradient: 'from-[#003399] to-[#0055CC]',
         icon: Clock,
         yourTurn: false,
       };
@@ -1105,7 +1105,7 @@ const pendingCount = computed(() => {
                         </div>
 
                         <!-- Actions -->
-                        <div class="flex items-center gap-1.5 sm:gap-2 pt-0.5">
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
                           <button @click="viewingCandidate = candidate"
                             @mouseenter="preloadCandidateDetails(candidate)"
                             @focus="preloadCandidateDetails(candidate)"
@@ -1251,7 +1251,7 @@ const pendingCount = computed(() => {
           <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
             {{ viewingCandidate.contributionStatement ? 'Contribution Statement' : 'Campaign Platform' }}
           </p>
-          <div class="border-l-4 border-[#003399] bg-[#F8FBFF] rounded-r-xl pl-4 pr-4 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words border border-gray-100">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words shadow-2xs">
             {{ viewingCandidate.contributionStatement || viewingCandidate.platform }}
           </div>
         </div>
@@ -1259,7 +1259,7 @@ const pendingCount = computed(() => {
         <!-- Reason for applying -->
         <div v-if="viewingCandidate.reasonForApplying">
           <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Reason for Applying</p>
-          <div class="border-l-4 border-[#003399] bg-[#F8FBFF] rounded-r-xl pl-4 pr-4 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words border border-gray-100">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words shadow-2xs">
             {{ viewingCandidate.reasonForApplying }}
           </div>
         </div>
@@ -1267,7 +1267,7 @@ const pendingCount = computed(() => {
         <!-- 3 things for MMA -->
         <div v-if="viewingCandidateReason">
           <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Three Things CeSA Can Do for MMA</p>
-          <div class="border-l-4 border-[#003399] bg-[#F8FBFF] rounded-r-xl pl-4 pr-4 py-3 text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words border border-gray-100">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words shadow-2xs">
             {{ formattedCandidateReason }}
           </div>
         </div>

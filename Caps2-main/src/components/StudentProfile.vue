@@ -361,7 +361,7 @@ onUnmounted(() => {
         <!-- Teacher Recommendations -->
         <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 p-8">
           <div class="flex items-center gap-4 mb-6">
-            <div class="w-12 h-12 bg-gradient-to-br from-indigo-50 to-blue-50 border border-blue-100 rounded-2xl flex items-center justify-center shadow-sm text-blue-600">
+            <div class="w-12 h-12 bg-gradient-to-br from-blue-50 to-slate-50 border border-blue-100 rounded-2xl flex items-center justify-center shadow-sm text-blue-600">
               <FileText class="w-5 h-5 font-bold" />
             </div>
             <div>
@@ -403,7 +403,7 @@ onUnmounted(() => {
         <!-- Security Settings -->
         <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 p-8">
           <div class="flex items-center gap-4 mb-6">
-            <div class="w-12 h-12 bg-gradient-to-br from-indigo-50 to-blue-50 border border-blue-100 rounded-2xl flex items-center justify-center shadow-sm text-blue-600">
+            <div class="w-12 h-12 bg-gradient-to-br from-blue-50 to-slate-50 border border-blue-100 rounded-2xl flex items-center justify-center shadow-sm text-blue-600">
               <Lock class="w-5 h-5 font-bold" />
             </div>
             <div>

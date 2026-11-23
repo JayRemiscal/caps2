@@ -2,12 +2,13 @@
 import { ref, reactive, onMounted, onUnmounted, computed, nextTick, watch } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
-  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle, Check
+  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle, Check, Key, Loader2
 } from 'lucide-vue-next';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
 import { emailService } from '../services/emailService';
+import { notificationService } from '../services/notificationService';
 import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
 
 import PageContainer from './ui/page-container.vue';
@@ -137,6 +138,124 @@ const loadPendingRequests = async () => {
   } catch { /* ignore */ }
 };
 
+// ── Password Reset Requests ────────────────────────────────────────────────
+const passwordResetRequests = ref<any[]>([]);
+
+const uniquePasswordResetRequests = computed(() => {
+  const map = new Map<string, any>();
+  for (const req of passwordResetRequests.value) {
+    const key = req.relatedId || req.id;
+    if (!map.has(key)) {
+      map.set(key, { ...req, requestCount: 1 });
+    } else {
+      const existing = map.get(key);
+      existing.requestCount += 1;
+      if (!req.isRead) existing.isRead = false;
+      if (new Date(req.createdAt).getTime() > new Date(existing.createdAt).getTime()) {
+        existing.createdAt = req.createdAt;
+        existing.message = req.message;
+      }
+    }
+  }
+  return Array.from(map.values());
+});
+
+const unreadPasswordResetCount = computed(() => uniquePasswordResetRequests.value.filter(r => !r.isRead).length);
+const totalNotificationsCount = computed(() => pendingCount.value + unreadPasswordResetCount.value);
+const drawerActiveTab = ref<'passwords' | 'info'>('passwords');
+const isDrawerResetting = ref<string | null>(null);
+
+const confirmResetTarget = ref<{
+  id: string;
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+} | null>(null);
+
+const getStudentDisplayName = (req: any) => {
+  const student = students.value.find(s => s.studentId === req.relatedId);
+  if (student) return `${student.firstName} ${student.lastName}`;
+  if (req.message) {
+    const match = req.message.match(/^([^(]+)/);
+    if (match && match[1]) return match[1].trim();
+  }
+  return req.title || `Student #${req.relatedId}`;
+};
+
+const loadPasswordResetRequests = async () => {
+  try {
+    const list = await notificationService.getPasswordResetRequests();
+    passwordResetRequests.value = list;
+    if (list.some((r: any) => !r.isRead)) {
+      drawerActiveTab.value = 'passwords';
+    } else if (pendingCount.value > 0) {
+      drawerActiveTab.value = 'info';
+    }
+  } catch (err) {
+    console.warn('Failed to load password reset requests in registrar:', err);
+  }
+};
+
+const promptQuickReset = (req: any) => {
+  showRequestsPanel.value = false;
+  const studentId = req.relatedId;
+  const student = students.value.find(s => s.studentId === studentId);
+  const studentName = getStudentDisplayName(req);
+  const studentEmail = student?.email || '';
+
+  confirmResetTarget.value = {
+    id: req.id,
+    studentId,
+    studentName,
+    studentEmail
+  };
+};
+
+const executeConfirmedReset = async () => {
+  if (!confirmResetTarget.value) return;
+  showRequestsPanel.value = false;
+  const { studentId, studentName, studentEmail } = confirmResetTarget.value;
+
+  isDrawerResetting.value = studentId;
+  try {
+    await authService.forceResetStudentPassword(studentId, studentId);
+
+    // Send confirmation email to student
+    try {
+      if (studentEmail && studentEmail.includes('@')) {
+        await emailService.sendPasswordResetConfirmationToStudent(
+          studentName,
+          studentId,
+          studentEmail,
+          studentId
+        );
+      }
+      await notificationService.create({
+        id: 'pwd-reset-' + Date.now(),
+        recipientType: 'student',
+        recipientId: studentId,
+        title: 'Password Reset Completed',
+        message: `Your password has been reset to default by the Registrar. Your temporary password is: ${studentId}.`,
+        isRead: false,
+        notificationType: 'password_reset_completed',
+        relatedId: studentId,
+      });
+      await notificationService.markPasswordResetRequestsAsRead(studentId);
+    } catch (notifErr) {
+      console.warn('Failed to dispatch student reset notification:', notifErr);
+    }
+
+    await loadPasswordResetRequests();
+    window.dispatchEvent(new Event('registrarPendingUpdated'));
+    confirmResetTarget.value = null;
+    alert(`✅ Password for ${studentName} (#${studentId}) has been reset to their Student ID. An email notification has been dispatched to ${studentEmail || 'the student'}.`);
+  } catch (err: any) {
+    alert(`Failed to reset password: ${err?.message || String(err)}`);
+  } finally {
+    isDrawerResetting.value = null;
+  }
+};
+
 const RELIGIONS_LIST = [
   'Roman Catholic', 'Born Again Christian', 'Iglesia ni Cristo (INC)',
   'Seventh-day Adventist', "Jehovah's Witnesses", 'Aglipayan (Philippine Independent Church)',
@@ -159,6 +278,7 @@ const BEHAVIOR_GRADES = [
 ];
 
 const openFulfillModal = (req: InfoRequest) => {
+  showRequestsPanel.value = false;
   fulfillingRequest.value = req;
   isEditMode.value = false;
   showReligionDropdown.value = false;
@@ -178,6 +298,7 @@ const openFulfillModal = (req: InfoRequest) => {
 };
 
 const openEditFulfilledModal = (req: InfoRequest) => {
+  showRequestsPanel.value = false;
   fulfillingRequest.value = req;
   isEditMode.value = true;
   showReligionDropdown.value = false;
@@ -482,6 +603,7 @@ const loadData = async () => {
 onMounted(async () => {
   await loadData();
   await loadPendingRequests();
+  await loadPasswordResetRequests();
   newStudent.value.studentId = generateStudentId();
 
   window.addEventListener('studentsUpdated', loadData);
@@ -489,13 +611,22 @@ onMounted(async () => {
   window.addEventListener('subAdminsUpdated', loadData);
   document.addEventListener('mousedown', handleClickOutside);
 
-  // Allow the top-bar bell to open the requests panel
-  const openPanel = () => { showRequestsPanel.value = true; };
+  // Allow the top-bar bell to open/toggle the requests panel and refresh
+  const openPanel = () => {
+    showRequestsPanel.value = !showRequestsPanel.value;
+    if (showRequestsPanel.value) {
+      loadPasswordResetRequests();
+      loadPendingRequests();
+    }
+  };
   window.addEventListener('openRegistrarRequests', openPanel);
   onUnmounted(() => window.removeEventListener('openRegistrarRequests', openPanel));
 
   // Poll for new requests every 30 seconds
-  const reqInterval = setInterval(loadPendingRequests, 30000);
+  const reqInterval = setInterval(() => {
+    loadPendingRequests();
+    loadPasswordResetRequests();
+  }, 30000);
   onUnmounted(() => clearInterval(reqInterval));
 });
 
@@ -858,6 +989,16 @@ const deleteSections = computed(() => {
   if (!deleteGrade.value) return [];
   return [...new Set(students.value.filter(s => s.gradeLevel === deleteGrade.value).map(s => s.currentSection || s.section || ''))].filter(Boolean).sort();
 });
+
+const handleResetStudentPassword = (student: Student) => {
+  showRequestsPanel.value = false;
+  confirmResetTarget.value = {
+    id: student.studentId,
+    studentId: student.studentId,
+    studentName: `${student.firstName} ${student.lastName}`,
+    studentEmail: student.email || ''
+  };
+};
 
 const handleExportAll = () => {
   showExportFilter.value = false;
@@ -1469,7 +1610,7 @@ const handleSyncConnections = async () => {
                                 <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
                                   <Eye class="w-4 h-4" />
                                 </button>
-                                <button @click="openEditModal(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                                <button @click="openEditModal(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 hover:border-[#003399] transition-all" title="Edit">
                                   <Edit class="w-4 h-4" />
                                 </button>
                                 <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
@@ -1487,7 +1628,7 @@ const handleSyncConnections = async () => {
                       <div
                         v-for="student in sectionGroup.students"
                         :key="student.studentId"
-                        class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors"
+                        class="border border-slate-200 rounded-xl px-3 py-2.5 bg-white hover:bg-slate-50 transition-colors shadow-2xs"
                       >
                         <div class="flex items-start justify-between gap-2">
                           <div class="min-w-0 flex-1">
@@ -1496,7 +1637,7 @@ const handleSyncConnections = async () => {
                                 {{ student.lastName }}, {{ student.firstName }}
                               </span>
                               <div class="flex items-center gap-1 text-[#003399] flex-shrink-0">
-                                <span class="font-semibold text-xs">#{{ student.studentId }}</span>
+                                <span class="font-mono font-bold text-xs bg-blue-50 text-[#003399] px-2 py-0.5 rounded border border-blue-100">#{{ student.studentId }}</span>
                               </div>
                             </div>
                             <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
@@ -1510,10 +1651,10 @@ const handleSyncConnections = async () => {
                             </div>
                           </div>
                           <div class="flex gap-1.5 flex-shrink-0 ml-1">
-                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
+                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-[#003399] text-[#003399] hover:text-white rounded-lg border border-blue-200 hover:border-[#003399] transition-all" title="View">
                               <Eye class="w-3.5 h-3.5" />
                             </button>
-                            <button @click="openEditModal(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                            <button @click="openEditModal(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 hover:border-[#003399] transition-all" title="Edit">
                               <Edit class="w-3.5 h-3.5" />
                             </button>
                             <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
@@ -1541,7 +1682,7 @@ const handleSyncConnections = async () => {
 
   <!-- ── View Student Modal ─────────────────────────── -->
   <BaseModal :open="!!viewingStudent" @update:open="!$event && (viewingStudent = null)" maxWidth="2xl" :maxHeight="true">
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><User class="w-5 h-5" /></div>
           <div v-if="viewingStudent">
@@ -1552,7 +1693,7 @@ const handleSyncConnections = async () => {
         <button @click="viewingStudent = null" class="p-2 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
       </div>
       <div v-if="viewingStudent" class="p-6 space-y-5">
-        <div class="bg-gradient-to-r from-[#003399]/5 to-[#66CCFF]/10 border-2 border-[#66CCFF]/40 rounded-xl p-4">
+        <div class="bg-blue-50/60 border border-blue-200/80 rounded-xl p-4">
           <p class="text-xs font-bold text-[#003399] uppercase tracking-wide mb-2 flex items-center gap-1.5">
             <Users class="w-3.5 h-3.5" /> Class Adviser / Teacher
           </p>
@@ -1576,8 +1717,11 @@ const handleSyncConnections = async () => {
             <p class="font-semibold text-gray-900 text-sm break-words">{{ item.value || '—' }}</p>
           </div>
         </div>
-        <div class="flex gap-3 pt-2">
-          <button @click="viewingStudent = null" class="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition-all">
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+          <button @click="handleResetStudentPassword(viewingStudent)" class="flex-1 flex items-center justify-center gap-2 bg-[#003399] hover:bg-[#002266] text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm shadow-sm">
+            <Key class="w-4 h-4" /> Reset Password to Default
+          </button>
+          <button @click="viewingStudent = null" class="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 px-4 rounded-xl transition-all text-sm">
             <X class="w-4 h-4" /> Close
           </button>
         </div>
@@ -1586,7 +1730,7 @@ const handleSyncConnections = async () => {
 
   <!-- ── Edit Student Modal ─────────────────────────── -->
   <BaseModal :open="!!editingStudent" @update:open="!$event && (editingStudent = null)" maxWidth="2xl" :maxHeight="true">
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><Edit class="w-4 h-4" /></div>
           <div v-if="editingStudent">
@@ -1732,7 +1876,7 @@ const handleSyncConnections = async () => {
             <button @click="showDeleteAllConfirm = false" class="flex-1 px-4 py-2.5 bg-white border-2 border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-gray-700 font-bold rounded-xl text-sm transition-all shadow-sm">
               Cancel
             </button>
-            <button @click="confirmDeleteAll" :disabled="filteredDeleteStudents.length === 0" class="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-all text-sm disabled:bg-gray-300 disabled:text-gray-500 disabled:hover:bg-gray-300 disabled:cursor-not-allowed shadow-md hover:shadow-lg">
+            <button @click="confirmDeleteAll" :disabled="filteredDeleteStudents.length === 0" class="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg">
               <Trash2 class="w-4 h-4" /> Delete
             </button>
           </div>
@@ -1856,11 +2000,11 @@ const handleSyncConnections = async () => {
         <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-5 py-4 flex items-center justify-between flex-shrink-0 border-b-4 border-[#FFCC33]">
           <div class="flex items-center gap-3">
             <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
-              <ClipboardList class="w-5 h-5" />
+              <Bell class="w-5 h-5" />
             </div>
             <div>
-              <h3 class="font-bold text-lg">Info Requests</h3>
-              <p class="text-blue-200 text-xs">{{ pendingCount }} pending</p>
+              <h3 class="font-bold text-lg">Notifications & Requests</h3>
+              <p class="text-blue-200 text-xs">{{ totalNotificationsCount }} pending</p>
             </div>
           </div>
           <button @click="showRequestsPanel = false" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
@@ -1868,8 +2012,121 @@ const handleSyncConnections = async () => {
           </button>
         </div>
 
+        <!-- Panel Navigation Tabs (Segmented Control) -->
+        <div class="p-2 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 flex-shrink-0">
+          <button
+            @click="drawerActiveTab = 'passwords'"
+            :class="[
+              'flex-1 py-1.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
+              drawerActiveTab === 'passwords'
+                ? 'bg-white text-[#003399] shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+            ]"
+          >
+            <Key class="w-3.5 h-3.5" />
+            <span>Password Resets</span>
+            <span
+              v-if="unreadPasswordResetCount > 0"
+              class="ml-1.5 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
+            >{{ unreadPasswordResetCount }}</span>
+          </button>
+          <button
+            @click="drawerActiveTab = 'info'"
+            :class="[
+              'flex-1 py-1.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
+              drawerActiveTab === 'info'
+                ? 'bg-white text-[#003399] shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+            ]"
+          >
+            <ClipboardList class="w-3.5 h-3.5" />
+            <span>Info Requests</span>
+            <span
+              v-if="pendingCount > 0"
+              class="ml-1.5 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-amber-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
+            >{{ pendingCount }}</span>
+          </button>
+        </div>
+
         <!-- Panel Body -->
         <div class="flex-1 overflow-y-auto p-4 space-y-3">
+
+          <!-- ── TAB 1: Password Reset Requests ── -->
+          <template v-if="drawerActiveTab === 'passwords'">
+            <div v-if="passwordResetRequests.length === 0" class="flex flex-col items-center justify-center h-full text-center py-16">
+              <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-4">
+                <CheckCircle class="w-8 h-8 text-blue-400" />
+              </div>
+              <p class="text-gray-700 font-semibold">No Password Reset Requests</p>
+              <p class="text-gray-400 text-sm mt-1">Student reset requests submitted from the login page will appear here.</p>
+            </div>
+
+            <div
+              v-for="req in uniquePasswordResetRequests"
+              :key="req.relatedId || req.id"
+              class="bg-white border-2 rounded-xl p-4 transition-all shadow-sm"
+              :class="req.isRead ? 'border-gray-200' : 'border-amber-300 bg-amber-50/20'"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div
+                    class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                    :class="req.isRead ? 'bg-gray-100 text-gray-500' : 'bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xs'"
+                  >
+                    <Key class="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <p class="font-bold text-gray-900 text-sm leading-tight">{{ getStudentDisplayName(req) }}</p>
+                      <span
+                        v-if="req.requestCount > 1"
+                        class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                      >
+                        {{ req.requestCount }} requests
+                      </span>
+                    </div>
+                    <p class="text-gray-500 text-xs mt-0.5">Student ID: <span class="font-mono font-bold text-slate-800">#{{ req.relatedId }}</span></p>
+                  </div>
+                </div>
+                <div class="text-right flex-shrink-0">
+                  <span
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold"
+                    :class="req.isRead ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-700'"
+                  >
+                    <Check v-if="req.isRead" class="w-3 h-3" />
+                    <Clock v-else class="w-3 h-3" />
+                    {{ req.isRead ? 'Resolved' : 'Pending' }}
+                  </span>
+                  <p class="text-gray-400 text-[11px] mt-1">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
+                </div>
+              </div>
+
+              <!-- Message / Note -->
+              <div v-if="req.message" class="mt-2.5 bg-white border border-gray-100 rounded-lg px-3 py-2 text-xs text-gray-600">
+                {{ req.message }}
+              </div>
+
+              <!-- Action button -->
+              <div class="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
+                <button
+                  v-if="!req.isRead"
+                  @click="promptQuickReset(req)"
+                  class="w-full py-2 px-3 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                  :disabled="isDrawerResetting === req.relatedId"
+                >
+                  <Loader2 v-if="isDrawerResetting === req.relatedId" class="w-3.5 h-3.5 animate-spin" />
+                  <Key v-else class="w-3.5 h-3.5" />
+                  <span>{{ isDrawerResetting === req.relatedId ? 'Resetting & Notifying…' : 'Reset to Default ID' }}</span>
+                </button>
+                <div v-else class="w-full py-1 text-xs text-green-700 font-semibold flex items-center justify-center gap-1.5 bg-green-50 rounded-lg">
+                  <CheckCircle class="w-3.5 h-3.5 text-green-600" /> Password reset completed &amp; notified
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <!-- ── TAB 2: Info Requests ── -->
+          <template v-else>
           <div v-if="pendingRequests.length === 0" class="flex flex-col items-center justify-center h-full text-center py-16">
             <div class="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
               <CheckCircle class="w-8 h-8 text-green-400" />
@@ -1956,15 +2213,70 @@ const handleSyncConnections = async () => {
               </div>
             </div>
           </div>
+          </template>
         </div>
       </div>
     </Transition>
   </Teleport>
 
+  <!-- ── Confirm Password Reset Modal ─────────────────── -->
+  <BaseModal :open="!!confirmResetTarget" @update:open="!$event && (confirmResetTarget = null)" maxWidth="md">
+    <template #header>
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
+            <Key class="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h3 class="font-bold text-base text-white">Reset Student Password</h3>
+            <p class="text-blue-200 text-xs">Reset to default Student ID</p>
+          </div>
+        </div>
+        <button @click="confirmResetTarget = null" class="p-1.5 hover:bg-white/20 rounded-lg text-white">
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+    </template>
+
+    <div v-if="confirmResetTarget" class="p-6 space-y-4">
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
+        <p class="text-[11px] text-blue-800 font-semibold uppercase tracking-wider mb-1">Student Account</p>
+        <p class="text-base font-bold text-slate-900">{{ confirmResetTarget.studentName }}</p>
+        <p class="text-xs text-slate-600 mt-0.5">Student ID: <span class="font-mono font-bold text-blue-700">#{{ confirmResetTarget.studentId }}</span></p>
+        <p v-if="confirmResetTarget.studentEmail" class="text-xs text-slate-500 mt-0.5">Email: {{ confirmResetTarget.studentEmail }}</p>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        The student's password will be reset to their default Student ID (<code class="bg-slate-100 px-1 py-0.5 rounded font-mono font-bold text-[#003399]">{{ confirmResetTarget.studentId }}</code>). An email notification containing their credentials will automatically be sent to the student.
+      </p>
+
+      <div class="flex items-center gap-2 pt-2">
+        <button
+          type="button"
+          @click="confirmResetTarget = null"
+          class="flex-1 py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all"
+          :disabled="isDrawerResetting === confirmResetTarget.studentId"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          @click="executeConfirmedReset"
+          class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
+          :disabled="isDrawerResetting === confirmResetTarget.studentId"
+        >
+          <Loader2 v-if="isDrawerResetting === confirmResetTarget.studentId" class="w-4 h-4 animate-spin" />
+          <Key v-else class="w-4 h-4" />
+          <span>{{ isDrawerResetting === confirmResetTarget.studentId ? 'Resetting…' : 'Confirm Reset' }}</span>
+        </button>
+      </div>
+    </div>
+  </BaseModal>
+
   <!-- ── Fulfill Request Modal ───────────────────────── -->
   <BaseModal :open="!!fulfillingRequest" @update:open="!$event && (fulfillingRequest = null)" maxWidth="md">
     <template #header>
-    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><ClipboardList class="w-5 h-5" /></div>
         <div>

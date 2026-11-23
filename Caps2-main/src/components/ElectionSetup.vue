@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, onUnmounted } from 'vue';
-import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock, X, Lock } from 'lucide-vue-next';
+import { Settings, Calendar as CalendarIcon, Info, AlertTriangle, Clock, X, Lock, Save } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
 import { electionService } from '../services/electionService';
 import { notificationService } from '../services/notificationService';
@@ -18,7 +18,6 @@ import {
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Card } from './ui/card';
 import DateTimePicker from './ui/date-time-picker.vue';
 import { Calendar } from './ui/calendar';
@@ -345,194 +344,184 @@ const getPhaseDescription = (phase: ElectionPhase) => {
 </script>
 
 <template>
-  <div class="p-2 sm:p-8">
+  <div class="p-3 sm:p-6 lg:p-8">
+    <div class="w-full max-w-7xl mx-auto space-y-4">
 
-    <Card class="bg-white border-2 border-[#003399]/20 p-3 sm:p-8 shadow-xl rounded-2xl w-full">
-
-      <div v-if="isPrincipal" class="mb-4 p-3 bg-orange-50 rounded-xl">
-        <div class="flex items-center gap-3">
-          <Info class="w-5 h-5 text-orange-600 flex-shrink-0" />
-          <div>
-            <p class="text-orange-900 font-semibold">View-Only Access</p>
-            <p class="text-orange-700 text-sm">You can view election settings but cannot make changes. Contact CeSA Admin to modify settings.</p>
-          </div>
+      <!-- View-only banner for Principal -->
+      <div v-if="isPrincipal" class="p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-3">
+        <Info class="w-5 h-5 text-amber-700 flex-shrink-0" />
+        <div>
+          <p class="text-amber-900 font-bold text-sm">View-Only Access</p>
+          <p class="text-amber-800 text-xs sm:text-sm">You can view election settings but cannot make changes. Contact CeSA Admin to modify settings.</p>
         </div>
       </div>
 
       <!-- Locked Banner for Admin when Voting has started -->
-      <div v-else-if="isSetupLocked" class="mb-4 p-3 bg-red-50 rounded-xl">
-        <div class="flex items-center gap-3">
-          <Lock class="w-5 h-5 text-red-600 flex-shrink-0" />
-          <div>
-            <p class="text-red-900 font-semibold">Setup Locked</p>
-            <p class="text-red-700 text-sm">The election timeline and dates cannot be edited because the Voting phase has already started.</p>
-          </div>
+      <div v-else-if="isSetupLocked" class="p-3.5 bg-red-50 border border-red-200 rounded-xl flex items-center gap-3" style="background-color: #fef2f2 !important; border-color: #fecaca !important;">
+        <Lock class="w-5 h-5 text-red-600 flex-shrink-0" style="color: #dc2626 !important;" />
+        <div>
+          <p class="text-red-900 font-bold text-sm" style="color: #7f1d1d !important;">Setup Locked</p>
+          <p class="text-red-700 text-xs sm:text-sm" style="color: #b91c1c !important;">The election timeline and dates cannot be edited because the Voting phase has already started.</p>
         </div>
       </div>
 
-      <Tabs v-model="currentTab" class="w-full">
-        <div class="border-b-2 border-[#66CCFF] bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-xl">
-          <div class="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4">
-            <TabsList class="bg-transparent p-0 h-auto rounded-xl">
-              <TabsTrigger 
-                value="setup" 
-                class="px-3 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm data-[state=active]:bg-white/20 data-[state=active]:border-2 data-[state=active]:border-[#FFCC33] data-[state=active]:text-white text-white/60 font-semibold transition-all"
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        
+        <!-- Unified Executive Header with Tab Segmented Control & Header Save -->
+        <div class="px-5 sm:px-6 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-50 text-[#003399] flex items-center justify-center flex-shrink-0 border border-blue-100">
+              <Settings class="w-4 h-4 text-[#003399]" />
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h1 class="text-slate-900 text-base sm:text-lg font-bold leading-tight">Election Setup &amp; Timeline</h1>
+                <span 
+                  class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase transition-colors"
+                  :class="currentTab === 'setup' ? 'bg-blue-100 text-[#003399]' : 'bg-emerald-100 text-emerald-800'"
+                >
+                  {{ currentTab === 'setup' ? 'Configuration' : 'Milestones & Controls' }}
+                </span>
+              </div>
+              <p class="text-slate-500 text-xs mt-0.5">Configure candidacy timeline, voting hours, and election parameters</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <!-- Distinct Segmented Tab Controls -->
+            <div class="bg-slate-200/90 p-1 rounded-xl flex items-center gap-1 border border-slate-300/70 shadow-xs">
+              <button 
+                type="button"
+                @click="currentTab = 'setup'"
+                class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer select-none"
+                :class="currentTab === 'setup'
+                  ? 'bg-[#003399] text-white shadow'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 bg-transparent'"
+                :style="currentTab === 'setup' ? 'background-color: #003399 !important; color: #ffffff !important;' : ''"
               >
-                Election Setup
-              </TabsTrigger>
-              <TabsTrigger 
+                <Settings class="w-3.5 h-3.5" :style="currentTab === 'setup' ? 'color: #ffffff !important;' : 'color: #64748b;'" />
+                <span>Configuration</span>
+              </button>
+
+              <button 
                 v-if="!isPrincipal"
-                value="settings" 
-                class="px-3 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm data-[state=active]:bg-white/20 data-[state=active]:border-2 data-[state=active]:border-[#FFCC33] data-[state=active]:text-white text-white/60 font-semibold transition-all"
+                type="button"
+                @click="currentTab = 'settings'"
+                class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer select-none"
+                :class="currentTab === 'settings'
+                  ? 'bg-[#003399] text-white shadow'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 bg-transparent'"
+                :style="currentTab === 'settings' ? 'background-color: #003399 !important; color: #ffffff !important;' : ''"
               >
-                Settings
-              </TabsTrigger>
-            </TabsList>
+                <CalendarIcon class="w-3.5 h-3.5" :style="currentTab === 'settings' ? 'color: #ffffff !important;' : 'color: #64748b;'" />
+                <span>Timeline &amp; Controls</span>
+              </button>
+            </div>
+
+            <Button
+              v-if="!isFormDisabled && currentTab === 'setup'"
+              @click="handleSave"
+              :disabled="isSaving"
+              class="hidden sm:inline-flex items-center gap-1.5 px-4 bg-[#003399] hover:bg-[#002266] text-white h-9 rounded-xl font-bold shadow-xs hover:shadow-sm disabled:opacity-60 transition-all text-xs cursor-pointer"
+            >
+              <Save class="w-3.5 h-3.5" />
+              <span>{{ isSaving ? 'Saving…' : 'Save' }}</span>
+            </Button>
           </div>
         </div>
 
-        <div class="p-4 sm:p-8">
-          <TabsContent value="setup" class="mt-0">
-            <Card class="bg-white p-3 sm:p-8 rounded-xl">
-              <div class="mb-3 sm:mb-6">
-                <div class="flex items-center gap-3 mb-2">
-                  <div class="w-9 h-9 sm:w-12 sm:h-12 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg">
-                    <Settings class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
-                  </div>
-                  <div class="min-w-0">
-                    <h2 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">Election Configuration</h2>
-                    <p class="text-gray-500 text-xs sm:text-base leading-snug">Configure the election status and timeline</p>
-                  </div>
-                </div>
-                <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
+        <!-- Tab 1: Configuration Form -->
+        <div v-show="currentTab === 'setup'" class="p-5 sm:p-6 space-y-4">
+            
+            <!-- Section 1: Election Title -->
+            <div class="max-w-2xl space-y-1.5">
+              <Label class="text-slate-700 font-semibold text-xs sm:text-sm">Election Title</Label>
+              <Input
+                v-model="config.title"
+                class="bg-white border border-slate-300 text-slate-900 h-10 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl shadow-2xs transition-all text-sm"
+                placeholder="Enter election title (e.g. Student Council Election 2026-2027)"
+                :disabled="isFormDisabled"
+              />
+              <p class="text-slate-400 text-xs">Official title displayed on student and voting portals</p>
+            </div>
+
+            <!-- Section 2: Candidacy Period -->
+            <div class="border-t border-slate-100 pt-4 space-y-2.5">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-[#003399]"></span>
+                  Candidacy Filing Period
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Students can file candidacy applications within this time window</p>
               </div>
 
-              <div class="space-y-4 sm:space-y-6">
-                <div class="space-y-1.5 sm:space-y-3">
-                  <Label class="text-[#003399] font-semibold uppercase text-xs sm:text-sm tracking-wide">Set Election Title</Label>
-                  <Input
-                    v-model="config.title"
-                    class="bg-white border-2 border-[#66CCFF] text-gray-900 h-10 sm:h-12 focus:ring-4 focus:ring-[#66CCFF]/30 focus:border-[#003399] rounded-lg"
-                    placeholder="Enter election title"
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="space-y-1.5">
+                  <Label class="text-slate-700 font-medium text-xs sm:text-sm">Start Date &amp; Time</Label>
+                  <DateTimePicker
+                    v-model="config.preElectionStart"
                     :disabled="isFormDisabled"
+                    :disablePastDates="false"
                   />
-                  <p class="text-gray-500 text-xs sm:text-sm">The main title for this election</p>
                 </div>
 
-                <div class="space-y-4 sm:space-y-6 pt-2 sm:pt-4">
-                  <div class="space-y-1.5 sm:space-y-3">
-                    <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Candidacy Start Date & Time</Label>
-                    <DateTimePicker
-                      v-model="config.preElectionStart"
-                      :disabled="isFormDisabled"
-                      :disablePastDates="false"
-                    />
-                  </div>
-
-                  <div class="space-y-1.5 sm:space-y-3">
-                    <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Candidacy End Date & Time</Label>
-                    <DateTimePicker
-                      v-model="config.preElectionEnd"
-                      :disabled="isFormDisabled"
-                      :disablePastDates="false"
-                      :minDate="config.preElectionStart"
-                      :excludeMinDate="false"
-                    />
-                  </div>
+                <div class="space-y-1.5">
+                  <Label class="text-slate-700 font-medium text-xs sm:text-sm">End Date &amp; Time</Label>
+                  <DateTimePicker
+                    v-model="config.preElectionEnd"
+                    :disabled="isFormDisabled"
+                    :disablePastDates="false"
+                    :minDate="config.preElectionStart"
+                    :excludeMinDate="false"
+                  />
                 </div>
+              </div>
+            </div>
 
-                <div class="space-y-4 sm:space-y-6 pt-2 sm:pt-4">
-                  <div class="space-y-1.5 sm:space-y-3">
-                    <Label class="text-[#003399] font-semibold uppercase text-xs sm:text-sm tracking-wide">Voting Date</Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          class="w-full justify-start text-left h-12 bg-white border-2 border-[#66CCFF] hover:border-[#003399] focus:ring-4 focus:ring-[#66CCFF]/30 rounded-lg flex items-center"
-                          :disabled="isFormDisabled"
-                        >
-                          <CalendarIcon class="mr-2 h-5 w-5 flex-shrink-0 text-[#003399]" />
-                          <span v-if="config.votingStart" class="text-gray-900 font-medium truncate">
-                            {{ new Date(config.votingStart).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) }}
-                          </span>
-                          <span v-else class="text-gray-500 truncate">Pick voting date</span>
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent class="w-auto p-0 border-2 border-[#66CCFF]" align="start">
-                        <Calendar
-                          mode="single"
-                          :selected="parseToDateValue(config.votingStart)"
-                          @update:modelValue="(date: any) => {
-                            if (date) {
-                              const d = date as DateValue;
-                              const year = d.year;
-                              const month = String(d.month).padStart(2, '0');
-                              const day = String(d.day).padStart(2, '0');
-                              const selectedDate = `${year}-${month}-${day}`;
-                              
-                              const startTime = config.votingStart ? extractTime(config.votingStart) : '08:00';
-                              const endTime = config.votingEnd ? extractTime(config.votingEnd) : '17:00';
-                              
-                              const votingStart = `${selectedDate}T${startTime}`;
-                              const votingEnd = `${selectedDate}T${endTime}`;
-                              
-                              const endDate = parseLocalDateTime(votingEnd);
-                              if (!endDate) return;
-                              
-                              const postElectionStartDate = new Date(endDate);
-                              postElectionStartDate.setSeconds(postElectionStartDate.getSeconds() + 1);
-                              
-                              const postElectionEndDate = new Date(postElectionStartDate);
-                              postElectionEndDate.setDate(postElectionEndDate.getDate() + 30);
-                              
-                              config.votingStart = votingStart;
-                              config.votingEnd = votingEnd;
-                              config.postElectionStart = formatDateTimeLocal(postElectionStartDate);
-                              config.postElectionEnd = formatDateTimeLocal(postElectionEndDate);
-                            }
-                          }"
-                          :is-date-disabled="(date: any) => {
+            <!-- Section 3: Voting Process Schedule -->
+            <div class="border-t border-slate-100 pt-4 space-y-2.5">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                  Voting Process Schedule
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">Single-day voting session and operating hours</p>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="space-y-1.5">
+                  <Label class="text-slate-700 font-medium text-xs sm:text-sm">Election Date</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        class="w-full justify-start text-left h-10 bg-white border border-slate-300 hover:border-slate-400 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl flex items-center shadow-2xs transition-all text-xs sm:text-sm px-3"
+                        :disabled="isFormDisabled"
+                      >
+                        <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0 text-[#003399]" />
+                        <span v-if="config.votingStart" class="text-slate-900 font-medium truncate">
+                          {{ new Date(config.votingStart).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) }}
+                        </span>
+                        <span v-else class="text-slate-400 truncate">Pick voting date</span>
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent class="w-auto p-0 border border-slate-200 shadow-xl rounded-xl overflow-hidden" align="start">
+                      <Calendar
+                        mode="single"
+                        :selected="parseToDateValue(config.votingStart)"
+                        @update:modelValue="(date: any) => {
+                          if (date) {
                             const d = date as DateValue;
+                            const year = d.year;
+                            const month = String(d.month).padStart(2, '0');
+                            const day = String(d.day).padStart(2, '0');
+                            const selectedDate = `${year}-${month}-${day}`;
                             
-                            if (config.preElectionStart && config.preElectionEnd) {
-                              const candidacyEnd = parseToDateValue(config.preElectionEnd);
-                              if (candidacyEnd && d.compare(candidacyEnd) <= 0) {
-                                return true;
-                              }
-                            }
-                            return false;
-                          }"
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                    <p class="text-gray-500 text-sm">Select the date when voting will take place</p>
-                  </div>
-
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="space-y-3">
-                      <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">Start Time</Label>
-                      <TimePicker
-                        :modelValue="extractTime(config.votingStart)"
-                        @update:modelValue="(time) => {
-                          if (time) {
-                            const dateStr = config.votingStart ? extractDate(config.votingStart) : new Date().toISOString().split('T')[0];
-                            config.votingStart = `${dateStr}T${time}`;
-                          }
-                        }"
-                        :disabled="isFormDisabled || !config.votingStart"
-                        placeholder="Select start time"
-                      />
-                    </div>
-
-                    <div class="space-y-3">
-                      <Label class="text-[#003399] font-semibold uppercase text-sm tracking-wide">End Time</Label>
-                      <TimePicker
-                        :modelValue="extractTime(config.votingEnd)"
-                        @update:modelValue="(time) => {
-                          if (time && config.votingStart) {
-                            const dateStr = extractDate(config.votingStart);
-                            const votingEnd = `${dateStr}T${time}`;
+                            const startTime = config.votingStart ? extractTime(config.votingStart) : '08:00';
+                            const endTime = config.votingEnd ? extractTime(config.votingEnd) : '17:00';
+                            
+                            const votingStart = `${selectedDate}T${startTime}`;
+                            const votingEnd = `${selectedDate}T${endTime}`;
                             
                             const endDate = parseLocalDateTime(votingEnd);
                             if (!endDate) return;
@@ -543,275 +532,301 @@ const getPhaseDescription = (phase: ElectionPhase) => {
                             const postElectionEndDate = new Date(postElectionStartDate);
                             postElectionEndDate.setDate(postElectionEndDate.getDate() + 30);
                             
+                            config.votingStart = votingStart;
                             config.votingEnd = votingEnd;
                             config.postElectionStart = formatDateTimeLocal(postElectionStartDate);
                             config.postElectionEnd = formatDateTimeLocal(postElectionEndDate);
                           }
                         }"
-                        :disabled="isFormDisabled || !config.votingStart"
-                        placeholder="Select end time"
+                        :is-date-disabled="(date: any) => {
+                          const d = date as DateValue;
+                          if (config.preElectionStart && config.preElectionEnd) {
+                            const candidacyEnd = parseToDateValue(config.preElectionEnd);
+                            if (candidacyEnd && d.compare(candidacyEnd) <= 0) {
+                              return true;
+                            }
+                          }
+                          return false;
+                        }"
+                        initialFocus
                       />
-                    </div>
-                  </div>
-
-
+                    </PopoverContent>
+                  </Popover>
+                  <p class="text-slate-400 text-[11px]">Ballots open to registered students</p>
                 </div>
 
-                <div v-if="!isFormDisabled" class="pt-6">
-                  <Button
-                    @click="handleSave"
-                    :disabled="isSaving"
-                    class="w-full bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white h-12 rounded-lg font-bold shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    {{ isSaving ? 'Saving…' : 'Save Settings' }}
-                  </Button>
+                <div class="space-y-1.5">
+                  <Label class="text-slate-700 font-medium text-xs sm:text-sm">Start Time</Label>
+                  <TimePicker
+                    :modelValue="extractTime(config.votingStart)"
+                    @update:modelValue="(time) => {
+                      if (time) {
+                        const dateStr = config.votingStart ? extractDate(config.votingStart) : new Date().toISOString().split('T')[0];
+                        config.votingStart = `${dateStr}T${time}`;
+                      }
+                    }"
+                    :disabled="isFormDisabled || !config.votingStart"
+                    placeholder="Select start time"
+                  />
+                  <p class="text-slate-400 text-[11px]">Voting opens</p>
+                </div>
+
+                <div class="space-y-1.5">
+                  <Label class="text-slate-700 font-medium text-xs sm:text-sm">End Time</Label>
+                  <TimePicker
+                    :modelValue="extractTime(config.votingEnd)"
+                    @update:modelValue="(time) => {
+                      if (time && config.votingStart) {
+                        const dateStr = extractDate(config.votingStart);
+                        const votingEnd = `${dateStr}T${time}`;
+                        
+                        const endDate = parseLocalDateTime(votingEnd);
+                        if (!endDate) return;
+                        
+                        const postElectionStartDate = new Date(endDate);
+                        postElectionStartDate.setSeconds(postElectionStartDate.getSeconds() + 1);
+                        
+                        const postElectionEndDate = new Date(postElectionStartDate);
+                        postElectionEndDate.setDate(postElectionEndDate.getDate() + 30);
+                        
+                        config.votingEnd = votingEnd;
+                        config.postElectionStart = formatDateTimeLocal(postElectionStartDate);
+                        config.postElectionEnd = formatDateTimeLocal(postElectionEndDate);
+                      }
+                    }"
+                    :disabled="isFormDisabled || !config.votingStart"
+                    placeholder="Select end time"
+                  />
+                  <p class="text-slate-400 text-[11px]">Voting closes</p>
                 </div>
               </div>
-            </Card>
-          </TabsContent>
+            </div>
 
-          <TabsContent value="settings" class="mt-0">
-            <Card class="bg-transparent p-4 sm:p-6 rounded-xl border-none shadow-none">
-              <div class="mb-4 sm:mb-6">
-                <div class="flex items-center gap-3 mb-2">
-                  <div class="w-9 h-9 sm:w-12 sm:h-12 flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg">
-                    <Settings class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
+            <!-- Save Action -->
+            <div v-if="!isFormDisabled" class="border-t border-slate-100 pt-4 flex justify-end">
+              <Button
+                @click="handleSave"
+                :disabled="isSaving"
+                class="w-auto px-8 bg-[#003399] hover:bg-[#002266] text-white h-10 rounded-xl font-bold shadow hover:shadow-md disabled:opacity-60 disabled:cursor-not-allowed transition-all text-sm cursor-pointer"
+                style="background-color: #003399 !important; color: #ffffff !important;"
+              >
+                {{ isSaving ? 'Saving…' : 'Save Settings' }}
+              </Button>
+            </div>
+          </div>
+
+          <!-- Tab 2: Timeline & Controls -->
+          <div v-show="currentTab === 'settings'" class="p-5 sm:p-6 space-y-4">
+            
+            <!-- Header & Description -->
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <CalendarIcon class="w-4 h-4 text-[#003399]" />
+                Election Timeline Overview
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">Chronological phases governing system state, voter eligibility, and ballot availability</p>
+            </div>
+
+            <!-- 3-Column Milestone Roadmap Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              
+              <!-- Phase 1: Filing of Candidacy -->
+              <div class="border border-slate-200 rounded-xl bg-slate-50/50 p-4 hover:bg-slate-50 transition-colors flex flex-col justify-between space-y-3">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full bg-[#003399] flex-shrink-0"></span>
+                      <span class="text-xs font-bold text-slate-900 truncate">1. Candidacy Filing</span>
+                    </div>
+                    <span class="text-[10px] bg-blue-50 text-[#003399] border border-blue-200 px-2 py-0.5 rounded-full font-semibold flex-shrink-0">Pre-Election</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Student Application Window</p>
+                </div>
+
+                <div v-if="config.preElectionStart && config.preElectionEnd" class="space-y-1.5 text-xs">
+                  <div class="bg-white rounded-lg p-2 border border-slate-200/80 flex items-center justify-between">
+                    <span class="text-slate-500 font-medium text-[11px]">Start</span>
+                    <span class="text-slate-900 font-mono font-medium text-xs">
+                      {{ parseLocalDateTime(config.preElectionStart)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
+                    </span>
+                  </div>
+                  <div class="bg-white rounded-lg p-2 border border-slate-200/80 flex items-center justify-between">
+                    <span class="text-slate-500 font-medium text-[11px]">End</span>
+                    <span class="text-slate-900 font-mono font-medium text-xs">
+                      {{ parseLocalDateTime(config.preElectionEnd)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
+                    </span>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-slate-400 italic py-3 text-center bg-white rounded-lg border border-slate-200/60">Not configured</p>
+              </div>
+
+              <!-- Phase 2: Voting Process -->
+              <div class="border border-slate-200 rounded-xl bg-slate-50/50 p-4 hover:bg-slate-50 transition-colors flex flex-col justify-between space-y-3">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 flex-shrink-0"></span>
+                      <span class="text-xs font-bold text-slate-900 truncate">2. Voting Process</span>
+                    </div>
+                    <span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold flex-shrink-0">Election Day</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Ballots Cast by Registered Students</p>
+                </div>
+
+                <div v-if="config.votingStart && config.votingEnd" class="space-y-1.5 text-xs">
+                  <div class="bg-white rounded-lg p-2 border border-slate-200/80 flex items-center justify-between">
+                    <span class="text-slate-500 font-medium text-[11px]">Date</span>
+                    <span class="text-slate-900 font-medium text-xs">
+                      {{ parseLocalDateTime(config.votingStart)?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) }}
+                    </span>
+                  </div>
+                  <div class="bg-white rounded-lg p-2 border border-slate-200/80 flex items-center justify-between">
+                    <span class="text-slate-500 font-medium text-[11px]">Time</span>
+                    <span class="text-slate-900 font-mono font-medium text-xs">
+                      {{ parseLocalDateTime(config.votingStart)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }} – {{ parseLocalDateTime(config.votingEnd)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }}
+                    </span>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-slate-400 italic py-3 text-center bg-white rounded-lg border border-slate-200/60">Not configured</p>
+              </div>
+
+              <!-- Phase 3: Result Display -->
+              <div class="border border-slate-200 rounded-xl bg-slate-50/50 p-4 hover:bg-slate-50 transition-colors flex flex-col justify-between space-y-3">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-2.5 h-2.5 rounded-full bg-purple-600 flex-shrink-0"></span>
+                      <span class="text-xs font-bold text-slate-900 truncate">3. Result Display</span>
+                    </div>
+                    <span class="text-[10px] bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-full font-semibold flex-shrink-0">Post-Election</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Official Outcome &amp; 30-Day Archive</p>
+                </div>
+
+                <div v-if="config.postElectionStart && config.postElectionEnd" class="space-y-1.5 text-xs">
+                  <div class="bg-white rounded-lg p-2 border border-slate-200/80 flex items-center justify-between">
+                    <span class="text-slate-500 font-medium text-[11px]">Start</span>
+                    <span class="text-slate-900 font-mono font-medium text-xs">
+                      {{ new Date(config.postElectionStart).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
+                    </span>
+                  </div>
+                  <div class="bg-white rounded-lg p-2 border border-slate-200/80 flex items-center justify-between">
+                    <span class="text-slate-500 font-medium text-[11px]">End</span>
+                    <span class="text-slate-900 font-mono font-medium text-xs">
+                      {{ new Date(config.postElectionEnd).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
+                    </span>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-slate-400 italic py-3 text-center bg-white rounded-lg border border-slate-200/60">Not configured</p>
+              </div>
+
+            </div>
+
+            <!-- Summary Callout -->
+            <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2.5" style="background-color: #fffbeb !important; border-color: #fde68a !important;">
+              <Info class="w-4 h-4 text-amber-700 flex-shrink-0" style="color: #b45309 !important;" />
+              <p class="text-xs text-amber-900 leading-normal" style="color: #78350f !important;">
+                The election automatically progresses across 3 phases: <strong>Filing of Candidacy</strong> (applications), <strong>Voting Day</strong> (single day vote), and <strong>Post-Election</strong> (30-day results archiving).
+              </p>
+            </div>
+
+            <!-- Danger Zone: Emergency Actions (Prominent high-visibility warning bar) -->
+            <div class="border-t border-slate-100 pt-3.5">
+              <div 
+                class="p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between gap-4"
+                style="background-color: #fef2f2 !important; border-color: #fecaca !important;"
+              >
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                  <div 
+                    class="w-9 h-9 bg-red-100 border border-red-200 rounded-lg flex items-center justify-center flex-shrink-0 text-red-600"
+                    style="background-color: #fee2e2 !important; border-color: #fecaca !important; color: #dc2626 !important;"
+                  >
+                    <AlertTriangle class="w-4.5 h-4.5 text-red-600" style="color: #dc2626 !important;" />
                   </div>
                   <div class="min-w-0">
-                    <h2 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">Election Settings &amp; Management</h2>
-                    <p class="text-gray-500 text-xs sm:text-base leading-snug">View timeline overview and configure advanced settings</p>
-                  </div>
-                </div>
-                <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mt-3"></div>
-              </div>
-
-              <div class="space-y-3 sm:space-y-6">
-                <!-- Timeline Overview -->
-                <div class="p-3 sm:p-6 bg-white rounded-xl">
-                  <h3 class="text-[#003399] font-bold mb-2 sm:mb-4 flex items-center gap-2 text-sm sm:text-base">
-                    <CalendarIcon class="w-5 h-5" />
-                    Election Timeline Overview
-                  </h3>
-                  <div class="relative border-l-2 border-[#003399]/20 ml-3 sm:ml-4 pl-5 sm:pl-6 space-y-6 mt-4">
-                    <!-- Pre-Election Period -->
-                    <div class="relative group">
-                      <div class="absolute -left-[33px] sm:-left-[37px] top-1.5 w-4 h-4 rounded-full bg-[#003399] border-4 border-white shadow-sm group-hover:scale-125 transition-transform"></div>
-                      <div class="border border-[#66CCFF]/40 rounded-xl bg-[#F8FBFF] hover:bg-[#F0F8FF] shadow-sm p-4 sm:p-5 transition-colors">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                          <h4 class="text-[#003399] font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
-                            Filing of Candidacy
-                          </h4>
-                          <span class="text-xs sm:text-sm bg-blue-50 text-[#003399] px-3 py-1 rounded-full font-semibold border border-blue-100">Candidacy Applications</span>
-                        </div>
-                        <div v-if="config.preElectionStart && config.preElectionEnd" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-                          <div class="bg-white rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-[#66CCFF]/30">
-                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Start</span>
-                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
-                              {{ parseLocalDateTime(config.preElectionStart)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
-                            </span>
-                          </div>
-                          <div class="bg-white rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-[#66CCFF]/30">
-                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">End</span>
-                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
-                              {{ parseLocalDateTime(config.preElectionEnd)?.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
-                            </span>
-                          </div>
-                        </div>
-                        <p v-else class="text-gray-400 text-sm italic py-2 bg-white rounded-lg text-center border border-[#66CCFF]/30">Not configured yet</p>
-                      </div>
-                    </div>
-
-                    <!-- Voting Process -->
-                    <div class="relative group">
-                      <div class="absolute -left-[33px] sm:-left-[37px] top-1.5 w-4 h-4 rounded-full bg-emerald-500 border-4 border-white shadow-sm group-hover:scale-125 transition-transform"></div>
-                      <div class="border border-emerald-300/60 rounded-xl bg-emerald-50/30 hover:bg-emerald-50/60 shadow-sm p-4 sm:p-5 transition-colors">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                          <h4 class="text-emerald-700 font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
-                            Voting Process
-                          </h4>
-                          <span class="text-xs sm:text-sm bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-semibold border border-emerald-100">Election Day (1 Day)</span>
-                        </div>
-                        <div v-if="config.votingStart && config.votingEnd" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-                          <div class="bg-white rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-emerald-200">
-                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Date</span>
-                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
-                              {{ parseLocalDateTime(config.votingStart)?.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) }}
-                            </span>
-                          </div>
-                          <div class="bg-white rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-emerald-200">
-                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Time</span>
-                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
-                              {{ parseLocalDateTime(config.votingStart)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }} - {{ parseLocalDateTime(config.votingEnd)?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) }}
-                            </span>
-                          </div>
-                        </div>
-                        <p v-else class="text-gray-400 text-sm italic py-2 bg-white rounded-lg text-center border border-emerald-200">Not configured yet</p>
-                      </div>
-                    </div>
-
-                    <!-- Post-Election Period -->
-                    <div class="relative group">
-                      <div class="absolute -left-[33px] sm:-left-[37px] top-1.5 w-4 h-4 rounded-full bg-purple-600 border-4 border-white shadow-sm group-hover:scale-125 transition-transform"></div>
-                      <div class="border border-purple-300/60 rounded-xl bg-purple-50/30 hover:bg-purple-50/60 shadow-sm p-4 sm:p-5 transition-colors">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                          <h4 class="text-purple-700 font-bold text-sm sm:text-base tracking-wide flex items-center gap-2">
-                            Result Display
-                          </h4>
-                          <span class="text-xs sm:text-sm bg-purple-50 text-purple-700 px-3 py-1 rounded-full font-semibold border border-purple-100">Results (30 Days)</span>
-                        </div>
-                        <div v-if="config.postElectionStart && config.postElectionEnd" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-                          <div class="bg-white rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-purple-200">
-                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Start</span>
-                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
-                              {{ new Date(config.postElectionStart).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
-                            </span>
-                          </div>
-                          <div class="bg-white rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-purple-200">
-                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">End</span>
-                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
-                              {{ new Date(config.postElectionEnd).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
-                            </span>
-                          </div>
-                        </div>
-                        <div v-else-if="config.postElectionStart" class="grid grid-cols-1 gap-2 sm:gap-3">
-                           <div class="bg-white rounded-lg p-2.5 sm:p-3 flex items-center justify-between border border-purple-200">
-                            <span class="text-gray-500 font-semibold uppercase text-xs sm:text-sm tracking-wide">Ongoing since</span>
-                            <span class="text-gray-900 font-medium text-xs sm:text-sm text-right">
-                              {{ new Date(config.postElectionStart).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) }}
-                            </span>
-                          </div>
-                        </div>
-                        <p v-else class="text-gray-400 text-sm italic py-2 bg-white rounded-lg text-center border border-purple-200">Not configured yet</p>
-                      </div>
-                    </div>
-                  </div>
-
-                    <!-- Summary Box -->
-                    <div class="mt-3 sm:mt-4 p-3 sm:p-4 bg-gradient-to-r from-yellow-50 to-amber-50 rounded-lg">
-                      <div class="flex items-start gap-3">
-                        <Info class="w-5 h-5 text-yellow-700 mt-0.5 flex-shrink-0" />
-                        <div class="text-sm text-yellow-800">
-                          <p class="font-semibold mb-1">Timeline Summary</p>
-                          <p>
-                            The election follows a 3-phase workflow: <strong>Filing of Candidacy</strong> (candidacy applications), 
-                            <strong> Voting Day</strong> (single day voting period), and <strong>Post-Election</strong> (30-day results display). 
-                          
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                <!-- Emergency Actions Section -->
-                <div class="p-4 sm:p-6 bg-red-50 rounded-xl mt-4 sm:mt-6">
-                  <div class="flex items-start gap-3 sm:gap-4 mb-4 sm:mb-6">
-                    <div class="w-9 h-9 sm:w-12 sm:h-12 bg-red-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <AlertTriangle class="w-5 h-5 sm:w-6 sm:h-6 text-red-600" />
-                    </div>
-                    <div>
-                      <h3 class="text-red-700 text-base sm:text-xl font-bold mb-1 sm:mb-2">Emergency Actions</h3>
-                      <p class="text-red-600 text-sm">Critical election management tools</p>
-                    </div>
-                  </div>
-
-                  <div class="mt-8">
-                    <h4 class="text-red-700 font-bold mb-4">Emergency Election Cancellation</h4>
-                    <p class="text-gray-700 mb-4">
-                      This action should only be used in emergency situations such as:
+                    <h4 class="text-xs sm:text-sm font-bold text-red-900" style="color: #7f1d1d !important;">Emergency Actions</h4>
+                    <p class="text-[11px] sm:text-xs text-red-700 leading-snug" style="color: #b91c1c !important;">
+                      Purges candidate applications, resets votes, and clears timeline parameters. Reserved strictly for critical campus incidents.
                     </p>
-                    
-                    <ul class="space-y-2 text-gray-700 mb-8 ml-4">
-                      <li class="flex items-start gap-2">
-                        <span class="text-red-600 mt-1">•</span>
-                        <span>Severe weather conditions or natural disasters</span>
-                      </li>
-                      <li class="flex items-start gap-2">
-                        <span class="text-red-600 mt-1">•</span>
-                        <span>Security threats or safety concerns</span>
-                      </li>
-                      <li class="flex items-start gap-2">
-                        <span class="text-red-600 mt-1">•</span>
-                        <span>Medical emergencies affecting multiple participants</span>
-                      </li>
-                      <li class="flex items-start gap-2">
-                        <span class="text-red-600 mt-1">•</span>
-                        <span>Facility-related emergencies (power outage, structural issues)</span>
-                      </li>
-                      <li class="flex items-start gap-2">
-                        <span class="text-red-600 mt-1">•</span>
-                        <span>Other unforeseen critical circumstances</span>
-                      </li>
-                    </ul>
-
-                    <Button
-                      @click="showCancelDialog = true"
-                      :disabled="isCancelling"
-                      class="w-full bg-red-600 hover:bg-red-700 text-white h-12 border-2 border-red-700 rounded-lg font-bold shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      <AlertTriangle class="w-5 h-5 mr-2" />
-                      Force Cancel Election
-                    </Button>
                   </div>
                 </div>
-              </div>
-            </Card>
-          </TabsContent>
-        </div>
-      </Tabs>
-    </Card>
 
-    <!-- Emergency Cancellation Confirmation Dialog -->
+                <button
+                  type="button"
+                  @click="showCancelDialog = true"
+                  :disabled="isCancelling"
+                  class="flex-shrink-0 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs sm:text-sm h-10 px-4 sm:px-5 rounded-xl shadow transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+                  style="background-color: #dc2626 !important; color: #ffffff !important;"
+                >
+                  <AlertTriangle class="w-4 h-4 text-white" style="color: #ffffff !important;" />
+                  <span>Force Cancel Election</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
     <!-- Emergency Cancellation Confirmation Dialog -->
     <BaseModal v-model:open="showCancelDialog" maxWidth="md" :preventClose="isCancelling">
-          <!-- Header -->
-          <div class="px-6 pt-6 pb-4 bg-red-50 border-b border-red-100 rounded-t-2xl">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 bg-red-500/10 rounded-lg flex items-center justify-center border border-red-200 shadow-sm flex-shrink-0">
-                <AlertTriangle class="w-5 h-5 text-red-600" />
-              </div>
-              <div>
-                <h2 class="text-xl font-bold text-red-700">Confirm Cancellation</h2>
-                <p class="text-red-600/80 text-sm mt-1">This critical action cannot be undone.</p>
-              </div>
-            </div>
-            <button @click="showCancelDialog = false" class="absolute right-4 top-4 p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors">
-              <X class="w-4 h-4" />
-            </button>
+      <!-- Header -->
+      <div 
+        class="px-6 pt-6 pb-4 bg-red-50 border-b border-red-100 rounded-t-2xl relative"
+        style="background-color: #fef2f2 !important; border-color: #fee2e2 !important;"
+      >
+        <div class="flex items-center gap-3">
+          <div 
+            class="w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center border border-red-200 flex-shrink-0"
+            style="background-color: #fee2e2 !important; border-color: #fecaca !important;"
+          >
+            <AlertTriangle class="w-5 h-5 text-red-600" style="color: #dc2626 !important;" />
           </div>
+          <div>
+            <h2 class="text-lg font-bold text-red-900" style="color: #7f1d1d !important;">Confirm Election Cancellation</h2>
+            <p class="text-red-700 text-xs mt-0.5" style="color: #b91c1c !important;">This action is permanent and cannot be undone.</p>
+          </div>
+        </div>
+        <button @click="showCancelDialog = false" class="absolute right-4 top-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer">
+          <X class="w-4 h-4" />
+        </button>
+      </div>
 
-          <!-- Body -->
-          <div class="px-6 py-6 space-y-4">
-            <div class="p-4 bg-red-50/50 border border-red-200 rounded-xl">
-              <p class="text-red-700 font-semibold mb-3 flex items-center gap-2">
-                <AlertTriangle class="w-4 h-4" />
-                Warning: This will permanently:
-              </p>
-              <ul class="text-gray-700 text-sm space-y-2 ml-1">
-                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Delete all candidate applications</li>
-                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Clear all cast votes</li>
-                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Reset election configuration</li>
-                <li class="flex items-start gap-2"><span class="text-red-500 mt-1">•</span> Remove all election timeline data</li>
-              </ul>
-            </div>
-            <p class="text-sm text-gray-600 font-medium">Are you absolutely sure you want to proceed with the cancellation?</p>
-          </div>
+      <!-- Body -->
+      <div class="px-6 py-5 space-y-4">
+        <div 
+          class="p-3.5 bg-red-50/50 border border-red-200 rounded-xl"
+          style="background-color: #fef2f2 !important; border-color: #fecaca !important;"
+        >
+          <p class="text-xs font-bold text-red-800 mb-2" style="color: #991b1b !important;">Warning: Proceeding will immediately:</p>
+          <ul class="text-xs text-slate-700 space-y-1.5 ml-1">
+            <li class="flex items-start gap-2"><span class="text-red-500 font-bold" style="color: #ef4444 !important;">•</span> Delete all candidate applications</li>
+            <li class="flex items-start gap-2"><span class="text-red-500 font-bold" style="color: #ef4444 !important;">•</span> Clear all cast votes</li>
+            <li class="flex items-start gap-2"><span class="text-red-500 font-bold" style="color: #ef4444 !important;">•</span> Reset election configuration &amp; timeline</li>
+          </ul>
+        </div>
+        <p class="text-xs text-slate-600">Are you absolutely sure you want to cancel the election?</p>
+      </div>
 
-          <!-- Footer -->
-          <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 rounded-b-2xl">
-            <button
-              @click="showCancelDialog = false"
-              class="px-4 py-2 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border-2 border-gray-200 font-semibold transition-colors"
-            >
-              Go Back
-            </button>
-            <button
-              @click="handleForceCancel"
-              :disabled="isCancelling"
-              class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold shadow-md disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-            >
-              {{ isCancelling ? 'Cancelling…' : 'Yes, Force Cancel Election' }}
-            </button>
-          </div>
+      <!-- Footer -->
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 rounded-b-2xl">
+        <button
+          type="button"
+          @click="showCancelDialog = false"
+          class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+        >
+          Go Back
+        </button>
+        <button
+          type="button"
+          @click="handleForceCancel"
+          :disabled="isCancelling"
+          class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold shadow disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          style="background-color: #dc2626 !important; color: #ffffff !important;"
+        >
+          {{ isCancelling ? 'Cancelling…' : 'Yes, Force Cancel Election' }}
+        </button>
+      </div>
     </BaseModal>
   </div>
 </template>

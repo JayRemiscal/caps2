@@ -955,14 +955,14 @@ const handleCloseArchive = () => {
           </div>
         </div>
 
-        <div v-if="props.userRole === 'principal' && !isResultsPublished && isVotingEnded && results.length > 0" class="border rounded-2xl p-5 shadow" style="background: linear-gradient(to right, #f5f3ff, #faf5ff); border-color: #a78bfa;">
+        <div v-if="props.userRole === 'principal' && !isResultsPublished && isVotingEnded && results.length > 0" class="border border-blue-200 rounded-2xl p-5 shadow-sm bg-gradient-to-r from-blue-50/80 to-slate-50">
           <div class="flex items-start gap-4">
-            <div class="w-10 h-10 bg-violet-100 rounded-xl flex items-center justify-center flex-shrink-0 border border-violet-300">
-              <Eye class="w-5 h-5 text-violet-600" />
+            <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0 border border-blue-200">
+              <Eye class="w-5 h-5 text-[#003399]" />
             </div>
             <div class="flex-1">
-              <h3 class="text-violet-900 font-bold mb-1">Principal Preview Access</h3>
-              <p class="text-sm text-violet-700">
+              <h3 class="text-[#003399] font-bold mb-1">Principal Preview Access</h3>
+              <p class="text-sm text-slate-700">
                 You have special access to view unpublished results. Only the CeSA Admin can publish results to make them visible to all users.
               </p>
             </div>
@@ -1303,7 +1303,7 @@ const handleCloseArchive = () => {
         <!-- Archive Modal -->
         <BaseModal v-model:open="showArchiveModal" maxWidth="md" :preventClose="isArchiving">
             <!-- Modal header -->
-            <div class="px-6 py-5 flex items-center justify-between border-b-2 border-[#003399]/10 bg-white rounded-t-2xl">
+            <div class="px-6 py-5 flex items-center justify-between border-b border-gray-100 bg-white rounded-t-2xl">
               <div class="flex items-center gap-3">
                 <div class="w-9 h-9 rounded-xl flex items-center justify-center shadow" style="background: linear-gradient(135deg, #003399, #0044CC);">
                   <Archive class="w-4 h-4 text-white" />

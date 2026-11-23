@@ -512,17 +512,25 @@ const filteredStudents = computed(() => {
 // Grade level order
 const GRADE_ORDER = ['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'];
 
+// Grade filter bar
+const selectedGradeFilter = ref<string>('all');
+
+const displayedStudents = computed(() => {
+  if (selectedGradeFilter.value === 'all') return filteredStudents.value;
+  return filteredStudents.value.filter(s => s.gradeLevel === selectedGradeFilter.value);
+});
+
 // Group: { gradeLevel -> { section -> Student[] } }
 const groupedStudents = computed(() => {
-  const map: Record<string, Record<string, typeof filteredStudents.value>> = {};
-  for (const s of filteredStudents.value) {
+  const map: Record<string, Record<string, typeof displayedStudents.value>> = {};
+  for (const s of displayedStudents.value) {
     const g = s.gradeLevel || 'Unknown Grade';
     const sec = s.section || 'Unknown Section';
     if (!map[g]) map[g] = {};
     if (!map[g][sec]) map[g][sec] = [];
     map[g][sec].push(s);
   }
-  const sorted: { grade: string; sections: { name: string; students: typeof filteredStudents.value }[] }[] = [];
+  const sorted: { grade: string; sections: { name: string; students: typeof displayedStudents.value }[] }[] = [];
   const grades = Object.keys(map).sort((a, b) => {
     const ia = GRADE_ORDER.indexOf(a); const ib = GRADE_ORDER.indexOf(b);
     if (ia === -1 && ib === -1) return a.localeCompare(b);
@@ -544,6 +552,23 @@ const groupedStudents = computed(() => {
   }
   return sorted;
 });
+
+const setGradeFilter = (grade: string) => {
+  if (selectedGradeFilter.value === grade) {
+    selectedGradeFilter.value = 'all';
+    expandedGrades.value = new Set();
+    expandedSections.value = new Set();
+    return;
+  }
+  selectedGradeFilter.value = grade;
+  // Ensure all section dropdowns remain closed until user clicks a section
+  expandedSections.value = new Set();
+  if (grade !== 'all') {
+    expandedGrades.value = new Set([grade]);
+  } else {
+    expandedGrades.value = new Set();
+  }
+};
 
 // Track which sections are expanded: key = "grade|section"
 const expandedSections = ref<Set<string>>(new Set());
@@ -614,7 +639,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     <template v-else>
 
     <!-- ── Stat Cards ── -->
-    <div class="mb-4 sm:mb-6 grid grid-cols-3 gap-2 sm:gap-6">
+    <div class="mb-4 sm:mb-6 dashboard-stats-grid gap-3 sm:gap-6">
       <StatsCard
         title="Registered"
         :value="totalVoters"
@@ -646,7 +671,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
           <p class="text-gray-500 text-xs sm:text-sm font-medium">All registered students and their voting status</p>
         </div>
         
-        <div v-if="isRegistrar" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full lg:w-auto">
+        <div v-if="isRegistrar" class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <button
             @click="() => {
               resetForm();
@@ -654,15 +679,15 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
               formData.studentId = nextId;
               showAddDialog = true;
             }"
-            class="inline-flex items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold shadow-lg"
+            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold shadow-sm"
           >
             <Plus class="w-4 h-4 mr-2" />
             Add Student
           </button>
           
           <label class="cursor-pointer">
-            <span class="inline-flex w-full items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold shadow-lg">
-              <Upload class="w-4 h-4 mr-2" />
+            <span class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 font-semibold shadow-xs">
+              <Upload class="w-4 h-4 mr-2 text-slate-500" />
               Import
             </span>
             <input
@@ -675,29 +700,58 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
           
           <button
             @click="showExportFilter = true"
-            class="inline-flex items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-white hover:bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] font-bold"
+            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 font-semibold shadow-xs"
           >
-            <FileDown class="w-4 h-4 mr-2" />
+            <FileDown class="w-4 h-4 mr-2 text-slate-500" />
             Export
           </button>
           
           <button
             @click="handleDownloadTemplate"
-            class="inline-flex items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-white hover:bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] font-bold"
+            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 font-semibold shadow-xs"
           >
-            <Download class="w-4 h-4 mr-2" />
+            <Download class="w-4 h-4 mr-2 text-slate-500" />
             <span class="hidden sm:inline">Download </span>Template
           </button>
           
           <button
             @click="showDeleteAllDialog = true"
             :disabled="students.length === 0"
-            class="col-span-2 sm:col-span-1 inline-flex items-center justify-center rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold shadow-lg"
+            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 font-bold disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
           >
             <Trash2 class="w-4 h-4 mr-2" />
             Delete All
           </button>
         </div>
+      </div>
+
+      <!-- Grade Filter Bar -->
+      <div class="px-4 sm:px-6 py-2.5 bg-slate-50/80 border-b border-gray-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <span class="text-xs font-semibold text-gray-500 mr-1 hidden sm:inline">Grade:</span>
+        <button
+          @click="setGradeFilter('all')"
+          :class="[
+            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap',
+            selectedGradeFilter === 'all'
+              ? 'bg-[#003399] text-white shadow-xs'
+              : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200 hover:border-gray-300'
+          ]"
+        >
+          All
+        </button>
+        <button
+          v-for="grade in GRADE_ORDER"
+          :key="grade"
+          @click="setGradeFilter(grade)"
+          :class="[
+            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap',
+            selectedGradeFilter === grade
+              ? 'bg-[#003399] text-white shadow-xs'
+              : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200 hover:border-gray-300'
+          ]"
+        >
+          {{ grade }}
+        </button>
       </div>
 
       <!-- Search -->
@@ -817,30 +871,30 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                             <tr
                               v-for="(student, idx) in sectionGroup.students"
                               :key="student.id"
-                              :class="['border-b border-gray-100 hover:bg-[#66CCFF]/10 transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
+                              :class="['border-b border-gray-100 hover:bg-blue-50/40 transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
                             >
                               <td class="py-3 px-4">
-                                <span class="font-semibold text-[#003399] text-sm">{{ student.studentId }}</span>
+                                <span class="font-mono font-bold text-[#003399] text-xs bg-blue-50/80 border border-blue-100 px-2 py-0.5 rounded-md">{{ student.studentId }}</span>
                               </td>
                               <td class="py-3 px-4">
-                                <span class="text-gray-900 text-sm font-medium">{{ student.fullName }}</span>
+                                <span class="text-gray-900 text-sm font-semibold">{{ student.fullName }}</span>
                               </td>
                               <td class="py-3 px-4">
-                                <span class="text-gray-700 text-sm">{{ student.email }}</span>
+                                <span class="text-gray-600 text-sm">{{ student.email }}</span>
                               </td>
                               <td class="py-3 px-4 text-center">
-                                <div v-if="student.hasVoted" class="inline-flex items-center gap-1.5 bg-green-50 border border-green-300 text-green-700 px-3 py-1 rounded-lg text-xs font-bold">
+                                <div v-if="student.hasVoted" class="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-1 rounded-lg text-xs font-bold">
                                   <Check class="w-3 h-3" /> Voted
                                 </div>
-                                <span v-else class="text-gray-400 text-xs">Not Voted</span>
+                                <span v-else class="inline-flex items-center bg-gray-50 border border-gray-200 text-gray-500 px-2.5 py-1 rounded-lg text-xs font-medium">Not Voted</span>
                               </td>
                               <td class="py-3 px-4">
                                 <div class="flex gap-1.5 justify-center">
-                                  <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
+                                  <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-[#003399] text-[#003399] hover:text-white rounded-lg border border-blue-200 hover:border-[#003399] transition-all" title="View">
                                     <Eye class="w-4 h-4" />
                                   </button>
                                   <template v-if="canEdit">
-                                    <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                                    <button @click="openEditDialog(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 hover:border-[#003399] transition-all" title="Edit">
                                       <Edit class="w-4 h-4" />
                                     </button>
                                     <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
@@ -859,33 +913,31 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                         <div
                           v-for="student in sectionGroup.students"
                           :key="student.id"
-                          class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors"
+                          class="border border-slate-200 rounded-xl px-3 py-2.5 bg-white hover:bg-slate-50 transition-colors shadow-2xs"
                         >
                           <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0 flex-1">
                               <div class="flex items-center justify-between gap-2">
                                 <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ student.fullName }}</span>
-                                <div class="flex items-center gap-1 text-[#003399] flex-shrink-0">
-                                  <span class="font-semibold text-xs">#{{ student.studentId }}</span>
-                                </div>
+                                <span class="font-mono font-bold text-xs bg-blue-50 text-[#003399] px-2 py-0.5 rounded border border-blue-100 flex-shrink-0">{{ student.studentId }}</span>
                               </div>
-                              <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
+                              <p class="text-gray-500 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
                               <div class="mt-1.5 flex items-center gap-2">
-                                <span v-if="student.hasVoted" class="inline-flex items-center gap-1 bg-green-50 border border-green-300 text-green-700 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                <span v-if="student.hasVoted" class="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">
                                   <Check class="w-2.5 h-2.5" /> Voted
                                 </span>
-                                <span v-else class="text-gray-400 text-[10px] border border-gray-200 bg-white px-2 py-0.5 rounded-full">Not Voted</span>
+                                <span v-else class="text-gray-400 text-[10px] border border-gray-200 bg-gray-50 px-2 py-0.5 rounded-full">Not Voted</span>
                               </div>
                             </div>
                             <div class="flex gap-1.5 flex-shrink-0 ml-1">
-                              <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 hover:border-blue-600 transition-all" title="View">
+                              <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-[#003399] text-[#003399] hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
                                 <Eye class="w-3.5 h-3.5" />
                               </button>
                               <template v-if="canEdit">
-                                <button @click="openEditDialog(student)" class="p-1.5 bg-[#66CCFF]/20 hover:bg-[#66CCFF] text-[#003399] hover:text-white rounded-lg border border-[#66CCFF] transition-all" title="Edit">
+                                <button @click="openEditDialog(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 transition-all" title="Edit">
                                   <Edit class="w-3.5 h-3.5" />
                                 </button>
-                                <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
+                                <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
                                   <Trash2 class="w-3.5 h-3.5" />
                                 </button>
                               </template>
@@ -923,7 +975,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
     <BaseModal :open="!!viewingStudent" @update:open="!$event && (viewingStudent = null)" maxWidth="2xl">
       <template v-if="viewingStudent">
         <!-- Header -->
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl border-b-4 border-[#FFCC33] flex items-center justify-between">
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
               <User class="w-5 h-5" />
@@ -940,7 +992,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
         <div class="p-6 space-y-5">
           <!-- Adviser info -->
-          <div class="bg-gradient-to-r from-[#003399]/5 to-[#66CCFF]/10 border-2 border-[#66CCFF]/40 rounded-xl p-4">
+          <div class="bg-blue-50/60 border border-blue-200/80 rounded-xl p-4">
             <p class="text-xs font-bold text-[#003399] uppercase tracking-wide mb-2 flex items-center gap-1.5">
               <Users class="w-3.5 h-3.5" /> Class Adviser / Teacher
             </p>
@@ -1038,7 +1090,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                 id="studentId"
                 v-model="formData.studentId"
                 placeholder="11112"
-                class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                class="flex h-10 w-full rounded-lg border border-slate-300 focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
             <div>
@@ -1047,7 +1099,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                 id="name"
                 v-model="formData.name"
                 placeholder="John Doe"
-                class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                class="flex h-10 w-full rounded-lg border border-slate-300 focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
           </div>
@@ -1059,7 +1111,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
               type="email"
               v-model="formData.email"
               placeholder="john@school.edu"
-              class="flex h-10 w-full rounded-md border-2 border-[#66CCFF] focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              class="flex h-10 w-full rounded-lg border border-slate-300 focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
 

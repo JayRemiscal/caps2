@@ -1,39 +1,42 @@
 <template>
-  <Transition
-    enter-active-class="transition-opacity duration-300"
-    enter-from-class="opacity-0"
-    enter-to-class="opacity-100"
-    leave-active-class="transition-opacity duration-200"
-    leave-from-class="opacity-100"
-    leave-to-class="opacity-0"
-  >
-    <div
-      v-if="open"
-      class="base-modal-backdrop fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
-      @click.self="close"
+  <Teleport to="body" :disabled="!teleport">
+    <Transition
+      enter-active-class="transition-opacity duration-300"
+      enter-from-class="opacity-0"
+      enter-to-class="opacity-100"
+      leave-active-class="transition-opacity duration-200"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
     >
-      <Transition
-        enter-active-class="transition-all duration-300"
-        enter-from-class="opacity-0 scale-95 translate-y-4"
-        enter-to-class="opacity-100 scale-100 translate-y-0"
-        leave-active-class="transition-all duration-200"
-        leave-from-class="opacity-100 scale-100 translate-y-0"
-        leave-to-class="opacity-0 scale-95 translate-y-4"
-        appear
+      <div
+        v-if="open"
+        class="base-modal-backdrop fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+        @click.self="close"
       >
-        <div 
-          class="base-modal-panel bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
-          :class="[maxWidthClass, contentClass]"
+        <Transition
+          enter-active-class="transition-all duration-300"
+          enter-from-class="opacity-0 scale-95 translate-y-4"
+          enter-to-class="opacity-100 scale-100 translate-y-0"
+          leave-active-class="transition-all duration-200"
+          leave-from-class="opacity-100 scale-100 translate-y-0"
+          leave-to-class="opacity-0 scale-95 translate-y-4"
+          appear
         >
-          <slot name="header"></slot>
-          <div class="modal-scroll-body overflow-y-auto flex-1 min-h-0 flex flex-col">
-            <slot></slot>
+          <div 
+            class="base-modal-panel bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
+            :class="[maxWidthClass, contentClass]"
+            :style="maxWidthStyle"
+          >
+            <slot name="header"></slot>
+            <div class="modal-scroll-body overflow-y-auto flex-1 min-h-0 flex flex-col">
+              <slot></slot>
+            </div>
+            <slot name="footer"></slot>
           </div>
-          <slot name="footer"></slot>
-        </div>
-      </Transition>
-    </div>
-  </Transition>
+        </Transition>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -59,6 +62,10 @@ const props = defineProps({
   maxHeight: {
     type: Boolean,
     default: false
+  },
+  teleport: {
+    type: Boolean,
+    default: true
   }
 });
 
@@ -69,6 +76,25 @@ const close = () => {
   emit('update:open', false);
   emit('close');
 };
+
+const maxWidthStyle = computed(() => {
+  const map: Record<string, string> = {
+    'xs': '20rem',
+    'sm': '24rem',
+    'md': '28rem',
+    'lg': '32rem',
+    'xl': '36rem',
+    '2xl': '42rem',
+    '3xl': '48rem',
+    '4xl': '56rem',
+    '5xl': '64rem',
+    '6xl': '72rem',
+    '7xl': '80rem',
+    'full': '100%',
+  };
+  const val = map[props.maxWidth];
+  return val ? { maxWidth: val } : {};
+});
 
 const maxWidthClass = computed(() => {
   switch (props.maxWidth) {

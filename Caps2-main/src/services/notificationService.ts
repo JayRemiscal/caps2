@@ -69,6 +69,49 @@ export const notificationService = {
   },
 
   /**
+   * Fetch all password reset requests submitted by students from the login page.
+   */
+  async getPasswordResetRequests(): Promise<any[]> {
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('notification_type', 'password_reset_request')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []).map(r => ({
+        id: r.id,
+        recipientType: r.recipient_type,
+        recipientId: r.recipient_id,
+        title: r.title,
+        message: r.message,
+        isRead: r.is_read,
+        notificationType: r.notification_type,
+        relatedId: r.related_id,
+        createdAt: r.created_at,
+      }));
+    } catch (e) {
+      console.warn('[notificationService] Failed to load password reset requests:', e);
+      return [];
+    }
+  },
+
+  /**
+   * Mark all password reset request notifications for a given student as read / resolved.
+   */
+  async markPasswordResetRequestsAsRead(studentId: string): Promise<void> {
+    try {
+      await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('notification_type', 'password_reset_request')
+        .eq('related_id', studentId);
+    } catch (e) {
+      console.warn('[notificationService] Failed to mark password reset request as read:', e);
+    }
+  },
+
+  /**
    * Broadcast a notification to all active students and faculty.
    */
   async broadcastToAll(title: string, message: string, notificationType: string = 'election_announcement'): Promise<void> {

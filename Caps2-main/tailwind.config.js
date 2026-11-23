@@ -8,6 +8,9 @@ module.exports = {
     './src/**/*.{ts,tsx,vue}',
   ],
   safelist: [
+    // Modal max-widths
+    'max-w-xs', 'max-w-sm', 'max-w-md', 'max-w-lg', 'max-w-xl',
+    'max-w-2xl', 'max-w-3xl', 'max-w-4xl', 'max-w-5xl', 'max-w-6xl', 'max-w-7xl', 'max-w-full',
     // Gradient directions
     'bg-gradient-to-r', 'bg-gradient-to-br', 'bg-gradient-to-bl', 'bg-gradient-to-tr',
     // Purple / Violet shades

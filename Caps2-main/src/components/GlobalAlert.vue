@@ -208,7 +208,7 @@ const iconComponent = computed(() => markRaw({
 @keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 /* Transition */
-.galert-enter-active { animation: pop-in  0.28s cubic-bezier(0.34,1.56,0.64,1); }
+.galert-enter-active { animation: pop-in  0.28s cubic-bezier(0.16, 1, 0.3, 1); }
 .galert-leave-active { animation: pop-out 0.18s ease-in forwards; }
 @keyframes pop-in  { from { opacity:0; transform:scale(0.86) translateY(14px); } to { opacity:1; transform:scale(1) translateY(0); } }
 @keyframes pop-out { from { opacity:1; transform:scale(1); } to { opacity:0; transform:scale(0.91); } }

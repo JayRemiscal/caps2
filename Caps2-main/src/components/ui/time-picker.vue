@@ -58,47 +58,47 @@ const displayTime = computed(() => {
     <PopoverTrigger asChild>
       <Button
         variant="outline"
-        class="w-full justify-start text-left h-12 bg-white border-2 border-[#66CCFF] hover:border-[#003399] focus:ring-4 focus:ring-[#66CCFF]/30 rounded-lg flex items-center"
+        class="w-full justify-start text-left h-10 bg-white border border-slate-300 hover:border-slate-400 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl flex items-center shadow-2xs transition-all text-xs sm:text-sm px-3"
         :disabled="disabled"
       >
-        <Clock class="mr-2 h-5 w-5 flex-shrink-0 text-[#003399]" />
-        <span v-if="displayTime" class="text-gray-900 font-medium truncate">{{ displayTime }}</span>
-        <span v-else class="text-gray-500 truncate">{{ placeholder }}</span>
+        <Clock class="mr-2 h-4 w-4 flex-shrink-0 text-[#003399]" />
+        <span v-if="displayTime" class="text-slate-900 font-medium truncate">{{ displayTime }}</span>
+        <span v-else class="text-slate-400 truncate">{{ placeholder }}</span>
       </Button>
     </PopoverTrigger>
-    <PopoverContent class="w-auto p-0 border-2 border-[#66CCFF]" align="start">
-      <div class="p-4 bg-white rounded-lg">
+    <PopoverContent class="w-auto p-0 border border-slate-200 shadow-xl rounded-xl overflow-hidden" align="start">
+      <div class="p-4 bg-white rounded-xl">
         <div class="flex gap-2 items-center justify-center">
           <div class="flex flex-col items-center">
-            <label class="text-xs font-bold text-[#003399] mb-2">Hour</label>
+            <label class="text-xs font-semibold text-slate-600 mb-1.5">Hour</label>
             <select
               :value="parseTime(modelValue).hour"
               @change="(e) => handleTimeChange(parseInt((e.target as HTMLSelectElement).value), parseTime(modelValue).minute, parseTime(modelValue).period)"
-              class="w-16 h-10 text-center border-2 border-[#66CCFF] rounded-lg text-gray-900 font-medium focus:ring-2 focus:ring-[#66CCFF] focus:border-[#003399] outline-none"
+              class="w-16 h-10 text-center border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] outline-none transition-all"
             >
               <option v-for="h in 12" :key="h" :value="h">{{ String(h).padStart(2, '0') }}</option>
             </select>
           </div>
 
-          <div class="text-2xl font-bold text-[#003399] mt-6">:</div>
+          <div class="text-xl font-bold text-slate-400 mt-5">:</div>
 
           <div class="flex flex-col items-center">
-            <label class="text-xs font-bold text-[#003399] mb-2">Minute</label>
+            <label class="text-xs font-semibold text-slate-600 mb-1.5">Minute</label>
             <select
               :value="parseTime(modelValue).minute"
               @change="(e) => handleTimeChange(parseTime(modelValue).hour, parseInt((e.target as HTMLSelectElement).value), parseTime(modelValue).period)"
-              class="w-16 h-10 text-center border-2 border-[#66CCFF] rounded-lg text-gray-900 font-medium focus:ring-2 focus:ring-[#66CCFF] focus:border-[#003399] outline-none"
+              class="w-16 h-10 text-center border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] outline-none transition-all"
             >
               <option v-for="m in 60" :key="m-1" :value="m-1">{{ String(m-1).padStart(2, '0') }}</option>
             </select>
           </div>
 
           <div class="flex flex-col items-center">
-            <label class="text-xs font-bold text-[#003399] mb-2">Period</label>
+            <label class="text-xs font-semibold text-slate-600 mb-1.5">Period</label>
             <select
               :value="parseTime(modelValue).period"
               @change="(e) => handleTimeChange(parseTime(modelValue).hour, parseTime(modelValue).minute, (e.target as HTMLSelectElement).value)"
-              class="w-16 h-10 text-center border-2 border-[#66CCFF] rounded-lg text-gray-900 font-medium focus:ring-2 focus:ring-[#66CCFF] focus:border-[#003399] outline-none"
+              class="w-16 h-10 text-center border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] outline-none transition-all"
             >
               <option value="AM">AM</option>
               <option value="PM">PM</option>
@@ -111,7 +111,7 @@ const displayTime = computed(() => {
             variant="outline"
             size="sm"
             @click="isOpen = false"
-            class="flex-1 border-[#66CCFF] text-[#003399] hover:bg-[#F0F8FF]"
+            class="flex-1 border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg"
           >
             Cancel
           </Button>

@@ -20,6 +20,8 @@ import BaseSelect from './common/BaseSelect.vue';
 import Skeleton from './ui/skeleton.vue';
 import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
+import { emailService } from '../services/emailService';
+import { notificationService } from '../services/notificationService';
 
 const props = defineProps<{
   userRole: 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair';
@@ -233,6 +235,31 @@ const handleForceReset = async () => {
   try {
     if (resetTarget.value.type === 'student') {
       await authService.forceResetStudentPassword(resetTarget.value.id, resetNewPassword.value);
+
+      // Notify student back via email and in-app notification
+      try {
+        if (resetTarget.value.email && resetTarget.value.email.includes('@')) {
+          await emailService.sendPasswordResetConfirmationToStudent(
+            resetTarget.value.name,
+            resetTarget.value.id,
+            resetTarget.value.email,
+            resetNewPassword.value
+          );
+        }
+        await notificationService.create({
+          id: 'pwd-reset-' + Date.now(),
+          recipientType: 'student',
+          recipientId: resetTarget.value.id,
+          title: 'Password Reset Completed',
+          message: `Your password has been reset by the Registrar. Your new password is: ${resetNewPassword.value}. Please log in and update it in your profile if you wish.`,
+          isRead: false,
+          notificationType: 'password_reset_completed',
+          relatedId: resetTarget.value.id,
+        });
+        await notificationService.markPasswordResetRequestsAsRead(resetTarget.value.id);
+      } catch (notifErr) {
+        console.warn('Failed to dispatch student reset notification:', notifErr);
+      }
     } else {
       await authService.forceResetSubAdminPassword(resetTarget.value.id, resetNewPassword.value);
     }

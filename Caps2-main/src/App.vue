@@ -184,13 +184,16 @@ const electionPhase = ref('No Active Election');
 const currentStudentPhoto = ref(''); // profile photo for logged-in student
 const hasPendingPresidentApprovals = ref(false);
 
-// Registrar notification bell — pending info request count
+// Registrar notification bell — pending info requests + password reset requests
 const registrarPendingCount = ref(0);
 let registrarPollTimer: ReturnType<typeof setInterval> | null = null;
 const loadRegistrarPending = async () => {
   if (userRole.value !== 'registrar') return;
   try {
-    registrarPendingCount.value = await infoRequestService.getPendingCount();
+    const infoCount = await infoRequestService.getPendingCount();
+    const pwRequests = await notificationService.getPasswordResetRequests();
+    const unreadStudentIds = new Set(pwRequests.filter((r: any) => !r.isRead).map((r: any) => r.relatedId || r.id));
+    registrarPendingCount.value = infoCount + unreadStudentIds.size;
   } catch { /* ignore */ }
 };
 
@@ -241,6 +244,7 @@ onMounted(() => {
   window.addEventListener('studentsUpdated', handleStudentsUpdated);
   window.addEventListener('partyApplicationsUpdated', handleApprovalsCheck);
   window.addEventListener('candidatesUpdated', handleApprovalsCheck);
+  window.addEventListener('registrarPendingUpdated', loadRegistrarPending);
   
   onUnmounted(() => {
     window.removeEventListener('resize', setAppHeight);
@@ -248,6 +252,7 @@ onMounted(() => {
     window.removeEventListener('studentsUpdated', handleStudentsUpdated);
     window.removeEventListener('partyApplicationsUpdated', handleApprovalsCheck);
     window.removeEventListener('candidatesUpdated', handleApprovalsCheck);
+    window.removeEventListener('registrarPendingUpdated', loadRegistrarPending);
   });
 });
 
@@ -781,13 +786,13 @@ const shouldShowMaintenance = computed(() => {
         <div class="relative inline-flex">
           <button
             @click="handleOpenRegistrarRequests"
-            class="relative p-3 hover:bg-gray-100 rounded-full transition-colors"
-            :title="`${registrarPendingCount} pending info request${registrarPendingCount !== 1 ? 's' : ''}`"
+            class="relative p-3 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
+            :title="`${registrarPendingCount} pending notification${registrarPendingCount !== 1 ? 's' : ''}`"
           >
             <Bell class="w-6 h-6 text-[#003399]" />
             <span
               v-if="registrarPendingCount > 0"
-              class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
+              class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white pointer-events-none"
             >{{ registrarPendingCount > 99 ? '99+' : registrarPendingCount }}</span>
           </button>
         </div>
@@ -846,7 +851,8 @@ const shouldShowMaintenance = computed(() => {
       />
       
       <RegistrarDashboard 
-        v-if="(activeModule === 'registrar-dashboard' || activeModule === 'info-requests') && rbacService.canAccessModule(userRole, 'registrar-dashboard')"
+        v-if="(userRole === 'registrar' || activeModule === 'registrar-dashboard' || activeModule === 'info-requests') && rbacService.canAccessModule(userRole, 'registrar-dashboard')"
+        v-show="activeModule === 'registrar-dashboard' || activeModule === 'info-requests'"
         :registrarName="userName"
         :registrarEmail="currentStudentEmail"
         :activeView="activeModule"

@@ -109,6 +109,7 @@ const handlePhotoChange = async (e: Event) => {
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { notificationService } from '../services/notificationService';
+import { emailService } from '../services/emailService';
 import { supabase } from '../lib/supabase';
 
 // Notification preferences — persisted in localStorage & Supabase database
@@ -171,6 +172,31 @@ const handleForceReset = async () => {
   try {
     if (resetTarget.value.type === 'student') {
       await authService.forceResetStudentPassword(resetTarget.value.id, resetNewPassword.value);
+
+      // Notify student back via email and in-app notification
+      try {
+        if (resetTarget.value.email && resetTarget.value.email.includes('@')) {
+          await emailService.sendPasswordResetConfirmationToStudent(
+            resetTarget.value.name,
+            resetTarget.value.id,
+            resetTarget.value.email,
+            resetNewPassword.value
+          );
+        }
+        await notificationService.create({
+          id: 'pwd-reset-' + Date.now(),
+          recipientType: 'student',
+          recipientId: resetTarget.value.id,
+          title: 'Password Reset Completed',
+          message: `Your password has been reset by the Registrar. Your new password is: ${resetNewPassword.value}. Please log in and update it in your profile if you wish.`,
+          isRead: false,
+          notificationType: 'password_reset_completed',
+          relatedId: resetTarget.value.id,
+        });
+        await notificationService.markPasswordResetRequestsAsRead(resetTarget.value.id);
+      } catch (notifErr) {
+        console.warn('Failed to dispatch student reset notification:', notifErr);
+      }
     } else {
       await authService.forceResetSubAdminPassword(resetTarget.value.id, resetNewPassword.value);
     }
@@ -219,6 +245,13 @@ const markAsRead = (id: string) => {
   }
 };
 
+const adminPasswordResetRequests = ref<any[]>([]);
+const loadAdminPasswordResets = async () => {
+  try {
+    adminPasswordResetRequests.value = await notificationService.getPasswordResetRequests();
+  } catch {}
+};
+
 // Single source of truth — badge only shows when count > 0
 const unreadNotifCount = computed(() => {
   if (!notificationPrefs.value.system) return 0;
@@ -227,6 +260,7 @@ const unreadNotifCount = computed(() => {
     count += 1;
   }
   count += pendingApps.value.filter(app => !readNotifs.value.includes(app.id)).length;
+  count += adminPasswordResetRequests.value.filter(r => !r.isRead).length;
   return count;
 });
 
@@ -235,6 +269,7 @@ const hasUnreadNotifications = computed(() => unreadNotifCount.value > 0);
 const toggleNotificationsMenu = () => {
   showNotificationsDropdown.value = !showNotificationsDropdown.value;
   if (showNotificationsDropdown.value) {
+    loadAdminPasswordResets();
     // Dismiss phase notification by marking current phase as seen
     if (props.electionPhase) {
       lastSeenPhase.value = props.electionPhase;
@@ -332,8 +367,10 @@ onMounted(async () => {
 
   if (isMainAdmin.value) {
     checkPendingApplications();
+    loadAdminPasswordResets();
     window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
     window.addEventListener('candidatesUpdated', checkPendingApplications);
+    window.addEventListener('registrarPendingUpdated', loadAdminPasswordResets);
   }
 });
 
@@ -345,6 +382,7 @@ onUnmounted(() => {
   window.removeEventListener('orientationchange', setAppHeight);
   window.removeEventListener('partyApplicationsUpdated', checkPendingApplications);
   window.removeEventListener('candidatesUpdated', checkPendingApplications);
+  window.removeEventListener('registrarPendingUpdated', loadAdminPasswordResets);
 });
 
 const openSettings = () => {
@@ -767,14 +805,13 @@ const changePassword = async () => {
                     <p class="text-sm">System notifications disabled.</p>
                     <button @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true" class="text-[#003399] hover:underline mt-2 text-xs">Enable in Settings</button>
                   </div>
-                  <div v-else-if="pendingApps.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
+                  <div v-else-if="pendingApps.length === 0 && adminPasswordResetRequests.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
                     <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
                     <p class="text-sm">No new notifications</p>
                   </div>
                   <div v-else class="space-y-3">
                     <!-- Election Phase Notification -->
                     <div v-if="electionPhase !== 'Election Not Started'" class="flex items-start gap-3 p-3 bg-orange-50 border border-orange-200 rounded-xl relative overflow-hidden">
-                      <div class="absolute left-0 top-0 bottom-0 w-1 bg-orange-500"></div>
                       <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
                         <Settings class="w-4 h-4 text-orange-600" />
                       </div>
@@ -784,26 +821,58 @@ const changePassword = async () => {
                       </div>
                     </div>
 
+                    <!-- Password Reset Notifications -->
+                    <div 
+                      v-for="pwReq in adminPasswordResetRequests" 
+                      :key="pwReq.id"
+                      class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
+                      :class="pwReq.isRead ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-amber-50/70 border-amber-200 hover:bg-amber-100/70'"
+                      @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
+                    >
+                      <div class="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5 shadow-xs">
+                        <KeyRound class="w-4 h-4 text-white" />
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            <span v-if="!pwReq.isRead" class="w-2 h-2 rounded-full bg-amber-600 inline-block flex-shrink-0"></span>
+                            <p class="text-xs font-bold text-slate-900 truncate">Password Reset Request</p>
+                          </div>
+                          <span class="text-[10px] text-slate-400 flex-shrink-0">
+                            {{ new Date(pwReq.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }}
+                          </span>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-0.5 break-words">
+                          {{ pwReq.message }}
+                        </p>
+                      </div>
+                      <ChevronRight class="w-4 h-4 text-amber-500 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
+                    </div>
+
                     <!-- Candidate Application Notifications -->
                     <div 
                       v-for="app in pendingApps" 
                       :key="app.id"
                       class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
-                      :class="readNotifs.includes(app.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50 border-blue-200 hover:bg-blue-100'"
+                      :class="readNotifs.includes(app.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50/70 border-blue-200 hover:bg-blue-100/70'"
                       @click="markAsRead(app.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
                     >
-                      <div v-if="!readNotifs.includes(app.id)" class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
-                      <div class="w-8 h-8 bg-white border border-blue-200 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden">
+                      <div class="w-8 h-8 rounded-full bg-[#003399] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5 overflow-hidden shadow-xs">
                         <img v-if="app.photoUrl" :src="app.photoUrl" class="w-full h-full object-cover" />
-                        <User v-else class="w-4 h-4 text-blue-600" />
+                        <span v-else>{{ (app.fullName || '').split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || 'CA' }}</span>
                       </div>
                       <div class="flex-1 min-w-0">
-                        <p class="text-sm font-bold text-gray-800 truncate">New Application</p>
-                        <p class="text-xs text-gray-600 mt-0.5 break-words">
-                          <strong class="text-blue-800">{{ app.fullName }}</strong> applied for <strong>{{ app.positionApplying }}</strong>.
-                        </p>
-                        <p class="text-[10px] text-gray-400 mt-1 uppercase tracking-wider font-semibold">
-                          {{ new Date(app.submittedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                        <div class="flex items-center justify-between gap-2">
+                          <div class="flex items-center gap-1.5 min-w-0">
+                            <span v-if="!readNotifs.includes(app.id)" class="w-2 h-2 rounded-full bg-blue-600 inline-block flex-shrink-0"></span>
+                            <p class="text-xs font-bold text-slate-900 truncate">New Candidate Application</p>
+                          </div>
+                          <span class="text-[10px] text-slate-400 flex-shrink-0">
+                            {{ new Date(app.submittedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }}
+                          </span>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-0.5 break-words">
+                          <strong class="text-slate-800">{{ app.fullName }}</strong> applied for <strong class="text-[#003399]">{{ app.positionApplying }}</strong>.
                         </p>
                       </div>
                       <ChevronRight class="w-4 h-4 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />

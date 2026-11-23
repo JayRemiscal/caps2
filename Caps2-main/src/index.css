@@ -4983,3 +4983,15 @@ table { max-width: 100%; }
   .flex-row { flex-wrap: wrap; }
   button { max-width: 100%; }
 }
+
+/* Dashboard stats 3-column grid */
+.dashboard-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+@media (max-width: 639px) {
+  .dashboard-stats-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr)) !important;
+  }
+}
+

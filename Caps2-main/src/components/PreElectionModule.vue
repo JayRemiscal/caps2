@@ -296,7 +296,7 @@ const downloadApplication = async () => {
         .question { margin-top: 20px; font-size: 10pt; }
         .answer-lines { margin-top: 5px; }
         .line { border-bottom: 1px solid black; height: 20px; width: 100%; margin-bottom: 5px; }
-        .platform-text { font-family: 'Arial', sans-serif; font-size: 10pt; color: #111; margin: 5px 0 10px 20px; white-space: pre-wrap; font-style: italic; }
+        .platform-text { font-family: inherit; font-size: 10pt; color: #111; margin: 5px 0 10px 20px; white-space: pre-wrap; font-style: italic; }
         
         /* Applicant Signature */
         .applicant-sign { margin-top: 40px; text-align: center; }

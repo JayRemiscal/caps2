@@ -15,28 +15,32 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const colorMap = {
-  blue:   { bg: 'bg-blue-50',   border: 'border-blue-200',   icon: 'bg-blue-100 text-blue-600',   text: 'text-blue-700' },
-  green:  { bg: 'bg-green-50',  border: 'border-green-200',  icon: 'bg-green-100 text-green-600',  text: 'text-green-700' },
-  red:    { bg: 'bg-red-50',    border: 'border-red-200',    icon: 'bg-red-100 text-red-600',      text: 'text-red-700' },
-  yellow: { bg: 'bg-yellow-50', border: 'border-yellow-200', icon: 'bg-yellow-100 text-yellow-600', text: 'text-yellow-700' },
-  purple: { bg: 'bg-purple-50', border: 'border-purple-200', icon: 'bg-purple-100 text-purple-600', text: 'text-purple-700' },
-  sky:    { bg: 'bg-sky-50',    border: 'border-sky-200',    icon: 'bg-sky-100 text-sky-600',      text: 'text-sky-700' },
-  orange: { bg: 'bg-orange-50', border: 'border-orange-200', icon: 'bg-orange-100 text-orange-600', text: 'text-orange-700' },
+  blue:   { bg: 'bg-white', border: 'border-slate-200 hover:border-blue-300', icon: 'bg-blue-50 text-[#003399]', dot: 'bg-blue-500', text: 'text-slate-900' },
+  green:  { bg: 'bg-white', border: 'border-slate-200 hover:border-emerald-300', icon: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500', text: 'text-slate-900' },
+  red:    { bg: 'bg-white', border: 'border-slate-200 hover:border-rose-300', icon: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500', text: 'text-slate-900' },
+  yellow: { bg: 'bg-white', border: 'border-slate-200 hover:border-amber-300', icon: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500', text: 'text-slate-900' },
+  purple: { bg: 'bg-white', border: 'border-slate-200 hover:border-purple-300', icon: 'bg-purple-50 text-purple-700', dot: 'bg-purple-500', text: 'text-slate-900' },
+  sky:    { bg: 'bg-white', border: 'border-slate-200 hover:border-sky-300', icon: 'bg-sky-50 text-sky-700', dot: 'bg-sky-500', text: 'text-slate-900' },
+  orange: { bg: 'bg-white', border: 'border-slate-200 hover:border-amber-300', icon: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500', text: 'text-slate-900' },
 };
 
 const c = colorMap[props.color] ?? colorMap.blue;
 </script>
 
 <template>
-  <!-- Mobile: compact stacked layout | Desktop: horizontal layout -->
-  <div :class="`${c.bg} ${c.border} border-2 rounded-xl sm:rounded-2xl p-3 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 shadow-sm`">
-    <div v-if="icon" :class="`${c.icon} w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0`">
-      <component :is="icon" class="w-4 h-4 sm:w-6 sm:h-6" />
+  <div :class="`${c.bg} ${c.border} border rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xs transition-all duration-200 group`">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs sm:text-sm font-medium text-slate-500 leading-tight truncate">{{ title }}</span>
+      <div v-if="icon" :class="`${c.icon} w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105`">
+        <component :is="icon" class="w-4 h-4" />
+      </div>
+      <span v-else :class="`${c.dot} w-2 h-2 rounded-full flex-shrink-0`"></span>
     </div>
-    <div class="min-w-0">
-      <p class="text-xs sm:text-sm font-medium text-gray-500 leading-tight truncate">{{ title }}</p>
-      <p :class="`text-xl sm:text-3xl font-bold leading-tight ${c.text}`">{{ value }}</p>
-      <p v-if="subtitle || description" class="text-xs text-gray-500 mt-0.5 leading-tight truncate">{{ subtitle ?? description }}</p>
+    <div>
+      <p class="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-slate-900 leading-none">{{ value }}</p>
+      <p v-if="subtitle || description" class="text-xs text-slate-500 mt-2 leading-tight truncate">
+        {{ subtitle ?? description }}
+      </p>
     </div>
   </div>
 </template>

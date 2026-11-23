@@ -808,7 +808,7 @@ onUnmounted(() => {
       <button
         @click="activeTab = 'students'"
         :class="[
-          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all rounded-t-lg -mb-[2px] border-b-2',
+          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all -mb-[2px] border-b-2',
           activeTab === 'students'
             ? 'text-[#003399] border-[#003399] bg-blue-50'
             : 'text-gray-500 border-transparent hover:text-[#003399] hover:bg-gray-50'
@@ -820,7 +820,7 @@ onUnmounted(() => {
       <button
         @click="activeTab = 'recommend'"
         :class="[
-          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all rounded-t-lg -mb-[2px] border-b-2',
+          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all -mb-[2px] border-b-2',
           activeTab === 'recommend'
             ? 'text-[#FFAA00] border-[#FFAA00] bg-yellow-50'
             : 'text-gray-500 border-transparent hover:text-[#FFAA00] hover:bg-gray-50'
@@ -835,7 +835,7 @@ onUnmounted(() => {
       <button
         @click="activeTab = 'history'"
         :class="[
-          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all rounded-t-lg -mb-[2px] border-b-2',
+          'flex items-center gap-2 px-5 py-3 font-semibold text-sm transition-all -mb-[2px] border-b-2',
           activeTab === 'history'
             ? 'text-[#003399] border-[#003399] bg-blue-50'
             : 'text-gray-500 border-transparent hover:text-[#003399] hover:bg-gray-50'
@@ -972,7 +972,8 @@ onUnmounted(() => {
                         :style="{ gridTemplateRows: expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }"
                       >
                         <div class="overflow-hidden min-h-0 min-w-0">
-                          <div class="overflow-x-auto" v-if="expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
+                          <!-- Desktop Table (hidden on mobile) -->
+                          <div class="hidden sm:block overflow-x-auto" v-if="expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
                             <table class="w-full">
                               <thead>
                                 <tr class="bg-gray-50 border-b border-gray-200">
@@ -1026,6 +1027,54 @@ onUnmounted(() => {
                                 </tr>
                               </tbody>
                             </table>
+                          </div>
+
+                          <!-- Mobile Card View (sm:hidden) -->
+                          <div class="sm:hidden space-y-2.5 p-3 bg-white" v-if="expandedSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
+                            <div
+                              v-for="student in sectionGroup.students"
+                              :key="student.studentId"
+                              class="border border-slate-200 rounded-xl p-3 bg-white hover:bg-slate-50 transition-colors shadow-2xs space-y-2"
+                            >
+                              <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                  <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ student.fullName }}</span>
+                                    <span class="font-mono font-bold text-xs bg-blue-50 text-[#003399] px-2 py-0.5 rounded border border-blue-100 flex-shrink-0">{{ student.studentId }}</span>
+                                  </div>
+                                  <p class="text-gray-500 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
+                                </div>
+                              </div>
+                              <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                  <span v-if="student.gwa" class="inline-flex items-center px-2 py-0.5 bg-green-100 text-green-800 rounded-full font-semibold text-[11px]">{{ student.gwa.toFixed(2) }}%</span>
+                                  <span v-else class="text-gray-400 italic text-[11px]">GWA: N/A</span>
+                                  <span v-if="student.behaviorGrade" :class="`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getBehaviorBadge(student.behaviorGrade).color}`">{{ getBehaviorBadge(student.behaviorGrade).label }}</span>
+                                </div>
+                                <div class="flex-shrink-0">
+                                  <span v-if="recommendations.some(r => r.studentId === student.studentId)"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-200 text-gray-600">
+                                    <CheckCircle2 class="w-3 h-3" /> Recommended
+                                  </span>
+                                  <span v-else-if="getStudentRecStatus(student) === 'Highly Recommended' || getStudentRecStatus(student) === 'Recommended'"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-100 text-green-700">
+                                    <CheckCircle2 class="w-3 h-3" /> Can Recommend
+                                  </span>
+                                  <span v-else-if="getStudentRecStatus(student) === 'Not Yet Requested'"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-700">
+                                    <Clock class="w-3 h-3" /> Not Requested
+                                  </span>
+                                  <span v-else-if="getStudentRecStatus(student) === 'Pending Request'"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-100 text-blue-700">
+                                    <Clock class="w-3 h-3" /> Pending
+                                  </span>
+                                  <span v-else
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-100 text-red-600">
+                                    <XCircle class="w-3 h-3" /> Not Eligible
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1116,7 +1165,8 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div class="overflow-x-auto border border-gray-200 rounded-lg">
+          <!-- Desktop Table (hidden on mobile) -->
+          <div class="hidden sm:block overflow-x-auto border border-gray-200 rounded-lg">
             <table class="w-full">
               <thead class="bg-gradient-to-r from-[#003399] to-[#0055CC]">
                 <tr>
@@ -1220,6 +1270,85 @@ onUnmounted(() => {
             </table>
           </div>
 
+          <!-- Mobile Cards for Recommend Students (sm:hidden) -->
+          <div class="sm:hidden space-y-2.5">
+            <div v-if="filteredRecommendableStudents.length === 0" class="p-6 text-center text-gray-500 bg-white rounded-xl border border-gray-200">
+              No students found matching your search.
+            </div>
+            <div
+              v-for="student in filteredRecommendableStudents"
+              :key="student.studentId"
+              @click="handleToggleStudent(student)"
+              :class="[
+                'p-3.5 rounded-xl border transition-all space-y-2',
+                recommendations.some(r => r.studentId === student.studentId)
+                  ? 'opacity-50 bg-gray-50 border-gray-200 cursor-not-allowed'
+                  : !isEligibleForRecommendation(student)
+                    ? 'bg-red-50/60 border-red-200 cursor-not-allowed'
+                    : selectedStudents.some(s => s.studentId === student.studentId)
+                      ? 'bg-amber-50/80 border-amber-400 ring-2 ring-amber-400 cursor-pointer shadow-xs'
+                      : 'bg-white hover:bg-slate-50 border-slate-200 cursor-pointer shadow-2xs'
+              ]"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ student.fullName }}</span>
+                    <span class="font-mono font-bold text-xs bg-blue-50 text-[#003399] px-2 py-0.5 rounded border border-blue-100 flex-shrink-0">{{ student.studentId }}</span>
+                  </div>
+                  <p class="text-gray-500 text-xs mt-0.5 leading-snug">
+                    {{ student.gradeLevel }} &middot; Section {{ student.currentSection || student.section }}
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-xs">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span v-if="student.gwa !== undefined"
+                    :class="[
+                      'inline-flex items-center px-2 py-0.5 rounded-full font-semibold text-[11px]',
+                      student.gwa >= 90 ? 'bg-purple-100 text-purple-800' :
+                      student.gwa >= 80 ? 'bg-green-100 text-green-800' :
+                      'bg-red-100 text-red-700'
+                    ]"
+                  >
+                    {{ student.gwa.toFixed(2) }}%
+                  </span>
+                  <span v-if="student.behaviorGrade"
+                    :class="[
+                      'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border',
+                      student.behaviorGrade === 'A' ? 'bg-purple-100 text-purple-800 border-purple-300' :
+                      student.behaviorGrade === 'B' ? 'bg-green-100 text-green-800 border-green-300' :
+                      'bg-red-100 text-red-700 border-red-300'
+                    ]"
+                  >
+                    {{ getBehaviorBadge(student.behaviorGrade).label }}
+                  </span>
+                </div>
+                <div class="flex-shrink-0">
+                  <template v-if="recommendations.some(r => r.studentId === student.studentId)">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-gray-200 text-gray-700">
+                      <CheckCircle2 class="w-3 h-3" /> Recommended
+                    </span>
+                  </template>
+                  <template v-else>
+                    <span
+                      :class="[
+                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium',
+                        getStudentRecStatus(student) === 'Highly Recommended' ? 'bg-purple-100 text-purple-800' :
+                        getStudentRecStatus(student) === 'Recommended'         ? 'bg-green-100 text-green-700' :
+                        getStudentRecStatus(student) === 'Not Yet Requested'   ? 'bg-amber-100 text-amber-700' :
+                        getStudentRecStatus(student) === 'Pending Request'     ? 'bg-blue-100 text-blue-700' :
+                        'bg-red-100 text-red-700'
+                      ]"
+                    >
+                      {{ getStudentRecStatus(student) }}
+                    </span>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div ref="submitFormRef" v-if="selectedStudents.length > 0" class="mt-6 border-2 border-blue-200 rounded-xl overflow-hidden">
             <div class="bg-gradient-to-r from-[#003399] to-[#0055CC] px-6 py-4 flex items-center justify-between">
               <h3 class="text-white font-bold text-lg flex items-center gap-2">
@@ -1310,60 +1439,96 @@ onUnmounted(() => {
           <p class="text-gray-500">No recommendations submitted yet</p>
           <p class="text-sm text-gray-400 mt-1">Use the form above to recommend a student</p>
         </div>
-        <div v-else class="overflow-x-auto">
-          <table class="w-full">
-            <thead class="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Student</th>
-                <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Date Submitted</th>
-                <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200">
-              <tr v-for="rec in sortedRecommendations" :key="rec.id" class="hover:bg-gray-50">
-                <td class="px-4 py-4">
-                  <div>
-                    <p class="font-medium text-gray-900">{{ rec.studentName }}</p>
-                    <p class="text-sm text-gray-500">{{ rec.studentId }}</p>
-                  </div>
-                </td>
+        <div v-else>
+          <!-- Desktop Table (hidden on mobile) -->
+          <div class="hidden sm:block overflow-x-auto">
+            <table class="w-full">
+              <thead class="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Student</th>
+                  <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Date Submitted</th>
+                  <th class="px-4 py-3 text-left text-sm font-medium text-gray-600">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200">
+                <tr v-for="rec in sortedRecommendations" :key="rec.id" class="hover:bg-gray-50">
+                  <td class="px-4 py-4">
+                    <div>
+                      <p class="font-medium text-gray-900">{{ rec.studentName }}</p>
+                      <p class="text-sm text-gray-500 font-mono">{{ rec.studentId }}</p>
+                    </div>
+                  </td>
 
-                <td class="px-4 py-4">
-                  <p class="text-sm text-gray-600">
-                    {{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', {
-                      year: 'numeric', month: 'short', day: 'numeric',
-                    }) }}
-                  </p>
-                </td>
+                  <td class="px-4 py-4">
+                    <p class="text-sm text-gray-600">
+                      {{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', {
+                        year: 'numeric', month: 'short', day: 'numeric',
+                      }) }}
+                    </p>
+                  </td>
 
-                <td class="px-4 py-4">
-                  <div class="flex items-center gap-2">
-                    <button
-                      @click="activeViewRec = rec; showViewModal = true"
-                      class="flex items-center gap-2 px-4 py-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition-colors"
-                    >
-                      <FileText class="w-4 h-4" /> View
-                    </button>
-                    <button
-                      v-if="false"
-                      disabled
-                      class="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-400 rounded-lg cursor-not-allowed"
-                      title="Cannot delete - candidate has been approved"
-                    >
-                      <Trash2 class="w-4 h-4" /> Delete
-                    </button>
-                    <button
-                      v-else
-                      @click="handleDeleteRecommendation(rec)"
-                      class="flex items-center gap-2 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-600 rounded-lg transition-colors"
-                    >
-                      <Trash2 class="w-4 h-4" /> Delete
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                  <td class="px-4 py-4">
+                    <div class="flex items-center gap-2">
+                      <button
+                        @click="activeViewRec = rec; showViewModal = true"
+                        class="flex items-center gap-2 px-4 py-2 bg-blue-50 hover:bg-blue-100 text-[#003399] rounded-lg transition-colors text-xs font-bold"
+                      >
+                        <FileText class="w-4 h-4" /> View
+                      </button>
+                      <button
+                        v-if="false"
+                        disabled
+                        class="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-400 rounded-lg cursor-not-allowed text-xs font-bold"
+                        title="Cannot delete - candidate has been approved"
+                      >
+                        <Trash2 class="w-4 h-4" /> Delete
+                      </button>
+                      <button
+                        v-else
+                        @click="handleDeleteRecommendation(rec)"
+                        class="flex items-center gap-2 px-4 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors text-xs font-bold"
+                      >
+                        <Trash2 class="w-4 h-4" /> Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Cards for My Recommendations (sm:hidden) -->
+          <div class="sm:hidden space-y-2.5">
+            <div
+              v-for="rec in sortedRecommendations"
+              :key="rec.id"
+              class="border border-slate-200 rounded-xl p-3.5 bg-white shadow-2xs space-y-2.5"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="font-bold text-[#003399] text-sm leading-tight">{{ rec.studentName }}</p>
+                  <p class="font-mono text-xs text-gray-500 mt-0.5">ID: #{{ rec.studentId }}</p>
+                </div>
+                <span class="text-xs text-gray-400">
+                  {{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}
+                </span>
+              </div>
+              <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <button
+                  @click="activeViewRec = rec; showViewModal = true"
+                  class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 bg-blue-50 hover:bg-blue-100 text-[#003399] rounded-lg text-xs font-bold transition-colors"
+                >
+                  <FileText class="w-3.5 h-3.5" /> View
+                </button>
+                <button
+                  @click="handleDeleteRecommendation(rec)"
+                  class="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-bold transition-colors"
+                >
+                  <Trash2 class="w-3.5 h-3.5" /> Delete
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </Card>

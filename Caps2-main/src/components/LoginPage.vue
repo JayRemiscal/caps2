@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Clock } from 'lucide-vue-next';
+import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Clock, KeyRound, Send, X, CheckCircle } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
+import BaseModal from './common/BaseModal.vue';
 import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
 import { rbacService } from '../services/rbacService';
 import { rateLimitService, type RateLimitStatus } from '../services/rateLimitService';
+import { emailService } from '../services/emailService';
+import { notificationService } from '../services/notificationService';
 
 type Role = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair';
 
@@ -30,6 +33,123 @@ const error           = ref('');
 const isLoading       = ref(false);
 const detectedRole    = ref<string | null>(null);
 const rateLimitStatus = ref<RateLimitStatus>(rateLimitService.check());
+
+// Forgot Password Modal State
+const showForgotModal = ref(false);
+const forgotIdentifier = ref('');
+const forgotNotes = ref('');
+const isForgotSubmitting = ref(false);
+const forgotError = ref('');
+const forgotSuccess = ref(false);
+const forgotRecipientName = ref('');
+
+const openForgotModal = () => {
+  if (identifier.value.trim()) {
+    forgotIdentifier.value = identifier.value.trim();
+  }
+  forgotError.value = '';
+  forgotSuccess.value = false;
+  forgotRecipientName.value = '';
+  showForgotModal.value = true;
+};
+
+const closeForgotModal = () => {
+  showForgotModal.value = false;
+  forgotError.value = '';
+  forgotSuccess.value = false;
+  forgotNotes.value = '';
+};
+
+const handleForgotSubmit = async () => {
+  const clean = forgotIdentifier.value.trim();
+  if (!clean) {
+    forgotError.value = 'Please enter your Student ID or registered email address.';
+    return;
+  }
+
+  isForgotSubmitting.value = true;
+  forgotError.value = '';
+
+  try {
+    // 1. Look up student in students table
+    let student = await studentService.getById(clean);
+    if (!student) {
+      student = await studentService.getByEmail(clean.toLowerCase());
+    }
+
+    let targetName = '';
+    let targetId = clean;
+    let targetEmail = '';
+    let targetGrade = '';
+    let targetSection = '';
+
+    if (student) {
+      targetName = student.fullName;
+      targetId = student.studentId;
+      targetEmail = student.email || '';
+      targetGrade = student.gradeLevel || '';
+      targetSection = student.currentSection || student.section || '';
+    } else {
+      // Check sub-admins / faculty accounts
+      const subAdmins = await authService.getAllSubAdmins(true);
+      const subAdmin = subAdmins.find(
+        a => a.email?.toLowerCase() === clean.toLowerCase() ||
+             a.username?.toLowerCase() === clean.toLowerCase()
+      );
+      if (subAdmin) {
+        targetName = subAdmin.fullName;
+        targetId = subAdmin.email || clean;
+        targetEmail = subAdmin.email || '';
+        targetGrade = 'Faculty / Staff';
+        targetSection = subAdmin.role?.toUpperCase() || 'Staff';
+      }
+    }
+
+    if (!targetName) {
+      forgotError.value = `No account found matching "${clean}". Please verify your Student ID or email, or contact your school Registrar.`;
+      isForgotSubmitting.value = false;
+      return;
+    }
+
+    forgotRecipientName.value = `${targetName} (#${targetId})`;
+
+    // 2. Dispatch email to Registrar via SES Edge Function
+    await emailService.sendPasswordResetRequestToRegistrar(
+      targetName,
+      targetId,
+      targetGrade,
+      targetSection,
+      targetEmail,
+      forgotNotes.value.trim()
+    );
+
+    // 3. Dispatch in-app notification to Registrars
+    try {
+      const notifId = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : 'pwd-' + Date.now();
+      await notificationService.create({
+        id: notifId,
+        recipientType: 'admin',
+        recipientId: 'all',
+        title: 'Password Reset Request',
+        message: `${targetName} (#${targetId}) requested a password reset. Please review in Password Management.`,
+        isRead: false,
+        notificationType: 'password_reset_request',
+        relatedId: targetId,
+      });
+    } catch (notifErr) {
+      console.warn('In-app notification dispatch fallback:', notifErr);
+    }
+
+    forgotSuccess.value = true;
+  } catch (err: any) {
+    console.error('Password reset request error:', err);
+    forgotError.value = err?.message || 'Failed to submit password reset request. Please check your internet connection and try again.';
+  } finally {
+    isForgotSubmitting.value = false;
+  }
+};
 
 let countdownTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -271,10 +391,20 @@ const handleSubmit = async (e: Event) => {
                     <Eye v-else class="pw-toggle-icon" />
                   </button>
                 </div>
-                <p class="field-hint">
-                  <CheckCircle2 class="hint-icon" />
-                  Default password for students is your Student ID
-                </p>
+                <div class="field-subtext-row">
+                  <p class="field-hint">
+                    <CheckCircle2 class="hint-icon" />
+                    <span>Default password for students is your Student ID</span>
+                  </p>
+                  <button
+                    type="button"
+                    @click="openForgotModal"
+                    class="forgot-link"
+                    tabindex="-1"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
               </div>
 
               <!-- Submit -->
@@ -296,6 +426,115 @@ const handleSubmit = async (e: Event) => {
       </div>
 
     </div>
+
+    <!-- ── Forgot Password Modal ────────────────────────────── -->
+    <BaseModal :open="showForgotModal" @update:open="!$event && closeForgotModal()" maxWidth="md">
+      <template #header>
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+              <KeyRound class="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 class="text-lg font-bold">Forgot Password</h2>
+              <p class="text-blue-200 text-xs">Request password reset from Registrar</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            @click="closeForgotModal"
+            class="p-2 hover:bg-white/20 rounded-lg transition-colors text-white"
+          >
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+      </template>
+
+      <div class="p-6">
+        <!-- Success State -->
+        <div v-if="forgotSuccess" class="text-center py-4 space-y-4">
+          <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto border border-emerald-200 shadow-sm">
+            <CheckCircle class="w-8 h-8" />
+          </div>
+          <div>
+            <h3 class="text-slate-900 font-extrabold text-lg">Request Sent to Registrar!</h3>
+            <p class="text-slate-600 text-sm mt-1 leading-relaxed">
+              An official password reset notification has been emailed to the Registrar team for <span class="font-bold text-[#003399]">{{ forgotRecipientName }}</span>.
+            </p>
+          </div>
+          <div class="bg-blue-50/80 border border-blue-200/80 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed text-left">
+            <p class="font-semibold text-[#003399] mb-1">What happens next?</p>
+            <p>The Registrar will verify your account and reset your password in the CeSA portal. The default student password is your <strong>Student ID</strong>.</p>
+          </div>
+          <button
+            type="button"
+            @click="closeForgotModal"
+            class="w-full py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm"
+          >
+            Return to Sign In
+          </button>
+        </div>
+
+        <!-- Form State -->
+        <form v-else @submit.prevent="handleForgotSubmit" class="space-y-4">
+          <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed">
+            <p class="font-semibold text-[#003399] mb-0.5">Official Registrar Password Reset</p>
+            <p>Student accounts are managed by the Mindanao Mission Academy Registrar. Enter your Student ID or registered school email to notify the Registrar to reset your password.</p>
+          </div>
+
+          <div v-if="forgotError" class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 flex items-start gap-2">
+            <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span class="leading-relaxed">{{ forgotError }}</span>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Student ID or Registered Email *</label>
+            <div class="relative">
+              <User class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <input
+                v-model="forgotIdentifier"
+                type="text"
+                class="w-full pl-10 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 outline-none transition-all"
+                placeholder="e.g. 2026017 or student@mma.edu"
+                required
+                :disabled="isForgotSubmitting"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Additional Note (Optional)</label>
+            <textarea
+              v-model="forgotNotes"
+              rows="2"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 outline-none transition-all resize-none"
+              placeholder="e.g. I forgot my custom password and cannot log in."
+              :disabled="isForgotSubmitting"
+            ></textarea>
+          </div>
+
+          <div class="flex items-center gap-2 pt-2">
+            <button
+              type="button"
+              @click="closeForgotModal"
+              class="flex-1 py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all"
+              :disabled="isForgotSubmitting"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
+              :disabled="isForgotSubmitting"
+            >
+              <Loader2 v-if="isForgotSubmitting" class="w-4 h-4 animate-spin" />
+              <Send v-else class="w-4 h-4" />
+              <span>{{ isForgotSubmitting ? 'Sending…' : 'Notify Registrar' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </BaseModal>
   </div>
 </template>
 
@@ -369,6 +608,7 @@ const handleSubmit = async (e: Event) => {
   .form-title { font-size: 1.5rem; }
   .mobile-logo { gap: 0.75rem; margin-bottom: 1rem; }
   .mobile-logo-ring { width: 3.5rem; height: 3.5rem; }
+  .field-subtext-row { flex-wrap: wrap; gap: 0.35rem; }
 }
 @media (max-width: 319px) {
   .login-root { padding: 0.5rem; }
@@ -388,14 +628,13 @@ const handleSubmit = async (e: Event) => {
 .form-sub     { color: #6b7280; font-size: 0.875rem; margin: 0; }
 
 /* Error */
-.form-error { display: flex; align-items: flex-start; gap: 0.625rem; background: #fef2f2; border: 1.5px solid #fecaca; border-left: 4px solid #dc2626; border-radius: 0.75rem; padding: 0.875rem 1rem; margin-bottom: 1.25rem; color: #dc2626; font-size: 0.875rem; }
+.form-error { display: flex; align-items: flex-start; gap: 0.625rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 0.75rem; padding: 0.875rem 1rem; margin-bottom: 1.25rem; color: #dc2626; font-size: 0.875rem; }
 .error-icon { width: 1rem; height: 1rem; flex-shrink: 0; margin-top: 1px; }
 
 /* Rate Limit Lockout Banner */
 .lockout-banner {
   background: #fffbeb;
-  border: 1.5px solid #fde68a;
-  border-left: 4px solid #f59e0b;
+  border: 1px solid #fde68a;
   border-radius: 0.875rem;
   padding: 1rem 1.15rem;
   margin-bottom: 1.25rem;
@@ -462,6 +701,30 @@ const handleSubmit = async (e: Event) => {
 .form-body { display: flex; flex-direction: column; gap: 1.25rem; }
 .field      { display: flex; flex-direction: column; gap: 0.375rem; }
 .field-label { font-size: 0.75rem; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.05em; }
+.field-subtext-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+.field-hint { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: #6b7280; margin: 0; }
+.hint-icon  { width: 0.75rem; height: 0.75rem; color: #22c55e; flex-shrink: 0; }
+.forgot-link {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0044cc;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+.forgot-link:hover { color: #002266; }
+
 .field-wrap  { position: relative; }
 .field-icon  { position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: #9ca3af; pointer-events: none; transition: color 0.15s; }
 .field-wrap:focus-within .field-icon { color: #003399; }
@@ -479,9 +742,6 @@ const handleSubmit = async (e: Event) => {
 .field-input--pw::-ms-clear,
 .field-input--pw::-webkit-contacts-auto-fill-button,
 .field-input--pw::-webkit-credentials-auto-fill-button { display: none !important; }
-
-.field-hint { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: #6b7280; margin: 0.2rem 0 0; }
-.hint-icon  { width: 0.75rem; height: 0.75rem; color: #22c55e; flex-shrink: 0; }
 
 .pw-toggle      { position: absolute; right: 0.875rem; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 0.25rem; color: #9ca3af; transition: color 0.15s; display: flex; align-items: center; border-radius: 0.375rem; }
 .pw-toggle:hover { color: #003399; }

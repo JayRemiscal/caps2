@@ -1029,7 +1029,7 @@ const downloadApplication = async () => {
         .question { margin-top: 20px; font-size: 10pt; }
         .answer-lines { margin-top: 5px; }
         .line { border-bottom: 1px solid black; height: 20px; width: 100%; margin-bottom: 5px; }
-        .platform-text { font-family: 'Arial', sans-serif; font-size: 10pt; color: #111; margin: 5px 0 10px 20px; white-space: pre-wrap; font-style: italic; }
+        .platform-text { font-family: inherit; font-size: 10pt; color: #111; margin: 5px 0 10px 20px; white-space: pre-wrap; font-style: italic; }
         
         /* Applicant Signature */
         .applicant-sign { margin-top: 40px; text-align: center; }
@@ -1312,7 +1312,7 @@ const downloadApplication = async () => {
 <template>
   <BaseModal v-if="hasExistingApplication" :open="true" @update:open="!$event && $emit('close')" maxWidth="lg">
       <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 border-b-4 border-[#FFCC33] rounded-t-2xl">
+      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
             <FileText class="w-5 h-5 text-white" />
@@ -1439,7 +1439,7 @@ const downloadApplication = async () => {
   <BaseModal v-else :open="true" @update:open="!$event && handleClose()" :maxWidth="latestRequest?.status !== 'fulfilled' ? '2xl' : '5xl'" :maxHeight="true">
       <template #header>
         <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between border-b-4 border-[#FFCC33] rounded-t-2xl z-10">
+      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between rounded-t-2xl z-10">
         <!-- Left: Logo + Title -->
         <div class="flex items-center gap-3 min-w-0 flex-1 pr-2">
           <div style="width: 42px; height: 42px; min-width: 42px; max-width: 42px; flex-shrink: 0; background-color: #ffffff; border-radius: 10px; padding: 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center;">

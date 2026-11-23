@@ -11,6 +11,8 @@ export type ElectionEmailType =
   | 'party_application'
   | 'election_announcement'
   | 'account_credentials'
+  | 'password_reset_request'
+  | 'password_reset_completed'
   | 'general';
 
 /**
@@ -234,6 +236,108 @@ export const emailService = {
       student_id: identifier,
       password: password || identifier,
       portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 11. Student Password Reset Request to Registrar
+   * Sent to ALL accounts with role 'registrar'.
+   */
+  sendPasswordResetRequestToRegistrar: async (
+    studentName: string,
+    studentId: string,
+    gradeLevel?: string,
+    section?: string,
+    studentEmail?: string,
+    notes?: string
+  ) => {
+    let registrarEmails: string[] = [];
+    try {
+      const { authService } = await import('./authService');
+      const allSubAdmins = await authService.getAllSubAdmins(true);
+      registrarEmails = allSubAdmins
+        .filter(a => a.role?.toLowerCase() === 'registrar' && a.email && a.email.trim() !== '')
+        .map(a => a.email!.trim());
+    } catch (fetchErr) {
+      console.error('[emailService] Failed to fetch registrar emails from DB, using fallback:', fetchErr);
+    }
+
+    if (registrarEmails.length === 0) {
+      registrarEmails = [
+        'abestaf2@gmail.com',
+        'rene@mma.com',
+        'ivan.lantape@gmail.com',
+        'pyap720@gmail.com'
+      ];
+    }
+
+    const uniqueRegistrars = Array.from(new Set(registrarEmails));
+
+    const formattedMessage = [
+      `A student has requested a password reset for their CeSA portal account:`,
+      `• Student Name: ${studentName}`,
+      `• Student ID: ${studentId}`,
+      gradeLevel ? `• Grade Level: ${gradeLevel}` : '',
+      section ? `• Section: ${section}` : '',
+      studentEmail ? `• Registered Email: ${studentEmail}` : '',
+      notes ? `• Student Notes: ${notes}` : '',
+      ``,
+      `Please log in to the CeSA Portal and navigate to "Password Management" to reset this student's password.`
+    ].filter(Boolean).join('\n');
+
+    return sendElectionEmail(uniqueRegistrars, 'password_reset_request', {
+      student_name: studentName,
+      student_id: studentId,
+      grade_level: gradeLevel || 'N/A',
+      section: section || 'N/A',
+      email: studentEmail || 'N/A',
+      notes: notes || '',
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      subject: `[Password Reset Request] ${studentName} (#${studentId}) — CeSA Portal`,
+      message: formattedMessage,
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * Sends an automated email to a student when their password has been reset by the Registrar,
+   * containing their student ID and new password credentials.
+   */
+  async sendPasswordResetConfirmationToStudent(
+    studentName: string,
+    studentId: string,
+    studentEmail: string,
+    newPassword: string
+  ): Promise<any> {
+    if (!studentEmail) {
+      console.warn('[emailService] No email provided for student password reset confirmation.');
+      return { success: false, reason: 'No email provided' };
+    }
+
+    const portalLink = 'https://mma-ems.online';
+    const formattedMessage = [
+      `Hello ${studentName},`,
+      ``,
+      `Your password for the Mindanao Mission Academy Central Student Assembly (CeSA) portal has been reset by the Registrar.`,
+      ``,
+      `Your updated login credentials:`,
+      `• Student ID / Username: ${studentId}`,
+      `• New Password: ${newPassword}`,
+      ``,
+      `You can log in to your portal here: ${portalLink}`,
+      ``,
+      `Security Tip: Default password for students is your Student ID. For security, you can change your password in your Profile Settings after signing in.`
+    ].join('\n');
+
+    return sendElectionEmail([studentEmail], 'password_reset_completed', {
+      student_name: studentName,
+      student_id: studentId,
+      new_password: newPassword,
+      email: studentEmail,
+      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      subject: `[Password Reset Completed] Your CeSA Account Credentials — Mindanao Mission Academy`,
+      message: formattedMessage,
+      portal_link: portalLink
     });
   }
 };

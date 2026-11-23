@@ -49,9 +49,8 @@ const displayValue = computed(() => {
   if (!props.modelValue) return '';
   try {
     const dt = new Date(props.modelValue.includes('T') ? props.modelValue : props.modelValue + 'T00:00');
-    return dt.toLocaleString('en-US', {
+    return dt.toLocaleDateString('en-US', {
       month: 'short', day: 'numeric', year: 'numeric',
-      hour: 'numeric', minute: '2-digit', hour12: true,
     });
   } catch {
     return props.modelValue;
@@ -98,21 +97,21 @@ const isDateDisabled = (date: DateValue): boolean => {
 </script>
 
 <template>
-  <div class="space-y-2">
+  <div class="flex items-center gap-2 w-full">
     <!-- Date Picker -->
     <Popover v-model:open="calendarOpen">
       <PopoverTrigger asChild>
         <Button
           variant="outline"
           :disabled="disabled"
-          class="w-full justify-start text-left h-12 bg-white border-2 border-[#66CCFF] hover:border-[#003399] focus:ring-4 focus:ring-[#66CCFF]/30 rounded-lg"
+          class="flex-1 justify-start text-left h-10 bg-white border border-slate-300 hover:border-slate-400 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl shadow-2xs transition-all text-xs sm:text-sm px-3"
         >
-          <CalendarIcon class="mr-2 h-5 w-5 flex-shrink-0 text-[#003399]" />
-          <span v-if="modelValue" class="text-gray-900 font-medium truncate">{{ displayValue }}</span>
-          <span v-else class="text-gray-500 truncate">{{ placeholder }}</span>
+          <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0 text-[#003399]" />
+          <span v-if="modelValue" class="text-slate-900 font-medium truncate">{{ displayValue }}</span>
+          <span v-else class="text-slate-400 truncate">{{ placeholder }}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent class="w-auto p-0 border-2 border-[#66CCFF]" align="start">
+      <PopoverContent class="w-auto p-0 border border-slate-200 shadow-xl rounded-xl overflow-hidden" align="start">
         <Calendar
           mode="single"
           :selected="parsedDate"
@@ -123,13 +122,14 @@ const isDateDisabled = (date: DateValue): boolean => {
       </PopoverContent>
     </Popover>
 
-    <!-- Time Picker (shown only when a date is selected) -->
-    <TimePicker
-      v-if="modelValue"
-      :modelValue="parsedTime"
-      @update:modelValue="onTimeChange"
-      :disabled="disabled"
-      placeholder="Select time"
-    />
+    <!-- Time Picker (side-by-side with Date Picker) -->
+    <div class="w-28 sm:w-32 flex-shrink-0">
+      <TimePicker
+        :modelValue="parsedTime"
+        @update:modelValue="onTimeChange"
+        :disabled="disabled || !modelValue"
+        placeholder="Time"
+      />
+    </div>
   </div>
 </template>

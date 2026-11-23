@@ -1003,7 +1003,7 @@ const roleFilterOptions = computed(() => [
           <div class="space-y-2">
             <h3 class="text-[#003399] font-bold text-sm border-b border-[#66CCFF]/40 pb-1.5">Role Permissions</h3>
             
-            <div class="p-3 bg-gradient-to-br from-purple-50/70 to-blue-50/70 rounded-xl border border-purple-200/80">
+            <div class="p-3 bg-gradient-to-br from-blue-50/70 to-slate-50/70 rounded-xl border border-blue-200/80">
               <ul v-if="selectedAdmin.role === 'teacher'" class="space-y-1.5 text-xs text-gray-700">
                 <li class="flex items-start gap-1.5">
                   <span class="text-green-600 font-bold">✓</span>

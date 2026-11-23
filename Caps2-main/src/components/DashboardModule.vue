@@ -128,7 +128,8 @@ const positionCounts = computed(() => {
           :icon="Vote"
           variant="compact"
         />
-        <div class="grid grid-cols-3 gap-2 sm:gap-6">
+
+        <div class="dashboard-stats-grid grid grid-cols-3 gap-3 sm:gap-6">
           <StatsCard
             title="Total Voters"
             :value="activeStudents"
@@ -137,51 +138,73 @@ const positionCounts = computed(() => {
             :description="`${activeStudents === 1 ? 'Registered student' : 'Registered students'}`"
           />
           <StatsCard
-            title="Voted"
+            title="Ballots Cast"
             :value="studentsWhoVoted"
             :icon="UserCheck"
             color="green"
             :description="`${votingRate}% turnout`"
           />
           <StatsCard
-            title="Not Voted Yet"
+            title="Yet to Vote"
             :value="studentsNotVoted"
             :icon="UserX"
-            color="red"
+            color="orange"
             :description="`${100 - votingRate}% remaining`"
           />
         </div>
       </div>
 
-      <!-- Position Breakdown -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-[#003399]/20 p-6 sm:p-8">
-        <SectionHeader 
-          title="Approved Candidates by Position" 
-          :icon="Award"
-          variant="compact"
-        />
-        <div class="space-y-4">
-          <div v-for="(item, index) in positionCounts" :key="`position-${item.position}-${index}`" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-100">
-            <div class="flex justify-between items-start mb-3 gap-4">
-              <!-- Position Title -->
-              <div class="flex-1">
-                <h4 class="text-gray-900 font-bold text-sm sm:text-base leading-snug">
-                  {{ item.position }}
-                </h4>
-              </div>
-              <!-- Count Badge -->
-              <div class="flex-shrink-0 text-right">
-                <span class="text-sm sm:text-base font-extrabold" :class="item.count === 0 ? 'text-gray-400' : 'text-[#003399]'">{{ item.count }}</span>
+      <!-- Position Breakdown (Clean Divided List: No Nested Cards, No Artificial Limits) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2 bg-gray-50/50">
+          <div>
+            <h3 class="font-bold text-gray-900 text-sm sm:text-base">Approved Candidates by Position</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Distribution across council offices</p>
+          </div>
+          <span class="text-xs bg-[#003399]/10 text-[#003399] font-bold px-2.5 py-1 rounded-full">
+            {{ approvedCandidatesCount }} Total {{ approvedCandidatesCount === 1 ? 'Nominee' : 'Nominees' }}
+          </span>
+        </div>
+
+        <div class="divide-y divide-gray-100">
+          <div 
+            v-for="(item, index) in positionCounts" 
+            :key="`position-${item.position}-${index}`" 
+            class="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-gray-50/70 transition-colors"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-sm font-semibold text-gray-800 leading-snug">{{ item.position }}</span>
+                <span 
+                  v-if="item.count > 1"
+                  class="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-medium"
+                >
+                  Contested ({{ item.count }})
+                </span>
+                <span 
+                  v-else-if="item.count === 1"
+                  class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-medium"
+                >
+                  Uncontested
+                </span>
               </div>
             </div>
-            
-            <!-- Progress Bar -->
-            <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
-              <div 
-                class="h-full rounded-full transition-all duration-700 ease-out"
-                :class="item.count === 0 ? 'bg-transparent' : 'bg-gradient-to-r from-[#003399] to-[#3377ff]'"
-                :style="{ width: `${item.count > 0 ? Math.min((item.count / 5) * 100, 100) : 0}%` }"
-              ></div>
+
+            <!-- Clean Count Pill (No limit, honest data) -->
+            <div class="flex-shrink-0 text-right">
+              <span 
+                :class="[
+                  'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold text-sm font-mono border',
+                  item.count > 0 
+                    ? 'bg-blue-50 text-[#003399] border-blue-100' 
+                    : 'bg-gray-50 text-gray-400 border-gray-200'
+                ]"
+              >
+                <span>{{ item.count }}</span>
+                <span class="text-[11px] font-normal" :class="item.count > 0 ? 'text-gray-500' : 'text-gray-400'">
+                  {{ item.count === 1 ? 'candidate' : 'candidates' }}
+                </span>
+              </span>
             </div>
           </div>
         </div>
