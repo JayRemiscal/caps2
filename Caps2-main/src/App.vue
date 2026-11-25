@@ -850,13 +850,14 @@ const shouldShowMaintenance = computed(() => {
         :teacherSection="userSection"
       />
       
-      <RegistrarDashboard 
-        v-if="(userRole === 'registrar' || activeModule === 'registrar-dashboard' || activeModule === 'info-requests') && rbacService.canAccessModule(userRole, 'registrar-dashboard')"
-        v-show="activeModule === 'registrar-dashboard' || activeModule === 'info-requests'"
-        :registrarName="userName"
-        :registrarEmail="currentStudentEmail"
-        :activeView="activeModule"
-      />
+      <div v-show="activeModule === 'registrar-dashboard' || activeModule === 'info-requests'">
+        <RegistrarDashboard 
+          v-if="(userRole === 'registrar' || activeModule === 'registrar-dashboard' || activeModule === 'info-requests') && rbacService.canAccessModule(userRole, 'registrar-dashboard')"
+          :registrarName="userName"
+          :registrarEmail="currentStudentEmail"
+          :activeView="activeModule"
+        />
+      </div>
       
       <StudentAffairDashboard 
         v-if="activeModule === 'studentaffair-dashboard' && rbacService.canAccessModule(userRole, 'studentaffair-dashboard')"

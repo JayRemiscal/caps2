@@ -220,13 +220,22 @@ const executeConfirmedReset = async () => {
   try {
     await authService.forceResetStudentPassword(studentId, studentId);
 
-    // Send confirmation email to student
+    // Determine student's recipient email (from target or directly from students list / DB)
+    let recipientEmail = (studentEmail || '').trim();
+    if (!recipientEmail || !recipientEmail.includes('@')) {
+      const match = students.value.find(s => s.studentId === studentId);
+      if (match?.email) {
+        recipientEmail = match.email.trim();
+      }
+    }
+
+    // Send confirmation email directly to the student
     try {
-      if (studentEmail && studentEmail.includes('@')) {
+      if (recipientEmail && recipientEmail.includes('@')) {
         await emailService.sendPasswordResetConfirmationToStudent(
           studentName,
           studentId,
-          studentEmail,
+          recipientEmail,
           studentId
         );
       }
@@ -248,7 +257,7 @@ const executeConfirmedReset = async () => {
     await loadPasswordResetRequests();
     window.dispatchEvent(new Event('registrarPendingUpdated'));
     confirmResetTarget.value = null;
-    alert(`✅ Password for ${studentName} (#${studentId}) has been reset to their Student ID. An email notification has been dispatched to ${studentEmail || 'the student'}.`);
+    alert(`✅ Password for ${studentName} (#${studentId}) has been reset to their Student ID. An email notification has been dispatched to ${recipientEmail || 'the student'}.`);
   } catch (err: any) {
     alert(`Failed to reset password: ${err?.message || String(err)}`);
   } finally {
@@ -2167,7 +2176,7 @@ const handleSyncConnections = async () => {
             <div class="mt-3 pt-2 border-t border-gray-100">
               <button
                 @click.stop="openFulfillModal(req)"
-                class="w-full py-1.5 text-xs font-bold text-[#003399] bg-blue-50 hover:bg-[#003399] hover:text-white rounded-lg transition-all"
+                class="btn-fill-info w-full py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-xs"
               >
                 Fill In Info →
               </button>
@@ -2405,6 +2414,26 @@ const handleSyncConnections = async () => {
   .info-cards-mobile {
     display: block !important;
   }
+}
+
+.btn-fill-info {
+  background-color: #eff6ff !important;
+  color: #003399 !important;
+  border: 1.5px solid #bfdbfe !important;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-fill-info:hover {
+  background-color: #003399 !important;
+  color: #ffffff !important;
+  border-color: #003399 !important;
+  box-shadow: 0 4px 10px rgba(0, 51, 153, 0.25);
+}
+
+.btn-fill-info:active {
+  background-color: #002266 !important;
+  transform: scale(0.98);
 }
 
 .btn-edit-fulfilled {

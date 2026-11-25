@@ -784,7 +784,7 @@ const downloadApplication = async () => {
                   <button
                     v-if="currentPhase === 'pre-election'"
                     @click="handleWithdrawCandidacy"
-                    class="w-full sm:w-1/2 flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg"
+                    class="w-full sm:w-1/2 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-md"
                   >
                     <XCircle class="w-5 h-5" />
                     Withdraw / Backout

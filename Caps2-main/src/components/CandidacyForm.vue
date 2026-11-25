@@ -1407,7 +1407,7 @@ const downloadApplication = async () => {
           v-if="existingApplicationData"
           @click="handleWithdrawCandidacy"
           :disabled="isSubmitting"
-          class="flex items-center justify-center gap-2 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg w-full sm:w-auto sm:min-w-[140px]"
+          class="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md w-full sm:w-auto sm:min-w-[140px]"
         >
           <XCircle class="w-4 h-4" />
           Withdraw / Backout
