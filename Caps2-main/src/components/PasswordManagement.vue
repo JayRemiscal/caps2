@@ -13,6 +13,7 @@ import {
   ChevronDown, 
   ChevronLeft, 
   ChevronRight, 
+  Clock,
   X 
 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
@@ -22,6 +23,7 @@ import { authService } from '../services/authService';
 import { studentService } from '../services/studentService';
 import { emailService } from '../services/emailService';
 import { notificationService } from '../services/notificationService';
+import { rbacService } from '../services/rbacService';
 
 const props = defineProps<{
   userRole: 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair';
@@ -147,11 +149,34 @@ const loadSubAdminsForReset = async () => {
     } else {
       subAdminsList.value = await authService.getAllSubAdmins(true);
     }
+    await loadPendingResets();
   } catch (e) {
     console.error('Failed to load accounts:', e);
   } finally {
     isLoadingSubAdmins.value = false;
   }
+};
+
+const pendingResetRequests = ref<any[]>([]);
+const loadPendingResets = async () => {
+  try {
+    if (isRegistrar.value) {
+      pendingResetRequests.value = await notificationService.getStudentPasswordResetRequests();
+    } else {
+      pendingResetRequests.value = await notificationService.getSubAdminPasswordResetRequests();
+    }
+  } catch {}
+};
+
+const hasPendingReset = (account: any) => {
+  const targetId = isRegistrar.value ? account.studentId : account.id;
+  const targetEmail = account.email?.toLowerCase();
+  return pendingResetRequests.value.some(r => 
+    !r.isRead && (
+      r.relatedId === targetId || 
+      (targetEmail && r.relatedId?.toLowerCase() === targetEmail)
+    )
+  );
 };
 
 onMounted(() => {
@@ -221,20 +246,21 @@ const closeResetModal = () => {
   showResetConfirmPw.value = false;
 };
 
+const targetDefaultPassword = computed(() => {
+  if (!resetTarget.value) return 'password123';
+  if (resetTarget.value.type === 'student') {
+    return resetTarget.value.id;
+  }
+  return 'password123';
+});
+
 const handleForceReset = async () => {
   if (!resetTarget.value) return;
-  if (!resetNewPassword.value || resetNewPassword.value.length < 6) {
-    alert('Password must be at least 6 characters.');
-    return;
-  }
-  if (resetNewPassword.value !== resetConfirmPassword.value) {
-    alert('Passwords do not match.');
-    return;
-  }
+  const defaultPw = targetDefaultPassword.value;
   isResetting.value = true;
   try {
     if (resetTarget.value.type === 'student') {
-      await authService.forceResetStudentPassword(resetTarget.value.id, resetNewPassword.value);
+      await authService.forceResetStudentPassword(resetTarget.value.id, defaultPw);
 
       // Notify student back via email and in-app notification
       try {
@@ -243,7 +269,7 @@ const handleForceReset = async () => {
             resetTarget.value.name,
             resetTarget.value.id,
             resetTarget.value.email,
-            resetNewPassword.value
+            defaultPw
           );
         }
         await notificationService.create({
@@ -251,19 +277,50 @@ const handleForceReset = async () => {
           recipientType: 'student',
           recipientId: resetTarget.value.id,
           title: 'Password Reset Completed',
-          message: `Your password has been reset by the Registrar. Your new password is: ${resetNewPassword.value}. Please log in and update it in your profile if you wish.`,
+          message: `Your password has been reset to default by the Registrar. Your temporary password is: ${defaultPw}. Please log in and update it in your profile if you wish.`,
           isRead: false,
           notificationType: 'password_reset_completed',
           relatedId: resetTarget.value.id,
         });
         await notificationService.markPasswordResetRequestsAsRead(resetTarget.value.id);
+        await loadPendingResets();
       } catch (notifErr) {
         console.warn('Failed to dispatch student reset notification:', notifErr);
       }
     } else {
-      await authService.forceResetSubAdminPassword(resetTarget.value.id, resetNewPassword.value);
+      await authService.forceResetSubAdminPassword(resetTarget.value.id, defaultPw);
+
+      // Notify sub-admin back via email and in-app notification
+      try {
+        const roleLabel = rbacService.getRoleLabel(resetTarget.value.role as any) || resetTarget.value.role || 'Sub-Admin';
+        if (resetTarget.value.email && resetTarget.value.email.includes('@')) {
+          await emailService.sendPasswordResetConfirmationToSubAdmin(
+            resetTarget.value.name,
+            roleLabel,
+            resetTarget.value.email,
+            defaultPw
+          );
+        }
+        await notificationService.create({
+          id: 'pwd-reset-subadmin-' + Date.now(),
+          recipientType: 'admin',
+          recipientId: resetTarget.value.id,
+          title: 'Password Reset Completed',
+          message: `Your account password has been reset to default by the System Administrator. Your temporary password is: ${defaultPw}. Please log in and update it in your profile if you wish.`,
+          isRead: false,
+          notificationType: 'password_reset_completed',
+          relatedId: resetTarget.value.id,
+        });
+        await notificationService.markPasswordResetRequestsAsRead(resetTarget.value.id);
+        if (resetTarget.value.email) {
+          await notificationService.markPasswordResetRequestsAsRead(resetTarget.value.email);
+        }
+        await loadPendingResets();
+      } catch (notifErr) {
+        console.warn('Failed to dispatch sub-admin reset notification:', notifErr);
+      }
     }
-    alert(`✅ Password for "${resetTarget.value.name}" has been reset successfully!`);
+    alert(`✅ Password for "${resetTarget.value.name}" has been reset to default (${defaultPw})! An automated email notification has been dispatched.`);
     closeResetModal();
   } catch (e: any) {
     alert('❌ Failed to reset password: ' + (e.message || 'Unknown error'));
@@ -405,7 +462,15 @@ const handleForceReset = async () => {
                       <User class="w-4 h-4" />
                     </div>
                     <div class="min-w-0">
-                      <p class="text-[#003399] font-bold text-sm leading-tight truncate">{{ account.fullName }}</p>
+                      <div class="flex items-center gap-2">
+                        <p class="text-[#003399] font-bold text-sm leading-tight truncate">{{ account.fullName }}</p>
+                        <span
+                          v-if="hasPendingReset(account)"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
+                        >
+                          <Clock class="w-3 h-3" /> Reset Requested
+                        </span>
+                      </div>
                       <p class="text-gray-400 text-xs mt-0.5 truncate">
                         {{ isRegistrar ? (account.email || `#${account.studentId}`) : account.email }}
                       </p>
@@ -462,6 +527,12 @@ const handleForceReset = async () => {
                 <!-- Name & Badge -->
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ account.fullName }}</span>
+                  <span
+                    v-if="hasPendingReset(account)"
+                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
+                  >
+                    <Clock class="w-2.5 h-2.5" /> Reset Requested
+                  </span>
                   <span 
                     v-if="!isRegistrar"
                     :class="`inline-flex px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border shadow-xs ${getRoleBadgeColor(account.role)}`"
@@ -579,7 +650,7 @@ const handleForceReset = async () => {
             </div>
             <div>
               <h2 class="text-white font-bold text-lg">Reset Password</h2>
-              <p class="text-blue-200 text-xs">{{ resetTarget.email }}</p>
+              <p class="text-blue-200 text-xs">Reset to default password</p>
             </div>
           </div>
           <button @click="closeResetModal" class="p-2 hover:bg-white/20 rounded-lg transition-colors text-white">
@@ -590,89 +661,57 @@ const handleForceReset = async () => {
         <!-- Modal Body -->
         <div class="p-6 space-y-4">
           <!-- Account Summary Card -->
-          <div class="flex items-center gap-3 p-3.5 rounded-xl bg-[#F0F8FF] border border-[#66CCFF]/40">
-            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center text-white flex-shrink-0 shadow-sm">
-              <User class="w-5 h-5 text-white" />
+          <div class="flex items-center justify-between p-4 rounded-xl bg-[#F0F8FF] border border-[#66CCFF]/40">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center text-white flex-shrink-0 shadow-sm">
+                <User class="w-5 h-5 text-white" />
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-[#003399] leading-tight truncate">{{ resetTarget.name }}</p>
+                <p class="text-xs text-gray-500 mt-0.5 truncate">{{ resetTarget.email }}</p>
+              </div>
             </div>
-            <div class="min-w-0">
-              <p class="text-sm font-bold text-[#003399] leading-tight truncate">{{ resetTarget.name }}</p>
-              <p class="text-xs text-gray-500 mt-0.5 truncate">{{ resetTarget.email }}</p>
-            </div>
+            <span v-if="resetTarget.role" :class="`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-xs ${getRoleBadgeColor(resetTarget.role)}`">
+              {{ getRoleLabel(resetTarget.role) }}
+            </span>
+            <span v-else-if="resetTarget.type === 'student'" class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-xs bg-blue-50 text-blue-700 border-blue-200">
+              Student
+            </span>
           </div>
 
-          <p class="text-xs text-gray-500">
-            Enter a new password for this account. The user will immediately use this updated password to sign in.
+          <p class="text-xs text-slate-600 leading-relaxed">
+            <template v-if="resetTarget.type === 'student'">
+              The student's password will be reset to their default Student ID (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono font-bold text-[#003399]">{{ targetDefaultPassword }}</code>). An automated confirmation email containing their credentials will be dispatched to <strong>{{ resetTarget.email }}</strong>.
+            </template>
+            <template v-else>
+              The administrator's password will be reset to their default password (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono font-bold text-[#003399]">{{ targetDefaultPassword }}</code>). An automated confirmation email containing their credentials will be dispatched to <strong>{{ resetTarget.email }}</strong>.
+            </template>
           </p>
 
-          <!-- New Password Input -->
-          <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1">New Password</label>
-            <div class="relative">
-              <input 
-                v-model="resetNewPassword" 
-                :type="showResetPw ? 'text' : 'password'" 
-                name="new_password_reset_field"
-                autocomplete="new-password"
-                class="w-full border-2 border-[#66CCFF]/60 focus:border-[#003399] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors pr-11" 
-                placeholder="Min. 6 characters" 
-              />
-              <button 
-                type="button" 
-                @click="showResetPw = !showResetPw" 
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                <EyeOff v-if="showResetPw" class="w-4 h-4" />
-                <Eye v-else class="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          <!-- Confirm Password Input -->
-          <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1">Confirm New Password</label>
-            <div class="relative">
-              <input 
-                v-model="resetConfirmPassword" 
-                :type="showResetConfirmPw ? 'text' : 'password'" 
-                name="confirm_password_reset_field"
-                autocomplete="new-password"
-                class="w-full border-2 border-[#66CCFF]/60 focus:border-[#003399] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors pr-11" 
-                placeholder="Confirm new password" 
-              />
-              <button 
-                type="button" 
-                @click="showResetConfirmPw = !showResetConfirmPw" 
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                <EyeOff v-if="showResetConfirmPw" class="w-4 h-4" />
-                <Eye v-else class="w-4 h-4" />
-              </button>
-            </div>
-            <p v-if="resetConfirmPassword && resetNewPassword !== resetConfirmPassword" class="text-xs text-red-500 mt-1">
-              Passwords do not match
-            </p>
-            <p v-else-if="resetConfirmPassword && resetNewPassword === resetConfirmPassword" class="text-xs text-green-600 mt-1 flex items-center gap-1">
-              <CheckCircle class="w-3.5 h-3.5" /> Passwords match
-            </p>
+          <!-- Notification Dispatch Info Box -->
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex items-start gap-2">
+            <Shield class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <span>The user will immediately use this default password to log in and can update it in their profile settings.</span>
           </div>
 
           <!-- Modal Action Buttons -->
-          <div class="flex items-center gap-3 pt-3">
+          <div class="flex items-center gap-3 pt-2">
             <button 
               @click="closeResetModal" 
               class="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm font-semibold transition-colors"
+              :disabled="isResetting"
             >
               Cancel
             </button>
             <button
               @click="handleForceReset"
-              :disabled="isResetting || !resetNewPassword || resetNewPassword !== resetConfirmPassword || resetNewPassword.length < 6"
+              :disabled="isResetting"
               class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-white text-sm font-semibold transition-all shadow-md disabled:opacity-40"
               style="background: linear-gradient(135deg, #003399, #0044CC);"
             >
               <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
-              <Lock v-else class="w-4 h-4" />
-              {{ isResetting ? 'Saving...' : 'Update Password' }}
+              <KeyRound v-else class="w-4 h-4" />
+              <span>{{ isResetting ? 'Resetting…' : 'Confirm Reset' }}</span>
             </button>
           </div>
         </div>

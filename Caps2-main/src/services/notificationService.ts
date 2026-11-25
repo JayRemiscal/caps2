@@ -21,9 +21,14 @@ export const notificationService = {
   },
 
   async create(notif: any): Promise<void> {
+    const validRecipientTypes = ['admin', 'student', 'teacher'];
+    const sanitizedRecipientType = validRecipientTypes.includes(notif.recipientType)
+      ? notif.recipientType
+      : 'admin';
+
     const { error } = await supabase.from('notifications').insert({
       id: notif.id,
-      recipient_type: notif.recipientType,
+      recipient_type: sanitizedRecipientType,
       recipient_id: notif.recipientId,
       title: notif.title,
       message: notif.message,
@@ -69,9 +74,9 @@ export const notificationService = {
   },
 
   /**
-   * Fetch all password reset requests submitted by students from the login page.
+   * Fetch password reset requests submitted by students from the login page (intended for Registrar ONLY).
    */
-  async getPasswordResetRequests(): Promise<any[]> {
+  async getStudentPasswordResetRequests(): Promise<any[]> {
     try {
       const { data, error } = await supabase
         .from('notifications')
@@ -91,21 +96,63 @@ export const notificationService = {
         createdAt: r.created_at,
       }));
     } catch (e) {
-      console.warn('[notificationService] Failed to load password reset requests:', e);
+      console.warn('[notificationService] Failed to load student password reset requests:', e);
       return [];
     }
   },
 
   /**
-   * Mark all password reset request notifications for a given student as read / resolved.
+   * Fetch password reset requests submitted by sub-admins from the login page (intended for Main Admin ONLY).
    */
-  async markPasswordResetRequestsAsRead(studentId: string): Promise<void> {
+  async getSubAdminPasswordResetRequests(): Promise<any[]> {
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('notification_type', 'subadmin_password_reset_request')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []).map(r => ({
+        id: r.id,
+        recipientType: r.recipient_type,
+        recipientId: r.recipient_id,
+        title: r.title,
+        message: r.message,
+        isRead: r.is_read,
+        notificationType: r.notification_type,
+        relatedId: r.related_id,
+        createdAt: r.created_at,
+      }));
+    } catch (e) {
+      console.warn('[notificationService] Failed to load sub-admin password reset requests:', e);
+      return [];
+    }
+  },
+
+  /**
+   * Generic fetcher - backward compatibility wrapper.
+   */
+  async getPasswordResetRequests(forRole?: 'admin' | 'registrar'): Promise<any[]> {
+    if (forRole === 'admin') {
+      return this.getSubAdminPasswordResetRequests();
+    }
+    if (forRole === 'registrar') {
+      return this.getStudentPasswordResetRequests();
+    }
+    // If no role specified, return student reset requests by default
+    return this.getStudentPasswordResetRequests();
+  },
+
+  /**
+   * Mark all password reset request notifications for a given student or sub-admin as read / resolved.
+   */
+  async markPasswordResetRequestsAsRead(targetId: string): Promise<void> {
     try {
       await supabase
         .from('notifications')
         .update({ is_read: true })
-        .eq('notification_type', 'password_reset_request')
-        .eq('related_id', studentId);
+        .in('notification_type', ['password_reset_request', 'subadmin_password_reset_request'])
+        .eq('related_id', targetId);
     } catch (e) {
       console.warn('[notificationService] Failed to mark password reset request as read:', e);
     }
@@ -159,7 +206,7 @@ export const notificationService = {
         for (let i = 0; i < subAdmins.length; i++) {
           rows.push({
             id: `notif_sub_${now}_${i}`,
-            recipient_type: subAdmins[i].role || 'teacher',
+            recipient_type: subAdmins[i].role === 'teacher' ? 'teacher' : 'admin',
             recipient_id: subAdmins[i].email,
             title,
             message,

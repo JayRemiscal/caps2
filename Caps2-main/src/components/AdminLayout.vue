@@ -34,7 +34,11 @@ import {
   Award,
   Trophy,
   GraduationCap,
-  Vote
+  Vote,
+  KeyRound,
+  Key,
+  Clock,
+  Check
 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
 
@@ -124,11 +128,19 @@ const subAdminsList = ref<any[]>([]);
 const studentsList = ref<any[]>([]);
 const isLoadingSubAdmins = ref(false);
 const pwMgmtSearch = ref('');
-const resetTarget = ref<{id: string; name: string; email: string; type: 'subadmin' | 'student'} | null>(null);
+const resetTarget = ref<{id: string; name: string; email: string; role?: string; type: 'subadmin' | 'student'} | null>(null);
 const resetNewPassword = ref('');
 const resetConfirmPassword = ref('');
 const showResetPw = ref(false);
 const isResetting = ref(false);
+
+const targetDefaultPassword = computed(() => {
+  if (!resetTarget.value) return 'password123';
+  if (resetTarget.value.type === 'student') {
+    return resetTarget.value.id;
+  }
+  return 'password123';
+});
 
 const filteredSubAdmins = computed(() => {
   const q = pwMgmtSearch.value.toLowerCase();
@@ -162,16 +174,11 @@ const loadSubAdminsForReset = async () => {
 
 const handleForceReset = async () => {
   if (!resetTarget.value) return;
-  if (!resetNewPassword.value || resetNewPassword.value.length < 6) {
-    alert('Password must be at least 6 characters.'); return;
-  }
-  if (resetNewPassword.value !== resetConfirmPassword.value) {
-    alert('Passwords do not match.'); return;
-  }
+  const defaultPw = targetDefaultPassword.value;
   isResetting.value = true;
   try {
     if (resetTarget.value.type === 'student') {
-      await authService.forceResetStudentPassword(resetTarget.value.id, resetNewPassword.value);
+      await authService.forceResetStudentPassword(resetTarget.value.id, defaultPw);
 
       // Notify student back via email and in-app notification
       try {
@@ -180,7 +187,7 @@ const handleForceReset = async () => {
             resetTarget.value.name,
             resetTarget.value.id,
             resetTarget.value.email,
-            resetNewPassword.value
+            defaultPw
           );
         }
         await notificationService.create({
@@ -188,7 +195,7 @@ const handleForceReset = async () => {
           recipientType: 'student',
           recipientId: resetTarget.value.id,
           title: 'Password Reset Completed',
-          message: `Your password has been reset by the Registrar. Your new password is: ${resetNewPassword.value}. Please log in and update it in your profile if you wish.`,
+          message: `Your password has been reset to default by the Registrar. Your temporary password is: ${defaultPw}. Please log in and update it in your profile if you wish.`,
           isRead: false,
           notificationType: 'password_reset_completed',
           relatedId: resetTarget.value.id,
@@ -198,9 +205,39 @@ const handleForceReset = async () => {
         console.warn('Failed to dispatch student reset notification:', notifErr);
       }
     } else {
-      await authService.forceResetSubAdminPassword(resetTarget.value.id, resetNewPassword.value);
+      await authService.forceResetSubAdminPassword(resetTarget.value.id, defaultPw);
+
+      // Notify sub-admin back via SES email and in-app notification
+      try {
+        const roleLabel = rbacService.getRoleLabel(resetTarget.value.role as any) || resetTarget.value.role || 'Sub-Admin';
+        if (resetTarget.value.email && resetTarget.value.email.includes('@')) {
+          await emailService.sendPasswordResetConfirmationToSubAdmin(
+            resetTarget.value.name,
+            roleLabel,
+            resetTarget.value.email,
+            defaultPw
+          );
+        }
+        await notificationService.create({
+          id: 'pwd-reset-subadmin-' + Date.now(),
+          recipientType: 'admin',
+          recipientId: resetTarget.value.id,
+          title: 'Password Reset Completed',
+          message: `Your account password has been reset to default by the System Administrator. Your temporary password is: ${defaultPw}. Please log in and update it in your profile if you wish.`,
+          isRead: false,
+          notificationType: 'password_reset_completed',
+          relatedId: resetTarget.value.id,
+        });
+        await notificationService.markPasswordResetRequestsAsRead(resetTarget.value.id);
+        if (resetTarget.value.email) {
+          await notificationService.markPasswordResetRequestsAsRead(resetTarget.value.email);
+        }
+      } catch (notifErr) {
+        console.warn('Failed to dispatch sub-admin reset notification:', notifErr);
+      }
     }
-    alert(`✅ Password for "${resetTarget.value.name}" has been reset successfully!`);
+    await loadAdminPasswordResets();
+    alert(`✅ Password for "${resetTarget.value.name}" has been reset to default (${defaultPw})! An automated email notification has been dispatched to ${resetTarget.value.email || 'the user'}.`);
     resetTarget.value = null;
     resetNewPassword.value = '';
     resetConfirmPassword.value = '';
@@ -248,8 +285,116 @@ const markAsRead = (id: string) => {
 const adminPasswordResetRequests = ref<any[]>([]);
 const loadAdminPasswordResets = async () => {
   try {
-    adminPasswordResetRequests.value = await notificationService.getPasswordResetRequests();
+    adminPasswordResetRequests.value = await notificationService.getSubAdminPasswordResetRequests();
   } catch {}
+};
+
+// Deduplicate and aggregate multiple reset requests from the same user
+const uniqueAdminPasswordResetRequests = computed(() => {
+  const map = new Map<string, any>();
+  for (const req of adminPasswordResetRequests.value) {
+    const key = req.relatedId || req.id;
+    if (!map.has(key)) {
+      map.set(key, { ...req, requestCount: 1 });
+    } else {
+      const existing = map.get(key);
+      existing.requestCount += 1;
+      if (!req.isRead) existing.isRead = false;
+      if (new Date(req.createdAt).getTime() > new Date(existing.createdAt).getTime()) {
+        existing.createdAt = req.createdAt;
+        existing.message = req.message;
+      }
+    }
+  }
+  return Array.from(map.values());
+});
+
+const getSubAdminInfo = (req: any) => {
+  const targetId = req.relatedId;
+  const subAdmin = subAdminsList.value.find(
+    s => s.id === targetId || s.email?.toLowerCase() === targetId?.toLowerCase()
+  );
+  if (subAdmin) {
+    return {
+      name: subAdmin.fullName,
+      role: subAdmin.role,
+      roleLabel: rbacService.getRoleLabel(subAdmin.role) || subAdmin.role,
+      email: subAdmin.email,
+      id: subAdmin.id
+    };
+  }
+
+  // Fallback parsing from message
+  let name = req.title || 'Sub-Admin';
+  let role = 'Staff';
+  let email = req.relatedId || '';
+  if (req.message) {
+    const match = req.message.match(/^([^(]+)\s*\(([^)]+)\)/);
+    if (match) {
+      name = match[1].trim();
+      role = match[2].trim();
+    }
+  }
+  return {
+    name,
+    role,
+    roleLabel: role,
+    email,
+    id: req.relatedId
+  };
+};
+
+const getRoleBadgeClass = (role?: string) => {
+  switch (role?.toLowerCase()) {
+    case 'principal':
+      return 'bg-purple-100 text-purple-800 border-purple-200';
+    case 'teacher':
+      return 'bg-blue-100 text-blue-800 border-blue-200';
+    case 'registrar':
+      return 'bg-amber-100 text-amber-800 border-amber-200';
+    case 'studentaffair':
+      return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    default:
+      return 'bg-indigo-100 text-indigo-800 border-indigo-200';
+  }
+};
+
+const promptResetSubAdmin = (req: any) => {
+  showNotificationsDropdown.value = false;
+  const info = getSubAdminInfo(req);
+  resetTarget.value = {
+    id: info.id,
+    name: info.name,
+    email: info.email,
+    role: info.role,
+    type: 'subadmin'
+  };
+  resetNewPassword.value = '';
+  resetConfirmPassword.value = '';
+  showResetPw.value = false;
+};
+
+const getCustomNotes = (req: any) => {
+  if (!req?.message) return '';
+  const quoteMatch = req.message.match(/"([^"]+)"/);
+  if (quoteMatch && quoteMatch[1]) return quoteMatch[1].trim();
+  const notesMatch = req.message.match(/notes?:\s*(.+)$/i);
+  if (notesMatch && notesMatch[1]) return notesMatch[1].trim();
+  if (req.message.includes('requested a password reset') && (req.message.includes('Please review') || req.message.includes('Registered email'))) {
+    return '';
+  }
+  return req.message.trim();
+};
+
+const formatNotifDate = (dateStr?: string) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '';
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return 'Today';
+  }
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
 
 // Single source of truth — badge only shows when count > 0
@@ -260,7 +405,7 @@ const unreadNotifCount = computed(() => {
     count += 1;
   }
   count += pendingApps.value.filter(app => !readNotifs.value.includes(app.id)).length;
-  count += adminPasswordResetRequests.value.filter(r => !r.isRead).length;
+  count += uniqueAdminPasswordResetRequests.value.filter(r => !r.isRead).length;
   return count;
 });
 
@@ -270,6 +415,9 @@ const toggleNotificationsMenu = () => {
   showNotificationsDropdown.value = !showNotificationsDropdown.value;
   if (showNotificationsDropdown.value) {
     loadAdminPasswordResets();
+    if (subAdminsList.value.length === 0) {
+      loadSubAdminsForReset();
+    }
     // Dismiss phase notification by marking current phase as seen
     if (props.electionPhase) {
       lastSeenPhase.value = props.electionPhase;
@@ -368,6 +516,7 @@ onMounted(async () => {
   if (isMainAdmin.value) {
     checkPendingApplications();
     loadAdminPasswordResets();
+    loadSubAdminsForReset();
     window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
     window.addEventListener('candidatesUpdated', checkPendingApplications);
     window.addEventListener('registrarPendingUpdated', loadAdminPasswordResets);
@@ -805,7 +954,7 @@ const changePassword = async () => {
                     <p class="text-sm">System notifications disabled.</p>
                     <button @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true" class="text-[#003399] hover:underline mt-2 text-xs">Enable in Settings</button>
                   </div>
-                  <div v-else-if="pendingApps.length === 0 && adminPasswordResetRequests.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
+                  <div v-else-if="pendingApps.length === 0 && uniqueAdminPasswordResetRequests.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
                     <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
                     <p class="text-sm">No new notifications</p>
                   </div>
@@ -823,30 +972,92 @@ const changePassword = async () => {
 
                     <!-- Password Reset Notifications -->
                     <div 
-                      v-for="pwReq in adminPasswordResetRequests" 
-                      :key="pwReq.id"
-                      class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
-                      :class="pwReq.isRead ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-amber-50/70 border-amber-200 hover:bg-amber-100/70'"
-                      @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
+                      v-for="pwReq in uniqueAdminPasswordResetRequests" 
+                      :key="pwReq.relatedId || pwReq.id"
+                      class="rounded-2xl p-4 transition-all duration-200 border"
+                      :class="pwReq.isRead 
+                        ? 'bg-slate-50/70 border-slate-200 text-slate-600' 
+                        : 'bg-gradient-to-br from-amber-50/50 via-white to-white border-amber-200 shadow-sm'"
                     >
-                      <div class="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5 shadow-xs">
-                        <KeyRound class="w-4 h-4 text-white" />
-                      </div>
-                      <div class="flex-1 min-w-0">
-                        <div class="flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-1.5 min-w-0">
-                            <span v-if="!pwReq.isRead" class="w-2 h-2 rounded-full bg-amber-600 inline-block flex-shrink-0"></span>
-                            <p class="text-xs font-bold text-slate-900 truncate">Password Reset Request</p>
+                      <!-- Header Row: Icon + Name + Role + Status + Date -->
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                          <div 
+                            class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 transition-transform duration-200"
+                            :class="pwReq.isRead 
+                              ? 'bg-slate-100 text-slate-500 border border-slate-200' 
+                              : 'bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-xs'"
+                          >
+                            <KeyRound class="w-5 h-5" />
                           </div>
-                          <span class="text-[10px] text-slate-400 flex-shrink-0">
-                            {{ new Date(pwReq.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }}
-                          </span>
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                              <p class="text-sm font-bold text-slate-900 leading-tight truncate">
+                                {{ getSubAdminInfo(pwReq).name }}
+                              </p>
+                              <span
+                                v-if="pwReq.requestCount > 1"
+                                class="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full"
+                              >
+                                {{ pwReq.requestCount }} requests
+                              </span>
+                            </div>
+                            <div class="flex items-center gap-2 mt-1">
+                              <span :class="['inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border tracking-wide uppercase', getRoleBadgeClass(getSubAdminInfo(pwReq).role)]">
+                                {{ getSubAdminInfo(pwReq).roleLabel }}
+                              </span>
+                              <span class="text-xs text-slate-400 truncate max-w-[170px]" :title="getSubAdminInfo(pwReq).email">
+                                {{ getSubAdminInfo(pwReq).email }}
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                        <p class="text-xs text-slate-600 mt-0.5 break-words">
-                          {{ pwReq.message }}
-                        </p>
+
+                        <div class="text-right flex-shrink-0">
+                          <span
+                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                            :class="pwReq.isRead ? 'bg-slate-100 text-slate-600 border border-slate-200' : 'bg-amber-100 text-amber-800 border border-amber-200'"
+                          >
+                            <Check v-if="pwReq.isRead" class="w-3 h-3" />
+                            <Clock v-else class="w-3 h-3" />
+                            {{ pwReq.isRead ? 'Resolved' : 'Pending' }}
+                          </span>
+                          <p class="text-slate-400 text-[10px] font-medium mt-1">{{ formatNotifDate(pwReq.createdAt) }}</p>
+                        </div>
                       </div>
-                      <ChevronRight class="w-4 h-4 text-amber-500 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
+
+                      <!-- Context Message / Custom Notes -->
+                      <div v-if="getCustomNotes(pwReq)" class="mt-3 bg-white/90 border border-amber-100 rounded-xl px-3 py-2 text-xs text-slate-700 italic">
+                        "{{ getCustomNotes(pwReq) }}"
+                      </div>
+                      <p v-else class="mt-2.5 text-xs text-slate-500 leading-relaxed">
+                        Requested a password reset for administrative portal access.
+                      </p>
+
+                      <!-- Action Button Area -->
+                      <div class="mt-3 pt-2.5 border-t border-slate-100">
+                        <template v-if="!pwReq.isRead">
+                          <div class="space-y-1.5">
+                            <button
+                              @click="promptResetSubAdmin(pwReq)"
+                              class="w-full py-2 px-3 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] active:bg-[#00194d] rounded-xl transition-all shadow-sm hover:shadow flex items-center justify-center gap-2 group cursor-pointer"
+                            >
+                              <KeyRound class="w-3.5 h-3.5 text-blue-200 group-hover:rotate-12 transition-transform" />
+                              <span>Reset Password</span>
+                            </button>
+                            <button
+                              @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
+                              class="w-full text-center py-1 text-[11px] font-semibold text-slate-400 hover:text-[#003399] transition-colors cursor-pointer"
+                            >
+                              Open in Password Management →
+                            </button>
+                          </div>
+                        </template>
+                        <div v-else class="w-full py-2 px-3 text-xs text-emerald-700 font-semibold flex items-center justify-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+                          <CheckCircle class="w-4 h-4 text-emerald-600" />
+                          <span>Password reset completed &amp; notified</span>
+                        </div>
+                      </div>
                     </div>
 
                     <!-- Candidate Application Notifications -->
@@ -1178,6 +1389,70 @@ const changePassword = async () => {
         </div><!-- end scrollable content wrapper -->
 
       </BaseModal><!-- end Account Settings Modal -->
+
+    <!-- Reset Sub-Admin Password Modal -->
+    <BaseModal :open="!!resetTarget" @update:open="!$event && (resetTarget = null)" maxWidth="md">
+      <template #header>
+        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl text-white">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+              <KeyRound class="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 class="text-white font-bold text-lg leading-tight">Reset Sub-Admin Password</h2>
+              <p class="text-blue-200 text-xs mt-0.5">Reset to default password</p>
+            </div>
+          </div>
+          <button @click="resetTarget = null" class="p-1.5 hover:bg-white/20 rounded-lg text-white transition-colors">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
+      </template>
+
+      <div v-if="resetTarget" class="p-6 space-y-4">
+        <!-- Target Info Summary Box -->
+        <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] text-blue-800 font-semibold uppercase tracking-wider mb-0.5">Administrator Account</p>
+            <p class="text-base font-bold text-slate-900">{{ resetTarget.name }}</p>
+            <p class="text-xs text-gray-500 mt-0.5">{{ resetTarget.email }}</p>
+          </div>
+          <span :class="['px-2.5 py-1 rounded-full text-xs font-bold border shadow-xs', getRoleBadgeClass(resetTarget.role)]">
+            {{ rbacService.getRoleLabel(resetTarget.role as any) || resetTarget.role || 'Sub-Admin' }}
+          </span>
+        </div>
+
+        <p class="text-xs text-slate-600 leading-relaxed">
+          The administrator's password will be reset to their default password (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono font-bold text-[#003399]">{{ targetDefaultPassword }}</code>). An automated confirmation email containing their updated credentials will be securely dispatched to <strong>{{ resetTarget.email }}</strong>.
+        </p>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex items-start gap-2">
+          <Shield class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+          <span>The sub-administrator will immediately use this default password to log in and can update it in their profile settings.</span>
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button
+            type="button"
+            @click="resetTarget = null"
+            class="flex-1 py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all"
+            :disabled="isResetting"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            @click="handleForceReset"
+            :disabled="isResetting"
+            class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
+          >
+            <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
+            <KeyRound v-else class="w-4 h-4" />
+            <span>{{ isResetting ? 'Resetting…' : 'Confirm Reset' }}</span>
+          </button>
+        </div>
+      </div>
+    </BaseModal>
   </div><!-- end root -->
 </template>
 

@@ -184,7 +184,7 @@ const getStudentDisplayName = (req: any) => {
 
 const loadPasswordResetRequests = async () => {
   try {
-    const list = await notificationService.getPasswordResetRequests();
+    const list = await notificationService.getStudentPasswordResetRequests();
     passwordResetRequests.value = list;
     if (list.some((r: any) => !r.isRead)) {
       drawerActiveTab.value = 'passwords';

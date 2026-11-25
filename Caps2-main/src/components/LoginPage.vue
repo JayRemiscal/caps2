@@ -42,6 +42,7 @@ const isForgotSubmitting = ref(false);
 const forgotError = ref('');
 const forgotSuccess = ref(false);
 const forgotRecipientName = ref('');
+const isSubAdminForgot = ref(false);
 
 const openForgotModal = () => {
   if (identifier.value.trim()) {
@@ -50,6 +51,7 @@ const openForgotModal = () => {
   forgotError.value = '';
   forgotSuccess.value = false;
   forgotRecipientName.value = '';
+  isSubAdminForgot.value = false;
   showForgotModal.value = true;
 };
 
@@ -58,6 +60,7 @@ const closeForgotModal = () => {
   forgotError.value = '';
   forgotSuccess.value = false;
   forgotNotes.value = '';
+  isSubAdminForgot.value = false;
 };
 
 const handleForgotSubmit = async () => {
@@ -69,6 +72,7 @@ const handleForgotSubmit = async () => {
 
   isForgotSubmitting.value = true;
   forgotError.value = '';
+  isSubAdminForgot.value = false;
 
   try {
     // 1. Look up student in students table
@@ -82,6 +86,9 @@ const handleForgotSubmit = async () => {
     let targetEmail = '';
     let targetGrade = '';
     let targetSection = '';
+    let isSubAdmin = false;
+    let subAdminRole = '';
+    let subAdminObj: any = null;
 
     if (student) {
       targetName = student.fullName;
@@ -94,52 +101,92 @@ const handleForgotSubmit = async () => {
       const subAdmins = await authService.getAllSubAdmins(true);
       const subAdmin = subAdmins.find(
         a => a.email?.toLowerCase() === clean.toLowerCase() ||
-             a.username?.toLowerCase() === clean.toLowerCase()
+             (a as any).username?.toLowerCase() === clean.toLowerCase()
       );
       if (subAdmin) {
+        isSubAdmin = true;
+        subAdminObj = subAdmin;
         targetName = subAdmin.fullName;
-        targetId = subAdmin.email || clean;
+        targetId = subAdmin.id || subAdmin.email || clean;
         targetEmail = subAdmin.email || '';
+        subAdminRole = subAdmin.role || 'Staff';
         targetGrade = 'Faculty / Staff';
         targetSection = subAdmin.role?.toUpperCase() || 'Staff';
       }
     }
 
     if (!targetName) {
-      forgotError.value = `No account found matching "${clean}". Please verify your Student ID or email, or contact your school Registrar.`;
+      forgotError.value = `No account found matching "${clean}". Please verify your Student ID or email, or contact support.`;
       isForgotSubmitting.value = false;
       return;
     }
 
-    forgotRecipientName.value = `${targetName} (#${targetId})`;
+    if (isSubAdmin) {
+      isSubAdminForgot.value = true;
+      const roleLabel = rbacService.getRoleLabel(subAdminRole as any) || subAdminRole;
+      forgotRecipientName.value = `${targetName} (${roleLabel})`;
 
-    // 2. Dispatch email to Registrar via SES Edge Function
-    await emailService.sendPasswordResetRequestToRegistrar(
-      targetName,
-      targetId,
-      targetGrade,
-      targetSection,
-      targetEmail,
-      forgotNotes.value.trim()
-    );
+      // 2. Dispatch email to Main Admin via SES Edge Function
+      await emailService.sendPasswordResetRequestToAdmin(
+        targetName,
+        roleLabel,
+        targetEmail,
+        forgotNotes.value.trim()
+      );
 
-    // 3. Dispatch in-app notification to Registrars
-    try {
-      const notifId = typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : 'pwd-' + Date.now();
-      await notificationService.create({
-        id: notifId,
-        recipientType: 'admin',
-        recipientId: 'all',
-        title: 'Password Reset Request',
-        message: `${targetName} (#${targetId}) requested a password reset. Please review in Password Management.`,
-        isRead: false,
-        notificationType: 'password_reset_request',
-        relatedId: targetId,
-      });
-    } catch (notifErr) {
-      console.warn('In-app notification dispatch fallback:', notifErr);
+      // 3. Dispatch in-app notification to Main Admin
+      try {
+        const notifId = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : 'subadmin-pwd-' + Date.now();
+        const noteMsg = forgotNotes.value.trim()
+          ? `Notes: "${forgotNotes.value.trim()}"`
+          : 'Requested a password reset for administrative access.';
+        await notificationService.create({
+          id: notifId,
+          recipientType: 'admin',
+          recipientId: 'admin',
+          title: 'Sub-Admin Password Reset Request',
+          message: noteMsg,
+          isRead: false,
+          notificationType: 'subadmin_password_reset_request',
+          relatedId: subAdminObj?.id || targetId,
+        });
+      } catch (notifErr) {
+        console.warn('In-app notification dispatch fallback:', notifErr);
+      }
+    } else {
+      isSubAdminForgot.value = false;
+      forgotRecipientName.value = `${targetName} (#${targetId})`;
+
+      // 2. Dispatch email to Registrar via SES Edge Function
+      await emailService.sendPasswordResetRequestToRegistrar(
+        targetName,
+        targetId,
+        targetGrade,
+        targetSection,
+        targetEmail,
+        forgotNotes.value.trim()
+      );
+
+      // 3. Dispatch in-app notification to Registrars
+      try {
+        const notifId = typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : 'pwd-' + Date.now();
+        await notificationService.create({
+          id: notifId,
+          recipientType: 'admin',
+          recipientId: 'registrar',
+          title: 'Student Password Reset Request',
+          message: `${targetName} (#${targetId}) requested a password reset. Please review in Password Management.`,
+          isRead: false,
+          notificationType: 'password_reset_request',
+          relatedId: targetId,
+        });
+      } catch (notifErr) {
+        console.warn('In-app notification dispatch fallback:', notifErr);
+      }
     }
 
     forgotSuccess.value = true;
@@ -437,7 +484,7 @@ const handleSubmit = async (e: Event) => {
             </div>
             <div>
               <h2 class="text-lg font-bold">Forgot Password</h2>
-              <p class="text-blue-200 text-xs">Request password reset from Registrar</p>
+              <p class="text-blue-200 text-xs">Request password reset assistance</p>
             </div>
           </div>
           <button
@@ -457,14 +504,18 @@ const handleSubmit = async (e: Event) => {
             <CheckCircle class="w-8 h-8" />
           </div>
           <div>
-            <h3 class="text-slate-900 font-extrabold text-lg">Request Sent to Registrar!</h3>
+            <h3 class="text-slate-900 font-extrabold text-lg">
+              Password Reset Request Submitted!
+            </h3>
             <p class="text-slate-600 text-sm mt-1 leading-relaxed">
-              An official password reset notification has been emailed to the Registrar team for <span class="font-bold text-[#003399]">{{ forgotRecipientName }}</span>.
+              An official password reset request has been successfully dispatched.
             </p>
           </div>
           <div class="bg-blue-50/80 border border-blue-200/80 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed text-left">
             <p class="font-semibold text-[#003399] mb-1">What happens next?</p>
-            <p>The Registrar will verify your account and reset your password in the CeSA portal. The default student password is your <strong>Student ID</strong>.</p>
+            <p>
+              Your account will be verified and your password will be reset to your default credentials. Once processed, an automated confirmation email containing your login details will be sent to your registered email address.
+            </p>
           </div>
           <button
             type="button"
@@ -478,8 +529,8 @@ const handleSubmit = async (e: Event) => {
         <!-- Form State -->
         <form v-else @submit.prevent="handleForgotSubmit" class="space-y-4">
           <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed">
-            <p class="font-semibold text-[#003399] mb-0.5">Official Registrar Password Reset</p>
-            <p>Student accounts are managed by the Mindanao Mission Academy Registrar. Enter your Student ID or registered school email to notify the Registrar to reset your password.</p>
+            <p class="font-semibold text-[#003399] mb-0.5">CeSA Account Password Assistance</p>
+            <p>Enter your Student ID (for students) or registered school email (for faculty and staff). A password reset request will be automatically dispatched.</p>
           </div>
 
           <div v-if="forgotError" class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 flex items-start gap-2">
@@ -529,7 +580,7 @@ const handleSubmit = async (e: Event) => {
             >
               <Loader2 v-if="isForgotSubmitting" class="w-4 h-4 animate-spin" />
               <Send v-else class="w-4 h-4" />
-              <span>{{ isForgotSubmitting ? 'Sending…' : 'Notify Registrar' }}</span>
+              <span>{{ isForgotSubmitting ? 'Submitting…' : 'Submit' }}</span>
             </button>
           </div>
         </form>

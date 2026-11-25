@@ -191,7 +191,7 @@ const loadRegistrarPending = async () => {
   if (userRole.value !== 'registrar') return;
   try {
     const infoCount = await infoRequestService.getPendingCount();
-    const pwRequests = await notificationService.getPasswordResetRequests();
+    const pwRequests = await notificationService.getStudentPasswordResetRequests();
     const unreadStudentIds = new Set(pwRequests.filter((r: any) => !r.isRead).map((r: any) => r.relatedId || r.id));
     registrarPendingCount.value = infoCount + unreadStudentIds.size;
   } catch { /* ignore */ }
