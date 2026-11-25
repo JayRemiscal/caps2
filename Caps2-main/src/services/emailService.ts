@@ -229,6 +229,93 @@ export const emailService = {
   },
 
   /**
+   * 9b. Broadcast Election Announcement to ALL accounts (Admin, Sub-Admins, and Students)
+   */
+  broadcastElectionAnnouncement: async (
+    title: string,
+    message: string,
+    electionName: string,
+    phase: string,
+    dates?: string,
+    adminEmail?: string
+  ): Promise<{ total: number; sent: number }> => {
+    try {
+      const emailSet = new Set<string>();
+
+      // 1. Admin Email(s)
+      if (adminEmail && adminEmail.includes('@')) {
+        emailSet.add(adminEmail.trim().toLowerCase());
+      }
+      emailSet.add('admin@mma.edu');
+      emailSet.add('jay.remiscal@msunaawan.edu.ph');
+
+      // 2. Sub-Admin Emails (Teachers, Registrar, Principal, Student Affairs)
+      try {
+        const { data: subAdmins, error: saErr } = await supabase
+          .from('sub_admins')
+          .select('email');
+        if (!saErr && subAdmins) {
+          for (const sa of subAdmins) {
+            const em = (sa.email || '').trim().toLowerCase();
+            if (em && em.includes('@')) {
+              emailSet.add(em);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[emailService] Failed to fetch sub-admin emails for broadcast:', err);
+      }
+
+      // 3. Active Student Emails
+      try {
+        const { data: students, error: stErr } = await supabase
+          .from('students')
+          .select('email, status');
+        if (!stErr && students) {
+          for (const st of students) {
+            if (st.status === 'inactive') continue;
+            const em = (st.email || '').trim().toLowerCase();
+            if (em && em.includes('@')) {
+              emailSet.add(em);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[emailService] Failed to fetch student emails for broadcast:', err);
+      }
+
+      const recipients = Array.from(emailSet);
+      console.log(`[emailService] Broadcasting election announcement to ${recipients.length} account(s):`, recipients);
+      if (recipients.length === 0) return { total: 0, sent: 0 };
+
+      // Dispatch in safe batches of 15 to stay within SES burst rate and avoid Edge Function timeouts
+      const BATCH_SIZE = 15;
+      let totalSent = 0;
+      for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
+        const batch = recipients.slice(i, i + BATCH_SIZE);
+        try {
+          await sendElectionEmail(batch, 'election_announcement', {
+            title,
+            message,
+            election_name: electionName,
+            phase,
+            dates,
+            portal_link: 'https://mma-ems.online'
+          });
+          totalSent += batch.length;
+        } catch (batchErr) {
+          console.error(`[emailService] Failed sending announcement email batch (${i} to ${i + batch.length}):`, batchErr);
+        }
+      }
+
+      return { total: recipients.length, sent: totalSent };
+    } catch (err) {
+      console.error('[emailService] broadcastElectionAnnouncement error:', err);
+      return { total: 0, sent: 0 };
+    }
+  },
+
+  /**
    * 10. Student Account Creation & Credentials Email (SES)
    */
   sendCredentials: async (email: string, studentName: string, identifier: string, password?: string) => {

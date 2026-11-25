@@ -83,6 +83,7 @@ export type Candidate = {
   status: 'pending' | 'approved' | 'rejected' | 'pending_president_approval';
   applicationDate: string;
   photo?: string;
+  photoUrl?: string;
   religion?: string;
   partyAffiliation?: string;
   approvalStages?: ApprovalStage[];
@@ -418,27 +419,7 @@ onUnmounted(() => {
 });
 
 const calculateElectionPhase = async (): Promise<string> => {
-  try {
-    const config = await electionService.getConfig();
-    if (!config) return 'No Active Election';
-    const now = new Date();
-    const preStart = new Date(config.preElectionStart);
-    const preEnd = new Date(config.preElectionEnd);
-    const votingStart = new Date(config.votingStart);
-    const votingEnd = new Date(config.votingEnd);
-    const postStart = new Date(config.postElectionStart);
-    const postEnd = config.postElectionEnd ? new Date(config.postElectionEnd) : null;
-    if (postEnd && now > postEnd) return 'Result (Ended - Ready to Archive)';
-    if (now < preStart) return 'Election Not Started';
-    if (now >= preStart && now <= preEnd) return 'Filing of Candidacy';
-    if (now > preEnd && now < votingStart) return 'Between Phases';
-    if (now >= votingStart && now <= votingEnd) return 'Voting';
-    if (now > votingEnd && now < postStart) return 'Between Phases';
-    if (now >= postStart) return (!postEnd || now <= postEnd) ? 'Result' : 'No Active Election';
-    return 'Between Phases';
-  } catch {
-    return 'No Active Election';
-  }
+  return electionService.getCurrentPhase(true);
 };
 
 onMounted(() => {

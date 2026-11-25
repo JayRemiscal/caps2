@@ -254,27 +254,43 @@ const handleSave = async () => {
       `Election settings saved: "${config.value.title}" — Candidacy: ${config.value.preElectionStart?.split('T')[0]}, Voting: ${config.value.votingStart?.split('T')[0]}`
     );
 
-    // Broadcast in-app notification to all students and faculty
-    const candidacyDates = `${config.value.preElectionStart?.split('T')[0] || ''} to ${config.value.preElectionEnd?.split('T')[0] || ''}`;
-    const votingDates = `${config.value.votingStart?.split('T')[0] || ''} to ${config.value.votingEnd?.split('T')[0] || ''}`;
-    const notifTitle = `Election Scheduled: ${config.value.title}`;
-    const notifMessage = `The CeSA election "${config.value.title}" has been configured. Filing of Candidacy runs from ${candidacyDates}. Voting will open on ${votingDates}.`;
+    // Format human-friendly date ranges
+    const formatRangeDate = (dStr?: string) => {
+      if (!dStr) return '';
+      const parts = dStr.split('T')[0]?.split('-');
+      if (parts && parts.length === 3) {
+        const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+      return dStr.split('T')[0];
+    };
 
+    const preStart = formatRangeDate(config.value.preElectionStart);
+    const preEnd = formatRangeDate(config.value.preElectionEnd);
+    const voteStart = formatRangeDate(config.value.votingStart);
+    const voteEnd = formatRangeDate(config.value.votingEnd);
+
+    const candidacyDates = preStart && preEnd ? `${preStart} to ${preEnd}` : 'To be announced';
+    const votingDates = voteStart && voteEnd ? `${voteStart} to ${voteEnd}` : 'To be announced';
+    const notifTitle = `Election Scheduled: ${config.value.title}`;
+    const notifMessage = `The CeSA election "${config.value.title}" has been configured. Filing of Candidacy runs from ${candidacyDates}. Official Voting will open from ${votingDates}.`;
+
+    // Broadcast in-app notification to all students and faculty
     notificationService.broadcastToAll(notifTitle, notifMessage, 'election_configured').catch(err => {
       console.error('Failed broadcasting election configured notification:', err);
     });
 
-    // Send announcement email to admin
-    if (props.adminEmail) {
-      emailService.sendElectionAnnouncement(
-        props.adminEmail,
-        notifTitle,
-        notifMessage,
-        config.value.title,
-        'Election Configured',
-        `Candidacy Filing: ${candidacyDates}\nVoting Period: ${votingDates}`
-      ).catch(e => console.error('Failed sending admin announcement email:', e));
-    }
+    // Broadcast official announcement email to ALL accounts (Admin, Sub-Admins, and Students)
+    emailService.broadcastElectionAnnouncement(
+      notifTitle,
+      notifMessage,
+      config.value.title,
+      'Election Configured',
+      `• Filing of Candidacy: ${candidacyDates}\n• Official Voting: ${votingDates}`,
+      props.adminEmail
+    ).then(res => {
+      console.log(`[ElectionSetup] Broadcast announcement email sent to ${res.sent}/${res.total} accounts.`);
+    }).catch(e => console.error('Failed broadcasting election announcement emails:', e));
 
     alert('Election settings saved successfully');
   } catch (error) {

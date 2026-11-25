@@ -44,40 +44,94 @@ function generateUUID() {
 }
 
 /** Parse "LastName, FirstName MiddleName" → { lastName, firstName, middleName }
- * Middle name is always the LAST word; first name may be multiple words (e.g. "Mary Jane").
+ * Handles:
+ * - Explicit separator `\u200B` when stored with middle name/initial
+ * - Middle initials ending in "." (e.g. "S.") or 1 letter (e.g. "M")
+ * - Compound first names (e.g. "jay jay", "Mary Jane", "James Patrick") without middle names
  */
-function parseName(fullName: string): { lastName: string; firstName: string; middleName: string } {
+export function parseName(fullName: string): { lastName: string; firstName: string; middleName: string } {
   if (!fullName) return { lastName: '', firstName: '', middleName: '' };
-  if (fullName.includes(', ')) {
-    const commaIdx = fullName.indexOf(', ');
-    const last = fullName.slice(0, commaIdx).trim();
-    const rest = fullName.slice(commaIdx + 2).trim();
-    const spaceIdx = rest.lastIndexOf(' ');
-    if (spaceIdx === -1) {
+
+  const raw = fullName.trim();
+
+  // 1. If explicit zero-width space separator \u200B is present (unambiguous marker for middleName)
+  if (raw.includes('\u200B')) {
+    const parts = raw.split('\u200B');
+    const beforeMid = parts[0].trim();
+    const mid = parts.slice(1).join('').trim();
+    if (beforeMid.includes(', ')) {
+      const commaIdx = beforeMid.indexOf(', ');
+      return {
+        lastName: beforeMid.slice(0, commaIdx).trim(),
+        firstName: beforeMid.slice(commaIdx + 2).trim(),
+        middleName: mid
+      };
+    } else {
+      return {
+        lastName: '',
+        firstName: beforeMid,
+        middleName: mid
+      };
+    }
+  }
+
+  // 2. Standard "LastName, FirstName" or "LastName, FirstName MiddleName"
+  if (raw.includes(', ')) {
+    const commaIdx = raw.indexOf(', ');
+    const last = raw.slice(0, commaIdx).trim();
+    const rest = raw.slice(commaIdx + 2).trim();
+
+    const words = rest.split(/\s+/).filter(Boolean);
+    if (words.length <= 1) {
       // Only one word after comma — it's the first name, no middle name
       return { lastName: last, firstName: rest, middleName: '' };
     }
-    const first = rest.slice(0, spaceIdx).trim();   // Everything before last space
-    const middle = rest.slice(spaceIdx + 1).trim();  // Last word = middle name
-    return { lastName: last, firstName: first, middleName: middle };
+
+    const lastWord = words[words.length - 1];
+
+    // Check if the last word is an initial (e.g. "M.", "S.", "M", "S")
+    const isInitial = lastWord.length === 1 || (lastWord.length <= 3 && lastWord.endsWith('.'));
+
+    // Check if the words are repeated first names, e.g. "jay jay"
+    const isRepeatedFirstName = words.length === 2 && words[0].toLowerCase() === words[1].toLowerCase();
+
+    // If it is an initial and NOT a repeated word, treat as middle initial
+    if (isInitial && !isRepeatedFirstName) {
+      const first = words.slice(0, -1).join(' ').trim();
+      return { lastName: last, firstName: first, middleName: lastWord };
+    }
+
+    // If 3 or more words (e.g. "Sacay, Pya Monteza" or "Juan Carlos Santos"), last word is likely middle name
+    if (words.length >= 3 && !isRepeatedFirstName) {
+      const first = words.slice(0, -1).join(' ').trim();
+      return { lastName: last, firstName: first, middleName: lastWord };
+    }
+
+    // Default for 2 words with no initial (e.g. "jay jay", "James Patrick", "Mary Jane"):
+    // It is a compound first name with NO middle name!
+    return { lastName: last, firstName: rest, middleName: '' };
   }
+
   // Fallback: no comma — treat whole string as firstName
-  return { lastName: '', firstName: fullName.trim(), middleName: '' };
+  return { lastName: '', firstName: raw.replace(/\u200B/g, '').trim(), middleName: '' };
 }
 
 /** Build combined full_name from parts */
-function buildFullName(lastName: string, firstName: string, middleName: string): string {
+export function buildFullName(lastName?: string, firstName?: string, middleName?: string): string {
   const last = lastName?.trim() || '';
   const first = firstName?.trim() || '';
   const mid = middleName?.trim() || '';
-  if (last) return mid ? `${last}, ${first} ${mid}` : `${last}, ${first}`;
-  return mid ? `${first} ${mid}` : first;
+  if (last) {
+    return mid ? `${last}, ${first}\u200B ${mid}` : `${last}, ${first}`;
+  }
+  return mid ? `${first}\u200B ${mid}` : first;
 }
 
 // Map Supabase snake_case → app camelCase
 function toStudent(row: any): Student {
-  const fullName = row.full_name ?? '';
-  const { lastName, firstName, middleName } = parseName(fullName);
+  const rawFullName = row.full_name ?? '';
+  const { lastName, firstName, middleName } = parseName(rawFullName);
+  const fullName = rawFullName.replace(/\u200B/g, '').trim();
   return {
     id: row.id,
     studentId: row.student_id,
@@ -147,6 +201,8 @@ let lastStudentFetch = 0;
 const CACHE_TTL = 60000; // 60 seconds
 
 export const studentService = {
+  buildFullName,
+  parseName,
   async getAll(forceRefresh = false): Promise<Student[]> {
     if (!forceRefresh && studentCache && (Date.now() - lastStudentFetch < CACHE_TTL)) {
       return [...studentCache];
@@ -207,7 +263,11 @@ export const studentService = {
 
   async update(id: string, updates: Partial<Student>): Promise<void> {
     const row: any = {};
-    if (updates.fullName !== undefined) row.full_name = updates.fullName;
+    if (updates.fullName !== undefined) {
+      row.full_name = updates.fullName;
+    } else if (updates.lastName !== undefined || updates.firstName !== undefined || updates.middleName !== undefined) {
+      row.full_name = buildFullName(updates.lastName, updates.firstName, updates.middleName);
+    }
     if (updates.email !== undefined) row.email = updates.email;
     if (updates.gradeLevel !== undefined) row.grade_level = updates.gradeLevel;
     if (updates.section !== undefined) row.section = updates.section;
@@ -243,7 +303,7 @@ export const studentService = {
           const sid = sData.student_id ? String(sData.student_id).trim() : null;
           const semail = sData.email ? String(sData.email).trim() : null;
 
-          const syncPromises: Promise<any>[] = [];
+          const syncPromises: PromiseLike<any>[] = [];
           if (sid) {
             syncPromises.push(
               supabase.from('candidates').update({ photo_url: photoVal }).eq('student_id', sid),

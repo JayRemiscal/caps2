@@ -39,6 +39,37 @@ export const electionService = {
     lastConfigFetch = 0;
   },
 
+  getElectionPhase(config: ElectionConfig | null): string {
+    if (!config) return 'No Active Election';
+    try {
+      const now = new Date();
+      const preStart = config.preElectionStart ? new Date(config.preElectionStart) : null;
+      const preEnd = config.preElectionEnd ? new Date(config.preElectionEnd) : null;
+      const votingStart = config.votingStart ? new Date(config.votingStart) : null;
+      const votingEnd = config.votingEnd ? new Date(config.votingEnd) : null;
+      const postStart = config.postElectionStart ? new Date(config.postElectionStart) : null;
+      const postEnd = config.postElectionEnd ? new Date(config.postElectionEnd) : null;
+
+      if (!preStart || isNaN(preStart.getTime())) return 'No Active Election';
+
+      if (postEnd && now > postEnd) return 'Result (Ended - Ready to Archive)';
+      if (now < preStart) return 'Election Not Started';
+      if (preEnd && now >= preStart && now <= preEnd) return 'Filing of Candidacy';
+      if (preEnd && votingStart && now > preEnd && now < votingStart) return 'Between Phases';
+      if (votingStart && votingEnd && now >= votingStart && now <= votingEnd) return 'Voting';
+      if (votingEnd && postStart && now > votingEnd && now < postStart) return 'Between Phases';
+      if (postStart && now >= postStart) return (!postEnd || now <= postEnd) ? 'Result' : 'No Active Election';
+      return 'Between Phases';
+    } catch {
+      return 'No Active Election';
+    }
+  },
+
+  async getCurrentPhase(forceRefresh = false): Promise<string> {
+    const config = await this.getConfig(forceRefresh);
+    return this.getElectionPhase(config);
+  },
+
   async getConfig(forceRefresh = false): Promise<ElectionConfig | null> {
     if (!forceRefresh && cachedConfig && (Date.now() - lastConfigFetch < 10000)) {
       return { ...cachedConfig };

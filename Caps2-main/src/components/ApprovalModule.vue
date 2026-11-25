@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { CheckCircle2, XCircle, Calendar, Clock, Users, Vote } from 'lucide-vue-next';
+import { CheckCircle2, XCircle, Calendar, Clock, Users, Vote, AlertTriangle } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import PartyListDisplay from './PartyListDisplay.vue';
 import { candidateService } from '../services/candidateService';
@@ -36,6 +36,8 @@ const ballotSetup = ref({
 });
 
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
+const currentElectionPhase = ref<string>('No Active Election');
+const isCandidacyPhase = computed(() => currentElectionPhase.value === 'Filing of Candidacy');
 let intervalId: ReturnType<typeof setInterval>;
 
 // Archive Election — clears all election data from Supabase
@@ -120,7 +122,8 @@ const loadPublishStatus = async () => {
   }
 };
 
-const updateCurrentPhase = () => {
+const updateCurrentPhase = async () => {
+  currentElectionPhase.value = await electionService.getCurrentPhase(true);
   currentPhase.value = getCurrentPhase();
 };
 
@@ -173,12 +176,14 @@ onMounted(async () => {
   }
 
   updateCurrentPhase();
-  intervalId = setInterval(updateCurrentPhase, 60000);
+  intervalId = setInterval(updateCurrentPhase, 30000);
   window.addEventListener('ballotPublished', loadPublishStatus);
+  window.addEventListener('ballotSetupChanged', updateCurrentPhase);
 });
 
 onUnmounted(() => {
   window.removeEventListener('ballotPublished', loadPublishStatus);
+  window.removeEventListener('ballotSetupChanged', updateCurrentPhase);
   clearInterval(intervalId);
 });
 
@@ -242,6 +247,13 @@ const reloadCandidates = async () => {
 };
 
 const handleApprove = async (app: ApprovalEntry) => {
+  const phase = await electionService.getCurrentPhase(true);
+  currentElectionPhase.value = phase;
+  if (phase !== 'Filing of Candidacy') {
+    alert(`Cannot approve candidate application. Candidate applications can only be accepted and approved during the "Filing of Candidacy" phase.\n\nApprovals are locked during Voting and Result phases.\nCurrent phase: "${phase}".`);
+    return;
+  }
+
   try {
     // First check if there's already a candidates record for this student
     const existingCandidates = await candidateService.getAllCandidates();
@@ -348,6 +360,13 @@ const handleApprove = async (app: ApprovalEntry) => {
 };
 // Set an approved/forwarded candidate back to pending for re-review
 const handleSetPending = async (app: ApprovalEntry) => {
+  const phase = await electionService.getCurrentPhase(true);
+  currentElectionPhase.value = phase;
+  if (phase !== 'Filing of Candidacy') {
+    alert(`Cannot modify candidate status. Candidate applications can only be modified during the "Filing of Candidacy" phase.\n\nCurrent phase is "${phase}".`);
+    return;
+  }
+
   try {
     const existingCandidates = await candidateService.getAllCandidates();
     const existing = existingCandidates.find(c => c.studentId === app.studentId);
@@ -648,6 +667,14 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
     </div>
 
     <!-- Candidates by Position -->
+    <div v-if="!isCandidacyPhase" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start sm:items-center gap-3 text-amber-900 text-sm shadow-xs">
+      <AlertTriangle class="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+      <div class="flex-1">
+        <strong class="font-bold">Application Approvals Locked:</strong> Candidate applications can only be accepted and approved during the <strong>Filing of Candidacy</strong> phase.
+        Approvals are disabled during Voting and Result phases. (Current phase: <span class="font-bold underline text-amber-950">{{ currentElectionPhase }}</span>).
+      </div>
+    </div>
+
     <div
       v-for="(positionCandidates, position) in groupedCandidates"
       :key="position"
@@ -728,7 +755,14 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
           <div v-if="!candidate.candidateStatus || candidate.candidateStatus === 'pending'" class="flex gap-2 mt-4">
             <button
               @click="handleApprove(candidate)"
-              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold rounded-lg transition-all shadow-lg"
+              :disabled="!isCandidacyPhase"
+              :class="[
+                'flex-1 px-4 py-2 flex items-center justify-center gap-2 font-bold rounded-lg transition-all shadow-md',
+                isCandidacyPhase
+                  ? 'bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white cursor-pointer'
+                  : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
+              ]"
+              :title="isCandidacyPhase ? 'Approve candidate application' : `Approvals are locked during ${currentElectionPhase}`"
             >
               <CheckCircle2 class="w-4 h-4" />
               {{ (!candidate.partyAffiliation || candidate.partyAffiliation.trim().toLowerCase() === 'independent') ? 'Approve Application' : 'Approve → Send to President' }}
@@ -739,7 +773,14 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
           <div v-if="candidate.candidateStatus === 'pending_president_approval'" class="flex gap-2 mt-4">
             <button
               @click="handleSetPending(candidate)"
-              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors"
+              :disabled="!isCandidacyPhase"
+              :class="[
+                'flex-1 px-4 py-2 flex items-center justify-center gap-2 font-semibold rounded-lg transition-colors',
+                isCandidacyPhase
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white cursor-pointer'
+                  : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
+              ]"
+              :title="isCandidacyPhase ? 'Set candidate back to pending' : `Action disabled during ${currentElectionPhase}`"
             >
               <Clock class="w-4 h-4" />
               Set Back to Pending
@@ -750,7 +791,14 @@ const presidentPendingCount = computed(() => candidates.value.filter(c => c.cand
           <div v-if="candidate.candidateStatus === 'approved'" class="flex gap-2 mt-4">
             <button
               @click="handleSetPending(candidate)"
-              class="flex-1 px-4 py-2 flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition-colors"
+              :disabled="!isCandidacyPhase"
+              :class="[
+                'flex-1 px-4 py-2 flex items-center justify-center gap-2 font-semibold rounded-lg transition-colors',
+                isCandidacyPhase
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white cursor-pointer'
+                  : 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
+              ]"
+              :title="isCandidacyPhase ? 'Set candidate back to pending' : `Action disabled during ${currentElectionPhase}`"
             >
               <Clock class="w-4 h-4" />
               Set Back to Pending

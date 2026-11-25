@@ -7,6 +7,7 @@ import { candidateService } from '../services/candidateService';
 import { partyService } from '../services/partyService';
 import { notificationService } from '../services/notificationService';
 import { emailService } from '../services/emailService';
+import { electionService } from '../services/electionService';
 
 interface Student {
   studentId: string;
@@ -149,6 +150,12 @@ onUnmounted(() => {
 
 const handleApprove = async (application: PartyApplication) => {
   if (isApproving.value) return;
+
+  const phase = await electionService.getCurrentPhase(true);
+  if (phase !== 'Filing of Candidacy') {
+    alert(`Cannot approve party member application. Applications can only be accepted during the "Filing of Candidacy" phase.\n\nCurrent phase: "${phase}". Approvals are locked during Voting and Result phases.`);
+    return;
+  }
   const alreadyApproved = applications.value.find(
     a => a.position === application.position && a.status === 'approved'
   );

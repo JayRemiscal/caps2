@@ -454,13 +454,11 @@ const handleUpdateStudent = async () => {
     return;
   }
   try {
-    // Rebuild fullName from the edited name parts
+    // Rebuild fullName from the edited name parts using studentService
     const last = (editForm.value.lastName ?? '').trim();
     const first = (editForm.value.firstName ?? '').trim();
     const mid = (editForm.value.middleName ?? '').trim();
-    const combinedFullName = last
-      ? `${last}, ${first}${mid ? ' ' + mid : ''}`
-      : first;
+    const combinedFullName = studentService.buildFullName(last, first, mid);
     const updateData = { ...editForm.value, fullName: combinedFullName };
 
     await studentService.update(editingStudent.value.id, updateData as any);
@@ -662,10 +660,12 @@ const handleAddStudent = async () => {
     return;
   }
 
-  // Build fullName from parts before saving
-  const combinedFullName = newStudent.value.lastName
-    ? `${newStudent.value.lastName}, ${newStudent.value.firstName}${newStudent.value.middleName ? ' ' + newStudent.value.middleName : ''}`
-    : newStudent.value.firstName;
+  // Build fullName from parts before saving using studentService
+  const combinedFullName = studentService.buildFullName(
+    newStudent.value.lastName,
+    newStudent.value.firstName,
+    newStudent.value.middleName
+  );
 
   const studentObj: Student = {
     ...newStudent.value,
@@ -857,10 +857,12 @@ const handleImportCSV = (event: Event) => {
             validatedBehaviorGrade = 'D';
           }
 
-          // Build combined fullName from separate parts
-          const combinedFullName = lastName
-            ? `${lastName}, ${firstName}${middleName ? ' ' + middleName : ''}`
-            : firstName;
+          // Build combined fullName from separate parts using studentService
+          const combinedFullName = studentService.buildFullName(
+            lastName,
+            firstName,
+            middleName
+          );
 
           const student: Student = {
             id: `student_${Date.now()}_${i}`,

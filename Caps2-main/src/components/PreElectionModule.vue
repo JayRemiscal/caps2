@@ -678,14 +678,17 @@ const downloadApplication = async () => {
               <p class="text-gray-600 mb-6">
                 You have a saved draft. Click below to continue where you left off and complete your candidacy application.
               </p>
-              <ActionButton
-                @click="openCandidacyForm"
-                variant="primary"
-                :icon="FileText"
-                size="lg"
-              >
-                Continue Draft
-              </ActionButton>
+              <div class="flex justify-center">
+                <ActionButton
+                  @click="openCandidacyForm"
+                  variant="primary"
+                  :icon="FileText"
+                  size="lg"
+                  class="mx-auto"
+                >
+                  Continue Draft
+                </ActionButton>
+              </div>
             </Card>
           </div>
 
@@ -698,14 +701,17 @@ const downloadApplication = async () => {
               <p class="text-gray-600 mb-6">
                 Apply as a candidate for the Student Council Election. Complete the application form to get started.
               </p>
-              <ActionButton
-                @click="openCandidacyForm"
-                variant="primary"
-                :icon="FileText"
-                size="lg"
-              >
-                Start Application
-              </ActionButton>
+              <div class="flex justify-center">
+                <ActionButton
+                  @click="openCandidacyForm"
+                  variant="primary"
+                  :icon="FileText"
+                  size="lg"
+                  class="mx-auto"
+                >
+                  Start Application
+                </ActionButton>
+              </div>
             </Card>
           </div>
 

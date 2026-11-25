@@ -5,6 +5,7 @@ import ImageWithFallback from './common/ImageWithFallback.vue';
 import BaseModal from './common/BaseModal.vue';
 import type { Candidate } from '../App.vue';
 import { candidateService } from '../services/candidateService';
+import { electionService } from '../services/electionService';
 import { studentService } from '../services/studentService';
 import { incidentService } from '../services/incidentService';
 import { recommendationService } from '../services/recommendationService';
@@ -267,12 +268,22 @@ watch(() => props.candidates, (candList) => {
 
 
 
+const currentElectionPhase = ref<string>('No Active Election');
+const isCandidacyPhase = computed(() => currentElectionPhase.value === 'Filing of Candidacy');
+
+const loadPhase = async () => {
+  currentElectionPhase.value = await electionService.getCurrentPhase(true);
+};
+
 onMounted(() => {
   loadForwardedIds();
+  loadPhase();
   window.addEventListener('candidatesUpdated', loadForwardedIds);
+  window.addEventListener('ballotSetupChanged', loadPhase);
 });
 onUnmounted(() => {
   window.removeEventListener('candidatesUpdated', loadForwardedIds);
+  window.removeEventListener('ballotSetupChanged', loadPhase);
 });
 
 const positions = ['President', 'Vice President for Religious Affairs', 'Vice President for Social Affairs', 'Vice President for Records', 'Vice President for Business and Finance', 'Executive Director for Sports', 'Executive Director for Literature, Music and Arts', 'Executive Director of Publication'];
@@ -337,8 +348,9 @@ const getStageInfo = (stage: ApprovalStage) => {
   }
 };
 
-// Check if current user can approve this candidate
+// Check if current user can approve this candidate (only allowed during Filing of Candidacy)
 const canApprove = (candidate: Candidate): boolean => {
+  if (!isCandidacyPhase.value) return false;
   const stage = getApprovalStage(candidate);
   if (stage !== 'pending-admin') return false;
   return props.userRole === 'admin';
@@ -363,6 +375,13 @@ const showSuccessNotification = (message: string) => {
 
 // Handle approve — CeSA admin final approval
 const handleApprove = async (candidate: Candidate) => {
+  const phase = await electionService.getCurrentPhase(true);
+  currentElectionPhase.value = phase;
+  if (phase !== 'Filing of Candidacy') {
+    alert(`Cannot approve candidate. Candidate applications can only be accepted and approved during the "Filing of Candidacy" phase.\n\nApprovals are locked during Voting and Result phases.\nCurrent phase: "${phase}".`);
+    return;
+  }
+
   const history = candidate.approvalHistory || [];
   const newHistoryEntry: ApprovalHistoryEntry = {
     role: getRoleDisplayName(props.userRole),
@@ -524,6 +543,15 @@ const handleApprove = async (candidate: Candidate) => {
 
 // Handle reject
 const handleReject = async (candidate: Candidate) => {
+  const phase = await electionService.getCurrentPhase(true);
+  currentElectionPhase.value = phase;
+  if (phase !== 'Filing of Candidacy') {
+    alert(`Cannot reject candidate. Candidate applications can only be modified during the "Filing of Candidacy" phase.\n\nCurrent phase: "${phase}".`);
+    showRejectModal.value = null;
+    rejectComment.value = '';
+    return;
+  }
+
   const history = candidate.approvalHistory || [];
   const newHistoryEntry: ApprovalHistoryEntry = {
     role: getRoleDisplayName(props.userRole),
@@ -822,6 +850,15 @@ const pendingCount = computed(() => {
         </button>
       </div>
 
+      <!-- Phase notice when approvals are locked -->
+      <div v-if="!isCandidacyPhase" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start sm:items-center gap-3 text-amber-900 text-sm shadow-xs">
+        <AlertCircle class="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
+        <div class="flex-1">
+          <strong class="font-bold">Application Approvals Locked:</strong> Candidate applications can only be accepted and approved during the <strong>Filing of Candidacy</strong> phase.
+          Approvals are disabled during Voting and Result phases. (Current phase: <span class="font-bold underline text-amber-950">{{ currentElectionPhase }}</span>).
+        </div>
+      </div>
+
       <!-- ── Search & Filters ── -->
       <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
         <div class="flex flex-col sm:flex-row gap-2">
@@ -1109,26 +1146,32 @@ const pendingCount = computed(() => {
                           <button @click="viewingCandidate = candidate"
                             @mouseenter="preloadCandidateDetails(candidate)"
                             @focus="preloadCandidateDetails(candidate)"
-                            class="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 bg-[#003399] hover:bg-[#002266] text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs flex-1 justify-center whitespace-nowrap min-h-[34px]">
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#003399] hover:bg-[#002266] text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs cursor-pointer whitespace-nowrap min-h-[34px]">
                             <Eye class="w-3.5 h-3.5 flex-shrink-0" />
                             <span class="whitespace-nowrap">View Details</span>
                           </button>
                           <template v-if="canApprove(candidate) && !isPrincipal">
                             <button @click="handleApprove(candidate)"
                               style="background-color: #16a34a;"
-                              class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs flex-1 justify-center cursor-pointer whitespace-nowrap min-h-[34px]">
+                              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs cursor-pointer whitespace-nowrap min-h-[34px]">
                               <CheckCircle2 class="w-3.5 h-3.5 flex-shrink-0" />
                               <span>Approve</span>
                             </button>
                             <button @click="showRejectModal = candidate.id"
                               style="background-color: #dc2626;"
-                              class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs flex-1 justify-center cursor-pointer whitespace-nowrap min-h-[34px]">
+                              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs cursor-pointer whitespace-nowrap min-h-[34px]">
                               <XCircle class="w-3.5 h-3.5 flex-shrink-0" />
                               <span>Reject</span>
                             </button>
                           </template>
+                          <span v-else-if="getApprovalStage(candidate) === 'pending-admin' && !isCandidacyPhase && isMainAdmin"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg whitespace-nowrap min-h-[34px]"
+                            title="Candidate approvals are locked outside Filing of Candidacy phase">
+                            <Clock class="w-3.5 h-3.5 flex-shrink-0 text-amber-500" />
+                            <span>Approvals Locked ({{ currentElectionPhase }})</span>
+                          </span>
                           <button v-if="isMainAdmin" @click="handleDeleteCandidate(candidate.id)"
-                            class="w-8 h-8 flex items-center justify-center bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-lg border border-red-200 transition-all flex-shrink-0 shadow-xs cursor-pointer min-h-[34px]"
+                            class="w-8 h-8 flex items-center justify-center bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-lg border border-red-200 transition-all flex-shrink-0 shadow-xs cursor-pointer min-h-[34px] ml-auto"
                             title="Delete Candidate">
                             <Trash2 class="w-3.5 h-3.5" />
                           </button>
