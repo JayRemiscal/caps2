@@ -121,6 +121,16 @@ function saveSession() {
 
 function clearSession() {
   localStorage.removeItem(SESSION_KEY);
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key && key.startsWith('cesa_voter_otp_')) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach(k => sessionStorage.removeItem(k));
+  } catch {}
 }
 
 function restoreSession() {

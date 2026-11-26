@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { User, Key, CheckCircle2, Lock, AlertCircle, Vote as VoteIcon, X, Shield, AlertTriangle, Mail } from 'lucide-vue-next';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import PageContainer from './ui/page-container.vue';
@@ -45,12 +45,94 @@ const ballotPublished = ref(false);
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
 const currentVoterId = ref('');
 const authError = ref('');
+const resendMessage = ref('');
 const currentStudent = ref<any>(null);
 const showVerificationModal = ref(false);
 const verificationStudentId = ref('');
 const verificationError = ref('');
 const isLoading = ref(true);
 const isSubmittingVote = ref(false);
+
+const OTP_STORAGE_PREFIX = 'cesa_voter_otp_';
+const OTP_EXPIRY_MS = 15 * 60 * 1000; // 15 minutes
+
+const getStorageKey = (id: string) => `${OTP_STORAGE_PREFIX}${id.trim().toLowerCase()}`;
+
+const saveVotingState = () => {
+  const id = studentId.value || props.currentStudentId;
+  if (!id) return;
+  try {
+    const state = {
+      studentId: id,
+      otpSent: otpSent.value,
+      actualOtp: actualOtp.value,
+      authOtp: authOtp.value,
+      isAuthenticated: isAuthenticated.value,
+      currentVoterId: currentVoterId.value,
+      selectedCandidates: selectedCandidates.value,
+      timestamp: Date.now(),
+    };
+    sessionStorage.setItem(getStorageKey(id), JSON.stringify(state));
+  } catch (err) {
+    console.warn('Failed to save voting state to sessionStorage:', err);
+  }
+};
+
+const clearVotingStorage = (id?: string) => {
+  const targetId = id || studentId.value || props.currentStudentId;
+  if (!targetId) return;
+  try {
+    sessionStorage.removeItem(getStorageKey(targetId));
+  } catch (err) {
+    console.warn('Failed to clear voting state from sessionStorage:', err);
+  }
+};
+
+const restoreVotingState = (targetId: string) => {
+  try {
+    const raw = sessionStorage.getItem(getStorageKey(targetId));
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return;
+
+    if (parsed.timestamp && Date.now() - parsed.timestamp > OTP_EXPIRY_MS) {
+      clearVotingStorage(targetId);
+      return;
+    }
+
+    if (parsed.actualOtp && parsed.otpSent) {
+      otpSent.value = true;
+      actualOtp.value = parsed.actualOtp;
+      if (parsed.authOtp) authOtp.value = parsed.authOtp;
+    }
+
+    if (parsed.isAuthenticated) {
+      isAuthenticated.value = true;
+      currentVoterId.value = parsed.currentVoterId || targetId.toLowerCase();
+      if (parsed.selectedCandidates) {
+        selectedCandidates.value = parsed.selectedCandidates;
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to restore voting state from sessionStorage:', err);
+  }
+};
+
+watch(authOtp, () => {
+  if (otpSent.value && !isAuthenticated.value) {
+    saveVotingState();
+  }
+});
+
+watch(selectedCandidates, () => {
+  if (isAuthenticated.value) {
+    saveVotingState();
+  }
+}, { deep: true });
+
+watch(() => props.currentStudentId, (newId) => {
+  if (newId) checkAutoAuth();
+});
 
 const calculateElectionPhase = async (): Promise<'pre-election' | 'voting' | 'post-election' | 'none'> => {
   try {
@@ -118,19 +200,22 @@ onMounted(async () => {
 });
 
 const checkAutoAuth = async () => {
-  if (props.currentStudentId && !isAuthenticated.value && !hasVoted.value) {
+  const targetStudentId = props.currentStudentId || studentId.value;
+  if (targetStudentId && !hasVoted.value) {
     try {
-      const student = await studentService.getById(props.currentStudentId);
+      const student = await studentService.getById(targetStudentId);
       if (student) {
         const alreadyVoted = student.hasVoted || await voteService.hasVoted(student.studentId);
         if (alreadyVoted) {
           hasVoted.value = true;
+          clearVotingStorage(targetStudentId);
           return;
         }
-        // Pre-fill the student ID so they only need to enter their password
-        studentId.value = props.currentStudentId;
+        // Pre-fill the student ID
+        studentId.value = targetStudentId;
         currentStudent.value = student;
-        // Do NOT auto-authenticate — require password confirmation
+        // Restore persistent OTP/auth state if user navigated to another tab and returned
+        restoreVotingState(targetStudentId);
       }
     } catch (error) {
       console.error('Failed to pre-fill auth:', error);
@@ -164,6 +249,7 @@ const uniquePositions = computed(() => {
 const handleSendOTP = async (e?: Event) => {
   if (e) e.preventDefault();
   authError.value = '';
+  resendMessage.value = '';
   isSendingOTP.value = true;
   try {
     const student = currentStudent.value ?? await studentService.getById(studentId.value);
@@ -174,6 +260,7 @@ const handleSendOTP = async (e?: Event) => {
     const alreadyVoted = student.hasVoted || await voteService.hasVoted(student.studentId);
     if (alreadyVoted) {
       hasVoted.value = true;
+      clearVotingStorage();
       return;
     }
     if (!student.email) {
@@ -188,6 +275,7 @@ const handleSendOTP = async (e?: Event) => {
     await emailService.sendOTP(student.email, generatedOtp, student.fullName);
     
     otpSent.value = true;
+    saveVotingState();
   } catch (error: any) {
     console.error('Failed to send OTP:', error);
     authError.value = `Failed to send OTP: ${error.message || 'Unknown error'}`;
@@ -196,9 +284,50 @@ const handleSendOTP = async (e?: Event) => {
   }
 };
 
+const handleResendOTP = async () => {
+  if (isSendingOTP.value) return;
+  authError.value = '';
+  resendMessage.value = '';
+  isSendingOTP.value = true;
+  try {
+    const student = currentStudent.value ?? await studentService.getById(studentId.value);
+    if (!student) {
+      authError.value = 'Student ID not found. Only registered students can vote.';
+      return;
+    }
+    const alreadyVoted = student.hasVoted || await voteService.hasVoted(student.studentId);
+    if (alreadyVoted) {
+      hasVoted.value = true;
+      clearVotingStorage();
+      return;
+    }
+    if (!student.email) {
+      authError.value = 'We found your account, but there is no email configured to receive the OTP.';
+      return;
+    }
+
+    currentStudent.value = student;
+    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    actualOtp.value = generatedOtp;
+    authOtp.value = '';
+
+    await emailService.sendOTP(student.email, generatedOtp, student.fullName);
+
+    otpSent.value = true;
+    resendMessage.value = 'New code sent to your email!';
+    saveVotingState();
+  } catch (error: any) {
+    console.error('Failed to resend OTP:', error);
+    authError.value = `Failed to resend OTP: ${error.message || 'Unknown error'}`;
+  } finally {
+    isSendingOTP.value = false;
+  }
+};
+
 const handleAuth = async (e: Event) => {
   e.preventDefault();
   authError.value = '';
+  resendMessage.value = '';
   
   if (!authOtp.value.trim()) {
     authError.value = 'Please enter the 6-digit OTP sent to your email.';
@@ -208,12 +337,14 @@ const handleAuth = async (e: Event) => {
   if (authOtp.value !== actualOtp.value) {
     authError.value = 'Incorrect OTP. Please check your email and try again.';
     authOtp.value = '';
+    saveVotingState();
     return;
   }
   
   currentVoterId.value = studentId.value.toLowerCase();
   isAuthenticated.value = true;
   authOtp.value = '';
+  saveVotingState();
 };
 
 const handleVoteSelection = (position: string, candidateId: string) => {
@@ -225,6 +356,7 @@ const handleVoteSelection = (position: string, candidateId: string) => {
   } else {
     selectedCandidates.value = { ...selectedCandidates.value, [position]: candidateId };
   }
+  saveVotingState();
 };
 
 const handleSubmitVote = () => {
@@ -253,6 +385,7 @@ const handleVerifyAndSubmit = async () => {
   try {
     await voteService.castVote(currentVoterId.value, selectedCandidates.value);
     await studentService.markVoted(currentVoterId.value);
+    clearVotingStorage(currentVoterId.value);
     showVerificationModal.value = false;
     hasVoted.value = true;
     window.dispatchEvent(new Event('studentsUpdated'));
@@ -405,14 +538,27 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
               placeholder="Enter the OTP from your email"
             />
             
-            <p class="text-xs text-[#003399] cursor-pointer hover:underline text-right" @click="otpSent = false">
-              Didn't receive it? Click to resend.
-            </p>
+            <div class="flex items-center justify-between text-xs mt-1 mb-2">
+              <span v-if="resendMessage" class="text-emerald-600 font-semibold flex items-center gap-1">
+                <CheckCircle2 class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                <span>{{ resendMessage }}</span>
+              </span>
+              <span v-else></span>
+              <button
+                type="button"
+                :disabled="isSendingOTP"
+                @click="handleResendOTP"
+                class="text-[#003399] hover:underline cursor-pointer font-medium disabled:opacity-50 ml-auto"
+              >
+                {{ isSendingOTP ? 'Sending new OTP...' : "Didn't receive it? Click to resend." }}
+              </button>
+            </div>
 
             <ActionButton
               type="submit"
               variant="success"
               fullWidth
+              :disabled="isSendingOTP"
             >
               <Shield class="w-4 h-4 mr-2" />
               Verify & Access Ballot
