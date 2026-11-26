@@ -68,7 +68,7 @@ const config = ref<ElectionConfig>({
   votingEnd: '',
   postElectionStart: '',
   postElectionEnd: '',
-  title: 'Student Council Election 2024',
+  title: 'Student Council Election',
   description: 'Annual student council election',
 });
 
