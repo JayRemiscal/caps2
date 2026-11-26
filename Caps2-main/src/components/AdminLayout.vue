@@ -41,6 +41,7 @@ import {
   Check
 } from 'lucide-vue-next';
 import BaseModal from './common/BaseModal.vue';
+import { getAcademicYear } from '../utils/academicYear';
 
 interface Props {
   activeModule: string;
@@ -655,7 +656,7 @@ const currentHeaderInfo = computed(() => {
     case 'dashboard':
       return {
         title: 'Election Dashboard',
-        subtitle: 'Overview of Student Council Election System • Academic Year 2026-2027 • Mindanao Mission Academy',
+        subtitle: `Overview of Student Council Election System • Academic Year ${getAcademicYear()} • Mindanao Mission Academy`,
         icon: TrendingUp
       };
     case 'election':

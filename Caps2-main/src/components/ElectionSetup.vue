@@ -24,6 +24,7 @@ import { Calendar } from './ui/calendar';
 import TimePicker from './ui/time-picker.vue';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { type DateValue, CalendarDate, today, getLocalTimeZone } from '@internationalized/date';
+import { getAcademicYear } from '../utils/academicYear';
 
 type ElectionPhase = 'pre-election' | 'voting' | 'post-election';
 
@@ -455,7 +456,7 @@ const getPhaseDescription = (phase: ElectionPhase) => {
               <Input
                 v-model="config.title"
                 class="bg-white border border-slate-300 text-slate-900 h-10 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl shadow-2xs transition-all text-sm"
-                placeholder="Enter election title (e.g. Student Council Election 2026-2027)"
+                :placeholder="`Enter election title (e.g. Student Council Election ${getAcademicYear()})`"
                 :disabled="isFormDisabled"
               />
               <p class="text-slate-400 text-xs">Official title displayed on student and voting portals</p>

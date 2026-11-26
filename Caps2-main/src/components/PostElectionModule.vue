@@ -11,6 +11,7 @@ import { activityLogService } from '../services/activityLogService';
 import { generateReportHTML, openReportBlob } from '../utils/reportGenerator';
 import Skeleton from './ui/skeleton.vue';
 import BaseModal from './common/BaseModal.vue';
+import { getAcademicYear } from '../utils/academicYear';
 
 interface ElectionResult {
   position: string;
@@ -47,8 +48,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const currentYear = new Date().getFullYear();
-const currentAcademicYear = ref(`${currentYear}-${currentYear + 1}`);
+const currentAcademicYear = ref(getAcademicYear());
 
 const showArchive = ref(false);
 const archivedElections = ref<ArchivedElection[]>([]);
@@ -79,6 +79,9 @@ const electionConfigId = ref<number | undefined>(undefined);
 const syncElectionConfig = (config: any) => {
   if (config) {
     electionConfigId.value = config.id;
+    if (config.electionName) {
+      currentAcademicYear.value = getAcademicYear(new Date(), config.electionName);
+    }
     isResultsPublished.value = config.resultsPublished ?? false;
     isVotingEnded.value = new Date() > new Date(config.votingEnd);
     const now = new Date();

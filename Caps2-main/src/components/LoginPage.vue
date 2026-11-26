@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Clock, KeyRound, Send, X, CheckCircle } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import BaseModal from './common/BaseModal.vue';
@@ -9,6 +9,8 @@ import { rbacService } from '../services/rbacService';
 import { rateLimitService, type RateLimitStatus } from '../services/rateLimitService';
 import { emailService } from '../services/emailService';
 import { notificationService } from '../services/notificationService';
+import { electionService } from '../services/electionService';
+import { getAcademicYear, getCopyrightText } from '../utils/academicYear';
 
 type Role = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair';
 
@@ -33,6 +35,9 @@ const error           = ref('');
 const isLoading       = ref(false);
 const detectedRole    = ref<string | null>(null);
 const rateLimitStatus = ref<RateLimitStatus>(rateLimitService.check());
+
+const currentAcademicYear = ref(getAcademicYear());
+const copyrightNotice = computed(() => getCopyrightText(new Date(), currentAcademicYear.value));
 
 // Forgot Password Modal State
 const showForgotModal = ref(false);
@@ -218,11 +223,17 @@ const startCountdown = () => {
   }, 1000);
 };
 
-onMounted(() => {
+onMounted(async () => {
   updateRateLimit();
   if (rateLimitStatus.value.isBlocked) {
     startCountdown();
   }
+  try {
+    const config = await electionService.getConfig();
+    if (config?.electionName) {
+      currentAcademicYear.value = getAcademicYear(new Date(), config.electionName);
+    }
+  } catch (_) {}
 });
 
 onUnmounted(() => {
@@ -353,7 +364,7 @@ const handleSubmit = async (e: Event) => {
             </div>
           </div>
         </div>
-        <p class="brand-year">Academic Year 2026–2027</p>
+        <p class="brand-year">Academic Year {{ currentAcademicYear }}</p>
       </div>
 
       <!-- Right: Login Form -->
@@ -467,7 +478,7 @@ const handleSubmit = async (e: Event) => {
               </button>
             </form>
 
-            <p class="form-footer">© 2026–2027 Mindanao Mission Academy</p>
+            <p class="form-footer">{{ copyrightNotice }}</p>
           </div>
         </div>
       </div>
