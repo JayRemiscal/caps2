@@ -42,6 +42,7 @@ const electionConfig = ref<ElectionConfig | null>(null);
 const showAccountSettings = ref(false);
 const activeSettingsView = ref<'menu' | 'profile' | 'edit-profile' | 'change-password' | 'activity' | 'notifications'>('menu');
 const currentPhase = ref<'pre-election' | 'voting' | 'post-election' | 'none'>('none');
+const electionPhaseName = ref<string>('No Active Election');
 const ballotPublished = ref(false);
 const hasApprovedCandidates = ref(false);
 const isLoading = ref(true);
@@ -128,11 +129,12 @@ const handleChangePassword = async () => {
 
 const loadData = async () => {
   try {
-    const config = await electionService.getConfig();
+    const config = await electionService.getConfig(true);
     if (!config) {
       currentPhase.value = 'none';
       ballotPublished.value = false;
       electionConfig.value = null;
+      electionPhaseName.value = 'No Active Election';
       isLoading.value = false;
       return;
     }
@@ -151,19 +153,15 @@ const loadData = async () => {
       description: config.description ?? '',
     };
 
-    // Calculate phase from dates
-    const now = new Date();
-    const preStart = new Date(config.preElectionStart);
-    const preEnd = new Date(config.preElectionEnd);
-    const votingStart = new Date(config.votingStart);
-    const votingEnd = new Date(config.votingEnd);
-    const postStart = new Date(config.postElectionStart);
+    // Calculate phase using centralized electionService
+    const phaseName = electionService.getElectionPhase(config);
+    electionPhaseName.value = phaseName;
 
-    if (now >= preStart && now <= preEnd) {
+    if (phaseName === 'Filing of Candidacy') {
       currentPhase.value = 'pre-election';
-    } else if (now >= votingStart && now <= votingEnd) {
+    } else if (phaseName === 'Voting') {
       currentPhase.value = 'voting';
-    } else if (now >= postStart) {
+    } else if (phaseName === 'Result' || phaseName.startsWith('Result')) {
       currentPhase.value = 'post-election';
     } else {
       currentPhase.value = 'none';
@@ -171,6 +169,8 @@ const loadData = async () => {
   } catch (e) {
     console.error('Failed to load election config:', e);
     currentPhase.value = 'none';
+    electionPhaseName.value = 'No Active Election';
+    electionConfig.value = null;
   }
 
   try {
@@ -207,41 +207,67 @@ onMounted(async () => {
 });
 
 const getPhaseInfo = () => {
-  if (!electionConfig.value) return { 
-    title: 'Election Information', 
-    description: 'Loading...', 
-    icon: Users, 
-    color: 'bg-gray-100' 
-  };
+  if (isLoading.value) {
+    return { 
+      title: 'Election Information', 
+      description: 'Loading election details...', 
+      icon: Users, 
+      variant: 'neutral' as const
+    };
+  }
 
-  switch (currentPhase.value) {
-    case 'pre-election':
+  if (!electionConfig.value || electionPhaseName.value === 'No Active Election') {
+    return {
+      title: 'No Active Election',
+      description: 'There is currently no active election scheduled. Please check back later.',
+      icon: AlertCircle,
+      variant: 'neutral' as const
+    };
+  }
+
+  switch (electionPhaseName.value) {
+    case 'Filing of Candidacy':
       return {
         title: 'Filing of Candidacy',
-        description: 'Students can apply as candidates during this period',
+        description: 'Students can apply as candidates during this period.',
         icon: Users,
-        color: 'bg-amber-100'
+        variant: 'warning' as const
       };
-    case 'voting':
+    case 'Voting':
       return {
         title: 'Voting',
-        description: 'Cast your vote now! Election is in progress',
+        description: 'Cast your vote now! The election is officially in progress.',
         icon: Vote,
-        color: 'bg-indigo-100'
+        variant: 'info' as const
       };
-    case 'post-election':
+    case 'Result':
+    case 'Result (Ended - Ready to Archive)':
       return {
         title: 'Result',
-        description: 'Election completed. View the results',
+        description: 'Election has concluded. View the official results.',
         icon: Trophy,
-        color: 'bg-green-500'
+        variant: 'success' as const
+      };
+    case 'Election Not Started':
+      return {
+        title: 'Election Not Started',
+        description: 'The election schedule has been set but has not started yet. Please check the timeline below.',
+        icon: Calendar,
+        variant: 'neutral' as const
+      };
+    case 'Between Phases':
+      return {
+        title: 'Between Election Phases',
+        description: 'The current phase has concluded. The next phase will begin according to the election schedule.',
+        icon: AlertCircle,
+        variant: 'neutral' as const
       };
     default:
       return {
         title: 'No Active Election',
         description: 'There is currently no active election. Please check back later.',
         icon: AlertCircle,
-        color: 'bg-gray-100'
+        variant: 'neutral' as const
       };
   }
 };
@@ -269,12 +295,7 @@ const getPhaseInfo = () => {
       <!-- Election Status Card -->
       <InfoCard
         :title="getPhaseInfo().title"
-        :variant="
-          currentPhase === 'voting' ? 'info' :
-          currentPhase === 'pre-election' ? 'warning' :
-          currentPhase === 'post-election' ? 'success' :
-          'neutral'
-        "
+        :variant="getPhaseInfo().variant"
         :icon="getPhaseInfo().icon"
       >
         <p>{{ getPhaseInfo().description }}</p>
