@@ -578,12 +578,6 @@ const downloadApplication = async () => {
 <template>
   <PageContainer>
     <div class="space-y-4 sm:space-y-8">
-      <PageHeader
-        title="Apply as Candidate"
-        description="Submit your candidacy application for the Student Council Election"
-        :icon="FileText"
-      />
-
       <CandidacyForm 
         v-if="showCandidacyForm"
         :currentStudent="currentStudent"
