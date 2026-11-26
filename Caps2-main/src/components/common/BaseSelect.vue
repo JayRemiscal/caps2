@@ -55,11 +55,26 @@ const normalizedOptions = computed<SelectOption[]>(() => {
 
 // Selected label
 const selectedLabel = computed(() => {
+  const currentVal = props.modelValue !== null && props.modelValue !== undefined
+    ? String(props.modelValue)
+    : '';
+
+  // Look for a matching option in normalizedOptions (including options with value: '' like 'All Grades')
+  const found = normalizedOptions.value.find(o => String(o.value) === currentVal);
+  if (found) {
+    // If modelValue is null/undefined and no option specifically has value null/undefined, show placeholder
+    if ((props.modelValue === null || props.modelValue === undefined) && found.value !== props.modelValue) {
+      return '';
+    }
+    return found.label;
+  }
+
+  // If no match found and modelValue is empty/null/undefined, fall back to empty string (triggering placeholder)
   if (props.modelValue === '' || props.modelValue === null || props.modelValue === undefined) {
     return '';
   }
-  const found = normalizedOptions.value.find(o => String(o.value) === String(props.modelValue));
-  return found ? found.label : String(props.modelValue);
+
+  return String(props.modelValue);
 });
 
 // Filtered options based on search
