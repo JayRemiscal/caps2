@@ -666,7 +666,7 @@ const currentHeaderInfo = computed(() => {
       };
     case 'positions':
       return {
-        title: 'Position Management',
+        title: 'Council Positions List',
         subtitle: 'View official positions and candidate counts for the election',
         icon: List
       };
@@ -681,7 +681,7 @@ const currentHeaderInfo = computed(() => {
       };
     case 'student-management':
       return {
-        title: 'Student Management',
+        title: 'Student List',
         subtitle: 'Manage registered student voters, import records, and monitor turnout',
         icon: UserCheck
       };
