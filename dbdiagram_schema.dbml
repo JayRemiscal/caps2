@@ -1,0 +1,347 @@
+// ============================================================
+// CeSA Student Council Election System — Exact Supabase Schema
+// Generated directly from live Supabase PostgreSQL DDL
+// Total Tables: 19
+// Compatible with: https://dbdiagram.io
+// ============================================================
+
+// ─── 1. USER & ACCESS CONTROL ──────────────────────────────
+
+Table admin_accounts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email text [unique, not null]
+  password text [not null]
+  full_name text [not null, default: 'CeSA Admin']
+  created_at timestamp [not null, default: `now()`]
+}
+
+Table sub_admins {
+  id text [pk]
+  full_name text [not null]
+  email text [unique, not null]
+  password text [not null]
+  role text [not null, note: 'principal | teacher | registrar | studentaffair']
+  teacher_type text [note: 'adviser | subject']
+  grade_level text
+  section text
+  subject_field text
+  created_at timestamp [not null, default: `now()`]
+  created_by text [not null]
+}
+
+Table students {
+  id text [pk]
+  student_id text [unique, not null]
+  full_name text [not null]
+  email text [unique]
+  grade_level text [not null]
+  section text [not null]
+  current_section text
+  previous_section text
+  gwa numeric
+  religion text
+  status text [not null, default: 'active', note: 'active | inactive']
+  is_transferee boolean [not null, default: false]
+  has_voted boolean [not null, default: false]
+  is_candidate boolean [not null, default: false]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+  age integer
+  gender text
+  lrn text
+  contact_number text
+  home_address text
+  is_baptized boolean
+  password text
+  behavior_grade text
+  profile_photo text
+  transfer_date date
+}
+
+// ─── 2. ELECTION CONFIGURATION & POSITIONS ──────────────────
+
+Table election_config {
+  id integer [pk, increment]
+  election_name text [not null]
+  description text
+  pre_election_start timestamp [not null]
+  pre_election_end timestamp [not null]
+  voting_start timestamp [not null]
+  voting_end timestamp [not null]
+  post_election_start timestamp [not null]
+  post_election_end timestamp
+  ballot_published boolean [not null, default: false]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+  results_published boolean [not null, default: false]
+  created_by_admin text
+}
+
+Table positions {
+  id text [pk]
+  title text [unique, not null]
+  display_order smallint [not null, default: 0]
+  max_winners smallint [not null, default: 1]
+  created_at timestamp [not null, default: `now()`]
+  election_config_id integer
+}
+
+Table election_archives {
+  id text [pk]
+  title text [not null]
+  date text [not null]
+  academic_year text [default: '2024-2025']
+  total_votes integer [default: 0]
+  valid_votes integer [default: 0]
+  invalid_votes integer [default: 0]
+  turnout_rate text [default: '0.0%']
+  results jsonb [default: `'[]'`]
+  created_at timestamp [default: `now()`]
+  election_config_id integer
+}
+
+// ─── 3. PARTIES & CANDIDACY ─────────────────────────────────
+
+Table parties {
+  id text [pk]
+  party_name text [unique, not null]
+  creator_student_id text [not null]
+  description text
+  status text [not null, default: 'pending', note: 'pending | approved | rejected']
+  reviewed_by text
+  reviewed_at timestamp
+  reviewer_note text
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Table party_members {
+  id integer [pk, increment]
+  party_id text [not null]
+  student_id text [not null]
+  joined_at timestamp [not null, default: `now()`]
+}
+
+Table party_applications {
+  id text [pk]
+  party_name text [not null]
+  student_id text [not null]
+  student_name text
+  student_email text
+  grade_level text
+  position text
+  candidacy_application_id text
+  status text [not null, default: 'pending']
+  reviewed_date timestamp
+  reviewer_note text
+  created_at timestamp [default: `now()`]
+}
+
+Table candidacy_applications {
+  id text [pk]
+  student_id text [not null]
+  full_name text [not null]
+  email text
+  grade_level text [not null]
+  position_applying text [not null]
+  platform_statement text
+  party_affiliation text
+  photo_url text
+  reason_for_joining text
+  status text [not null, default: 'draft', note: 'draft | submitted | approved | rejected']
+  submitted_date timestamp
+  reviewed_by text
+  reviewed_date timestamp
+  reviewer_note text
+  is_draft boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Table candidates {
+  id text [pk]
+  student_id text [not null]
+  full_name text [not null]
+  email text
+  grade_level text [not null]
+  position text [not null]
+  platform text
+  photo_url text
+  party_affiliation text
+  status text [not null, default: 'pending', note: 'pending | approved | rejected']
+  application_date timestamp [not null, default: `now()`]
+  vote_count integer [not null, default: 0]
+}
+
+// ─── 4. VOTING & BALLOTING ──────────────────────────────────
+
+Table votes {
+  id integer [pk, increment]
+  voter_id text [unique, not null]
+  voted_at timestamp [not null, default: `now()`]
+}
+
+Table vote_choices {
+  id integer [pk, increment]
+  vote_id integer [not null]
+  position text [not null]
+  candidate_id text [not null]
+}
+
+// ─── 5. ACADEMIC & DISCIPLINARY RECORDS ─────────────────────
+
+Table teacher_recommendations {
+  id text [pk]
+  teacher_name text [not null]
+  teacher_email text [not null]
+  student_id text [not null]
+  student_name text [not null]
+  remarks text [not null]
+  date_submitted timestamp [not null, default: `now()`]
+  status text [not null, default: 'submitted', note: 'submitted | counted']
+}
+
+Table teacher_student_connections {
+  id text [pk]
+  teacher_email text [not null]
+  student_id text [not null]
+  connection_type text [not null, default: 'current', note: 'previous | current']
+  created_at timestamp [not null, default: `now()`]
+}
+
+Table incident_records {
+  id text [pk]
+  student_id text [not null]
+  student_name text [not null]
+  reason text [not null]
+  record_type text [not null, default: 'incident', note: 'incident | behavior']
+  created_by text [not null]
+  created_at timestamp [not null, default: `now()`]
+}
+
+Table student_info_requests {
+  id uuid [pk, default: `gen_random_uuid()`]
+  student_id text [not null]
+  student_name text [not null]
+  grade_level text
+  section text
+  status text [default: 'pending']
+  gwa numeric
+  behavior_grade text
+  religion text
+  is_baptized boolean
+  is_transferee boolean
+  notes text
+  created_at timestamp [default: `now()`]
+  fulfilled_at timestamp
+}
+
+// ─── 6. AUDIT & COMMUNICATION ───────────────────────────────
+
+Table notifications {
+  id text [pk]
+  recipient_type text [not null, note: 'teacher | student | admin']
+  recipient_id text [not null]
+  title text [not null]
+  message text [not null]
+  is_read boolean [not null, default: false]
+  notification_type text
+  related_id text
+  created_at timestamp [not null, default: `now()`]
+  related_student_id text
+}
+
+Table activity_logs {
+  id bigint [pk, increment]
+  actor text [not null]
+  actor_role text [not null]
+  action text [not null]
+  description text [not null]
+  created_at timestamp [not null, default: `now()`]
+  admin_email text
+}
+
+// ============================================================
+// FOREIGN KEY RELATIONSHIPS (Exact Supabase Constraints)
+// ============================================================
+
+// 1. Admin Relations
+Ref: admin_accounts.email < sub_admins.created_by
+Ref: admin_accounts.email < election_config.created_by_admin
+Ref: admin_accounts.email < activity_logs.admin_email
+
+// 2. Election Config Relations
+Ref: election_config.id < positions.election_config_id
+Ref: election_config.id < election_archives.election_config_id
+
+// 3. Position Relations
+Ref: positions.title < candidacy_applications.position_applying
+Ref: positions.title < candidates.position
+Ref: positions.title < vote_choices.position
+
+// 4. Student Relations
+Ref: students.student_id < parties.creator_student_id
+Ref: students.student_id < party_members.student_id
+Ref: students.student_id < candidacy_applications.student_id
+Ref: students.student_id < candidates.student_id
+Ref: students.student_id < votes.voter_id
+Ref: students.student_id < teacher_recommendations.student_id
+Ref: students.student_id < teacher_student_connections.student_id
+Ref: students.student_id < notifications.related_student_id
+Ref: students.student_id < incident_records.student_id
+Ref: students.student_id < student_info_requests.student_id
+
+// 5. Party Relations
+Ref: parties.id < party_members.party_id
+
+// 6. Candidacy & Party Application Relations
+Ref: candidacy_applications.id < party_applications.candidacy_application_id
+
+// 7. Voting Relations
+Ref: votes.id < vote_choices.vote_id
+Ref: candidates.id < vote_choices.candidate_id
+
+// 8. Faculty / Sub-Admin Relations
+Ref: sub_admins.email < teacher_recommendations.teacher_email
+Ref: sub_admins.email < teacher_student_connections.teacher_email
+
+// ============================================================
+// TABLE GROUPS (Visual Color Groupings in dbdiagram.io)
+// ============================================================
+
+TableGroup Authentication_and_Users {
+  admin_accounts
+  sub_admins
+  students
+}
+
+TableGroup Election_and_Positions {
+  election_config
+  positions
+  election_archives
+}
+
+TableGroup Candidacy_and_Parties {
+  parties
+  party_members
+  party_applications
+  candidacy_applications
+  candidates
+}
+
+TableGroup Voting_and_Ballots {
+  votes
+  vote_choices
+}
+
+TableGroup Faculty_and_Records {
+  teacher_student_connections
+  teacher_recommendations
+  incident_records
+  student_info_requests
+}
+
+TableGroup Audit_and_Notifications {
+  notifications
+  activity_logs
+}
