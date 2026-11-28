@@ -826,9 +826,22 @@ const handleSubmit = async () => {
       console.error('Failed to register candidate entry:', e);
     }
     
-    // Trigger admin email alert
+    // Trigger admin in-app and email alert
     try {
       const prefs = await notificationService.getAdminPreferences();
+      if (prefs.system !== false) {
+        await notificationService.create({
+          id: `notif_cand_${appId}`,
+          recipientType: 'admin',
+          recipientId: 'admin',
+          title: 'New Candidacy Application',
+          message: `${props.currentStudent.fullName} applied for ${formData.value.positionApplying} (${formData.value.partyAffiliation || 'Independent'}).`,
+          isRead: false,
+          notificationType: 'candidacy_application',
+          relatedId: appId,
+        });
+      }
+
       if (prefs.email) {
         const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
         await emailService.sendAdminAlert(
@@ -839,7 +852,7 @@ const handleSubmit = async () => {
         );
       }
     } catch (e: any) {
-      console.error('Failed to send admin email alert:', e);
+      console.error('Failed to send admin alerts:', e);
     }
 
     // Trigger candidacy submission confirmation to student

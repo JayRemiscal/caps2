@@ -283,6 +283,7 @@ const markAsRead = (id: string) => {
   }
 };
 
+let adminPollTimer: any = null;
 const adminPasswordResetRequests = ref<any[]>([]);
 const loadAdminPasswordResets = async () => {
   try {
@@ -308,6 +309,38 @@ const uniqueAdminPasswordResetRequests = computed(() => {
     }
   }
   return Array.from(map.values());
+});
+
+interface AdminNotifItem {
+  id: string;
+  type: 'password_reset' | 'candidacy_application';
+  timestamp: number;
+  data: any;
+}
+
+// Unified, chronological feed sorted with the most recent notifications at the top
+const allAdminNotifications = computed<AdminNotifItem[]>(() => {
+  const items: AdminNotifItem[] = [];
+
+  for (const pwReq of uniqueAdminPasswordResetRequests.value) {
+    items.push({
+      id: `pw_${pwReq.relatedId || pwReq.id}`,
+      type: 'password_reset',
+      timestamp: new Date(pwReq.createdAt || 0).getTime(),
+      data: pwReq,
+    });
+  }
+
+  for (const app of pendingApps.value) {
+    items.push({
+      id: `app_${app.id}`,
+      type: 'candidacy_application',
+      timestamp: new Date(app.submittedDate || 0).getTime(),
+      data: app,
+    });
+  }
+
+  return items.sort((a, b) => b.timestamp - a.timestamp);
 });
 
 const getSubAdminInfo = (req: any) => {
@@ -415,6 +448,7 @@ const hasUnreadNotifications = computed(() => unreadNotifCount.value > 0);
 const toggleNotificationsMenu = () => {
   showNotificationsDropdown.value = !showNotificationsDropdown.value;
   if (showNotificationsDropdown.value) {
+    checkPendingApplications();
     loadAdminPasswordResets();
     if (subAdminsList.value.length === 0) {
       loadSubAdminsForReset();
@@ -432,10 +466,9 @@ const toggleNotificationsMenu = () => {
 
 const checkPendingApplications = async () => {
   try {
-    const apps = await candidateService.getAllApplications();
-    // Sort so newest are first
+    const apps = await candidateService.getAllApplications(true);
+    // Include pending and recent applications sorted newest first
     pendingApps.value = apps
-      .filter(app => app.status === 'submitted' || app.status === 'pending')
       .sort((a, b) => new Date(b.submittedDate || 0).getTime() - new Date(a.submittedDate || 0).getTime());
   } catch (e) {
     console.error('Failed to check pending applications:', e);
@@ -521,10 +554,20 @@ onMounted(async () => {
     window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
     window.addEventListener('candidatesUpdated', checkPendingApplications);
     window.addEventListener('registrarPendingUpdated', loadAdminPasswordResets);
+
+    // Auto-refresh applications and resets every 10 seconds for real-time notification badge
+    adminPollTimer = setInterval(() => {
+      checkPendingApplications();
+      loadAdminPasswordResets();
+    }, 10000);
   }
 });
 
 onUnmounted(() => {
+  if (adminPollTimer) {
+    clearInterval(adminPollTimer);
+    adminPollTimer = null;
+  }
   if (prefsChannel) {
     supabase.removeChannel(prefsChannel);
   }
@@ -955,7 +998,7 @@ const changePassword = async () => {
                     <p class="text-sm">System notifications disabled.</p>
                     <button @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true" class="text-[#003399] hover:underline mt-2 text-xs">Enable in Settings</button>
                   </div>
-                  <div v-else-if="pendingApps.length === 0 && uniqueAdminPasswordResetRequests.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
+                  <div v-else-if="allAdminNotifications.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
                     <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
                     <p class="text-sm">No new notifications</p>
                   </div>
@@ -971,124 +1014,139 @@ const changePassword = async () => {
                       </div>
                     </div>
 
-                    <!-- Password Reset Notifications -->
-                    <div 
-                      v-for="pwReq in uniqueAdminPasswordResetRequests" 
-                      :key="pwReq.relatedId || pwReq.id"
-                      class="rounded-2xl p-4 transition-all duration-200 border"
-                      :class="pwReq.isRead 
-                        ? 'bg-slate-50/70 border-slate-200 text-slate-600' 
-                        : 'bg-gradient-to-br from-amber-50/50 via-white to-white border-amber-200 shadow-sm'"
-                    >
-                      <!-- Header Row: Icon + Name + Role + Status + Date -->
-                      <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                          <div 
-                            class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 transition-transform duration-200"
-                            :class="pwReq.isRead 
-                              ? 'bg-slate-100 text-slate-500 border border-slate-200' 
-                              : 'bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-xs'"
-                          >
-                            <KeyRound class="w-5 h-5" />
-                          </div>
-                          <div class="min-w-0">
-                            <div class="flex items-center gap-2 flex-wrap">
-                              <p class="text-sm font-bold text-slate-900 leading-tight truncate">
-                                {{ getSubAdminInfo(pwReq).name }}
-                              </p>
-                              <span
-                                v-if="pwReq.requestCount > 1"
-                                class="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full"
-                              >
-                                {{ pwReq.requestCount }} requests
-                              </span>
-                            </div>
-                            <div class="flex items-center gap-2 mt-1">
-                              <span :class="['inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border tracking-wide uppercase', getRoleBadgeClass(getSubAdminInfo(pwReq).role)]">
-                                {{ getSubAdminInfo(pwReq).roleLabel }}
-                              </span>
-                              <span class="text-xs text-slate-400 truncate max-w-[170px]" :title="getSubAdminInfo(pwReq).email">
-                                {{ getSubAdminInfo(pwReq).email }}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div class="text-right flex-shrink-0">
-                          <span
-                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-                            :class="pwReq.isRead ? 'bg-slate-100 text-slate-600 border border-slate-200' : 'bg-amber-100 text-amber-800 border border-amber-200'"
-                          >
-                            <Check v-if="pwReq.isRead" class="w-3 h-3" />
-                            <Clock v-else class="w-3 h-3" />
-                            {{ pwReq.isRead ? 'Resolved' : 'Pending' }}
-                          </span>
-                          <p class="text-slate-400 text-[10px] font-medium mt-1">{{ formatNotifDate(pwReq.createdAt) }}</p>
-                        </div>
-                      </div>
-
-                      <!-- Context Message / Custom Notes -->
-                      <div v-if="getCustomNotes(pwReq)" class="mt-3 bg-white/90 border border-amber-100 rounded-xl px-3 py-2 text-xs text-slate-700 italic">
-                        "{{ getCustomNotes(pwReq) }}"
-                      </div>
-                      <p v-else class="mt-2.5 text-xs text-slate-500 leading-relaxed">
-                        Requested a password reset for administrative portal access.
-                      </p>
-
-                      <!-- Action Button Area -->
-                      <div class="mt-3 pt-2.5 border-t border-slate-100">
-                        <template v-if="!pwReq.isRead">
-                          <div class="space-y-1.5">
-                            <button
-                              @click="promptResetSubAdmin(pwReq)"
-                              class="w-full py-2 px-3 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] active:bg-[#00194d] rounded-xl transition-all shadow-sm hover:shadow flex items-center justify-center gap-2 group cursor-pointer"
+                    <!-- Unified Notifications Sorted by Most Recent -->
+                    <template v-for="item in allAdminNotifications" :key="item.id">
+                      <!-- 1. Password Reset Request Card -->
+                      <div 
+                        v-if="item.type === 'password_reset'"
+                        class="rounded-2xl p-4 transition-all duration-200 border"
+                        :class="item.data.isRead 
+                          ? 'bg-slate-50/70 border-slate-200 text-slate-600' 
+                          : 'bg-gradient-to-br from-amber-50/50 via-white to-white border-amber-200 shadow-sm'"
+                      >
+                        <!-- Header Row: Icon + Name + Role + Status + Date -->
+                        <div class="flex items-start justify-between gap-3">
+                          <div class="flex items-center gap-3 min-w-0">
+                            <div 
+                              class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 transition-transform duration-200"
+                              :class="item.data.isRead 
+                                ? 'bg-slate-100 text-slate-500 border border-slate-200' 
+                                : 'bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-xs'"
                             >
-                              <KeyRound class="w-3.5 h-3.5 text-blue-200 group-hover:rotate-12 transition-transform" />
-                              <span>Reset Password</span>
-                            </button>
-                            <button
-                              @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
-                              class="w-full text-center py-1 text-[11px] font-semibold text-slate-400 hover:text-[#003399] transition-colors cursor-pointer"
-                            >
-                              Open in Password Management →
-                            </button>
+                              <KeyRound class="w-5 h-5" />
+                            </div>
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-2 flex-wrap">
+                                <p class="text-sm font-bold text-slate-900 leading-tight truncate">
+                                  {{ getSubAdminInfo(item.data).name }}
+                                </p>
+                                <span
+                                  v-if="item.data.requestCount > 1"
+                                  class="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full"
+                                >
+                                  {{ item.data.requestCount }} requests
+                                </span>
+                              </div>
+                              <div class="flex items-center gap-2 mt-1">
+                                <span :class="['inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border tracking-wide uppercase', getRoleBadgeClass(getSubAdminInfo(item.data).role)]">
+                                  {{ getSubAdminInfo(item.data).roleLabel }}
+                                </span>
+                                <span class="text-xs text-slate-400 truncate max-w-[170px]" :title="getSubAdminInfo(item.data).email">
+                                  {{ getSubAdminInfo(item.data).email }}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                        </template>
-                        <div v-else class="w-full py-2 px-3 text-xs text-emerald-700 font-semibold flex items-center justify-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl">
-                          <CheckCircle class="w-4 h-4 text-emerald-600" />
-                          <span>Password reset completed &amp; notified</span>
-                        </div>
-                      </div>
-                    </div>
 
-                    <!-- Candidate Application Notifications -->
-                    <div 
-                      v-for="app in pendingApps" 
-                      :key="app.id"
-                      class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
-                      :class="readNotifs.includes(app.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50/70 border-blue-200 hover:bg-blue-100/70'"
-                      @click="markAsRead(app.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
-                    >
-                      <div class="w-8 h-8 rounded-full bg-[#003399] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5 overflow-hidden shadow-xs">
-                        <img v-if="app.photoUrl" :src="app.photoUrl" class="w-full h-full object-cover" />
-                        <span v-else>{{ (app.fullName || '').split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || 'CA' }}</span>
-                      </div>
-                      <div class="flex-1 min-w-0">
-                        <div class="flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-1.5 min-w-0">
-                            <span v-if="!readNotifs.includes(app.id)" class="w-2 h-2 rounded-full bg-blue-600 inline-block flex-shrink-0"></span>
-                            <p class="text-xs font-bold text-slate-900 truncate">New Candidate Application</p>
+                          <div class="text-right flex-shrink-0">
+                            <span
+                              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                              :class="item.data.isRead ? 'bg-slate-100 text-slate-600 border border-slate-200' : 'bg-amber-100 text-amber-800 border border-amber-200'"
+                            >
+                              <Check v-if="item.data.isRead" class="w-3 h-3" />
+                              <Clock v-else class="w-3 h-3" />
+                              {{ item.data.isRead ? 'Resolved' : 'Pending' }}
+                            </span>
+                            <p class="text-slate-400 text-[10px] font-medium mt-1">{{ formatNotifDate(item.data.createdAt) }}</p>
                           </div>
-                          <span class="text-[10px] text-slate-400 flex-shrink-0">
-                            {{ new Date(app.submittedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }}
-                          </span>
                         </div>
-                        <p class="text-xs text-slate-600 mt-0.5 break-words">
-                          <strong class="text-slate-800">{{ app.fullName }}</strong> applied for <strong class="text-[#003399]">{{ app.positionApplying }}</strong>.
+
+                        <!-- Context Message / Custom Notes -->
+                        <div v-if="getCustomNotes(item.data)" class="mt-3 bg-white/90 border border-amber-100 rounded-xl px-3 py-2 text-xs text-slate-700 italic">
+                          "{{ getCustomNotes(item.data) }}"
+                        </div>
+                        <p v-else class="mt-2.5 text-xs text-slate-500 leading-relaxed">
+                          Requested a password reset for administrative portal access.
                         </p>
+
+                        <!-- Action Button Area -->
+                        <div class="mt-3 pt-2.5 border-t border-slate-100">
+                          <template v-if="!item.data.isRead">
+                            <div class="space-y-1.5">
+                              <button
+                                @click="promptResetSubAdmin(item.data)"
+                                class="w-full py-2 px-3 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] active:bg-[#00194d] rounded-xl transition-all shadow-sm hover:shadow flex items-center justify-center gap-2 group cursor-pointer"
+                              >
+                                <KeyRound class="w-3.5 h-3.5 text-blue-200 group-hover:rotate-12 transition-transform" />
+                                <span>Reset Password</span>
+                              </button>
+                              <button
+                                @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
+                                class="w-full text-center py-1 text-[11px] font-semibold text-slate-400 hover:text-[#003399] transition-colors cursor-pointer"
+                              >
+                                Open in Password Management →
+                              </button>
+                            </div>
+                          </template>
+                          <div v-else class="w-full py-2 px-3 text-xs text-emerald-700 font-semibold flex items-center justify-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+                            <CheckCircle class="w-4 h-4 text-emerald-600" />
+                            <span>Password reset completed &amp; notified</span>
+                          </div>
+                        </div>
                       </div>
-                      <ChevronRight class="w-4 h-4 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
-                    </div>
+
+                      <!-- 2. Candidate Application Card -->
+                      <div 
+                        v-else-if="item.type === 'candidacy_application'"
+                        class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
+                        :class="readNotifs.includes(item.data.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50/70 border-blue-200 hover:bg-blue-100/70'"
+                        @click="markAsRead(item.data.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
+                      >
+                        <div class="w-8 h-8 rounded-full bg-[#003399] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5 overflow-hidden shadow-xs">
+                          <img v-if="item.data.photoUrl" :src="item.data.photoUrl" class="w-full h-full object-cover" />
+                          <span v-else>{{ (item.data.fullName || '').split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || 'CA' }}</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                              <span v-if="!readNotifs.includes(item.data.id)" class="w-2 h-2 rounded-full bg-blue-600 inline-block flex-shrink-0"></span>
+                              <p class="text-xs font-bold text-slate-900 truncate">New Candidate Application</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 flex-shrink-0">
+                              <span 
+                                v-if="item.data.status === 'approved'"
+                                class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                              >Approved</span>
+                              <span 
+                                v-else-if="item.data.status === 'rejected'"
+                                class="bg-red-100 text-red-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                              >Rejected</span>
+                              <span 
+                                v-else
+                                class="bg-blue-100 text-blue-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                              >Pending</span>
+                              <span class="text-[10px] text-slate-400">
+                                {{ formatNotifDate(item.data.submittedDate) }}
+                              </span>
+                            </div>
+                          </div>
+                          <p class="text-xs text-slate-600 mt-0.5 break-words">
+                            <strong class="text-slate-800">{{ item.data.fullName }}</strong> applied for <strong class="text-[#003399]">{{ item.data.positionApplying }}</strong>.
+                          </p>
+                        </div>
+                        <ChevronRight class="w-4 h-4 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
+                      </div>
+                    </template>
                   </div>
                 </div>
               </div>
