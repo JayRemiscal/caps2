@@ -1728,11 +1728,8 @@ const handleSyncConnections = async () => {
             <p class="font-semibold text-gray-900 text-sm break-words">{{ item.value || '—' }}</p>
           </div>
         </div>
-        <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
-          <button @click="handleResetStudentPassword(viewingStudent)" class="flex-1 flex items-center justify-center gap-2 bg-[#003399] hover:bg-[#002266] text-white font-bold py-2.5 px-4 rounded-xl transition-all text-sm shadow-sm">
-            <Key class="w-4 h-4" /> Reset Password to Default
-          </button>
-          <button @click="viewingStudent = null" class="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 px-4 rounded-xl transition-all text-sm">
+        <div class="flex justify-end pt-2">
+          <button @click="viewingStudent = null" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 px-6 rounded-xl transition-all text-sm">
             <X class="w-4 h-4" /> Close
           </button>
         </div>
