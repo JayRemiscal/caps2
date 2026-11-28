@@ -219,6 +219,7 @@ const setAppHeight = () => {
 };
 
 onMounted(() => {
+  notificationService.cleanupOrphanedNotifications();
   setAppHeight();
   window.addEventListener('resize', setAppHeight);
   window.addEventListener('orientationchange', setAppHeight);
@@ -350,13 +351,33 @@ const unreadStudentNotifCount = computed(() => {
   return studentNotifications.value.filter(n => !n.read).length;
 });
 
+const getDismissedIds = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(`dismissed_notifs_${currentStudentId.value}`) || '[]');
+  } catch {
+    return [];
+  }
+};
+
+const saveDismissedId = (id: string) => {
+  try {
+    const list = getDismissedIds();
+    if (!list.includes(id)) {
+      list.push(id);
+      localStorage.setItem(`dismissed_notifs_${currentStudentId.value}`, JSON.stringify(list));
+    }
+  } catch {}
+};
+
 const loadStudentNotifications = async () => {
   if (userRole.value !== 'voter' || !currentStudentId.value) {
     studentNotifications.value = [];
     return;
   }
   try {
-    studentNotifications.value = await notificationService.getByRecipient(currentStudentId.value);
+    const raw = await notificationService.getByRecipient(currentStudentId.value, 'student');
+    const dismissed = getDismissedIds();
+    studentNotifications.value = raw.filter(n => !dismissed.includes(n.id));
   } catch (e) {
     console.error('Failed to load student notifications:', e);
   }
@@ -374,7 +395,12 @@ const handleMarkStudentNotifRead = async (id: string) => {
 
 const handleDismissStudentNotif = async (id: string) => {
   try {
-    await notificationService.delete(id);
+    const target = studentNotifications.value.find(n => n.id === id);
+    if (target?.recipientId === 'all') {
+      saveDismissedId(id);
+    } else {
+      await notificationService.delete(id);
+    }
     await loadStudentNotifications();
     window.dispatchEvent(new Event('notificationsUpdated'));
   } catch (e) {
@@ -396,7 +422,13 @@ const handleMarkAllStudentNotifsRead = async () => {
 const handleClearReadStudentNotifs = async () => {
   try {
     const readOnes = studentNotifications.value.filter(n => n.read);
-    await Promise.all(readOnes.map(n => notificationService.delete(n.id)));
+    for (const n of readOnes) {
+      if (n.recipientId === 'all') {
+        saveDismissedId(n.id);
+      } else {
+        await notificationService.delete(n.id);
+      }
+    }
     await loadStudentNotifications();
     window.dispatchEvent(new Event('notificationsUpdated'));
   } catch (e) {

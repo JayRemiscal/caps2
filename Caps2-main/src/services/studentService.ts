@@ -31,6 +31,7 @@ export interface Student {
   password?: string;
   behaviorGrade?: 'A' | 'B' | 'C' | 'D';
   profilePhoto?: string;  // base64 data URL
+  createdAt?: string;
 }
 
 function generateUUID() {
@@ -161,6 +162,7 @@ function toStudent(row: any): Student {
     password: row.password ?? undefined,
     behaviorGrade: row.behavior_grade ?? undefined,
     profilePhoto: row.profile_photo ?? undefined,
+    createdAt: row.created_at ?? undefined,
   };
 }
 
@@ -374,7 +376,7 @@ export const studentService = {
       const studentId = student.student_id;
       
       // Cascade delete related records
-      await Promise.all([
+      await Promise.allSettled([
         supabase.from('candidacy_applications').delete().eq('student_id', studentId),
         supabase.from('candidates').delete().eq('student_id', studentId),
         supabase.from('party_members').delete().eq('student_id', studentId),
@@ -384,6 +386,8 @@ export const studentService = {
         supabase.from('votes').delete().eq('voter_id', studentId),
         supabase.from('incident_records').delete().eq('student_id', studentId),
         supabase.from('student_info_requests').delete().eq('student_id', studentId),
+        // Cascade delete all notifications related to this student
+        supabase.from('notifications').delete().or(`recipient_id.eq.${studentId},related_student_id.eq.${studentId},related_id.eq.${studentId}`),
       ]);
     }
 

@@ -387,7 +387,7 @@ const loadRecommendations = async () => {
 
 const loadNotifications = async () => {
   try {
-    const all = await notificationService.getByRecipient(props.teacherEmail);
+    const all = await notificationService.getByRecipient(props.teacherEmail, 'teacher');
     notifications.value = all;
   } catch (e) {
     console.error('Failed to load notifications:', e);

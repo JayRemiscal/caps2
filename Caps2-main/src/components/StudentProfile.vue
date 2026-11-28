@@ -96,7 +96,7 @@ const loadRecommendations = async () => {
 
 const loadNotifications = async () => {
   try {
-    notifications.value = await notificationService.getByRecipient(props.studentId);
+    notifications.value = await notificationService.getByRecipient(props.studentId, 'student');
   } catch (e) {
     console.error('Failed to load notifications:', e);
   }

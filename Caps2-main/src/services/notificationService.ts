@@ -4,10 +4,17 @@ export const notificationService = {
   async getForRecipient(recipientType: 'teacher' | 'student' | 'admin', recipientId: string): Promise<any[]> {
     const { data, error } = await supabase
       .from('notifications').select('*')
+      .eq('recipient_type', recipientType)
       .or(`recipient_id.eq.${recipientId},recipient_id.eq.all`)
       .order('created_at', { ascending: false });
     if (error) throw error;
-    return (data ?? []).map(r => ({
+    const filtered = (data ?? []).filter(r => {
+      if (recipientType !== 'admin') {
+        return r.notification_type !== 'password_reset_request' && r.notification_type !== 'subadmin_password_reset_request';
+      }
+      return true;
+    });
+    return filtered.map(r => ({
       id: r.id,
       recipientType: r.recipient_type,
       recipientId: r.recipient_id,
@@ -50,13 +57,65 @@ export const notificationService = {
   },
 
   // Lookup by recipientId = studentId or email (for teachers)
-  async getByRecipient(identifier: string): Promise<any[]> {
-    const { data, error } = await supabase
-      .from('notifications').select('*')
-      .or(`recipient_id.eq.${identifier},recipient_id.eq.all`)
-      .order('created_at', { ascending: false });
+  async getByRecipient(
+    identifier: string,
+    recipientType: 'student' | 'teacher' | 'admin' = 'student',
+    accountCreatedAt?: string
+  ): Promise<any[]> {
+    if (!identifier) return [];
+
+    let query = supabase
+      .from('notifications')
+      .select('*')
+      .eq('recipient_type', recipientType)
+      .or(`recipient_id.eq.${identifier},recipient_id.eq.all`);
+
+    // For students: check account creation timestamp so old notifications from deleted students don't leak
+    if (recipientType === 'student') {
+      try {
+        let stuCreatedAt = accountCreatedAt;
+        if (!stuCreatedAt) {
+          const { data: stu } = await supabase
+            .from('students')
+            .select('created_at')
+            .eq('student_id', identifier)
+            .maybeSingle();
+          if (stu?.created_at) {
+            stuCreatedAt = stu.created_at;
+          }
+        }
+
+        if (stuCreatedAt) {
+          // Allow small 5s clock buffer, but exclude anything older
+          const bufferDate = new Date(new Date(stuCreatedAt).getTime() - 5000).toISOString();
+          query = query.gte('created_at', bufferDate);
+
+          // Clean up orphaned personal notifications addressed to this student_id created before this account existed
+          Promise.resolve(
+            supabase
+              .from('notifications')
+              .delete()
+              .eq('recipient_id', identifier)
+              .lt('created_at', bufferDate)
+          ).catch(() => {});
+        }
+      } catch (e) {
+        console.warn('[notificationService] Error checking student creation timestamp:', e);
+      }
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: false });
     if (error) throw error;
-    return (data ?? []).map(r => ({
+
+    // Filter out password reset requests for students and teachers (only meant for Admin/Registrar)
+    const filtered = (data ?? []).filter(r => {
+      if (recipientType !== 'admin') {
+        return r.notification_type !== 'password_reset_request' && r.notification_type !== 'subadmin_password_reset_request';
+      }
+      return true;
+    });
+
+    return filtered.map(r => ({
       id: r.id,
       recipientType: r.recipient_type,
       recipientId: r.recipient_id,
@@ -276,6 +335,28 @@ export const notificationService = {
       });
     } catch (e) {
       console.error('[notificationService] Failed to save admin preferences to DB:', e);
+    }
+  },
+
+  /**
+   * Fix legacy password reset requests that were historically saved with recipient_id = 'all'
+   * so they are reassigned to their proper administrative roles ('registrar' / 'admin').
+   */
+  async cleanupOrphanedNotifications(): Promise<void> {
+    try {
+      await supabase
+        .from('notifications')
+        .update({ recipient_id: 'registrar' })
+        .eq('notification_type', 'password_reset_request')
+        .eq('recipient_id', 'all');
+
+      await supabase
+        .from('notifications')
+        .update({ recipient_id: 'admin' })
+        .eq('notification_type', 'subadmin_password_reset_request')
+        .eq('recipient_id', 'all');
+    } catch (e) {
+      console.warn('[notificationService] cleanupOrphanedNotifications error:', e);
     }
   }
 };
