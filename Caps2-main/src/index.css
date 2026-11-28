@@ -4854,6 +4854,11 @@ button:not(:disabled), a[href], [role='button']:not(:disabled), input[type='butt
 .hover\:bg-blue-500:hover { background-color: #3b82f6 !important; }
 .hover\:border-blue-600:hover { border-color: #2563eb !important; }
 .hover\:border-blue-700:hover { border-color: #1d4ed8 !important; }
+.hover\:text-white:hover { color: #ffffff !important; }
+.hover\:text-white:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
 
 /* Red action button hover & text utilities */
 .text-red-600 { color: #dc2626 !important; }

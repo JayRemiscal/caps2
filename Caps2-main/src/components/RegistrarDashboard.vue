@@ -1618,13 +1618,13 @@ const handleSyncConnections = async () => {
                             </td>
                             <td class="py-3 px-4 text-center">
                               <div class="flex gap-1.5 justify-center">
-                                <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-blue-600 text-blue-600 hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
+                                <button @click="viewingStudent = student" class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs" title="View">
                                   <Eye class="w-4 h-4" />
                                 </button>
-                                <button @click="openEditModal(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 hover:border-[#003399] transition-all" title="Edit">
+                                <button @click="openEditModal(student)" class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs" title="Edit">
                                   <Edit class="w-4 h-4" />
                                 </button>
-                                <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
+                                <button @click="handleDeleteStudent(student)" class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs" title="Delete">
                                   <Trash2 class="w-4 h-4" />
                                 </button>
                               </div>
@@ -1662,13 +1662,13 @@ const handleSyncConnections = async () => {
                             </div>
                           </div>
                           <div class="flex gap-1.5 flex-shrink-0 ml-1">
-                            <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-[#003399] text-[#003399] hover:text-white rounded-lg border border-blue-200 hover:border-[#003399] transition-all" title="View">
+                            <button @click="viewingStudent = student" class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs" title="View">
                               <Eye class="w-3.5 h-3.5" />
                             </button>
-                            <button @click="openEditModal(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 hover:border-[#003399] transition-all" title="Edit">
+                            <button @click="openEditModal(student)" class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs" title="Edit">
                               <Edit class="w-3.5 h-3.5" />
                             </button>
-                            <button @click="handleDeleteStudent(student)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
+                            <button @click="handleDeleteStudent(student)" class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs" title="Delete">
                               <Trash2 class="w-3.5 h-3.5" />
                             </button>
                           </div>
@@ -2456,5 +2456,60 @@ const handleSyncConnections = async () => {
 .btn-edit-fulfilled:active {
   background-color: #15803d !important;
   transform: scale(0.98);
+}
+
+/* Action Button Base and Hover Styles */
+.btn-action-view {
+  background-color: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+.btn-action-view:hover {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+  border-color: #2563eb !important;
+}
+.btn-action-view:hover :deep(svg),
+.btn-action-view:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+.btn-action-edit {
+  background-color: rgba(102, 204, 255, 0.2);
+  color: #003399;
+  border: 1px solid #66ccff;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+.btn-action-edit:hover {
+  background-color: #003399 !important;
+  color: #ffffff !important;
+  border-color: #003399 !important;
+}
+.btn-action-edit:hover :deep(svg),
+.btn-action-edit:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+.btn-action-delete {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+.btn-action-delete:hover {
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #dc2626 !important;
+}
+.btn-action-delete:hover :deep(svg),
+.btn-action-delete:hover svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
 }
 </style>
