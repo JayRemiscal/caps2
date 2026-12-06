@@ -2042,28 +2042,28 @@ const handleSyncConnections = async () => {
     </template>
   </BaseModal>
 
-  <!-- ── Info Requests Panel ─────────────────────────── -->
-  <!-- Backdrop -->
+  <!-- ── Info Requests Notification Dropdown ─────────────────────────── -->
   <Teleport to="body">
+    <!-- Transparent click-outside backdrop -->
+    <div v-if="showRequestsPanel" class="fixed inset-0 z-40" @click="showRequestsPanel = false" />
+    <!-- Floating Popover Card -->
     <Transition name="fade">
-      <div v-if="showRequestsPanel" class="fixed inset-0 bg-black/40 z-40" @click="showRequestsPanel = false" />
-    </Transition>
-    <!-- Slide-in panel -->
-    <Transition name="slide-right">
-      <div v-if="showRequestsPanel" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 flex flex-col">
-        <!-- Panel Header -->
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-5 py-4 flex items-center justify-between flex-shrink-0 border-b-4 border-[#FFCC33]">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
-              <Bell class="w-5 h-5" />
-            </div>
-            <div>
-              <h3 class="font-bold text-lg">Notifications & Requests</h3>
-              <p class="text-blue-200 text-xs">{{ totalNotificationsCount }} pending</p>
-            </div>
+      <div
+        v-if="showRequestsPanel"
+        class="notif-dropdown notif-dropdown--admin fixed top-16 right-4 md:right-8 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col"
+      >
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <Bell class="w-4 h-4 text-[#FFCC33] flex-shrink-0" />
+            <h3 class="font-bold text-sm truncate">Notifications & Requests</h3>
+            <span
+              v-if="totalNotificationsCount > 0"
+              class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full font-semibold flex-shrink-0 tabular-nums"
+            >{{ totalNotificationsCount }} pending</span>
           </div>
-          <button @click="showRequestsPanel = false" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
-            <X class="w-5 h-5" />
+          <button @click="showRequestsPanel = false" class="p-1 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors flex-shrink-0">
+            <X class="w-4 h-4" />
           </button>
         </div>
 
@@ -2072,7 +2072,7 @@ const handleSyncConnections = async () => {
           <button
             @click="drawerActiveTab = 'passwords'"
             :class="[
-              'flex-1 py-1.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
+              'flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
               drawerActiveTab === 'passwords'
                 ? 'bg-white text-[#003399] shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
@@ -2082,13 +2082,13 @@ const handleSyncConnections = async () => {
             <span>Password Resets</span>
             <span
               v-if="unreadPasswordResetCount > 0"
-              class="ml-1.5 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
+              class="ml-1 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
             >{{ unreadPasswordResetCount }}</span>
           </button>
           <button
             @click="drawerActiveTab = 'info'"
             :class="[
-              'flex-1 py-1.5 px-3 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
+              'flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
               drawerActiveTab === 'info'
                 ? 'bg-white text-[#003399] shadow-sm'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
@@ -2098,22 +2098,22 @@ const handleSyncConnections = async () => {
             <span>Info Requests</span>
             <span
               v-if="pendingCount > 0"
-              class="ml-1.5 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-amber-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
+              class="ml-1 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-amber-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
             >{{ pendingCount }}</span>
           </button>
         </div>
 
         <!-- Panel Body -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-3">
+        <div class="max-h-[60vh] overflow-y-auto p-3 space-y-2.5">
 
           <!-- ── TAB 1: Password Reset Requests ── -->
           <template v-if="drawerActiveTab === 'passwords'">
-            <div v-if="passwordResetRequests.length === 0" class="flex flex-col items-center justify-center h-full text-center py-16">
-              <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-4">
-                <CheckCircle class="w-8 h-8 text-blue-400" />
+            <div v-if="passwordResetRequests.length === 0" class="flex flex-col items-center justify-center text-center py-8 px-4">
+              <div class="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mb-3">
+                <CheckCircle class="w-6 h-6 text-blue-400" />
               </div>
-              <p class="text-gray-700 font-semibold">No Password Reset Requests</p>
-              <p class="text-gray-400 text-sm mt-1">Student reset requests submitted from the login page will appear here.</p>
+              <p class="text-gray-700 font-semibold text-sm">No Password Reset Requests</p>
+              <p class="text-gray-400 text-xs mt-1">Student reset requests submitted from the login page will appear here.</p>
             </div>
 
             <div
@@ -2182,12 +2182,12 @@ const handleSyncConnections = async () => {
 
           <!-- ── TAB 2: Info Requests ── -->
           <template v-else>
-          <div v-if="pendingRequests.length === 0" class="flex flex-col items-center justify-center h-full text-center py-16">
-            <div class="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
-              <CheckCircle class="w-8 h-8 text-green-400" />
+          <div v-if="pendingRequests.length === 0" class="flex flex-col items-center justify-center text-center py-8 px-4">
+            <div class="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center mb-3">
+              <CheckCircle class="w-6 h-6 text-green-400" />
             </div>
-            <p class="text-gray-700 font-semibold">All caught up!</p>
-            <p class="text-gray-400 text-sm mt-1">No pending info requests from students.</p>
+            <p class="text-gray-700 font-semibold text-sm">All caught up!</p>
+            <p class="text-gray-400 text-xs mt-1">No pending info requests from students.</p>
           </div>
 
           <div
