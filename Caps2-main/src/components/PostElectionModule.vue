@@ -5,7 +5,7 @@ import ImageWithFallback from './common/ImageWithFallback.vue';
 import { voteService } from '../services/voteService';
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
-import { electionService } from '../services/electionService';
+import { electionService, type ElectionConfig } from '../services/electionService';
 import { supabase } from '../lib/supabase';
 import { activityLogService } from '../services/activityLogService';
 import { generateReportHTML, openReportBlob } from '../utils/reportGenerator';
@@ -75,13 +75,31 @@ const canViewUnpublishedResults = computed(() => props.userRole === 'admin' || p
 const canSeeResults = computed(() => isResultsPublished.value || canViewUnpublishedResults.value);
 
 const electionConfigId = ref<number | undefined>(undefined);
+const electionConfigData = ref<ElectionConfig | null>(null);
 
-const syncElectionConfig = (config: any) => {
+const formatElectionDate = (iso?: string): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+};
+
+const getElectionDateRangeLabel = (config: ElectionConfig | null): string => {
+  const startLabel = formatElectionDate(config?.preElectionStart);
+  const votingLabel = formatElectionDate(config?.votingStart);
+  if (startLabel && votingLabel) {
+    return startLabel === votingLabel ? votingLabel : `${startLabel} – ${votingLabel}`;
+  }
+  return startLabel || votingLabel || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+};
+
+const syncElectionConfig = (config: ElectionConfig | null) => {
+  electionConfigData.value = config;
   if (config) {
     electionConfigId.value = config.id;
-    if (config.electionName) {
-      currentAcademicYear.value = getAcademicYear(new Date(), config.electionName);
-    }
+    const refDateStr = config.preElectionStart || config.votingStart;
+    const refDate = refDateStr && !isNaN(new Date(refDateStr).getTime()) ? new Date(refDateStr) : new Date();
+    currentAcademicYear.value = getAcademicYear(refDate, config.electionName);
     isResultsPublished.value = config.resultsPublished ?? false;
     isVotingEnded.value = new Date() > new Date(config.votingEnd);
     const now = new Date();
@@ -384,8 +402,8 @@ const loadResults = async () => {
 
 const handleDownloadReport = () => {
   const html = generateReportHTML(
-    'CeSA Election Results',
-    new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+    electionConfigData.value?.electionName || 'CeSA Election Results',
+    getElectionDateRangeLabel(electionConfigData.value),
     currentAcademicYear.value,
     totalVotes.value,
     notVoted.value,
@@ -417,19 +435,30 @@ const handleDownloadArchiveReport = (archive: typeof viewingArchive.value) => {
 
 const handleArchiveElection = async () => {
   if (isArchiving.value) return; // prevent double-submit
-  if (!archiveTitle.value.trim()) {
+  const archiveTitleTrimmed = archiveTitle.value.trim();
+  if (!archiveTitleTrimmed) {
     alert('Please enter an archive title before saving.');
     return;
   }
   isArchiving.value = true;
 
   try {
+    const activeConfig = electionConfigData.value ?? await electionService.getConfig(true);
+    const archiveDate = getElectionDateRangeLabel(activeConfig);
+    const archiveRefDateStr = activeConfig?.preElectionStart || activeConfig?.votingStart;
+    const archiveRefDate = archiveRefDateStr && !isNaN(new Date(archiveRefDateStr).getTime())
+      ? new Date(archiveRefDateStr)
+      : new Date();
+    const archiveAcademicYear = activeConfig
+      ? getAcademicYear(archiveRefDate, activeConfig.electionName)
+      : currentAcademicYear.value;
+
     // 1. Save archive to Supabase — generate UUID client-side (DB column has no default)
     const { error: archiveError } = await supabase.from('election_archives').insert({
       id: crypto.randomUUID(),
-      title: archiveTitle.value.trim(),
-      date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
-      academic_year: currentAcademicYear.value,
+      title: archiveTitleTrimmed,
+      date: archiveDate,
+      academic_year: archiveAcademicYear,
       total_votes: totalVotes.value,
       valid_votes: validVotes.value,
       invalid_votes: invalidVotes.value,
@@ -478,8 +507,10 @@ const handleArchiveElection = async () => {
     // 10. Clear election config last (after all FK dependents are gone)
     const { error: e8 } = await supabase.from('election_config').delete().not('id', 'is', null);
     if (e8) console.error('election_config delete error:', e8);
+    electionConfigData.value = null;
+    electionConfigId.value = undefined;
 
-    // 10. Reload archives and reset UI
+    // 11. Reload archives and reset UI
     await loadArchivedElections();
     showArchiveModal.value = false;
     archiveTitle.value = '';
@@ -498,7 +529,7 @@ const handleArchiveElection = async () => {
 
     activityLogService.log(
       'CeSA Admin', 'admin', 'ARCHIVE_ELECTION',
-      `Election archived:"${archiveTitle.value.trim()}" — system reset and ready for a new election cycle`
+      `Election archived: "${archiveTitleTrimmed}" — system reset and ready for a new election cycle`
     );
     alert('Election archived successfully! The system is ready for a new election cycle.');
   } catch (error: any) {
