@@ -4,6 +4,7 @@ import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
   Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle, Check, Key, Loader2
 } from 'lucide-vue-next';
+import * as XLSX from 'xlsx';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
 import { recommendationService } from '../services/recommendationService';
@@ -771,8 +772,28 @@ const handleImportCSV = (event: Event) => {
 
   const reader = new FileReader();
   reader.onload = async (e) => {
-    const text = e.target?.result as string;
-    const lines = text.split('\n');
+    let rawRows: any[][] = [];
+    try {
+      const data = new Uint8Array(e.target?.result as ArrayBuffer);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      if (!firstSheetName) {
+        alert('The selected file contains no sheets.');
+        return;
+      }
+      const worksheet = workbook.Sheets[firstSheetName];
+      rawRows = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1, defval: '' });
+    } catch (parseError) {
+      console.error('Failed to parse file:', parseError);
+      alert('Failed to read the selected CSV/Excel file.');
+      return;
+    }
+
+    if (rawRows.length < 2) {
+      alert('No valid student rows found in the uploaded file.');
+      return;
+    }
+
     const importedStudents: Student[] = [];
     const newBehaviorRecords: any[] = [];
     // Compute the starting ID from scratch using all students (active + inactive)
@@ -790,34 +811,14 @@ const handleImportCSV = (event: Event) => {
     const importYear = new Date().getFullYear();
     let startingId = parseInt(`${importYear}${(importMaxSeq + 1).toString().padStart(3, '0')}`);
 
-    const parseCSVLine = (line: string) => {
-      const result: string[] = [];
-      let currentVal = '';
-      let isInsideQuote = false;
-      for (let j = 0; j < line.length; j++) {
-        const char = line[j];
-        if (char === '"') {
-          isInsideQuote = !isInsideQuote;
-        } else if (char === ',' && !isInsideQuote) {
-          result.push(currentVal.trim().replace(/^"|"$/g, ''));
-          currentVal = '';
-        } else {
-          currentVal += char;
-        }
-      }
-      result.push(currentVal.trim().replace(/^"|"$/g, ''));
-      return result;
-    };
-
-    const headerLine = lines[0].trim();
-    const headers = parseCSVLine(headerLine).map(h => h.toLowerCase());
+    const headers = (rawRows[0] || []).map(h => String(h ?? '').trim().toLowerCase());
     const hasStudentId = headers[0] === 'student id';
 
-    for (let i = 1; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (!line) continue;
+    for (let i = 1; i < rawRows.length; i++) {
+        const row = rawRows[i];
+        if (!row || row.every(cell => String(cell ?? '').trim() === '')) continue;
 
-        const columns = parseCSVLine(line);
+        const columns = row.map(cell => String(cell ?? '').trim());
         if (hasStudentId) {
             columns.shift(); // Remove the Student ID column to match expected format
         }
@@ -937,54 +938,100 @@ const handleImportCSV = (event: Event) => {
         alert(`Import failed: ${msg}`);
       }
     } else {
-      alert('No valid students found in CSV file');
+      alert('No valid students found in the uploaded file');
     }
   };
 
-  reader.readAsText(file);
+  reader.readAsArrayBuffer(file);
   target.value = '';
 };
 
 const handleDownloadSampleCSV = () => {
     const headers = [
-      "Last Name",
-      "First Name",
-      "MI or Middle Initial (optional)",
-      "Email",
-      "Gender",
-      "Grade Level",
-      "Section"
-    ].join(",");
+      'Last Name',
+      'First Name',
+      'MI or Middle Initial (optional)',
+      'Email',
+      'Gender',
+      'Grade Level',
+      'Section'
+    ];
 
-    // Sample row 1: Regular student — only registrar-required fields filled
     const sampleRow1 = [
-      "Dela Cruz",        // Last Name
-      "Juan",             // First Name
-      "S.",               // Middle Name
-      "juan@example.com", // Email
-      "Male",             // Gender
-      "Grade 10",         // Grade Level
-      "St. Mark"          // Section
-    ].join(",");
+      'Dela Cruz',
+      'Juan',
+      'S.',
+      'juan@example.com',
+      'Male',
+      'Grade 10',
+      GRADE_SECTIONS['Grade 10'][0] || 'Jacinth'
+    ];
 
-    // Sample row 2: Female student with Grade 11
     const sampleRow2 = [
-      "Reyes",              // Last Name
-      "Maria",              // First Name
-      "L.",                 // Middle Name
-      "maria@example.com",  // Email
-      "Female",             // Gender
-      "Grade 11",           // Grade Level
-      "St. Luke"            // Section
-    ].join(",");
+      'Reyes',
+      'Maria',
+      'L.',
+      'maria@example.com',
+      'Female',
+      'Grade 11',
+      GRADE_SECTIONS['Grade 11'][3] || 'Ruby'
+    ];
 
-    const sampleCSV = [headers, sampleRow1, sampleRow2].join("\n");
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([headers, sampleRow1, sampleRow2]);
+    ws['!cols'] = [
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 30 },
+      { wch: 26 },
+      { wch: 12 },
+      { wch: 15 },
+      { wch: 18 }
+    ];
+    XLSX.utils.book_append_sheet(wb, ws, 'Students');
 
-    const blob = new Blob([sampleCSV], { type: 'text/csv' });
+    // Reference sheet holding every valid Grade Level -> Section mapping for spreadsheet dropdowns
+    const sectionRows: string[][] = [['Grade Level', 'Section']];
+    for (const [grade, secs] of Object.entries(GRADE_SECTIONS)) {
+      for (const sec of secs) {
+        sectionRows.push([grade, sec]);
+      }
+    }
+    const wsSections = XLSX.utils.aoa_to_sheet(sectionRows);
+    wsSections['!cols'] = [{ wch: 15 }, { wch: 20 }];
+    XLSX.utils.book_append_sheet(wb, wsSections, 'Sections');
+
+    const rawBuf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    let finalBytes: Uint8Array = new Uint8Array(rawBuf);
+
+    // SheetJS CE does not emit <dataValidations>; inject OOXML dropdowns directly into sheet1.xml
+    const zip = XLSX.CFB.read(finalBytes, { type: 'array' });
+    const sheet1 = XLSX.CFB.find(zip, '/xl/worksheets/sheet1.xml');
+    if (sheet1) {
+      const xml = new TextDecoder().decode(sheet1.content);
+      const lastSectionRow = sectionRows.length;
+      const gradeList = Object.keys(GRADE_SECTIONS).join(',');
+      const dvXml =
+        '<dataValidations count="3">' +
+        '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="E2:E500"><formula1>"Male,Female"</formula1></dataValidation>' +
+        `<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="F2:F500"><formula1>"${gradeList}"</formula1></dataValidation>` +
+        `<dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" promptTitle="Student Section" prompt="Select a valid section from the dropdown (see Sections sheet for grade mapping)." sqref="G2:G500"><formula1>Sections!$B$2:$B$${lastSectionRow}</formula1></dataValidation>` +
+        '</dataValidations>';
+      const updatedXml = xml.replace('</sheetData>', `</sheetData>${dvXml}`);
+      const encoded = new TextEncoder().encode(updatedXml);
+      sheet1.content = encoded;
+      sheet1.size = encoded.length;
+      finalBytes = new Uint8Array(XLSX.CFB.write(zip, { type: 'array', fileType: 'zip' }));
+    }
+
+    const blobBuffer = finalBytes.slice().buffer;
+    const blob = new Blob([blobBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'students_import_template.csv';
+    a.download = 'students_import_template.xlsx';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1327,13 +1374,13 @@ const handleSyncConnections = async () => {
             <label class="cursor-pointer mb-0">
               <input
                 type="file"
-                accept=".csv"
+                accept=".csv,.xlsx,.xls"
                 @change="handleImportCSV"
                 class="hidden"
               />
               <div class="flex items-center gap-2 px-4 py-2 bg-[#33AA33] text-white text-sm font-semibold rounded-lg hover:bg-[#2A8A2A] transition-colors shadow-md h-full">
                 <Upload class="w-4 h-4" />
-                Import CSV
+                Import
               </div>
             </label>
 
@@ -1342,7 +1389,7 @@ const handleSyncConnections = async () => {
               class="flex items-center gap-2 px-4 py-2 bg-[#66CCFF] text-white text-sm font-semibold rounded-lg hover:bg-[#4DB8FF] transition-colors shadow-md"
             >
               <Download class="w-4 h-4" />
-              Sample CSV
+              Download Template
             </button>
 
             <button
