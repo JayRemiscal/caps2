@@ -164,12 +164,13 @@ const handleAddSubAdmin = async () => {
     await authService.createSubAdmin({ ...newSubAdminBase, password: formData.value.password });
     subAdmins.value.push(newSubAdminBase);
     
-    // Dispatch credentials email
-    emailService.sendCredentials(
+    // Dispatch sub-admin credentials email
+    emailService.sendSubAdminCredentials(
       newSubAdminBase.email,
       newSubAdminBase.fullName,
-      newSubAdminBase.email, // Use email as login identifier
-      formData.value.password // Actually typed password
+      getRoleLabel(newSubAdminBase.role),
+      formData.value.password,
+      formatSubAdminAssignment(newSubAdminBase)
     ).catch(err => alert(`Email sending failed: ${err.message || String(err)}`));
 
     activityLogService.log(
@@ -215,6 +216,17 @@ const getRoleLabel = (role: SubAdminRole) => {
     case 'registrar': return 'Registrar';
     case 'studentaffair': return 'Student Affairs';
   }
+};
+
+const formatSubAdminAssignment = (admin: Pick<SubAdmin, 'role' | 'teacherType' | 'gradeLevel' | 'section' | 'subjectField'>) => {
+  if (admin.role !== 'teacher') return '';
+  if (admin.teacherType === 'adviser' && admin.gradeLevel && admin.section) {
+    return `Adviser — ${admin.gradeLevel} · ${admin.section}`;
+  }
+  if (admin.teacherType === 'subject' && admin.subjectField) {
+    return `Subject Teacher — ${admin.subjectField}`;
+  }
+  return '';
 };
 
 const getRoleBadgeColor = (role: SubAdminRole) => {
@@ -440,12 +452,13 @@ const handleImport = (event: Event) => {
           const { password, ...safeAdmin } = admin as any;
           savedSubAdmins.push(safeAdmin);
           
-          // Blast credential emails out!
-          emailService.sendCredentials(
-             admin.email,
-             admin.fullName, 
-             admin.email, 
-             password
+          // Blast sub-admin credential emails out!
+          emailService.sendSubAdminCredentials(
+            admin.email,
+            admin.fullName,
+            getRoleLabel(admin.role),
+            password,
+            formatSubAdminAssignment(admin)
           ).catch(e => console.error(e));
         } catch (dbErr) {
           console.error('Row failed to insert: ', dbErr);

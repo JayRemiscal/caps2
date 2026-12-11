@@ -11,6 +11,7 @@ export type ElectionEmailType =
   | 'party_application'
   | 'election_announcement'
   | 'account_credentials'
+  | 'subadmin_credentials'
   | 'password_reset_request'
   | 'password_reset_completed'
   | 'subadmin_password_reset_request'
@@ -324,6 +325,28 @@ export const emailService = {
       student_name: studentName,
       student_id: identifier,
       password: password || identifier,
+      portal_link: 'https://mma-ems.online'
+    });
+  },
+
+  /**
+   * 10b. Sub-Admin Account Creation & Credentials Email (SES)
+   */
+  sendSubAdminCredentials: async (
+    email: string,
+    subAdminName: string,
+    role: string,
+    password: string,
+    assignment?: string
+  ) => {
+    if (!email) return false;
+    return sendElectionEmail(email, 'subadmin_credentials', {
+      subadmin_name: subAdminName,
+      name: subAdminName,
+      role,
+      email,
+      password,
+      assignment: assignment || '',
       portal_link: 'https://mma-ems.online'
     });
   },

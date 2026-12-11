@@ -446,6 +446,62 @@ function buildEmail(type: string, data: Record<string, any>): EmailContent {
       };
     }
 
+    // 10b. subadmin_credentials (New Sub-Admin Account Created)
+    case 'subadmin_credentials': {
+      const subAdminName = data.subadmin_name || data.name || 'Administrator';
+      const role = data.role || 'Sub-Admin';
+      const loginEmail = data.email || '';
+      const password = data.password || '';
+      const assignment = data.assignment || '';
+      const portalLink = data.portal_link || 'https://mma-ems.online';
+
+      return {
+        subject: `Your CeSA ${role} Account Credentials — Mindanao Mission Academy`,
+        html: wrapTemplate(`
+          <div style="background: linear-gradient(135deg, #003399 0%, #0044CC 100%); border-radius: 8px; padding: 20px; margin-bottom: 20px; text-align: center; color: #ffffff;">
+            <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: #FFCC33; font-weight: 700;">Welcome to CeSA</span>
+            <h2 style="margin: 8px 0 0 0; color: #ffffff; font-size: 20px; font-weight: 800;">Your Administrative Account Is Ready</h2>
+          </div>
+          <p style="margin: 0 0 16px 0; color: #334155; font-size: 15px; line-height: 1.6;">
+            Hello <strong>${subAdminName}</strong>, an administrative account (<strong>${role}</strong>) has been created for you on the Mindanao Mission Academy Central Student Assembly (CeSA) Election System.
+          </p>
+          <p style="margin: 0 0 16px 0; color: #334155; font-size: 14px;">
+            Here are your official portal login credentials:
+          </p>
+          <div style="background-color: #f8fafc; border: 2px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 20px 0;">
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td style="padding: 8px 0; font-size: 13px; font-weight: 600; color: #64748b; width: 45%;">Role / Position:</td>
+                <td style="padding: 8px 0; font-size: 14px; font-weight: 700; color: #003399;">${role}</td>
+              </tr>
+              ${assignment ? `
+              <tr>
+                <td style="padding: 8px 0; font-size: 13px; font-weight: 600; color: #64748b;">Assignment:</td>
+                <td style="padding: 8px 0; font-size: 14px; font-weight: 600; color: #334155;">${assignment}</td>
+              </tr>` : ''}
+              <tr>
+                <td style="padding: 8px 0; font-size: 13px; font-weight: 600; color: #64748b;">Login Email:</td>
+                <td style="padding: 8px 0; font-size: 15px; font-weight: 700; color: #003399; font-family: monospace;">${loginEmail}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; font-size: 13px; font-weight: 600; color: #64748b;">Temporary Password:</td>
+                <td style="padding: 8px 0; font-size: 15px; font-weight: 700; color: #0f172a; font-family: monospace;">${password}</td>
+              </tr>
+            </table>
+          </div>
+          <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-size: 13px; color: #92400e;">
+            🔒 <strong>Security Tip:</strong> For administrative account security, please log in and change your password in your Account Settings upon your first login.
+          </div>
+          <div style="margin-top: 24px; text-align: center;">
+            <a href="${portalLink}" style="background: #003399; color: #ffffff; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">
+              Log In to CeSA Portal
+            </a>
+          </div>
+        `),
+        text: `Hello ${subAdminName},\n\nYour CeSA ${role} account has been created.\n\nRole: ${role}${assignment ? `\nAssignment: ${assignment}` : ''}\nLogin Email: ${loginEmail}\nTemporary Password: ${password}\n\nLog in at: ${portalLink}`,
+      };
+    }
+
     // Fallback/Generic
     default: {
       const subject = data.subject || 'Notification from Mindanao Mission Academy CeSA';
