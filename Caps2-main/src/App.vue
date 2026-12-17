@@ -1188,56 +1188,58 @@ const shouldShowMaintenance = computed(() => {
 
         <!-- Content Area -->
         <main class="flex-1 overflow-auto">
-          <div class="p-3 sm:p-6">
-            <StudentHome 
-              v-if="activeModule === 'home'" 
-              @logout="handleLogout" 
-              :userName="userName" 
-              :userEmail="currentStudentEmail"
-              :studentId="currentStudentId"
-              :userPhoto="currentStudentPhoto"
-            />
-            
-            <StudentProfile 
-              v-if="activeModule === 'profile'" 
-              :studentId="currentStudentId" 
-              :studentEmail="currentStudentEmail" 
-            />
-            
-            <PreElectionModule 
-              v-if="activeModule === 'pre-election'" 
-              :studentEmail="currentStudentEmail" 
-              :studentId="currentStudentId" 
-            />
-            
-            <VotingModule 
-              v-if="activeModule === 'voting'" 
-              :currentStudentId="currentStudentId" 
-              :currentStudentEmail="currentStudentEmail"
-              @navigate="setActiveModule"
-            />
-            
-            <PostElectionModule 
-              v-if="activeModule === 'post-election' && electionPhase === 'Result'" 
-              :userRole="userRole" 
-            />
-            
-            <div v-if="activeModule === 'post-election' && electionPhase !== 'Result'" class="max-w-2xl mx-auto">
-              <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-12 text-center border-2 border-[#FFCC33]">
-                <div class="w-20 h-20 bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-                  <Trophy class="w-10 h-10 text-white" />
-                </div>
-                <h2 class="text-[#003399] mb-3">Results Not Available Yet</h2>
-                <p class="text-gray-600 mb-6">
-                  Election results will be available after the voting process ends and the Post-Election phase begins.
-                </p>
-                <button
-                  @click="setActiveModule('home')"
-                  class="px-6 py-3 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-lg hover:shadow-xl transition-all"
-                >
-                  Return to Home
-                </button>
+          <StudentHome 
+            v-if="activeModule === 'home'" 
+            @logout="handleLogout" 
+            :userName="userName" 
+            :userEmail="currentStudentEmail"
+            :studentId="currentStudentId"
+            :userPhoto="currentStudentPhoto"
+          />
+          
+          <StudentProfile 
+            v-if="activeModule === 'profile'" 
+            :studentId="currentStudentId" 
+            :studentEmail="currentStudentEmail" 
+          />
+          
+          <PreElectionModule 
+            v-if="activeModule === 'pre-election'" 
+            :studentEmail="currentStudentEmail" 
+            :studentId="currentStudentId" 
+          />
+          
+          <VotingModule 
+            v-if="activeModule === 'voting'" 
+            :currentStudentId="currentStudentId" 
+            :currentStudentEmail="currentStudentEmail"
+            @navigate="setActiveModule"
+          />
+          
+          <PostElectionModule 
+            v-if="activeModule === 'post-election' && electionPhase === 'Result'" 
+            :userRole="userRole" 
+          />
+          
+          <div
+            v-if="activeModule === 'post-election' && electionPhase !== 'Result'"
+            class="min-h-full p-6 sm:p-10 flex items-center justify-center"
+            style="background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%), linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));"
+          >
+            <div class="max-w-lg w-full bg-white rounded-[22px] shadow-sm p-8 sm:p-10 text-center border border-[#d5deee]">
+              <div class="w-16 h-16 bg-[#f5b700] rounded-2xl flex items-center justify-center mx-auto mb-5 text-[#1a1300]">
+                <Trophy class="w-8 h-8" />
               </div>
+              <h2 class="text-[#0f1b3d] text-xl font-bold mb-2">Results Not Available Yet</h2>
+              <p class="text-[#475569] text-sm mb-6 leading-relaxed">
+                Election results will be available after the voting process ends and the Post-Election phase begins.
+              </p>
+              <button
+                @click="setActiveModule('home')"
+                class="px-6 py-2.5 bg-[#1d4ed8] hover:bg-[#1741b8] text-white text-sm font-semibold rounded-full transition-colors cursor-pointer"
+              >
+                Return to Home
+              </button>
             </div>
           </div>
         </main>

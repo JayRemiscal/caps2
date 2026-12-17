@@ -1,12 +1,28 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { Vote, Calendar, Trophy, Users, LogOut, X, User, AlertCircle, UserCheck, Eye, EyeOff, Edit2, Lock, Activity, Bell, ChevronRight, ArrowLeft, Save, Upload, Camera } from 'lucide-vue-next';
-import { Card } from './ui/card';
-import PageContainer from './ui/page-container.vue';
-import PageHeader from './ui/page-header.vue';
-import InfoCard from './ui/info-card.vue';
-import SectionHeader from './ui/section-header.vue';
-import ActionButton from './ui/action-button.vue';
+import {
+  Vote,
+  Calendar,
+  Trophy,
+  Users,
+  LogOut,
+  X,
+  User,
+  AlertCircle,
+  UserCheck,
+  Eye,
+  EyeOff,
+  Edit2,
+  Lock,
+  Activity,
+  Bell,
+  ChevronRight,
+  ArrowLeft,
+  Save,
+  Upload,
+  Camera
+} from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import PartyListDisplay from './PartyListDisplay.vue';
 import { electionService } from '../services/electionService';
 import { candidateService } from '../services/candidateService';
@@ -35,7 +51,7 @@ interface Props {
 
 const props = defineProps<Props>();
 const emit = defineEmits<{
-  (e: 'logout'): void
+  (e: 'logout'): void;
 }>();
 
 const electionConfig = ref<ElectionConfig | null>(null);
@@ -141,7 +157,6 @@ const loadData = async () => {
 
     ballotPublished.value = config.ballotPublished;
 
-    // Map to local interface
     electionConfig.value = {
       status: 'pre-election',
       preElectionStart: config.preElectionStart,
@@ -153,7 +168,6 @@ const loadData = async () => {
       description: config.description ?? '',
     };
 
-    // Calculate phase using centralized electionService
     const phaseName = electionService.getElectionPhase(config);
     electionPhaseName.value = phaseName;
 
@@ -190,7 +204,6 @@ onMounted(async () => {
   window.addEventListener('ballotSetupChanged', loadData);
   window.addEventListener('candidatesUpdated', loadData);
 
-  // Load saved profile photo — only if not already provided via prop
   if (props.studentId && !profilePhoto.value) {
     try {
       const student = await studentService.getById(props.studentId);
@@ -208,10 +221,10 @@ onMounted(async () => {
 
 const getPhaseInfo = () => {
   if (isLoading.value) {
-    return { 
-      title: 'Election Information', 
-      description: 'Loading election details...', 
-      icon: Users, 
+    return {
+      title: 'Election Information',
+      description: 'Loading election details...',
+      icon: Users,
       variant: 'neutral' as const
     };
   }
@@ -274,358 +287,1253 @@ const getPhaseInfo = () => {
 </script>
 
 <template>
-  <PageContainer>
-    <div class="space-y-8">
+  <div class="sh-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="sh-watermark-sticky" aria-hidden="true">
+      <div class="sh-watermark-frame">
+        <img :src="mmaLogo" alt="" />
+      </div>
+    </div>
 
+    <div class="sh-inner">
       <!-- Skeleton loading -->
       <template v-if="isLoading">
-        <div class="space-y-3">
-          <Skeleton height="2.5rem" width="40%" />
-          <Skeleton height="1rem" width="60%" />
+        <div class="sh-skel-head">
+          <Skeleton height="2.25rem" width="16rem" />
+          <Skeleton height="1rem" width="24rem" />
         </div>
         <Skeleton height="6rem" />
+        <Skeleton height="14rem" />
         <Skeleton height="12rem" />
-        <Skeleton height="10rem" />
       </template>
 
-      <!-- Actual content -->
+      <!-- Main content -->
       <template v-else>
-      <!-- Election Status Card -->
+        <!-- Current Election Phase Banner -->
+        <section
+          :class="['sh-status-banner', `sh-status-banner--${getPhaseInfo().variant}`]"
+          role="status"
+          aria-live="polite"
+        >
+          <span :class="['sh-status-ico', `sh-status-ico--${getPhaseInfo().variant}`]" aria-hidden="true">
+            <component :is="getPhaseInfo().icon" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="sh-status-title-row">
+              <h1>{{ getPhaseInfo().title }}</h1>
+              <span :class="['sh-phase-pill', `sh-phase-pill--${getPhaseInfo().variant}`]">
+                {{ electionPhaseName }}
+              </span>
+            </div>
+            <p class="sh-status-desc">{{ getPhaseInfo().description }}</p>
+          </div>
+        </section>
 
-      <!-- Election Status Card -->
-      <InfoCard
-        :title="getPhaseInfo().title"
-        :variant="getPhaseInfo().variant"
-        :icon="getPhaseInfo().icon"
-      >
-        <p>{{ getPhaseInfo().description }}</p>
-      </InfoCard>
+        <!-- Election Timeline Card -->
+        <section v-if="electionConfig" class="sh-card" aria-labelledby="sh-timeline-heading">
+          <header class="sh-card-head">
+            <div class="sh-head-left">
+              <span class="ico ico--gold" aria-hidden="true"><Calendar /></span>
+              <div>
+                <h2 id="sh-timeline-heading">Election Timeline</h2>
+                <p class="sh-sub">Official phases and schedule for the current student council election</p>
+              </div>
+            </div>
+          </header>
 
-      <!-- Timeline Card -->
-      <div v-if="electionConfig">
-        <SectionHeader
-          title="Election Timeline"
-          :icon="Calendar"
-          variant="compact"
-        />
-        <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-8 rounded-2xl shadow-lg overflow-hidden">
-          <div class="space-y-4">
-            <!-- Election Title -->
-            <div v-if="electionConfig.title" class="mb-6 pb-4 border-b-2 border-[#66CCFF]/30 overflow-hidden">
-              <h3 class="text-lg sm:text-2xl font-bold text-[#003399] text-center break-words break-all [overflow-wrap:anywhere]">{{ electionConfig.title }}</h3>
-              <p v-if="electionConfig.description" class="text-sm text-gray-600 text-center mt-2 break-words break-all [overflow-wrap:anywhere]">{{ electionConfig.description }}</p>
+          <div class="sh-card-body">
+            <div v-if="electionConfig.title" class="sh-election-banner">
+              <h3>{{ electionConfig.title }}</h3>
+              <p v-if="electionConfig.description">{{ electionConfig.description }}</p>
             </div>
-            
-            <div
-              v-if="electionConfig.preElectionStart && electionConfig.preElectionEnd"
-              :class="[
-                'flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 py-3 px-4 rounded-lg border transition-all',
-                currentPhase === 'pre-election'
-                  ? 'bg-amber-50 border-amber-400 shadow-sm'
-                  : 'bg-gradient-to-r from-[#F0F8FF] to-white border-[#66CCFF]/30'
-              ]"
-            >
-              <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'pre-election' ? 'text-amber-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Filing of Candidacy:</span>
-                <span v-if="currentPhase === 'pre-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-white animate-pulse"></span>
+
+            <div class="sh-timeline-list">
+              <div
+                v-if="electionConfig.preElectionStart && electionConfig.preElectionEnd"
+                :class="['sh-phase-row', { 'sh-phase-row--amber': currentPhase === 'pre-election' }]"
+              >
+                <div class="sh-phase-left">
+                  <span class="sh-phase-name">Filing of Candidacy</span>
+                  <span v-if="currentPhase === 'pre-election'" class="sh-active-tag sh-active-tag--amber">
+                    <i aria-hidden="true"></i> Active Now
+                  </span>
+                </div>
+                <span class="sh-phase-date">
+                  {{ new Date(electionConfig.preElectionStart).toLocaleDateString() }} – {{ new Date(electionConfig.preElectionEnd).toLocaleDateString() }}
+                </span>
               </div>
-              <span :class="['text-sm', currentPhase === 'pre-election' ? 'text-amber-700 font-semibold' : 'text-[#003399]']">
-                {{ new Date(electionConfig.preElectionStart).toLocaleDateString() }} – {{ new Date(electionConfig.preElectionEnd).toLocaleDateString() }}
-              </span>
-            </div>
-            <div
-              v-if="electionConfig.votingStart && electionConfig.votingEnd"
-              :class="[
-                'flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 py-3 px-4 rounded-lg border transition-all',
-                currentPhase === 'voting'
-                  ? 'bg-indigo-50 border-indigo-400 shadow-sm'
-                  : 'bg-gradient-to-r from-[#F0F8FF] to-white border-[#66CCFF]/30'
-              ]"
-            >
-              <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'voting' ? 'text-indigo-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Voting Process:</span>
-                <span v-if="currentPhase === 'voting'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-500 text-white animate-pulse"></span>
+
+              <div
+                v-if="electionConfig.votingStart && electionConfig.votingEnd"
+                :class="['sh-phase-row', { 'sh-phase-row--blue': currentPhase === 'voting' }]"
+              >
+                <div class="sh-phase-left">
+                  <span class="sh-phase-name">Voting Process</span>
+                  <span v-if="currentPhase === 'voting'" class="sh-active-tag sh-active-tag--blue">
+                    <i aria-hidden="true"></i> Active Now
+                  </span>
+                </div>
+                <span class="sh-phase-date">
+                  {{ new Date(electionConfig.votingStart).toLocaleDateString() }} – {{ new Date(electionConfig.votingEnd).toLocaleDateString() }}
+                </span>
               </div>
-              <span :class="['text-sm', currentPhase === 'voting' ? 'text-indigo-700 font-semibold' : 'text-[#003399]']">
-                {{ new Date(electionConfig.votingStart).toLocaleDateString() }} – {{ new Date(electionConfig.votingEnd).toLocaleDateString() }}
-              </span>
-            </div>
-            <div
-              v-if="electionConfig.postElectionStart"
-              :class="[
-                'flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1 py-3 px-4 rounded-lg border transition-all',
-                currentPhase === 'post-election'
-                  ? 'bg-green-50 border-green-400 shadow-sm'
-                  : 'bg-gradient-to-r from-[#F0F8FF] to-white border-[#66CCFF]/30'
-              ]"
-            >
-              <div class="flex items-center gap-2">
-                <span :class="currentPhase === 'post-election' ? 'text-green-800 font-semibold text-sm' : 'text-gray-700 text-sm'">Results Announcement:</span>
-                <span v-if="currentPhase === 'post-election'" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-500 text-white animate-pulse"></span>
+
+              <div
+                v-if="electionConfig.postElectionStart"
+                :class="['sh-phase-row', { 'sh-phase-row--green': currentPhase === 'post-election' }]"
+              >
+                <div class="sh-phase-left">
+                  <span class="sh-phase-name">Results Announcement</span>
+                  <span v-if="currentPhase === 'post-election'" class="sh-active-tag sh-active-tag--green">
+                    <i aria-hidden="true"></i> Active Now
+                  </span>
+                </div>
+                <span class="sh-phase-date">
+                  {{ new Date(electionConfig.postElectionStart).toLocaleDateString() }}
+                </span>
               </div>
-              <span :class="['text-sm', currentPhase === 'post-election' ? 'text-green-700 font-semibold' : 'text-[#003399]']">
-                {{ new Date(electionConfig.postElectionStart).toLocaleDateString() }}
-              </span>
             </div>
           </div>
-        </Card>
-      </div>
+        </section>
 
-      <!-- Election Parties and Candidates -->
-      <div v-if="hasApprovedCandidates">
-        <SectionHeader
-          title="Election Parties & Candidates"
-          :icon="UserCheck"
-          variant="compact"
-        />
-        <PartyListDisplay :showOnlyApproved="true" />
-      </div>
+        <!-- Election Parties and Candidates -->
+        <section v-if="hasApprovedCandidates" class="sh-section" aria-labelledby="sh-parties-heading">
+          <div class="sh-section-head">
+            <span class="ico ico--blue ico--sm" aria-hidden="true"><UserCheck /></span>
+            <div>
+              <h2 id="sh-parties-heading">Election Parties & Candidates</h2>
+              <p class="sh-sub">Approved party slates and official nominees running for office</p>
+            </div>
+          </div>
+
+          <div class="party-wrap">
+            <PartyListDisplay :showOnlyApproved="true" />
+          </div>
+        </section>
       </template>
     </div>
 
     <!-- Account Settings Modal -->
     <BaseModal v-model:open="showAccountSettings" @close="closeSettings" maxWidth="md">
-        <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-2xl">
-          <div class="flex items-center gap-2">
-            <button v-if="activeSettingsView !== 'menu'" @click="goBack()" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors mr-1">
-              <ArrowLeft class="w-4 h-4 text-white" />
+      <template #header>
+        <div class="sh-modal-head">
+          <div class="sh-modal-head-left">
+            <button
+              v-if="activeSettingsView !== 'menu'"
+              type="button"
+              @click="goBack()"
+              aria-label="Back to settings menu"
+              class="sh-modal-back"
+            >
+              <ArrowLeft aria-hidden="true" />
             </button>
-            <h3 class="text-white text-lg font-bold">
-              {{ activeSettingsView === 'menu' ? 'Account Settings' :
-                 activeSettingsView === 'profile' ? 'View Profile' :
-                 activeSettingsView === 'edit-profile' ? 'Edit Profile' :
-                 activeSettingsView === 'change-password' ? 'Change Password' :
-                 activeSettingsView === 'activity' ? 'Activity Logs' : 'Notification Settings' }}
-            </h3>
+            <div>
+              <h2>
+                {{ activeSettingsView === 'menu' ? 'Account Settings' :
+                   activeSettingsView === 'profile' ? 'View Profile' :
+                   activeSettingsView === 'edit-profile' ? 'Edit Profile' :
+                   activeSettingsView === 'change-password' ? 'Change Password' :
+                   activeSettingsView === 'activity' ? 'Activity Logs' : 'Notification Settings' }}
+              </h2>
+            </div>
           </div>
-          <button @click="closeSettings()" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
-            <X class="w-5 h-5 text-white" />
+          <button type="button" @click="closeSettings()" aria-label="Close modal" class="sh-modal-close">
+            <X aria-hidden="true" />
           </button>
         </div>
+      </template>
 
+      <template #default>
         <!-- MAIN MENU -->
-        <div v-if="activeSettingsView === 'menu'" class="p-4">
-          <div class="flex items-center gap-4 px-3 py-4 mb-2">
-            <div class="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border-2 border-[#66CCFF] shadow">
-              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
-                <User class="w-7 h-7 text-white" />
-              </div>
+        <div v-if="activeSettingsView === 'menu'" class="sh-modal-body">
+          <div class="sh-modal-profile">
+            <div class="sh-modal-avatar">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" />
+              <span v-else aria-hidden="true"><User /></span>
             </div>
-            <div>
-              <p class="text-[#003399] font-bold text-base">{{ userName }}</p>
-              <p class="text-sm text-gray-500">Student Voter</p>
-              <p v-if="userEmail" class="text-xs text-gray-400">{{ userEmail }}</p>
+            <div class="min-w-0">
+              <p class="sh-modal-pname">{{ userName }}</p>
+              <p class="sh-modal-prole">Student Voter</p>
+              <p v-if="userEmail" class="sh-modal-pemail">{{ userEmail }}</p>
             </div>
           </div>
-          <div class="space-y-1">
-            <button @click="activeSettingsView = 'profile'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-blue-50 rounded-lg flex items-center justify-center group-hover:bg-blue-100 transition-colors">
-                  <Eye class="w-4 h-4 text-[#003399]" />
-                </div>
-                <span class="text-gray-700 font-medium">View Profile</span>
-              </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+
+          <div class="sh-menu-list">
+            <button type="button" @click="activeSettingsView = 'profile'" class="sh-menu-item">
+              <span class="sh-menu-left">
+                <span class="sh-menu-ico sh-menu-ico--blue" aria-hidden="true"><Eye /></span>
+                <span>View Profile</span>
+              </span>
+              <ChevronRight class="sh-menu-arrow" aria-hidden="true" />
             </button>
-            <button @click="editName = userName || ''; activeSettingsView = 'edit-profile'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-green-50 rounded-lg flex items-center justify-center group-hover:bg-green-100 transition-colors">
-                  <Edit2 class="w-4 h-4 text-green-600" />
-                </div>
-                <span class="text-gray-700 font-medium">Edit Profile / Name</span>
-              </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+
+            <button type="button" @click="editName = userName || ''; activeSettingsView = 'edit-profile'" class="sh-menu-item">
+              <span class="sh-menu-left">
+                <span class="sh-menu-ico sh-menu-ico--green" aria-hidden="true"><Edit2 /></span>
+                <span>Edit Profile / Name</span>
+              </span>
+              <ChevronRight class="sh-menu-arrow" aria-hidden="true" />
             </button>
-            <button @click="currentPassword = ''; newPassword = ''; confirmPassword = ''; activeSettingsView = 'change-password'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-yellow-50 rounded-lg flex items-center justify-center group-hover:bg-yellow-100 transition-colors">
-                  <Lock class="w-4 h-4 text-yellow-600" />
-                </div>
-                <span class="text-gray-700 font-medium">Change Password</span>
-              </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+
+            <button type="button" @click="currentPassword = ''; newPassword = ''; confirmPassword = ''; activeSettingsView = 'change-password'" class="sh-menu-item">
+              <span class="sh-menu-left">
+                <span class="sh-menu-ico sh-menu-ico--amber" aria-hidden="true"><Lock /></span>
+                <span>Change Password</span>
+              </span>
+              <ChevronRight class="sh-menu-arrow" aria-hidden="true" />
             </button>
-            <button @click="activeSettingsView = 'activity'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-purple-50 rounded-lg flex items-center justify-center group-hover:bg-purple-100 transition-colors">
-                  <Activity class="w-4 h-4 text-purple-600" />
-                </div>
-                <span class="text-gray-700 font-medium">Activity Logs</span>
-              </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+
+            <button type="button" @click="activeSettingsView = 'activity'" class="sh-menu-item">
+              <span class="sh-menu-left">
+                <span class="sh-menu-ico sh-menu-ico--blue" aria-hidden="true"><Activity /></span>
+                <span>Activity Logs</span>
+              </span>
+              <ChevronRight class="sh-menu-arrow" aria-hidden="true" />
             </button>
-            <button @click="activeSettingsView = 'notifications'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-orange-50 rounded-lg flex items-center justify-center group-hover:bg-orange-100 transition-colors">
-                  <Bell class="w-4 h-4 text-orange-500" />
-                </div>
-                <span class="text-gray-700 font-medium">Notification Settings</span>
-              </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+
+            <button type="button" @click="activeSettingsView = 'notifications'" class="sh-menu-item">
+              <span class="sh-menu-left">
+                <span class="sh-menu-ico sh-menu-ico--amber" aria-hidden="true"><Bell /></span>
+                <span>Notification Settings</span>
+              </span>
+              <ChevronRight class="sh-menu-arrow" aria-hidden="true" />
             </button>
-            <div class="pt-2 border-t border-gray-100 mt-2">
-              <button @click="emit('logout')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-red-50 transition-colors group">
-                <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 bg-red-50 rounded-lg flex items-center justify-center group-hover:bg-red-100 transition-colors">
-                    <LogOut class="w-4 h-4 text-red-500" />
-                  </div>
-                  <span class="text-red-600 font-medium">Sign Out</span>
-                </div>
+
+            <div class="sh-menu-sep">
+              <button type="button" @click="emit('logout')" class="sh-menu-item sh-menu-item--danger">
+                <span class="sh-menu-left">
+                  <span class="sh-menu-ico sh-menu-ico--red" aria-hidden="true"><LogOut /></span>
+                  <span>Sign Out</span>
+                </span>
               </button>
             </div>
           </div>
         </div>
 
         <!-- VIEW PROFILE -->
-        <div v-else-if="activeSettingsView === 'profile'" class="p-6 space-y-4">
-          <div class="flex justify-center">
-            <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
-              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
-                <User class="w-12 h-12 text-white" />
-              </div>
-            </div>
+        <div v-else-if="activeSettingsView === 'profile'" class="sh-modal-body">
+          <div class="sh-modal-center-avatar">
+            <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" />
+            <span v-else aria-hidden="true"><User /></span>
           </div>
-          <div class="space-y-3">
-            <div class="bg-gray-50 rounded-xl px-4 py-3">
-              <p class="text-xs text-gray-400 mb-1">Full Name</p>
-              <p class="text-gray-800 font-semibold">{{ userName }}</p>
+          <div class="sh-kv-list">
+            <div class="sh-kv-item">
+              <span>Full Name</span>
+              <b>{{ userName }}</b>
             </div>
-            <div class="bg-gray-50 rounded-xl px-4 py-3">
-              <p class="text-xs text-gray-400 mb-1">Role</p>
-              <p class="text-gray-800 font-semibold">Student Voter</p>
+            <div class="sh-kv-item">
+              <span>Role</span>
+              <b>Student Voter</b>
             </div>
-            <div v-if="userEmail" class="bg-gray-50 rounded-xl px-4 py-3">
-              <p class="text-xs text-gray-400 mb-1">Email Address</p>
-              <p class="text-gray-800 font-semibold">{{ userEmail }}</p>
+            <div v-if="userEmail" class="sh-kv-item">
+              <span>Email Address</span>
+              <b>{{ userEmail }}</b>
             </div>
           </div>
         </div>
 
         <!-- EDIT PROFILE -->
-        <div v-else-if="activeSettingsView === 'edit-profile'" class="p-6 space-y-4">
-          <div class="flex flex-col items-center gap-3">
-            <div class="relative w-24 h-24 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
-              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
-                <User class="w-12 h-12 text-white" />
-              </div>
-              <button @click="photoInput?.click()" class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity rounded-full">
-                <Camera class="w-7 h-7 text-white" />
+        <div v-else-if="activeSettingsView === 'edit-profile'" class="sh-modal-body">
+          <div class="sh-photo-upload">
+            <div class="sh-modal-center-avatar sh-modal-center-avatar--edit">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" />
+              <span v-else aria-hidden="true"><User /></span>
+              <button type="button" @click="photoInput?.click()" aria-label="Change profile photo" class="sh-avatar-overlay">
+                <Camera aria-hidden="true" />
               </button>
             </div>
             <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
-            <button @click="photoInput?.click()" class="flex items-center gap-2 px-4 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold">
-              <Upload class="w-4 h-4" />
-              {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
+            <button type="button" @click="photoInput?.click()" class="sh-modal-btn sh-modal-btn--soft">
+              <Upload aria-hidden="true" />
+              <span>{{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}</span>
             </button>
-            <p class="text-xs text-gray-400">Max 2 MB · JPG, PNG, or WEBP</p>
+            <p class="sh-hint">Max 2 MB · JPG, PNG, or WEBP</p>
           </div>
-          <div class="space-y-3">
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Display Name</label>
-              <input v-model="editName" type="text" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Enter your name" />
-            </div>
-            <div v-if="userEmail">
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Email Address</label>
-              <input :value="userEmail" disabled type="text" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 outline-none bg-gray-50 text-gray-400 cursor-not-allowed" />
-              <p class="text-xs text-gray-400 mt-1">Email cannot be changed here</p>
-            </div>
+
+          <div class="sh-field">
+            <label for="sh-edit-name" class="sh-label">Display Name</label>
+            <input id="sh-edit-name" v-model="editName" type="text" class="sh-input" placeholder="Enter your name" />
           </div>
-          <button @click="handleSaveProfile" :disabled="isSavingPhoto" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
-            <Save class="w-4 h-4" />
-            {{ isSavingPhoto ? 'Saving...' : 'Save Changes' }}
+
+          <div v-if="userEmail" class="sh-field">
+            <label for="sh-edit-email" class="sh-label">Email Address</label>
+            <input id="sh-edit-email" :value="userEmail" disabled type="text" class="sh-input sh-input--disabled" />
+            <p class="sh-hint">Email cannot be changed here</p>
+          </div>
+
+          <button type="button" @click="handleSaveProfile" :disabled="isSavingPhoto" class="sh-modal-btn sh-modal-btn--brand sh-modal-btn--full">
+            <Save aria-hidden="true" />
+            <span>{{ isSavingPhoto ? 'Saving…' : 'Save Changes' }}</span>
           </button>
         </div>
 
         <!-- CHANGE PASSWORD -->
-        <div v-else-if="activeSettingsView === 'change-password'" class="p-6 space-y-4">
-          <div class="space-y-3">
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Current Password</label>
-              <div class="relative">
-                <input v-model="currentPassword" :type="showCurrentPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Enter current password" />
-                <button @click="showCurrentPw = !showCurrentPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><Eye class="w-4 h-4" /></button>
-              </div>
-            </div>
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">New Password</label>
-              <div class="relative">
-                <input v-model="newPassword" :type="showNewPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Enter new password" />
-                <button @click="showNewPw = !showNewPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><Eye class="w-4 h-4" /></button>
-              </div>
-            </div>
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Confirm New Password</label>
-              <div class="relative">
-                <input v-model="confirmPassword" :type="showConfirmPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Confirm new password" />
-                <button @click="showConfirmPw = !showConfirmPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showConfirmPw" class="w-4 h-4" />
-                  <Eye v-else class="w-4 h-4" />
-                </button>
-              </div>
+        <div v-else-if="activeSettingsView === 'change-password'" class="sh-modal-body">
+          <div class="sh-field">
+            <label for="sh-cur-pw" class="sh-label">Current Password</label>
+            <div class="sh-pw-wrap">
+              <input id="sh-cur-pw" v-model="currentPassword" :type="showCurrentPw ? 'text' : 'password'" class="sh-input sh-input--pw" placeholder="Enter current password" />
+              <button type="button" @click="showCurrentPw = !showCurrentPw" aria-label="Toggle current password visibility" class="sh-pw-toggle">
+                <EyeOff v-if="showCurrentPw" aria-hidden="true" />
+                <Eye v-else aria-hidden="true" />
+              </button>
             </div>
           </div>
-          <button @click="handleChangePassword" :disabled="isSavingPassword" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
-            <Lock class="w-4 h-4" />
-            {{ isSavingPassword ? 'Updating...' : 'Update Password' }}
+
+          <div class="sh-field">
+            <label for="sh-new-pw" class="sh-label">New Password</label>
+            <div class="sh-pw-wrap">
+              <input id="sh-new-pw" v-model="newPassword" :type="showNewPw ? 'text' : 'password'" class="sh-input sh-input--pw" placeholder="Enter new password" />
+              <button type="button" @click="showNewPw = !showNewPw" aria-label="Toggle new password visibility" class="sh-pw-toggle">
+                <EyeOff v-if="showNewPw" aria-hidden="true" />
+                <Eye v-else aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div class="sh-field">
+            <label for="sh-conf-pw" class="sh-label">Confirm New Password</label>
+            <div class="sh-pw-wrap">
+              <input id="sh-conf-pw" v-model="confirmPassword" :type="showConfirmPw ? 'text' : 'password'" class="sh-input sh-input--pw" placeholder="Confirm new password" />
+              <button type="button" @click="showConfirmPw = !showConfirmPw" aria-label="Toggle confirm password visibility" class="sh-pw-toggle">
+                <EyeOff v-if="showConfirmPw" aria-hidden="true" />
+                <Eye v-else aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <button type="button" @click="handleChangePassword" :disabled="isSavingPassword" class="sh-modal-btn sh-modal-btn--brand sh-modal-btn--full">
+            <Lock aria-hidden="true" />
+            <span>{{ isSavingPassword ? 'Updating…' : 'Update Password' }}</span>
           </button>
         </div>
 
         <!-- ACTIVITY LOGS -->
-        <div v-else-if="activeSettingsView === 'activity'" class="p-6">
-          <div class="space-y-3">
-            <div class="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
-              <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                <LogOut class="w-4 h-4 text-blue-600" />
-              </div>
-              <div>
-                <p class="text-sm font-medium text-gray-700">Logged in</p>
-                <p class="text-xs text-gray-400">Today, {{ new Date().toLocaleTimeString() }}</p>
-              </div>
+        <div v-else-if="activeSettingsView === 'activity'" class="sh-modal-body">
+          <div class="sh-activity-row">
+            <span class="sh-menu-ico sh-menu-ico--blue" aria-hidden="true"><LogOut /></span>
+            <div>
+              <p class="sh-act-title">Logged in</p>
+              <p class="sh-hint">Today, {{ new Date().toLocaleTimeString() }}</p>
             </div>
-            <div class="text-center py-8 text-gray-400">
-              <Activity class="w-10 h-10 mx-auto mb-2 opacity-30" />
-              <p class="text-sm">Full activity history coming soon</p>
-            </div>
+          </div>
+          <div class="sh-act-empty">
+            <Activity aria-hidden="true" />
+            <p>Full activity history coming soon</p>
           </div>
         </div>
 
         <!-- NOTIFICATION SETTINGS -->
-        <div v-else-if="activeSettingsView === 'notifications'" class="p-6 space-y-4">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+        <div v-else-if="activeSettingsView === 'notifications'" class="sh-modal-body">
+          <div class="sh-kv-list">
+            <div class="sh-notif-pref">
               <div>
-                <p class="text-sm font-medium text-gray-700">Election Notifications</p>
-                <p class="text-xs text-gray-400">Voting reminders and updates</p>
+                <p class="sh-act-title">Election Notifications</p>
+                <p class="sh-hint">Voting reminders and updates</p>
               </div>
-              <div class="w-11 h-6 bg-[#003399] rounded-full relative cursor-pointer">
-                <div class="w-5 h-5 bg-white rounded-full absolute right-0.5 top-0.5 shadow"></div>
-              </div>
+              <span class="sh-toggle sh-toggle--on"><i></i></span>
             </div>
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+            <div class="sh-notif-pref">
               <div>
-                <p class="text-sm font-medium text-gray-700">Result Announcements</p>
-                <p class="text-xs text-gray-400">Get notified when results are out</p>
+                <p class="sh-act-title">Result Announcements</p>
+                <p class="sh-hint">Get notified when results are out</p>
               </div>
-              <div class="w-11 h-6 bg-[#003399] rounded-full relative cursor-pointer">
-                <div class="w-5 h-5 bg-white rounded-full absolute right-0.5 top-0.5 shadow"></div>
-              </div>
+              <span class="sh-toggle sh-toggle--on"><i></i></span>
             </div>
-            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+            <div class="sh-notif-pref">
               <div>
-                <p class="text-sm font-medium text-gray-700">Candidacy Updates</p>
-                <p class="text-xs text-gray-400">New candidates and party news</p>
+                <p class="sh-act-title">Candidacy Updates</p>
+                <p class="sh-hint">New candidates and party news</p>
               </div>
-              <div class="w-11 h-6 bg-gray-300 rounded-full relative cursor-pointer">
-                <div class="w-5 h-5 bg-white rounded-full absolute left-0.5 top-0.5 shadow"></div>
-              </div>
+              <span class="sh-toggle"><i></i></span>
             </div>
           </div>
         </div>
-
+      </template>
     </BaseModal>
-  </PageContainer>
+  </div>
 </template>
+
+<style scoped>
+.sh-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.sh-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sh-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.sh-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.sh-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sh-skel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Status Banner */
+.sh-status-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 20px;
+  border: 1px solid;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 28px rgba(15, 27, 61, 0.05);
+}
+
+.sh-status-banner--neutral {
+  border-color: var(--line);
+}
+
+.sh-status-banner--warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.sh-status-banner--info {
+  background: var(--soft);
+  border-color: #c7d9f8;
+}
+
+.sh-status-banner--success {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.sh-status-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sh-status-ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.sh-status-ico--neutral {
+  background: var(--soft);
+  color: var(--brand);
+}
+
+.sh-status-ico--warning {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.sh-status-ico--info {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.sh-status-ico--success {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.sh-status-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sh-status-banner h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.sh-phase-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.sh-phase-pill--neutral {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.sh-phase-pill--warning {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.sh-phase-pill--info {
+  background: #ffffff;
+  border-color: #c7d9f8;
+  color: var(--brand);
+}
+
+.sh-phase-pill--success {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.sh-status-desc {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Timeline Card */
+.sh-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+.sh-card-head {
+  padding: 16px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.sh-head-left,
+.sh-section-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico--sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.ico--blue {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+}
+
+.sh-card-head h2,
+.sh-section-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.sh-sub {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.sh-card-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sh-election-banner {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e7edf7;
+  text-align: center;
+}
+
+.sh-election-banner h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.sh-election-banner p {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.sh-timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sh-phase-row {
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.sh-phase-row--amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.sh-phase-row--blue {
+  background: var(--soft);
+  border-color: #93c5fd;
+}
+
+.sh-phase-row--green {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.sh-phase-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sh-phase-name {
+  font-family: var(--head);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sh-active-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.sh-active-tag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.sh-active-tag--amber {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.sh-active-tag--amber i {
+  background: #d97706;
+}
+
+.sh-active-tag--blue {
+  background: #ffffff;
+  color: var(--brand);
+}
+
+.sh-active-tag--blue i {
+  background: var(--brand);
+}
+
+.sh-active-tag--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sh-active-tag--green i {
+  background: #16a34a;
+}
+
+.sh-phase-date {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.sh-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.party-wrap :deep(> div > div > div) {
+  border-radius: 20px;
+  border-width: 1px;
+  border-color: var(--line);
+  box-shadow: 0 12px 28px rgba(15, 27, 61, 0.05);
+}
+
+@media (min-width: 640px) {
+  .sh-inner {
+    padding: 22px 24px 40px;
+  }
+  .sh-phase-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+@media (min-width: 960px) {
+  .sh-inner {
+    padding: 24px 28px 44px;
+  }
+}
+</style>
+
+<style>
+/* StudentHome Account Settings Modal (Teleported) */
+.sh-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 16px 22px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.sh-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sh-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.sh-modal-back,
+.sh-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.sh-modal-back:hover,
+.sh-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.sh-modal-back svg,
+.sh-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sh-modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.sh-modal-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+}
+
+.sh-modal-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  background: #1d4ed8;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sh-modal-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sh-modal-avatar svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sh-modal-pname {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: #0f1b3d;
+}
+
+.sh-modal-prole {
+  margin: 1px 0 0;
+  font-size: 0.78rem;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.sh-modal-pemail {
+  margin: 1px 0 0;
+  font-size: 0.74rem;
+  color: #475569;
+}
+
+.sh-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sh-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: #0f1b3d;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.sh-menu-item:hover {
+  background: #eef4ff;
+}
+
+.sh-menu-item--danger {
+  color: #dc2626;
+}
+
+.sh-menu-item--danger:hover {
+  background: #fef2f2;
+}
+
+.sh-menu-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sh-menu-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sh-menu-ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sh-menu-ico--blue {
+  background: #eef4ff;
+  color: #1d4ed8;
+}
+
+.sh-menu-ico--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sh-menu-ico--amber {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.sh-menu-ico--red {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.sh-menu-arrow {
+  width: 16px;
+  height: 16px;
+  color: #64748b;
+}
+
+.sh-menu-sep {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #d5deee;
+}
+
+.sh-modal-center-avatar {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #eef4ff;
+  background: #1d4ed8;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 18px rgba(15, 27, 61, 0.12);
+}
+
+.sh-modal-center-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sh-modal-center-avatar svg {
+  width: 38px;
+  height: 38px;
+}
+
+.sh-avatar-overlay {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(15, 27, 61, 0.48);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.sh-modal-center-avatar--edit:hover .sh-avatar-overlay {
+  opacity: 1;
+}
+
+.sh-avatar-overlay svg {
+  width: 24px;
+  height: 24px;
+}
+
+.sh-photo-upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sh-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.sh-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sh-kv-item {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e7edf7;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sh-kv-item span {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.sh-kv-item b {
+  font-size: 0.88rem;
+  color: #0f1b3d;
+}
+
+.sh-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sh-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.sh-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.sh-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+.sh-input--disabled {
+  background: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.sh-pw-wrap {
+  position: relative;
+}
+
+.sh-input--pw {
+  padding-right: 42px;
+}
+
+.sh-pw-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.sh-pw-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+
+.sh-modal-btn {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.sh-modal-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sh-modal-btn--brand {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 0;
+}
+
+.sh-modal-btn--brand:hover:not(:disabled) {
+  background: #1741b8;
+}
+
+.sh-modal-btn--brand:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sh-modal-btn--soft {
+  background: #eef4ff;
+  color: #1d4ed8;
+  border: 1px solid #c7d9f8;
+}
+
+.sh-modal-btn--full {
+  width: 100%;
+}
+
+.sh-activity-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e7edf7;
+}
+
+.sh-act-title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.sh-act-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
+.sh-act-empty svg {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 6px;
+  opacity: 0.35;
+}
+
+.sh-notif-pref {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e7edf7;
+}
+
+.sh-toggle {
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  position: relative;
+  display: inline-block;
+}
+
+.sh-toggle--on {
+  background: #1d4ed8;
+}
+
+.sh-toggle i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.16s ease;
+}
+
+.sh-toggle--on i {
+  transform: translateX(18px);
+}
+</style>

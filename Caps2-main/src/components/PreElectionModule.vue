@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted } from 'vue';
-import { CheckCircle2, AlertCircle, FileText, UserCheck, Download, XCircle } from 'lucide-vue-next';
+import {
+  CheckCircle2,
+  AlertCircle,
+  FileText,
+  Download,
+  XCircle,
+  AlertTriangle,
+  Users,
+  Trophy,
+  GraduationCap,
+  Clock
+} from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import CandidacyForm from './CandidacyForm.vue';
 import PartyApplicationManagement from './PartyApplicationManagement.vue';
-import PageContainer from './ui/page-container.vue';
-import PageHeader from './ui/page-header.vue';
-import InfoCard from './ui/info-card.vue';
-import ActionButton from './ui/action-button.vue';
-import { Card } from './ui/card';
 import { studentService } from '../services/studentService';
 import { candidateService } from '../services/candidateService';
 import { electionService } from '../services/electionService';
@@ -576,272 +582,782 @@ const downloadApplication = async () => {
 </script>
 
 <template>
-  <PageContainer>
-    <div class="space-y-4 sm:space-y-8">
-      <CandidacyForm 
+  <div class="sp-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="sp-watermark-sticky" aria-hidden="true">
+      <div class="sp-watermark-frame">
+        <img :src="mmaLogo" alt="" />
+      </div>
+    </div>
+
+    <div class="sp-inner">
+      <CandidacyForm
         v-if="showCandidacyForm"
         :currentStudent="currentStudent"
         @close="handleCloseForm"
       />
 
       <template v-else>
-        <div v-if="currentPhase === 'none'" class="max-w-2xl mx-auto">
-          <InfoCard
-            title="No Active Election"
-            variant="neutral"
-            :icon="AlertCircle"
-          >
-            <p class="mb-4">
-              There is currently no election scheduled. Candidacy applications are not being accepted at this time.
-            </p>
-            <div class="p-4 bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg">
-              <p class="text-sm text-[#003399]">
-                Please check back later or contact the administration for more information about upcoming elections.
+        <!-- No Active Election -->
+        <section v-if="currentPhase === 'none'" class="sp-center-card">
+          <div class="sp-card">
+            <div class="sp-status-body">
+              <span class="ico ico--blue" aria-hidden="true"><AlertCircle /></span>
+              <h1>No Active Election</h1>
+              <p class="sp-copy">
+                There is currently no election scheduled. Candidacy applications are not being accepted at this time.
               </p>
+              <div class="sp-note sp-note--blue">
+                Please check back later or contact the administration for information about upcoming elections.
+              </div>
             </div>
-          </InfoCard>
-        </div>
+          </div>
+        </section>
 
-        <div v-if="currentPhase === 'voting' || currentPhase === 'post-election'" class="max-w-2xl mx-auto mb-8">
-          <InfoCard
-            title="Candidacy Application Closed"
-            variant="warning"
-            :icon="AlertCircle"
-          >
-            <p class="mb-4">
-              {{ currentPhase === 'voting' 
-                ? 'The candidacy application period has ended. Voting is currently in progress.'
-                : 'The election has concluded. Candidacy applications are no longer being accepted.' }}
-            </p>
-            <div class="p-4 bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg">
-              <p class="text-sm text-[#003399]">
+        <!-- Closed Notice -->
+        <section v-if="currentPhase === 'voting' || currentPhase === 'post-election'" class="sp-center-card">
+          <div class="sp-card">
+            <div class="sp-status-body">
+              <span class="ico ico--gold" aria-hidden="true"><AlertCircle /></span>
+              <h1>Candidacy Application Closed</h1>
+              <p class="sp-copy">
+                {{ currentPhase === 'voting'
+                  ? 'The candidacy application period has ended. Voting is currently in progress.'
+                  : 'The election has concluded. Candidacy applications are no longer being accepted.' }}
+              </p>
+              <div class="sp-note sp-note--blue">
                 {{ currentPhase === 'voting'
                   ? 'You can cast your vote during the voting process.'
                   : 'Please check the results to see the elected Student Council members.' }}
-              </p>
+              </div>
             </div>
-          </InfoCard>
-        </div>
+          </div>
+        </section>
 
         <!-- Permanently Rejected by Admin -->
-        <div v-if="candidateApprovalStatus === 'rejected'" class="max-w-2xl mx-auto">
-          <div class="bg-white border-2 border-red-300 rounded-2xl shadow-lg overflow-hidden">
-            <div class="bg-gradient-to-r from-red-600 to-red-500 px-6 py-5 flex items-center gap-4">
-              <div class="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
-                <XCircle class="w-7 h-7 text-white" />
-              </div>
-              <div>
-                <h2 class="text-white font-bold text-xl">Application Rejected</h2>
-                <p class="text-red-100 text-sm">Your candidacy application has been reviewed and rejected by the CeSA Admin.</p>
-              </div>
-            </div>
-            <div class="p-6 space-y-4">
-              <div class="grid grid-cols-2 gap-3 text-sm bg-red-50 rounded-xl p-4 border border-red-200">
+        <section v-if="candidateApprovalStatus === 'rejected'" class="sp-center-card">
+          <div class="sp-card">
+            <header class="sp-card-head sp-card-head--red">
+              <div class="sp-head-left">
+                <span class="ico ico--red" aria-hidden="true"><XCircle /></span>
                 <div>
-                  <span class="text-gray-500">Position Applied:</span>
-                  <p class="font-semibold text-gray-800">{{ (existingApplication as any)?.positionApplying || '—' }}</p>
-                </div>
-                <div>
-                  <span class="text-gray-500">Application Status:</span>
-                  <p class="font-bold text-red-600">REJECTED</p>
+                  <h2>Application Rejected</h2>
+                  <p class="sp-sub-red">Your candidacy application has been reviewed and rejected by the CeSA Admin.</p>
                 </div>
               </div>
-              <div v-if="rejectionReason" class="bg-red-50 border-2 border-red-200 rounded-xl p-5">
-                <p class="text-sm font-bold text-red-700 mb-1 flex items-center gap-2">
-                  <AlertCircle class="w-4 h-4" />
-                  Reason for Rejection:
-                </p>
-                <p class="text-red-800 text-sm italic">"{{ rejectionReason }}"</p>
+            </header>
+
+            <div class="sp-card-body">
+              <div class="sp-kv-grid">
+                <div class="sp-kv-box">
+                  <span>Position Applied</span>
+                  <b>{{ (existingApplication as any)?.positionApplying || '—' }}</b>
+                </div>
+                <div class="sp-kv-box">
+                  <span>Application Status</span>
+                  <b class="sp-txt-red">REJECTED</b>
+                </div>
               </div>
-              <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
-                <p class="text-sm text-gray-600 font-medium">
-                  ⚠️ Your application has been permanently rejected. You are no longer eligible to reapply for this election. Please contact the CeSA Administration for more information.
+
+              <div v-if="rejectionReason" class="sp-note sp-note--red">
+                <p class="sp-note-title"><AlertCircle aria-hidden="true" /> Reason for Rejection</p>
+                <p class="sp-note-italic">"{{ rejectionReason }}"</p>
+              </div>
+
+              <div class="sp-note sp-note--muted">
+                <p class="sp-note-title"><AlertTriangle aria-hidden="true" /> Notice</p>
+                <p>
+                  Your application has been permanently rejected. You are no longer eligible to reapply for this election. Please contact the CeSA Administration for more information.
                 </p>
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
+        <!-- Filing of Candidacy CTA Cards -->
         <template v-if="currentPhase === 'pre-election' && candidateApprovalStatus !== 'rejected'">
-          <div v-if="!existingApplication && hasDraft" class="max-w-2xl mx-auto">
-            <Card class="bg-white border-2 border-[#FFCC33]/40 p-8 rounded-2xl shadow-lg text-center">
-              <div class="w-20 h-20 bg-gradient-to-br from-[#FFCC33] to-[#FFB800] rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-                <FileText class="w-10 h-10 text-white" />
+          <section v-if="!existingApplication && hasDraft" class="sp-center-card">
+            <div class="sp-card">
+              <div class="sp-status-body">
+                <span class="ico ico--gold ico--lg" aria-hidden="true"><FileText /></span>
+                <h1>Continue Your Application</h1>
+                <p class="sp-copy">
+                  You have a saved draft. Click below to continue where you left off and complete your candidacy application.
+                </p>
+                <button type="button" @click="openCandidacyForm" class="sp-btn sp-btn--brand">
+                  <FileText aria-hidden="true" />
+                  <span>Continue Draft</span>
+                </button>
               </div>
-              <h2 class="text-[#003399] mb-3">Continue Your Application</h2>
-              <p class="text-gray-600 mb-6">
-                You have a saved draft. Click below to continue where you left off and complete your candidacy application.
-              </p>
-              <div class="flex justify-center">
-                <ActionButton
-                  @click="openCandidacyForm"
-                  variant="primary"
-                  :icon="FileText"
-                  size="lg"
-                  class="mx-auto"
-                >
-                  Continue Draft
-                </ActionButton>
-              </div>
-            </Card>
-          </div>
+            </div>
+          </section>
 
-          <div v-if="!existingApplication && !hasDraft" class="max-w-2xl mx-auto">
-            <Card class="bg-white border-2 border-[#003399]/20 p-8 rounded-2xl shadow-lg text-center">
-              <div class="w-20 h-20 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-                <FileText class="w-10 h-10 text-white" />
+          <section v-if="!existingApplication && !hasDraft" class="sp-center-card">
+            <div class="sp-card">
+              <div class="sp-status-body">
+                <span class="ico ico--brand ico--lg" aria-hidden="true"><FileText /></span>
+                <h1>Ready to Lead?</h1>
+                <p class="sp-copy">
+                  Apply as a candidate for the Student Council Election. Complete the application form to get started.
+                </p>
+                <button type="button" @click="openCandidacyForm" class="sp-btn sp-btn--brand">
+                  <FileText aria-hidden="true" />
+                  <span>Start Application</span>
+                </button>
               </div>
-              <h2 class="text-[#003399] mb-3">Ready to Lead?</h2>
-              <p class="text-gray-600 mb-6">
-                Apply as a candidate for the Student Council Election. Complete the application form to get started.
-              </p>
-              <div class="flex justify-center">
-                <ActionButton
-                  @click="openCandidacyForm"
-                  variant="primary"
-                  :icon="FileText"
-                  size="lg"
-                  class="mx-auto"
-                >
-                  Start Application
-                </ActionButton>
-              </div>
-            </Card>
-          </div>
-
+            </div>
+          </section>
         </template>
 
-        <div v-if="existingApplication && candidateApprovalStatus !== 'rejected'" class="max-w-2xl mx-auto">
-          <InfoCard
-            :title="currentPhase === 'pre-election' ? 'Application Submitted' : 'Your Candidacy Status'"
-              variant="success"
-              :icon="CheckCircle2"
-            >
-              <div class="space-y-4">
-                <p>
-                  Your candidacy application has been successfully submitted and is currently under review.
-                </p>
-                
-                <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4 space-y-2">
-                  <div class="flex flex-wrap justify-between items-start gap-1">
-                    <span class="text-sm text-gray-600">Position:</span>
-                    <span class="text-[#003399] font-semibold text-right">{{ existingApplication.positionApplying }}</span>
-                  </div>
-                  <div v-if="candidateApprovalStatus === 'approved' && existingApplication.partyAffiliation" class="flex flex-wrap justify-between items-start gap-1">
-                    <span class="text-sm text-gray-600">Party:</span>
-                    <span class="text-[#003399] font-semibold text-right break-words max-w-[60%]">{{ existingApplication.partyAffiliation }}</span>
-                  </div>
-                  <div class="flex flex-wrap justify-between items-center gap-2">
-                    <span class="text-sm text-gray-600">Application Status:</span>
-                    <span :class="['px-3 py-1 rounded-full text-xs font-semibold',
-                      candidateApprovalStatus === 'approved'
-                        ? 'bg-green-100 border-2 border-green-500 text-green-700'
-                        : candidateApprovalStatus === 'pending_president_approval'
-                        ? 'bg-purple-100 border-2 border-purple-500 text-purple-700'
-                        : 'bg-amber-100 border-2 border-amber-500 text-amber-700'
-                    ]">
-                      {{ candidateApprovalStatus === 'approved' 
-                        ? 'APPROVED' 
-                        : candidateApprovalStatus === 'pending_president_approval'
+        <!-- Submitted Candidacy Status Card -->
+        <section v-if="existingApplication && candidateApprovalStatus !== 'rejected'" class="sp-center-card">
+          <div class="sp-card">
+            <header class="sp-card-head">
+              <div class="sp-head-left">
+                <span class="ico ico--green" aria-hidden="true"><CheckCircle2 /></span>
+                <div>
+                  <h2>{{ currentPhase === 'pre-election' ? 'Application Submitted' : 'Your Candidacy Status' }}</h2>
+                  <p class="sp-sub">Summary and review status of your filed candidacy form</p>
+                </div>
+              </div>
+            </header>
+
+            <div class="sp-card-body">
+              <p class="sp-copy-left">
+                Your candidacy application has been submitted and is tracked below.
+              </p>
+
+              <div class="sp-kv-list">
+                <div class="sp-kv-row">
+                  <span>Position</span>
+                  <b>{{ existingApplication.positionApplying }}</b>
+                </div>
+                <div v-if="candidateApprovalStatus === 'approved' && existingApplication.partyAffiliation" class="sp-kv-row">
+                  <span>Party</span>
+                  <b>{{ existingApplication.partyAffiliation }}</b>
+                </div>
+                <div class="sp-kv-row">
+                  <span>Application Status</span>
+                  <span :class="[
+                    'sp-status-pill',
+                    candidateApprovalStatus === 'approved'
+                      ? 'sp-status-pill--green'
+                      : candidateApprovalStatus === 'pending_president_approval'
+                        ? 'sp-status-pill--purple'
+                        : 'sp-status-pill--amber'
+                  ]">
+                    {{ candidateApprovalStatus === 'approved'
+                      ? 'APPROVED'
+                      : candidateApprovalStatus === 'pending_president_approval'
                         ? 'PENDING PRESIDENT APPROVAL'
                         : 'PENDING REVIEW' }}
-                    </span>
-                  </div>
-                  <div v-if="existingApplication.submittedDate" class="flex flex-wrap justify-between items-center gap-1">
-                    <span class="text-sm text-gray-600">Submitted:</span>
-                    <span class="text-[#003399] text-sm">
-                      {{ new Date(existingApplication.submittedDate).toLocaleDateString() }}
-                    </span>
-                  </div>
+                  </span>
                 </div>
-
-                <div v-if="candidateApprovalStatus === 'approved'" class="p-4 bg-gradient-to-r from-green-50 to-white border-2 border-green-200 rounded-lg">
-                  <p class="text-sm text-green-700 font-semibold flex items-center gap-2">
-                    <CheckCircle2 class="w-4 h-4" />
-                    Congratulations! Your application has been approved. You are now officially a candidate!
-                  </p>
+                <div v-if="existingApplication.submittedDate" class="sp-kv-row">
+                  <span>Submitted</span>
+                  <b>{{ new Date(existingApplication.submittedDate).toLocaleDateString() }}</b>
                 </div>
-
-
-
-                <p v-if="candidateApprovalStatus === 'pending'" class="text-sm text-gray-600 pt-2">
-                  The administration will review your application and notify you of the decision. Good luck!
-                </p>
-
-                <div v-if="candidateApprovalStatus === 'pending_president_approval'" class="p-4 bg-gradient-to-r from-purple-50 to-white border-2 border-purple-200 rounded-lg">
-                  <p class="text-sm text-purple-700 font-semibold flex items-center gap-2">
-                    <CheckCircle2 class="w-4 h-4" />
-                    CeSA Admin has approved your application! It's now awaiting final approval from the party president.
-                  </p>
-                </div>
-
-                <p v-if="!candidateApprovalStatus" class="text-sm text-gray-600 pt-2">
-                  Your application is being processed. Please check back later for updates.
-                </p>
-
-                <!-- Action Buttons -->
-                <div class="pt-4 border-t border-gray-100 mt-4 flex flex-col sm:flex-row gap-3">
-                  <button
-                    v-if="currentPhase === 'pre-election'"
-                    @click="handleWithdrawCandidacy"
-                    class="w-full sm:w-1/2 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-md"
-                  >
-                    <XCircle class="w-5 h-5" />
-                    Withdraw / Backout
-                  </button>
-                  <button
-                    v-if="candidateApprovalStatus === 'approved'"
-                    @click="downloadApplication"
-                    :class="['flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg', currentPhase === 'pre-election' ? 'w-full sm:w-1/2' : 'w-full']"
-                  >
-                    <Download class="w-5 h-5" />
-                    Download Form
-                  </button>
-                </div>
-                <p v-if="candidateApprovalStatus === 'approved'" class="text-xs text-gray-500 text-center mt-2">Select "Save as PDF" in the print dialog to save a copy.</p>
               </div>
-            </InfoCard>
-          </div>
 
-          <!-- Party Roster (for regular approved members, or for presidents during elections since management is disabled) -->
-          <div v-if="candidateApprovalStatus === 'approved' && partyMates.length > 0 && (!isPresidentialCandidate || currentPhase !== 'pre-election')" class="max-w-2xl mx-auto mt-8">
-            <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] rounded-t-2xl p-6 text-white">
-              <h2 class="text-xl font-bold">Party Members</h2>
-              <p class="text-blue-100 text-sm">Approved members of <span class="font-bold">{{ existingApplication?.partyAffiliation }}</span></p>
+              <div v-if="candidateApprovalStatus === 'approved'" class="sp-note sp-note--green">
+                <p class="sp-note-title"><CheckCircle2 aria-hidden="true" /> Congratulations! Your application has been approved. You are now officially a candidate.</p>
+              </div>
+
+              <div v-if="candidateApprovalStatus === 'pending'" class="sp-note sp-note--amber">
+                <p class="sp-note-title"><Clock aria-hidden="true" /> The administration will review your application and notify you of the decision. Good luck!</p>
+              </div>
+
+              <div v-if="candidateApprovalStatus === 'pending_president_approval'" class="sp-note sp-note--purple">
+                <p class="sp-note-title"><CheckCircle2 aria-hidden="true" /> CeSA Admin approved your application! It is awaiting final approval from the party president.</p>
+              </div>
+
+              <p v-if="!candidateApprovalStatus" class="sp-hint-left">
+                Your application is being processed. Please check back later for updates.
+              </p>
+
+              <div v-if="currentPhase === 'pre-election' || candidateApprovalStatus === 'approved'" class="sp-action-row">
+                <button
+                  v-if="currentPhase === 'pre-election'"
+                  type="button"
+                  @click="handleWithdrawCandidacy"
+                  class="sp-btn sp-btn--danger"
+                >
+                  <XCircle aria-hidden="true" />
+                  <span>Withdraw / Backout</span>
+                </button>
+                <button
+                  v-if="candidateApprovalStatus === 'approved'"
+                  type="button"
+                  @click="downloadApplication"
+                  class="sp-btn sp-btn--brand"
+                >
+                  <Download aria-hidden="true" />
+                  <span>Download Form</span>
+                </button>
+              </div>
+
+              <p v-if="candidateApprovalStatus === 'approved'" class="sp-print-hint">
+                Select "Save as PDF" in the print dialog to save a copy.
+              </p>
             </div>
-            <div class="bg-white border-2 border-t-0 border-[#003399] rounded-b-2xl overflow-hidden divide-y divide-gray-200">
-              <div
-                v-for="mate in partyMates"
-                :key="mate.id"
-                class="p-5 hover:bg-[#F0F8FF] transition-colors"
-              >
-                <div class="flex items-center gap-3 mb-2 flex-wrap">
-                  <h3 class="text-lg font-bold text-[#003399]">
-                    {{ mate.fullName }} <span v-if="mate.studentId === currentStudent?.studentId" class="text-sm text-gray-500 font-normal">(You)</span>
+          </div>
+        </section>
+
+        <!-- Party Members Roster -->
+        <section
+          v-if="candidateApprovalStatus === 'approved' && partyMates.length > 0 && (!isPresidentialCandidate || currentPhase !== 'pre-election')"
+          class="sp-center-card"
+        >
+          <div class="sp-card">
+            <header class="sp-card-head">
+              <div class="sp-head-left">
+                <span class="ico ico--blue" aria-hidden="true"><Users /></span>
+                <div>
+                  <h2>Party Members</h2>
+                  <p class="sp-sub">Approved members of <strong>{{ existingApplication?.partyAffiliation }}</strong></p>
+                </div>
+              </div>
+            </header>
+
+            <div class="sp-mates-list">
+              <div v-for="mate in partyMates" :key="mate.id" class="sp-mate-row">
+                <div class="sp-mate-top">
+                  <h3>
+                    {{ mate.fullName }}
+                    <span v-if="mate.studentId === currentStudent?.studentId" class="sp-you-tag">(You)</span>
                   </h3>
-                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800">
-                    APPROVED
-                  </span>
-                  <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-[#003399] text-white">
-                    <svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-                    {{ mate.position }}
-                  </span>
+                  <div class="sp-mate-pills">
+                    <span class="sp-status-pill sp-status-pill--green">APPROVED</span>
+                    <span class="sp-status-pill sp-status-pill--blue">
+                      <Trophy aria-hidden="true" /> {{ mate.position }}
+                    </span>
+                  </div>
                 </div>
-                <div class="flex items-center gap-1.5 text-sm text-gray-600">
-                  <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-                  {{ mate.gradeLevel }}
-                </div>
+                <p class="sp-mate-grade">
+                  <GraduationCap aria-hidden="true" />
+                  <span>{{ mate.gradeLevel }}</span>
+                </p>
               </div>
             </div>
           </div>
+        </section>
 
-          <div
-            v-if="currentPhase === 'pre-election' && candidateApprovalStatus !== 'rejected' && (isPresidentialCandidate || (existingApplication && (existingApplication as any).positionApplying === 'President')) && currentStudent"
-            class="max-w-4xl mx-auto mt-8"
-          >
-            <PartyApplicationManagement :currentStudent="currentStudent" />
-          </div>
+        <!-- Party President Application Management -->
+        <section
+          v-if="currentPhase === 'pre-election' && candidateApprovalStatus !== 'rejected' && (isPresidentialCandidate || (existingApplication && (existingApplication as any).positionApplying === 'President')) && currentStudent"
+          class="sp-wide-card"
+        >
+          <PartyApplicationManagement :currentStudent="currentStudent" />
+        </section>
       </template>
     </div>
-  </PageContainer>
+  </div>
 </template>
+
+<style scoped>
+.sp-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.sp-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sp-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.sp-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.sp-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 20px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sp-center-card {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.sp-wide-card {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.sp-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+.sp-card-head {
+  padding: 18px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+
+.sp-card-head--red {
+  background: #fef2f2;
+  border-bottom-color: #fecaca;
+}
+
+.sp-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.sp-card-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.2;
+}
+
+.sp-sub {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.sp-sub-red {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: #991b1b;
+}
+
+.sp-status-body {
+  padding: 36px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.sp-status-body h1 {
+  margin: 4px 0 0;
+  font-family: var(--head);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sp-copy {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.sp-copy-left {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico--lg {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+}
+
+.ico svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ico--lg svg {
+  width: 28px;
+  height: 28px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.ico--blue {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.ico--brand {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.ico--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.ico--red {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.sp-card-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sp-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.sp-kv-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-kv-box span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sp-kv-box b {
+  font-family: var(--head);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sp-txt-red {
+  color: #dc2626 !important;
+}
+
+.sp-kv-list {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sp-kv-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+.sp-kv-row span:first-child {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.sp-kv-row b {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.sp-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid;
+}
+
+.sp-status-pill svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sp-status-pill--green {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.sp-status-pill--amber {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.sp-status-pill--purple {
+  background: #f3e8ff;
+  border-color: #d8b4fe;
+  color: #6b21a8;
+}
+
+.sp-status-pill--blue {
+  background: var(--soft);
+  border-color: #c7d9f8;
+  color: var(--brand);
+}
+
+.sp-note {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1px solid;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.sp-note--blue {
+  background: var(--soft);
+  border-color: #c7d9f8;
+  color: var(--fg);
+}
+
+.sp-note--red {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.sp-note--green {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #14532d;
+}
+
+.sp-note--amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
+}
+
+.sp-note--purple {
+  background: #faf5ff;
+  border-color: #e9d5ff;
+  color: #581c87;
+}
+
+.sp-note--muted {
+  background: #f8fafc;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.sp-note p {
+  margin: 0;
+}
+
+.sp-note-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.sp-note-title svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.sp-note-italic {
+  margin-top: 4px !important;
+  font-style: italic;
+}
+
+.sp-hint-left,
+.sp-print-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.sp-print-hint {
+  text-align: center;
+}
+
+.sp-action-row {
+  padding-top: 12px;
+  border-top: 1px solid #e7edf7;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sp-action-row .sp-btn {
+  flex: 1;
+}
+
+.sp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-family: var(--body);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.sp-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sp-btn--brand {
+  background: var(--brand);
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.sp-btn--brand:hover {
+  background: var(--brand-h);
+  transform: translateY(-1px);
+}
+
+.sp-btn--danger {
+  background: #dc2626;
+  border: 0;
+  color: #ffffff;
+}
+
+.sp-btn--danger:hover {
+  background: #b91c1c;
+}
+
+.sp-mates-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-mate-row {
+  padding: 14px 22px;
+  border-bottom: 1px solid #e7edf7;
+}
+
+.sp-mate-row:last-child {
+  border-bottom: 0;
+}
+
+.sp-mate-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-mate-top h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sp-you-tag {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.sp-mate-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sp-mate-grade {
+  margin: 6px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.sp-mate-grade svg {
+  width: 14px;
+  height: 14px;
+  color: var(--brand);
+}
+
+@media (min-width: 640px) {
+  .sp-inner {
+    padding: 24px 24px 44px;
+  }
+}
+
+@media (min-width: 960px) {
+  .sp-inner {
+    padding: 28px 28px 48px;
+  }
+}
+</style>

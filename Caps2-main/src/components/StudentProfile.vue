@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
-import { User, Phone, Mail, Calendar, Award, Save, Eye, EyeOff, Edit2, Lock, CheckCircle2, FileText, Clock, Home, BookOpen, Cross, Bell, X, Upload, Camera } from 'lucide-vue-next';
-import PageContainer from './ui/page-container.vue';
-import PageHeader from './ui/page-header.vue';
-import FormInput from './ui/form-input.vue';
-import ActionButton from './ui/action-button.vue';
-import InfoCard from './ui/info-card.vue';
-import { Card } from './ui/card';
+import {
+  User,
+  Mail,
+  Award,
+  Save,
+  Eye,
+  EyeOff,
+  Edit2,
+  Lock,
+  CheckCircle2,
+  FileText,
+  Clock,
+  BookOpen,
+  Cross,
+  Upload,
+  Camera
+} from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import Skeleton from './ui/skeleton.vue';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
 import { candidateService } from '../services/candidateService';
 import { recommendationService } from '../services/recommendationService';
-import { notificationService } from '../services/notificationService';
 import { compressImage } from '../utils/imageUtils';
 
 interface Props {
@@ -83,41 +93,11 @@ const handlePhotoChange = async (e: Event) => {
   }
 };
 
-const notifications = ref<any[]>([]);
-const showNotifications = ref(false);
-
 const loadRecommendations = async () => {
   try {
     recommendations.value = await recommendationService.getByStudent(props.studentId);
   } catch (e) {
     console.error('Failed to load recommendations:', e);
-  }
-};
-
-const loadNotifications = async () => {
-  try {
-    notifications.value = await notificationService.getByRecipient(props.studentId, 'student');
-  } catch (e) {
-    console.error('Failed to load notifications:', e);
-  }
-};
-
-const handleMarkNotificationAsRead = async (notificationId: string) => {
-  try {
-    await notificationService.markAsRead(notificationId);
-    await loadNotifications();
-  } catch (e) {
-    console.error('Failed to mark notification as read:', e);
-  }
-};
-
-const handleDismissNotification = async (notificationId: string) => {
-  try {
-    await notificationService.delete(notificationId);
-    await loadNotifications();
-    alert('Notification dismissed');
-  } catch (e) {
-    alert('Failed to dismiss notification');
   }
 };
 
@@ -127,7 +107,6 @@ const handleUpdateProfile = async () => {
     await studentService.update(student.value.id!, {
       profilePhoto: profilePhoto.value || '',
     });
-    // Explicitly sync to candidate & candidacy_applications tables so changes take effect everywhere
     if (student.value.studentId) {
       try {
         const { supabase } = await import('../lib/supabase');
@@ -160,8 +139,6 @@ const handlePasswordChange = async () => {
     alert('New password must be at least 6 characters long'); return;
   }
   try {
-    // Uses authService which: accepts student ID as default current password,
-    // trims whitespace, and handles null/undefined stored password correctly
     await authService.updateStudentPassword(
       student.value.studentId,
       formData.value.currentPassword,
@@ -187,7 +164,6 @@ const loadStudentData = async () => {
     ]);
     const currentStudent = all.find((s: any) => String(s.studentId).trim() === String(props.studentId).trim());
     if (currentStudent) {
-      // Cross-reference candidates table for accurate real-time status
       const candidateEntry = allCandidates.find(
         c => String(c.studentId).trim() === String(props.studentId).trim()
       );
@@ -197,7 +173,6 @@ const loadStudentData = async () => {
         candidatePosition: candidateEntry?.position ?? (currentStudent as any).candidatePosition,
         candidateStatus: candidateEntry?.status ?? (currentStudent as any).candidateStatus,
       } as any;
-      // Show student profile photo, or fallback to candidate photo if already submitted
       profilePhoto.value = (currentStudent as any).profilePhoto || candidateEntry?.photoUrl || '';
     }
   } catch (e) {
@@ -208,266 +183,1090 @@ const loadStudentData = async () => {
 onMounted(async () => {
   await loadStudentData();
   await loadRecommendations();
-  await loadNotifications();
 
   window.addEventListener('recommendationsUpdated', loadRecommendations);
-  window.addEventListener('notificationsUpdated', loadNotifications);
   window.addEventListener('studentsUpdated', loadStudentData);
   window.addEventListener('candidatesUpdated', loadStudentData);
 });
 
 onUnmounted(() => {
   window.removeEventListener('recommendationsUpdated', loadRecommendations);
-  window.removeEventListener('notificationsUpdated', loadNotifications);
   window.removeEventListener('studentsUpdated', loadStudentData);
   window.removeEventListener('candidatesUpdated', loadStudentData);
 });
 </script>
 
 <template>
-  <PageContainer v-if="student">
-    <div class="space-y-6">
-
-      <!-- ── Page Header ── -->
-      <div>
-        <PageHeader title="My Profile" description="Manage your account information and settings" :icon="User" />
+  <div class="pf-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="pf-watermark-sticky" aria-hidden="true">
+      <div class="pf-watermark-frame">
+        <img :src="mmaLogo" alt="" />
       </div>
+    </div>
 
-      <!-- ── Hero / Profile Card ── -->
-      <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 overflow-hidden relative">
-        <!-- Cover banner -->
-        <div class="h-44 bg-gradient-to-br from-[#003399] via-[#0044CC] to-[#3388FF] relative overflow-hidden">
-          <div class="absolute inset-0 opacity-10" style="background-image: repeating-linear-gradient(45deg,#fff 0,#fff 1px,transparent 0,transparent 50%); background-size: 20px 20px;" />
-          <div class="absolute -bottom-24 -right-24 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none"></div>
-          <div class="absolute -top-24 -left-24 w-80 h-80 bg-[#66CCFF]/20 rounded-full blur-3xl pointer-events-none"></div>
-        </div>
+    <div class="pf-inner">
+      <!-- Loaded Student Profile -->
+      <template v-if="student">
+        <!-- Hero Profile Card -->
+        <section class="pf-card" aria-labelledby="pf-student-name">
+          <div class="pf-cover">
+            <div class="pf-cover-bar"></div>
+          </div>
 
-        <!-- Avatar row -->
-        <div class="px-4 sm:px-8 pb-6 sm:pb-8">
-          <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 mt-4 relative z-10">
-            <!-- Avatar -->
-            <div class="relative w-32 h-32 rounded-full border-[6px] border-white shadow-2xl overflow-hidden bg-gradient-to-br from-[#003399] to-[#0055ff] flex-shrink-0 group">
-              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-              <div v-else class="w-full h-full flex items-center justify-center bg-[#003399]"><User class="w-16 h-16 text-white/90" /></div>
-              <button v-if="profileMode === 'edit'" @click="photoInput?.click()" class="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm">
-                <Camera class="w-8 h-8 text-white" />
+          <div class="pf-hero-body">
+            <div class="pf-hero-top">
+              <div class="pf-avatar-wrap">
+                <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="pf-avatar-img" />
+                <span v-else class="pf-avatar-fallback" aria-hidden="true"><User /></span>
+                <button
+                  v-if="profileMode === 'edit'"
+                  type="button"
+                  @click="photoInput?.click()"
+                  aria-label="Upload new profile photo"
+                  class="pf-avatar-edit"
+                >
+                  <Camera aria-hidden="true" />
+                </button>
+              </div>
+
+              <div class="pf-seg" role="tablist" aria-label="Profile mode">
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="profileMode === 'view'"
+                  @click="profileMode = 'view'"
+                  :class="['pf-seg-btn', { 'pf-seg-btn--active': profileMode === 'view' }]"
+                >
+                  <Eye aria-hidden="true" />
+                  <span>View Info</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="profileMode === 'edit'"
+                  @click="profileMode = 'edit'"
+                  :class="['pf-seg-btn', { 'pf-seg-btn--active': profileMode === 'edit' }]"
+                >
+                  <Edit2 aria-hidden="true" />
+                  <span>Edit Mode</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pf-identity">
+              <h1 id="pf-student-name">{{ student.fullName }}</h1>
+              <div class="pf-meta-row">
+                <span><BookOpen aria-hidden="true" /> Grade {{ student.gradeLevel }}</span>
+                <i aria-hidden="true"></i>
+                <span><Award aria-hidden="true" /> Section {{ student.currentSection || student.section || '—' }}</span>
+                <i aria-hidden="true"></i>
+                <span><Mail aria-hidden="true" /> {{ student.email }}</span>
+              </div>
+
+              <div class="pf-badges">
+                <span :class="['pf-pill', student.hasVoted ? 'pf-pill--blue' : 'pf-pill--muted']">
+                  <CheckCircle2 aria-hidden="true" />
+                  {{ student.hasVoted ? 'Voted' : 'Not Voted Yet' }}
+                </span>
+                <span :class="['pf-pill', student.isCandidate ? 'pf-pill--gold' : 'pf-pill--muted']">
+                  <Award aria-hidden="true" />
+                  {{ student.isCandidate ? `Candidate · ${student.candidatePosition}` : 'Not a Candidate' }}
+                </span>
+                <span v-if="student.isTransferee" class="pf-pill pf-pill--purple">
+                  Transferee
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
+
+          <!-- View Info Grid -->
+          <div v-if="profileMode === 'view'" class="pf-info-sec">
+            <div class="pf-subhead">
+              <span class="ico ico--xs ico--blue" aria-hidden="true"><User /></span>
+              <h2>Personal Information</h2>
+            </div>
+
+            <div class="pf-kv-grid">
+              <div class="pf-kv-card">
+                <span class="pf-kv-k"><User aria-hidden="true" /> Student ID</span>
+                <b class="pf-kv-v pf-kv-mono">{{ student.studentId }}</b>
+              </div>
+              <div class="pf-kv-card">
+                <span class="pf-kv-k"><Cross aria-hidden="true" /> Religion</span>
+                <b class="pf-kv-v">{{ student.religion || '—' }}</b>
+              </div>
+              <div class="pf-kv-card">
+                <span class="pf-kv-k"><BookOpen aria-hidden="true" /> Section</span>
+                <b class="pf-kv-v">{{ student.currentSection || student.section || '—' }}</b>
+              </div>
+            </div>
+          </div>
+
+          <!-- Edit Photo Panel -->
+          <div v-else class="pf-info-sec pf-edit-sec">
+            <div class="pf-subhead">
+              <span class="ico ico--xs ico--gold" aria-hidden="true"><Edit2 /></span>
+              <h2>Edit Profile Photo</h2>
+            </div>
+
+            <div class="pf-upload-row">
+              <button type="button" @click="photoInput?.click()" class="pf-btn pf-btn--soft">
+                <Upload aria-hidden="true" />
+                <span>{{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}</span>
+              </button>
+              <span class="pf-hint">Compressed automatically · Max 5 MB</span>
+              <button type="button" @click="handleUpdateProfile" class="pf-btn pf-btn--brand pf-save-btn">
+                <Save aria-hidden="true" />
+                <span>Save Changes</span>
               </button>
             </div>
+          </div>
+        </section>
 
-            <!-- View / Edit toggle -->
-            <div class="flex items-center bg-gray-100/80 backdrop-blur rounded-2xl p-1.5 shadow-inner mt-4 sm:mt-0 sm:mb-2">
-              <button @click="profileMode = 'view'" :class="['flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl transition-all duration-300', profileMode === 'view' ? 'bg-white text-[#003399] shadow-md' : 'text-gray-500 hover:text-gray-700']">
-                <Eye class="w-4 h-4" /> View Info
-              </button>
-              <button @click="profileMode = 'edit'" :class="['flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl transition-all duration-300', profileMode === 'edit' ? 'bg-white text-[#003399] shadow-md' : 'text-gray-500 hover:text-gray-700']">
-                <Edit2 class="w-4 h-4" /> Edit Mode
-              </button>
+        <!-- Login Credentials Banner Card -->
+        <section class="pf-cred-card" aria-labelledby="pf-cred-heading">
+          <span class="ico ico--blue" aria-hidden="true"><Lock /></span>
+          <div class="min-w-0 flex-1">
+            <h2 id="pf-cred-heading">Login Credentials</h2>
+            <p>Your Student ID is used to access the portal. By default, your initial password matches your Student ID.</p>
+            <div class="pf-cred-chips">
+              <div class="pf-cred-chip">
+                <span>Student ID</span>
+                <code>{{ student.studentId }}</code>
+              </div>
+              <div class="pf-cred-chip">
+                <span>Default Password</span>
+                <code>{{ student.studentId }}</code>
+              </div>
             </div>
           </div>
+        </section>
 
-          <!-- Name & meta -->
-          <div class="mt-6">
-            <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{{ student.fullName }}</h2>
-            <div class="flex flex-wrap items-center gap-3 mt-2 font-medium">
-              <span class="inline-flex items-center gap-1.5 text-sm text-gray-500"><BookOpen class="w-4 h-4 text-blue-400" /> Grade {{ student.gradeLevel }}</span>
-              <span class="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
-              <span class="inline-flex items-center gap-1.5 text-sm text-gray-500"><Award class="w-4 h-4 text-purple-400" /> Section {{ student.currentSection || student.section || '—' }}</span>
-              <span class="w-1.5 h-1.5 rounded-full bg-gray-300"></span>
-              <span class="inline-flex items-center gap-1.5 text-sm text-gray-500"><Mail class="w-4 h-4 text-emerald-400" /> {{ student.email }}</span>
-            </div>
-            <!-- Status pills -->
-            <div class="flex flex-wrap gap-4 mt-4">
-              <span :class="['inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-sm', student.hasVoted ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-50 text-gray-600 border border-gray-200']">
-                <Award class="w-3.5 h-3.5" /> {{ student.hasVoted ? 'Voted' : 'Not Voted Yet' }}
-              </span>
-              <span :class="['inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold shadow-sm', student.isCandidate ? 'bg-gradient-to-r from-amber-100 to-amber-50 text-amber-700 border border-amber-300' : 'bg-gray-50 text-gray-500 border border-gray-200']">
-                <Award class="w-3.5 h-3.5" /> {{ student.isCandidate ? `Candidate — ${student.candidatePosition}` : 'Not a Candidate' }}
-              </span>
-              <span v-if="student.isTransferee" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200 shadow-sm">
-                Transferee
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
-
-        <!-- ── VIEW mode info grid ── -->
-        <div v-if="profileMode === 'view'" class="border-t border-gray-100 bg-gray-50/50 px-4 sm:px-8 py-6 sm:py-8">
-          <div class="flex items-center gap-3 mb-6">
-            <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
-              <User class="w-4 h-4 font-bold" />
-            </div>
-            <h3 class="text-sm font-extrabold text-[#003399] uppercase tracking-widest">Personal Information</h3>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
-              <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><User class="w-3.5 h-3.5 text-blue-400 group-hover:text-blue-600 transition-colors" /> Student ID</p>
-              <p class="font-extrabold text-lg text-gray-900 font-mono">{{ student.studentId }}</p>
-            </div>
-
-            <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
-              <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><Cross class="w-3.5 h-3.5 text-amber-400 group-hover:text-amber-600 transition-colors" /> Religion</p>
-              <p class="font-extrabold text-lg text-gray-900">{{ student.religion || '—' }}</p>
-            </div>
-            <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-200 transition-all group">
-              <p class="text-xs font-bold text-gray-400 mb-1.5 flex items-center gap-1.5 uppercase tracking-wide"><BookOpen class="w-3.5 h-3.5 text-indigo-400 group-hover:text-indigo-600 transition-colors" /> Section</p>
-              <p class="font-extrabold text-lg text-gray-900">{{ student.currentSection || student.section || '—' }}</p>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- ── EDIT mode ── -->
-        <div v-else class="border-t border-gray-100 px-6 py-6 space-y-5">
-          <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Edit Profile</h3>
-          <div class="flex flex-col items-center gap-2">
-            <button @click="photoInput?.click()" class="flex items-center gap-2 px-5 py-2.5 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold">
-              <Upload class="w-4 h-4" /> {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
-            </button>
-            <p class="text-xs text-gray-400">Compressed automatically · Max 5 MB</p>
-          </div>
-
-          <div class="flex justify-end pt-2">
-            <ActionButton @click="handleUpdateProfile" variant="primary" :icon="Save">Save Changes</ActionButton>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Login Credentials info ── -->
-      <div class="bg-gradient-to-r from-[#003399]/5 to-[#0044CC]/5 border border-[#003399]/10 rounded-3xl p-4 sm:p-6 md:p-8 flex flex-col sm:flex-row items-start gap-4 sm:gap-8 shadow-sm">
-        <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center flex-shrink-0 shadow-sm border border-gray-100">
-          <Lock class="w-6 h-6 text-[#003399]" />
-        </div>
-        <div class="flex-1 min-w-0">
-          <h4 class="font-extrabold text-[#003399] text-xl mb-1.5 tracking-tight">Login Credentials</h4>
-          <p class="text-gray-600 mb-4 font-medium max-w-2xl">Your Student ID is used to access the portal. By default, your initial password matches your Student ID.</p>
-          <div class="flex flex-wrap gap-4">
-            <div class="bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm">
-              <span class="text-xs font-bold text-gray-400 uppercase tracking-widest mr-2">Student ID</span>
-              <code class="font-extrabold font-mono text-[#003399] text-lg">{{ student.studentId }}</code>
-            </div>
-            <div class="bg-white border border-gray-200 px-4 py-2 rounded-xl shadow-sm">
-              <span class="text-xs font-bold text-gray-400 uppercase tracking-widest mr-2">Default Password</span>
-              <code class="font-extrabold font-mono text-[#003399] text-lg">{{ student.studentId }}</code>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Two-column lower cards ── -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-
-        <!-- Teacher Recommendations -->
-        <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 p-8">
-          <div class="flex items-center gap-4 mb-6">
-            <div class="w-12 h-12 bg-gradient-to-br from-blue-50 to-slate-50 border border-blue-100 rounded-2xl flex items-center justify-center shadow-sm text-blue-600">
-              <FileText class="w-5 h-5 font-bold" />
-            </div>
-            <div>
-              <h3 class="font-extrabold text-[#003399] text-lg tracking-tight">Teacher Recommendations</h3>
-              <p class="text-sm text-gray-500 font-medium">{{ recommendations.length }} received</p>
-            </div>
-          </div>
-          <div v-if="recommendations.length === 0" class="text-center py-12 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
-            <div class="w-14 h-14 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-100"><FileText class="w-6 h-6 text-gray-400" /></div>
-            <p class="text-gray-600 text-[15px] font-medium">No recommendations yet</p>
-            <p class="text-gray-400 text-sm mt-1">Teachers can recommend you for SC positions</p>
-          </div>
-          <div v-else class="space-y-3">
-            <div v-for="rec in recommendations" :key="rec.id" class="flex flex-col gap-3 p-4 bg-[#F8FBFF] rounded-xl border border-[#E0EEFF]">
-              <div class="flex items-start gap-3">
-                <div class="w-9 h-9 bg-[#003399] rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-                  {{ rec.teacherName.charAt(0) }}
+        <!-- Lower Two-Column Grid -->
+        <div class="pf-lower-grid">
+          <!-- Teacher Recommendations -->
+          <section class="pf-card" aria-labelledby="pf-reco-heading">
+            <header class="pf-card-head">
+              <div class="pf-head-left">
+                <span class="ico ico--gold ico--sm" aria-hidden="true"><FileText /></span>
+                <div>
+                  <h2 id="pf-reco-heading">Teacher Recommendations</h2>
+                  <p class="pf-sub">{{ recommendations.length }} received</p>
                 </div>
-                <div class="flex-1 min-w-0">
-                  <div class="flex items-center justify-between gap-2">
-                    <p class="font-bold text-[#003399] text-sm truncate">{{ rec.teacherName }}</p>
-                    <span v-if="rec.status === 'submitted'" class="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-xs font-semibold flex-shrink-0">
-                      <Clock class="w-3 h-3" /> Submitted
-                    </span>
-                    <span v-else class="inline-flex items-center gap-1 px-2 py-0.5 bg-green-100 text-green-700 rounded-full text-xs font-semibold flex-shrink-0">
-                      <CheckCircle2 class="w-3 h-3" /> Counted
-                    </span>
+              </div>
+            </header>
+
+            <div class="pf-card-pad">
+              <div v-if="recommendations.length === 0" class="pf-empty">
+                <div class="pf-empty-ico" aria-hidden="true"><FileText /></div>
+                <p class="pf-empty-title">No recommendations yet</p>
+                <p class="pf-empty-desc">Teachers can recommend you for Student Council positions.</p>
+              </div>
+
+              <div v-else class="pf-reco-list">
+                <article v-for="rec in recommendations" :key="rec.id" class="pf-reco-card">
+                  <div class="pf-reco-top">
+                    <span class="pf-reco-init" aria-hidden="true">{{ rec.teacherName.charAt(0) }}</span>
+                    <div class="min-w-0 flex-1">
+                      <div class="pf-reco-head-row">
+                        <p class="pf-reco-name">{{ rec.teacherName }}</p>
+                        <span v-if="rec.status === 'submitted'" class="pf-pill pf-pill--blue">
+                          <Clock aria-hidden="true" /> Submitted
+                        </span>
+                        <span v-else class="pf-pill pf-pill--green">
+                          <CheckCircle2 aria-hidden="true" /> Counted
+                        </span>
+                      </div>
+                      <p class="pf-reco-date">
+                        {{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}
+                      </p>
+                    </div>
                   </div>
-                  <p class="text-xs text-gray-400 mt-0.5">{{ new Date(rec.dateSubmitted).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) }}</p>
+
+                  <blockquote class="pf-reco-quote">"{{ rec.remarks }}"</blockquote>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <!-- Security Settings -->
+          <section class="pf-card" aria-labelledby="pf-sec-heading">
+            <header class="pf-card-head">
+              <div class="pf-head-left">
+                <span class="ico ico--blue ico--sm" aria-hidden="true"><Lock /></span>
+                <div>
+                  <h2 id="pf-sec-heading">Security Settings</h2>
+                  <p class="pf-sub">Manage your account password</p>
                 </div>
               </div>
-              <div class="bg-white rounded-lg p-3 border border-[#E0EEFF] overflow-hidden">
-                <p class="text-sm text-gray-700 whitespace-pre-wrap break-words leading-relaxed italic">"{{ rec.remarks }}"</p>
+            </header>
+
+            <div class="pf-card-pad">
+              <div v-if="!isChangingPassword" class="pf-empty">
+                <div class="pf-empty-ico" aria-hidden="true"><Lock /></div>
+                <p class="pf-empty-title">Want to use a custom password?</p>
+                <p class="pf-empty-desc">Update your default Student ID password for extra account security.</p>
+                <button type="button" @click="isChangingPassword = true" class="pf-btn pf-btn--brand pf-mt">
+                  <Lock aria-hidden="true" />
+                  <span>Change Password</span>
+                </button>
+              </div>
+
+              <div v-else class="pf-pw-form">
+                <div class="pf-field">
+                  <label for="pf-cur-pw" class="pf-label">Current Password</label>
+                  <div class="pf-pw-wrap">
+                    <input
+                      id="pf-cur-pw"
+                      v-model="formData.currentPassword"
+                      :type="showCurrentPassword ? 'text' : 'password'"
+                      placeholder="Current password"
+                      required
+                      class="pf-input pf-input--pw"
+                    />
+                    <button type="button" @click="showCurrentPassword = !showCurrentPassword" aria-label="Toggle current password visibility" class="pf-pw-toggle">
+                      <EyeOff v-if="showCurrentPassword" aria-hidden="true" />
+                      <Eye v-else aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="pf-field">
+                  <label for="pf-new-pw" class="pf-label">New Password</label>
+                  <div class="pf-pw-wrap">
+                    <input
+                      id="pf-new-pw"
+                      v-model="formData.newPassword"
+                      :type="showNewPassword ? 'text' : 'password'"
+                      placeholder="Min 6 characters"
+                      required
+                      class="pf-input pf-input--pw"
+                    />
+                    <button type="button" @click="showNewPassword = !showNewPassword" aria-label="Toggle new password visibility" class="pf-pw-toggle">
+                      <EyeOff v-if="showNewPassword" aria-hidden="true" />
+                      <Eye v-else aria-hidden="true" />
+                    </button>
+                  </div>
+                  <p class="pf-hint">Password must be at least 6 characters</p>
+                </div>
+
+                <div class="pf-field">
+                  <label for="pf-conf-pw" class="pf-label">Confirm New Password</label>
+                  <div class="pf-pw-wrap">
+                    <input
+                      id="pf-conf-pw"
+                      v-model="formData.confirmPassword"
+                      :type="showConfirmPassword ? 'text' : 'password'"
+                      placeholder="Repeat new password"
+                      required
+                      class="pf-input pf-input--pw"
+                    />
+                    <button type="button" @click="showConfirmPassword = !showConfirmPassword" aria-label="Toggle confirm password visibility" class="pf-pw-toggle">
+                      <EyeOff v-if="showConfirmPassword" aria-hidden="true" />
+                      <Eye v-else aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <div class="pf-pw-actions">
+                  <button
+                    type="button"
+                    @click="() => { isChangingPassword = false; formData.currentPassword = ''; formData.newPassword = ''; formData.confirmPassword = ''; }"
+                    class="pf-btn pf-btn--ghost"
+                  >
+                    Cancel
+                  </button>
+                  <button type="button" @click="handlePasswordChange" class="pf-btn pf-btn--brand">
+                    <Save aria-hidden="true" />
+                    <span>Update Password</span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          </section>
         </div>
+      </template>
 
-        <!-- Security Settings -->
-        <div class="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 p-8">
-          <div class="flex items-center gap-4 mb-6">
-            <div class="w-12 h-12 bg-gradient-to-br from-blue-50 to-slate-50 border border-blue-100 rounded-2xl flex items-center justify-center shadow-sm text-blue-600">
-              <Lock class="w-5 h-5 font-bold" />
-            </div>
-            <div>
-              <h3 class="font-extrabold text-[#003399] text-lg tracking-tight">Security Settings</h3>
-              <p class="text-sm text-gray-500 font-medium">Manage your password</p>
-            </div>
-          </div>
-          <div v-if="!isChangingPassword" class="text-center py-10 bg-gradient-to-b from-gray-50 to-white border border-gray-100 rounded-2xl shadow-inner">
-            <div class="w-14 h-14 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm border border-gray-200"><Lock class="w-6 h-6 text-gray-400" /></div>
-            <p class="text-gray-600 text-[15px] font-medium mb-6">Want to use a custom password?</p>
-            <div class="flex justify-center">
-              <ActionButton @click="isChangingPassword = true" variant="primary" :icon="Lock" class="scale-105 shadow-md">Change Password</ActionButton>
-            </div>
-          </div>
-          <div v-else class="space-y-4">
-            <FormInput label="Current Password" :type="showCurrentPassword ? 'text' : 'password'" :icon="Lock" v-model="formData.currentPassword" placeholder="Current password" required :rightElement="true">
-              <template #rightElement>
-                <button type="button" @click="showCurrentPassword = !showCurrentPassword" class="text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showCurrentPassword" class="w-5 h-5" /><Eye v-else class="w-5 h-5" />
-                </button>
-              </template>
-            </FormInput>
-            <FormInput label="New Password" :type="showNewPassword ? 'text' : 'password'" :icon="Lock" v-model="formData.newPassword" placeholder="Min 6 characters" required helpText="Password must be at least 6 characters" :rightElement="true">
-              <template #rightElement>
-                <button type="button" @click="showNewPassword = !showNewPassword" class="text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showNewPassword" class="w-5 h-5" /><Eye v-else class="w-5 h-5" />
-                </button>
-              </template>
-            </FormInput>
-            <FormInput label="Confirm New Password" :type="showConfirmPassword ? 'text' : 'password'" :icon="Lock" v-model="formData.confirmPassword" placeholder="Repeat new password" required :rightElement="true">
-              <template #rightElement>
-                <button type="button" @click="showConfirmPassword = !showConfirmPassword" class="text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showConfirmPassword" class="w-5 h-5" /><Eye v-else class="w-5 h-5" />
-                </button>
-              </template>
-            </FormInput>
-            <div class="flex gap-3 pt-2">
-              <ActionButton @click="handlePasswordChange" variant="primary" :icon="Save" class="flex-1">Update Password</ActionButton>
-              <ActionButton @click="() => { isChangingPassword = false; formData.currentPassword = ''; formData.newPassword = ''; formData.confirmPassword = ''; }" variant="secondary" class="flex-1">Cancel</ActionButton>
+      <!-- Skeleton while profile loads -->
+      <template v-else>
+        <div class="pf-card">
+          <Skeleton height="8rem" className="rounded-none" />
+          <div class="pf-card-pad space-y-4">
+            <Skeleton height="2rem" width="40%" />
+            <Skeleton height="1rem" width="55%" />
+            <div class="pf-kv-grid">
+              <Skeleton v-for="i in 3" :key="i" height="4.5rem" />
             </div>
           </div>
         </div>
-
-      </div>
+        <Skeleton height="8rem" />
+      </template>
     </div>
-  </PageContainer>
-
-  <!-- Skeleton while profile loads -->
-  <div v-else class="space-y-6 max-w-7xl mx-auto">
-    <!-- Profile card skeleton -->
-    <div class="bg-white border-2 border-gray-100 rounded-2xl shadow-lg overflow-hidden">
-      <Skeleton height="7rem" class-name="rounded-none" />
-      <div class="flex flex-col items-center -mt-8 pb-8 px-6 space-y-3">
-        <Skeleton height="7rem" width="7rem" class-name="rounded-full" />
-        <Skeleton height="1.5rem" width="40%" />
-        <Skeleton height="1rem" width="30%" />
-        <Skeleton height="2.5rem" width="12rem" />
-      </div>
-      <div class="px-8 pb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Skeleton v-for="i in 6" :key="i" height="4rem" />
-      </div>
-    </div>
-    <!-- Additional cards skeleton -->
-    <Skeleton height="10rem" />
-    <Skeleton height="8rem" />
   </div>
 </template>
+
+<style scoped>
+.pf-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.pf-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pf-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.pf-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.pf-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pf-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+/* Cover & Hero */
+.pf-cover {
+  height: 108px;
+  background: var(--brand);
+  position: relative;
+}
+
+.pf-cover-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--gold);
+}
+
+.pf-hero-body {
+  padding: 0 22px 22px;
+}
+
+.pf-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: -46px;
+  position: relative;
+  z-index: 1;
+}
+
+.pf-avatar-wrap {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: 4px solid #ffffff;
+  background: var(--soft);
+  box-shadow: 0 12px 24px rgba(15, 27, 61, 0.14);
+  overflow: hidden;
+  flex: none;
+}
+
+.pf-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pf-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.pf-avatar-fallback svg {
+  width: 44px;
+  height: 44px;
+}
+
+.pf-avatar-edit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(15, 27, 61, 0.48);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.pf-avatar-wrap:hover .pf-avatar-edit {
+  opacity: 1;
+}
+
+.pf-avatar-edit svg {
+  width: 24px;
+  height: 24px;
+}
+
+.pf-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+.pf-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pf-seg-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pf-seg-btn--active {
+  background: #ffffff;
+  color: var(--brand);
+  box-shadow: 0 2px 6px rgba(15, 27, 61, 0.08);
+}
+
+.pf-identity {
+  margin-top: 16px;
+}
+
+.pf-identity h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+
+.pf-meta-row {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.pf-meta-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf-meta-row svg {
+  width: 15px;
+  height: 15px;
+  color: var(--brand);
+}
+
+.pf-meta-row i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.pf-badges {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.pf-pill svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pf-pill--blue {
+  background: var(--soft);
+  border-color: #c7d9f8;
+  color: var(--brand);
+}
+
+.pf-pill--gold {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.pf-pill--green {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.pf-pill--purple {
+  background: #f3e8ff;
+  border-color: #d8b4fe;
+  color: #6b21a8;
+}
+
+.pf-pill--muted {
+  background: #f8fafc;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+/* Info Section inside Hero Card */
+.pf-info-sec {
+  padding: 18px 22px 22px;
+  background: #f8fafc;
+  border-top: 1px solid var(--line);
+}
+
+.pf-subhead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pf-subhead h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico--sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.ico--xs {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ico--xs svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.ico--blue {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.pf-kv-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.pf-kv-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pf-kv-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.pf-kv-k svg {
+  width: 13px;
+  height: 13px;
+  color: var(--brand);
+}
+
+.pf-kv-v {
+  font-family: var(--head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pf-kv-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.pf-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.pf-save-btn {
+  margin-left: auto;
+}
+
+/* Credentials Card */
+.pf-cred-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+}
+
+.pf-cred-card h2 {
+  margin: 0 0 4px;
+  font-family: var(--head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pf-cred-card p {
+  margin: 0 0 14px;
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.pf-cred-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pf-cred-chip {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pf-cred-chip span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.pf-cred-chip code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+/* Lower Two-Column Grid */
+.pf-lower-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.pf-card-head {
+  padding: 16px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+
+.pf-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pf-card-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pf-sub {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.pf-card-pad {
+  padding: 20px 22px;
+}
+
+.pf-empty {
+  padding: 30px 16px;
+  text-align: center;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pf-empty-ico {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.pf-empty-ico svg {
+  width: 22px;
+  height: 22px;
+}
+
+.pf-empty-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pf-empty-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.pf-mt {
+  margin-top: 10px;
+}
+
+.pf-reco-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pf-reco-card {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf-reco-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pf-reco-init {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #ffffff;
+  font-family: var(--head);
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.pf-reco-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pf-reco-name {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pf-reco-date {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.pf-reco-quote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e7edf7;
+  font-size: 0.84rem;
+  color: var(--fg);
+  font-style: italic;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Password Change Form */
+.pf-pw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pf-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.pf-pw-wrap {
+  position: relative;
+}
+
+.pf-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.9rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.pf-input--pw {
+  padding-right: 42px;
+}
+
+.pf-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+.pf-pw-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.pf-pw-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+
+.pf-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.pf-pw-actions {
+  display: flex;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.pf-pw-actions .pf-btn {
+  flex: 1;
+}
+
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: var(--body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.pf-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.pf-btn--brand {
+  background: var(--brand);
+  border: 0;
+  color: #ffffff;
+}
+
+.pf-btn--brand:hover {
+  background: var(--brand-h);
+}
+
+.pf-btn--soft {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.pf-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  color: var(--fg);
+}
+
+@media (min-width: 640px) {
+  .pf-inner {
+    padding: 22px 24px 40px;
+  }
+  .pf-kv-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .pf-cred-card {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+@media (min-width: 960px) {
+  .pf-inner {
+    padding: 24px 28px 44px;
+  }
+  .pf-lower-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+</style>

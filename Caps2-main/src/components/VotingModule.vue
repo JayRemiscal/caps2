@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
-import { User, Key, CheckCircle2, Lock, AlertCircle, Vote as VoteIcon, X, Shield, AlertTriangle, Mail } from 'lucide-vue-next';
+import {
+  User,
+  CheckCircle2,
+  Lock,
+  AlertCircle,
+  Vote as VoteIcon,
+  X,
+  Shield,
+  Mail,
+  Info
+} from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import ImageWithFallback from './common/ImageWithFallback.vue';
-import PageContainer from './ui/page-container.vue';
-import PageHeader from './ui/page-header.vue';
-import InfoCard from './ui/info-card.vue';
-import ActionButton from './ui/action-button.vue';
-import FormInput from './ui/form-input.vue';
-import { Card } from './ui/card';
 import { voteService } from '../services/voteService';
 import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
@@ -404,325 +409,981 @@ const confirmTyped = computed(() => verificationStudentId.value.toUpperCase() ==
 </script>
 
 <template>
-  <PageContainer>
-    <!-- Skeleton loading state -->
-    <div v-if="isLoading" class="space-y-6">
-      <div class="space-y-3">
-        <Skeleton height="2rem" width="35%" />
-        <Skeleton height="1rem" width="55%" />
+  <div class="vm-stu-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="vm-stu-watermark-sticky" aria-hidden="true">
+      <div class="vm-stu-watermark-frame">
+        <img :src="mmaLogo" alt="" />
       </div>
-      <Skeleton height="8rem" />
-      <Skeleton height="8rem" />
-      <Skeleton height="8rem" />
-    </div>
-    <!-- Actual content (only shown when loaded) -->
-    <template v-else>
-    <div v-if="currentPhase === 'post-election'" class="max-w-2xl mx-auto">
-      <InfoCard
-        title="Voting Has Ended"
-        variant="neutral"
-        :icon="Lock"
-      >
-        <p class="mb-4">
-          The voting period has concluded. Thank you for participating in the Student Council Election.
-        </p>
-        <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-xl p-4">
-          <p class="text-sm text-[#003399]">
-            Election results are now available. Please check the
-            <button
-              @click="emit('navigate', 'post-election')"
-              class="font-bold underline text-[#003399] hover:text-[#0044CC] transition-colors cursor-pointer"
-            >View Results</button> section.
-          </p>
-        </div>
-      </InfoCard>
     </div>
 
-    <!-- Ballot not yet published -->
-    <div v-else-if="!ballotPublished" class="max-w-2xl mx-auto">
-      <InfoCard
-        title="Voting Not Yet Started"
-        variant="warning"
-        :icon="Lock"
-      >
-        <p>
-          The voting period has not started yet. Please check back later during the official voting period.
-        </p>
-      </InfoCard>
-    </div>
-    
-    <div v-else-if="currentPhase !== 'voting'" class="max-w-2xl mx-auto">
-      <InfoCard
-        :title="currentPhase === 'pre-election' ? 'Voting Not Yet Open' : 'Voting Has Ended'"
-        :variant="currentPhase === 'pre-election' ? 'warning' : 'neutral'"
-        :icon="AlertCircle"
-      >
-        <p class="mb-4">
-          {{ currentPhase === 'pre-election' ? votingInfoText : 'The voting period has concluded. Thank you for participating in the Student Council Election.' }}
-        </p>
-        <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-xl p-4">
-          <p v-if="currentPhase === 'pre-election'" class="text-sm text-[#003399]">
-              Please come back during the voting process to cast your vote.
-            </p>
-            <p v-else class="text-sm text-[#003399]">
-              Election results are now available. Please check the
-              <button
-                @click="emit('navigate', 'post-election')"
-                class="font-bold underline text-[#003399] hover:text-[#0044CC] transition-colors cursor-pointer"
-              >View Results</button> section.
-            </p>
-        </div>
-      </InfoCard>
-    </div>
+    <div class="vm-stu-inner">
+      <!-- Skeleton loading state -->
+      <div v-if="isLoading" class="vm-stu-center">
+        <Skeleton height="2rem" width="14rem" />
+        <Skeleton height="12rem" />
+        <Skeleton height="10rem" />
+      </div>
 
-    <div v-else-if="hasVoted" class="max-w-2xl mx-auto">
-      <InfoCard
-        title="Vote Successfully Submitted!"
-        variant="success"
-        :icon="CheckCircle2"
-      >
-        <p class="mb-4">
-          Thank you for participating in the Student Council Election. Your vote has been recorded and will be counted.
-        </p>
-        <div class="bg-gradient-to-r from-[#F0F8FF] to-white border-2 border-[#66CCFF]/30 rounded-lg p-4">
-          <p class="text-sm text-[#003399]">
-            Results will be announced after the voting process ends
-          </p>
-        </div>
-      </InfoCard>
-    </div>
-
-    <div v-else-if="!isAuthenticated" class="max-w-md mx-auto">
-      <Card class="bg-white border-2 border-[#003399]/20 p-8 rounded-2xl shadow-lg">
-        <div class="text-center mb-8">
-          <div class="w-16 h-16 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <Lock class="w-8 h-8 text-white" />
-          </div>
-          <h2 class="text-[#003399] mb-2">Voter Authentication</h2>
-          <p class="text-gray-600">Confirm your identity to access your ballot</p>
-        </div>
-
-        <form @submit.prevent="otpSent ? handleAuth($event) : handleSendOTP($event)" class="space-y-5">
-          <!-- Student ID: read-only if pre-filled from login -->
-          <div>
-            <label class="block text-sm font-semibold text-[#003399] mb-1">Student ID</label>
-            <div class="flex items-center gap-2 px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-lg text-gray-700 font-medium">
-              <User class="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <span>{{ studentId || 'Not detected' }}</span>
-              <span v-if="studentId" class="ml-auto text-xs text-green-600 font-semibold">✓ Logged in</span>
-            </div>
-          </div>
-
-          <template v-if="!otpSent">
-            <!-- Instructions and Send button -->
-            <p class="text-sm text-gray-600 mb-2">We will send a 6-digit One-Time Password to your registered email for verification.</p>
-            <ActionButton
-              type="submit"
-              variant="primary"
-              fullWidth
-              :disabled="isSendingOTP"
-            >
-              <Mail class="w-4 h-4 mr-2" />
-              {{ isSendingOTP ? 'Sending OTP to email...' : 'Send OTP to Email' }}
-            </ActionButton>
-          </template>
-
-          <template v-else>
-            <!-- OTP Verification -->
-            <FormInput
-              label="6-Digit OTP"
-              type="text"
-              :icon="Lock"
-              required
-              v-model="authOtp"
-              placeholder="Enter the OTP from your email"
-            />
-            
-            <div class="flex items-center justify-between text-xs mt-1 mb-2">
-              <span v-if="resendMessage" class="text-emerald-600 font-semibold flex items-center gap-1">
-                <CheckCircle2 class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                <span>{{ resendMessage }}</span>
-              </span>
-              <span v-else></span>
-              <button
-                type="button"
-                :disabled="isSendingOTP"
-                @click="handleResendOTP"
-                class="text-[#003399] hover:underline cursor-pointer font-medium disabled:opacity-50 ml-auto"
-              >
-                {{ isSendingOTP ? 'Sending new OTP...' : "Didn't receive it? Click to resend." }}
-              </button>
-            </div>
-
-            <ActionButton
-              type="submit"
-              variant="success"
-              fullWidth
-              :disabled="isSendingOTP"
-            >
-              <Shield class="w-4 h-4 mr-2" />
-              Verify & Access Ballot
-            </ActionButton>
-          </template>
-        </form>
-
-        <div v-if="authError" class="mt-4">
-          <InfoCard variant="warning">
-            {{ authError }}
-          </InfoCard>
-        </div>
-
-
-      </Card>
-    </div>
-
-    <div v-else class="space-y-4 sm:space-y-8">
-      <!-- Header -->
-      <PageHeader
-        title="Official Ballot"
-        description="Select one candidate for each position. You may leave positions blank to abstain."
-        :icon="VoteIcon"
-      />
-
-      <Card v-for="position in uniquePositions" :key="position" class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">{{ position }}</h3>
-          <span class="text-xs sm:text-sm text-gray-500 font-medium">Select 1 candidate</span>
-        </div>
-        <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
-
-        <div class="space-y-3">
-          <button
-            v-for="candidate in candidates.filter(c => c.position === position)"
-            :key="candidate.id"
-            @click="handleVoteSelection(position, candidate.id)"
-            :class="['w-full p-5 rounded-xl border-2 transition-all text-left hover:shadow-md',
-              selectedCandidates[position] === candidate.id
-                ? 'border-[#003399] bg-gradient-to-r from-[#F0F8FF] to-white shadow-lg'
-                : 'border-[#66CCFF]/30 hover:border-[#66CCFF] bg-white'
-            ]"
-          >
-            <div class="flex items-center gap-4">
-              <div :class="['w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0',
-                selectedCandidates[position] === candidate.id ? 'border-[#003399] bg-[#003399]' : 'border-gray-300'
-              ]">
-                <div v-if="selectedCandidates[position] === candidate.id" class="w-3 h-3 bg-white rounded-full" />
+      <template v-else>
+        <!-- Voting Has Ended -->
+        <section v-if="currentPhase === 'post-election'" class="vm-stu-center">
+          <div class="vm-stu-card">
+            <div class="vm-stu-status">
+              <span class="ico ico--blue" aria-hidden="true"><Lock /></span>
+              <h1>Voting Has Ended</h1>
+              <p>The voting period has concluded. Thank you for participating in the Student Council Election.</p>
+              <div class="vm-stu-note">
+                Election results are now available. Check the
+                <button type="button" @click="emit('navigate', 'post-election')" class="vm-stu-link">View Results</button>
+                section.
               </div>
-              
-              <ImageWithFallback
-                :src="candidate.photo"
-                :alt="candidate.name"
-                class="w-16 h-16 rounded-lg object-cover flex-shrink-0 border-2 border-[#66CCFF]/30"
-              />
-              
-              <div class="flex-1 min-w-0">
-                <p class="text-[#003399] font-semibold">{{ candidate.name }}</p>
-                <p v-if="candidate.partyAffiliation" class="text-xs mt-0.5">
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#003399]/10 text-[#003399] font-medium border border-[#003399]/20">
+            </div>
+          </div>
+        </section>
+
+        <!-- Ballot not yet published -->
+        <section v-else-if="!ballotPublished" class="vm-stu-center">
+          <div class="vm-stu-card">
+            <div class="vm-stu-status">
+              <span class="ico ico--gold" aria-hidden="true"><Lock /></span>
+              <h1>Voting Not Yet Started</h1>
+              <p>The voting period has not started yet. Please check back later during the official voting period.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Not in Voting Phase -->
+        <section v-else-if="currentPhase !== 'voting'" class="vm-stu-center">
+          <div class="vm-stu-card">
+            <div class="vm-stu-status">
+              <span :class="['ico', currentPhase === 'pre-election' ? 'ico--gold' : 'ico--blue']" aria-hidden="true"><AlertCircle /></span>
+              <h1>{{ currentPhase === 'pre-election' ? 'Voting Not Yet Open' : 'Voting Has Ended' }}</h1>
+              <p>
+                {{ currentPhase === 'pre-election' ? votingInfoText : 'The voting period has concluded. Thank you for participating in the Student Council Election.' }}
+              </p>
+              <div class="vm-stu-note">
+                <template v-if="currentPhase === 'pre-election'">
+                  Please come back during the voting process to cast your vote.
+                </template>
+                <template v-else>
+                  Election results are now available. Check the
+                  <button type="button" @click="emit('navigate', 'post-election')" class="vm-stu-link">View Results</button>
+                  section.
+                </template>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Already Voted -->
+        <section v-else-if="hasVoted" class="vm-stu-center">
+          <div class="vm-stu-card">
+            <div class="vm-stu-status">
+              <span class="ico ico--green" aria-hidden="true"><CheckCircle2 /></span>
+              <h1>Vote Successfully Submitted</h1>
+              <p>Thank you for participating in the Student Council Election. Your vote has been recorded and will be counted.</p>
+              <div class="vm-stu-note">
+                Results will be announced after the voting process ends.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Voter OTP Authentication -->
+        <section v-else-if="!isAuthenticated" class="vm-stu-auth-wrap">
+          <div class="vm-stu-card">
+            <header class="vm-stu-card-head">
+              <div class="vm-stu-head-left">
+                <span class="ico ico--gold" aria-hidden="true"><Lock /></span>
+                <div>
+                  <h1>Voter Authentication</h1>
+                  <p class="vm-stu-sub">Confirm your identity to access your official ballot</p>
+                </div>
+              </div>
+            </header>
+
+            <form @submit.prevent="otpSent ? handleAuth($event) : handleSendOTP($event)" class="vm-stu-auth-body">
+              <div class="vm-stu-field">
+                <label class="vm-stu-label">Student ID</label>
+                <div class="vm-stu-id-box">
+                  <User class="vm-stu-id-ico" aria-hidden="true" />
+                  <span>{{ studentId || 'Not detected' }}</span>
+                  <span v-if="studentId" class="vm-stu-verified">
+                    <CheckCircle2 aria-hidden="true" /> Logged in
+                  </span>
+                </div>
+              </div>
+
+              <template v-if="!otpSent">
+                <p class="vm-stu-copy">
+                  We will send a 6-digit One-Time Password to your registered email for verification.
+                </p>
+                <button type="submit" :disabled="isSendingOTP" class="vm-stu-btn vm-stu-btn--brand vm-stu-btn--full">
+                  <Mail aria-hidden="true" />
+                  <span>{{ isSendingOTP ? 'Sending OTP to email…' : 'Send OTP to Email' }}</span>
+                </button>
+              </template>
+
+              <template v-else>
+                <div class="vm-stu-field">
+                  <label for="vm-otp-input" class="vm-stu-label">6-Digit OTP</label>
+                  <input
+                    id="vm-otp-input"
+                    type="text"
+                    required
+                    v-model="authOtp"
+                    placeholder="Enter the OTP from your email"
+                    class="vm-stu-input"
+                  />
+                </div>
+
+                <div class="vm-stu-otp-meta">
+                  <span v-if="resendMessage" class="vm-stu-resent">
+                    <CheckCircle2 aria-hidden="true" /> {{ resendMessage }}
+                  </span>
+                  <button
+                    type="button"
+                    :disabled="isSendingOTP"
+                    @click="handleResendOTP"
+                    class="vm-stu-resend"
+                  >
+                    {{ isSendingOTP ? 'Sending new OTP…' : "Didn't receive it? Click to resend." }}
+                  </button>
+                </div>
+
+                <button type="submit" :disabled="isSendingOTP" class="vm-stu-btn vm-stu-btn--green vm-stu-btn--full">
+                  <Shield aria-hidden="true" />
+                  <span>Verify & Access Ballot</span>
+                </button>
+              </template>
+
+              <div v-if="authError" class="vm-stu-err" role="alert">
+                {{ authError }}
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Official Ballot -->
+        <div v-else class="vm-stu-ballot-wrap">
+          <header class="vm-stu-ballot-head">
+            <div class="vm-stu-head-left">
+              <span class="ico ico--gold" aria-hidden="true"><VoteIcon /></span>
+              <div>
+                <h1>Official Ballot</h1>
+                <p class="vm-stu-sub">Select one candidate for each position. Leave blank to abstain.</p>
+              </div>
+            </div>
+            <span class="vm-stu-progress-pill">
+              {{ Object.keys(selectedCandidates).length }} / {{ uniquePositions.length }} selected
+            </span>
+          </header>
+
+          <section v-for="position in uniquePositions" :key="position" class="vm-stu-card">
+            <header class="vm-stu-pos-head">
+              <h2>{{ position }}</h2>
+              <span class="vm-stu-hint-pill">Select 1 candidate</span>
+            </header>
+
+            <div class="vm-stu-cand-grid">
+              <button
+                v-for="candidate in candidates.filter(c => c.position === position)"
+                :key="candidate.id"
+                type="button"
+                @click="handleVoteSelection(position, candidate.id)"
+                :class="['vm-stu-cand', { 'vm-stu-cand--selected': selectedCandidates[position] === candidate.id }]"
+              >
+                <span :class="['vm-stu-radio', { 'vm-stu-radio--checked': selectedCandidates[position] === candidate.id }]" aria-hidden="true">
+                  <i v-if="selectedCandidates[position] === candidate.id"></i>
+                </span>
+
+                <ImageWithFallback
+                  :src="candidate.photo"
+                  :alt="candidate.name"
+                  class="vm-stu-cand-photo"
+                />
+
+                <div class="min-w-0 flex-1 text-left">
+                  <p class="vm-stu-cand-name">{{ candidate.name }}</p>
+                  <span v-if="candidate.partyAffiliation" class="vm-stu-party-pill vm-stu-party-pill--blue">
                     {{ candidate.partyAffiliation }}
                   </span>
-                </p>
-                <p v-else class="text-xs mt-0.5">
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium border border-gray-200">
+                  <span v-else class="vm-stu-party-pill">
                     Independent
                   </span>
-                </p>
-              </div>
+                </div>
+              </button>
             </div>
-          </button>
-        </div>
-      </Card>
+          </section>
 
-      <!-- Submit Button -->
-      <Card class="bg-white border-2 border-[#003399]/20 p-8 rounded-2xl shadow-lg">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-[#003399]">Ready to submit your vote?</p>
-            <p class="text-sm text-gray-600 mt-1">
-              {{ Object.keys(selectedCandidates).length }} of {{ uniquePositions.length }} positions selected
-            </p>
-            <p v-if="Object.keys(selectedCandidates).length < uniquePositions.length" class="text-sm text-amber-600 font-semibold mt-1">
-              ℹ️ Unselected positions will be abstained
-            </p>
-          </div>
-          <ActionButton
-            @click="handleSubmitVote"
-            :disabled="Object.keys(selectedCandidates).length === 0"
-            variant="success"
-            :icon="CheckCircle2"
-          >
-            Submit Vote
-          </ActionButton>
-        </div>
-      </Card>
-      
-      <!-- Verification Modal -->
-      <BaseModal v-model:open="showVerificationModal" maxWidth="md" contentClass="p-6 relative border border-gray-300">
-          <!-- Close Button -->
-          <button
-            @click="showVerificationModal = false"
-            class="absolute top-4 right-4 p-1 hover:bg-gray-100 rounded-md transition-colors"
-          >
-            <X class="w-5 h-5 text-gray-400" />
-          </button>
-
-          <!-- Header -->
-          <div class="mb-4 pr-6">
-            <h3 class="text-gray-800 text-xl leading-snug">
-              Are you <span class="font-bold">ABSOLUTELY</span> sure you want to submit your vote?
-            </h3>
-          </div>
-
-          <!-- Bold Warning -->
-          <div class="mb-4">
-            <p class="text-gray-900 font-bold">
-              Once submitted, your vote CANNOT be changed.
-            </p>
-          </div>
-
-          <!-- Description -->
-          <div class="mb-4 space-y-3">
-            <p class="text-sm text-gray-700">
-              This action is <span class="font-bold">FINAL</span> and <span class="font-bold">CANNOT</span> be undone. Your vote will be officially counted in this election, and no modifications can be made after submission.
-            </p>
-            <p class="text-sm text-gray-700">
-              Please review your selection carefully before proceeding.
-            </p>
-            <p class="text-sm text-gray-700 font-semibold">
-              Type "CONFIRM" below to finalize your vote.
-            </p>
-          </div>
-
-          <!-- Form -->
-          <form @submit.prevent="handleVerifyAndSubmit" class="space-y-4">
-            <input
-              type="text"
-              required
-              v-model="verificationStudentId"
-              @input="verificationError = ''"
-              placeholder="Type CONFIRM to proceed"
-              class="w-full px-4 py-2 border-2 border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-800"
-            />
-
-            <div v-if="verificationError" class="p-3 bg-red-50 border border-red-300 rounded-md">
-              <p class="text-sm text-red-800">{{ verificationError }}</p>
+          <!-- Submit Bar -->
+          <section class="vm-stu-submit-bar">
+            <div>
+              <p class="vm-stu-submit-title">Ready to submit your vote?</p>
+              <p class="vm-stu-submit-sub">
+                {{ Object.keys(selectedCandidates).length }} of {{ uniquePositions.length }} positions selected
+              </p>
+              <p v-if="Object.keys(selectedCandidates).length < uniquePositions.length" class="vm-stu-abstain">
+                <Info aria-hidden="true" /> Unselected positions will be abstained
+              </p>
             </div>
 
             <button
-              type="submit"
-              :class="[
-                'w-full px-6 py-2.5 text-white font-semibold rounded-md transition-all shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed',
-                confirmTyped
-                  ? 'bg-green-600 hover:bg-green-700'
-                  : 'bg-red-600 hover:bg-red-700'
-              ]"
-              :disabled="!verificationStudentId"
+              type="button"
+              @click="handleSubmitVote"
+              :disabled="Object.keys(selectedCandidates).length === 0"
+              class="vm-stu-btn vm-stu-btn--green"
             >
-              I confirm that my vote is final and cannot be changed. Submit my vote.
+              <CheckCircle2 aria-hidden="true" />
+              <span>Submit Vote</span>
             </button>
-          </form>
-      </BaseModal>
+          </section>
+
+          <!-- Verification Modal -->
+          <BaseModal v-model:open="showVerificationModal" maxWidth="md">
+            <template #header>
+              <div class="vm-stu-modal-head">
+                <div class="vm-stu-modal-head-left">
+                  <span class="vm-stu-modal-ico" aria-hidden="true"><Shield /></span>
+                  <div>
+                    <h2>Confirm Ballot Submission</h2>
+                    <p>Final vote verification</p>
+                  </div>
+                </div>
+                <button type="button" @click="showVerificationModal = false" aria-label="Close modal" class="vm-stu-modal-close">
+                  <X aria-hidden="true" />
+                </button>
+              </div>
+            </template>
+
+            <template #default>
+              <div class="vm-stu-modal-body">
+                <h3 class="vm-stu-modal-q">
+                  Are you <strong>ABSOLUTELY</strong> sure you want to submit your vote?
+                </h3>
+
+                <div class="vm-stu-modal-warn">
+                  <strong>Once submitted, your vote CANNOT be changed.</strong>
+                  This action is final and cannot be undone. Review your selections carefully before confirming.
+                </div>
+
+                <form @submit.prevent="handleVerifyAndSubmit" class="vm-stu-modal-form">
+                  <label for="vm-confirm-input" class="vm-stu-label">
+                    Type "CONFIRM" below to finalize your vote
+                  </label>
+                  <input
+                    id="vm-confirm-input"
+                    type="text"
+                    required
+                    v-model="verificationStudentId"
+                    @input="verificationError = ''"
+                    placeholder="Type CONFIRM to proceed"
+                    class="vm-stu-input"
+                  />
+
+                  <div v-if="verificationError" class="vm-stu-err" role="alert">
+                    {{ verificationError }}
+                  </div>
+
+                  <button
+                    type="submit"
+                    :disabled="!verificationStudentId || isSubmittingVote"
+                    :class="['vm-stu-btn vm-stu-btn--full', confirmTyped ? 'vm-stu-btn--green' : 'vm-stu-btn--danger']"
+                  >
+                    <CheckCircle2 aria-hidden="true" />
+                    <span>{{ isSubmittingVote ? 'Submitting Vote…' : 'I confirm that my vote is final. Submit my vote.' }}</span>
+                  </button>
+                </form>
+              </div>
+            </template>
+          </BaseModal>
+        </div>
+      </template>
     </div>
-    </template>
-  </PageContainer>
+  </div>
 </template>
+
+<style scoped>
+.vm-stu-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.vm-stu-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.vm-stu-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.vm-stu-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.vm-stu-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 20px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vm-stu-center {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vm-stu-auth-wrap {
+  width: 100%;
+  max-width: 480px;
+  margin: 12px auto 0;
+}
+
+.vm-stu-ballot-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.vm-stu-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+.vm-stu-card-head {
+  padding: 18px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+
+.vm-stu-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.ico--blue {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.ico--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.vm-stu-card-head h1,
+.vm-stu-ballot-head h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.vm-stu-sub {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.vm-stu-status {
+  padding: 36px 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.vm-stu-status h1 {
+  margin: 4px 0 0;
+  font-family: var(--head);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.vm-stu-status p {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.vm-stu-note {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  font-size: 0.86rem;
+  color: var(--fg);
+}
+
+.vm-stu-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--brand);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Auth Form */
+.vm-stu-auth-body {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.vm-stu-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vm-stu-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.vm-stu-id-box {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1.5px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.vm-stu-id-ico {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  flex: none;
+}
+
+.vm-stu-verified {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.vm-stu-verified svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vm-stu-copy {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.vm-stu-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.92rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.vm-stu-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+.vm-stu-otp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.vm-stu-resent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #15803d;
+  font-weight: 600;
+}
+
+.vm-stu-resent svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vm-stu-resend {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--brand);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vm-stu-resend:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.vm-stu-resend:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vm-stu-err {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Ballot */
+.vm-stu-ballot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.vm-stu-progress-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vm-stu-pos-head {
+  padding: 16px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vm-stu-pos-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.vm-stu-hint-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.vm-stu-cand-grid {
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.vm-stu-cand {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1.5px solid var(--line);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vm-stu-cand:hover {
+  border-color: #93c5fd;
+  background: rgba(238, 244, 255, 0.45);
+}
+
+.vm-stu-cand--selected {
+  border-color: var(--brand);
+  background: var(--soft);
+  box-shadow: 0 8px 20px rgba(29, 78, 216, 0.1);
+}
+
+.vm-stu-radio {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #cbd5e1;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #ffffff;
+}
+
+.vm-stu-radio--checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+
+.vm-stu-radio--checked i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.vm-stu-cand-photo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid var(--line);
+  flex: none;
+}
+
+.vm-stu-cand-name {
+  margin: 0 0 4px;
+  font-family: var(--head);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.vm-stu-party-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.vm-stu-party-pill--blue {
+  background: #ffffff;
+  border-color: #c7d9f8;
+  color: var(--brand);
+}
+
+.vm-stu-submit-bar {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 20px 24px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.vm-stu-submit-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.vm-stu-submit-sub {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.vm-stu-abstain {
+  margin: 5px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.vm-stu-abstain svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vm-stu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 0;
+  font-family: var(--body);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.vm-stu-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vm-stu-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.vm-stu-btn--full {
+  width: 100%;
+}
+
+.vm-stu-btn--brand {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.vm-stu-btn--brand:hover:not(:disabled) {
+  background: var(--brand-h);
+}
+
+.vm-stu-btn--green {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.vm-stu-btn--green:hover:not(:disabled) {
+  background: #15803d;
+}
+
+.vm-stu-btn--danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.vm-stu-btn--danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+@media (min-width: 640px) {
+  .vm-stu-inner {
+    padding: 24px 24px 44px;
+  }
+}
+
+@media (min-width: 960px) {
+  .vm-stu-inner {
+    padding: 28px 28px 48px;
+  }
+  .vm-stu-cand-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+</style>
+
+<style>
+/* Voting CONFIRM Modal (Teleported) */
+.vm-stu-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 16px 22px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.vm-stu-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vm-stu-modal-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.vm-stu-modal-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.vm-stu-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.vm-stu-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #dbeafe;
+}
+
+.vm-stu-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.vm-stu-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.vm-stu-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.vm-stu-modal-body {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.vm-stu-modal-q {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #0f1b3d;
+  line-height: 1.35;
+}
+
+.vm-stu-modal-warn {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vm-stu-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+</style>
+
