@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Clock, KeyRound, Send, X, CheckCircle, ArrowLeft } from 'lucide-vue-next';
+import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, Clock, KeyRound, Send, X, CheckCircle, ArrowLeft } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import BaseModal from './common/BaseModal.vue';
 import { authService } from '../services/authService';
@@ -481,10 +481,6 @@ const handleSubmit = async (e: Event) => {
                 </div>
 
                 <div class="field-subtext-row">
-                  <p class="field-hint">
-                    <CheckCircle2 class="hint-icon" aria-hidden="true" />
-                    <span>Default student password is your Student ID</span>
-                  </p>
                   <button
                     type="button"
                     @click="openForgotModal"
@@ -540,77 +536,77 @@ const handleSubmit = async (e: Event) => {
     <!-- ── Forgot Password Modal ────────────────────────────── -->
     <BaseModal :open="showForgotModal" @update:open="!$event && closeForgotModal()" maxWidth="md">
       <template #header>
-        <div class="bg-[#1d4ed8] text-white px-6 py-5 rounded-t-2xl border-b-[3px] border-[#f5b700] flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-[#f5b700] text-[#1a1300] rounded-xl flex items-center justify-center flex-shrink-0">
-              <KeyRound class="w-5 h-5" />
+        <div class="fp-header">
+          <div class="fp-header-left">
+            <div class="fp-header-icon">
+              <KeyRound class="fp-icon-md" aria-hidden="true" />
             </div>
             <div>
-              <h2 class="text-lg font-bold tracking-tight" style="font-family: 'Outfit', system-ui, sans-serif;">Forgot Password</h2>
-              <p class="text-blue-100 text-xs">Request password reset assistance</p>
+              <h2 class="fp-header-title">Forgot Password</h2>
+              <p class="fp-header-sub">Request password reset assistance</p>
             </div>
           </div>
           <button
             type="button"
             @click="closeForgotModal"
             aria-label="Close modal"
-            class="p-2 hover:bg-white/15 rounded-full transition-colors text-white cursor-pointer"
+            class="fp-close-btn"
           >
-            <X class="w-5 h-5" />
+            <X class="fp-icon-md" aria-hidden="true" />
           </button>
         </div>
       </template>
 
-      <div class="p-6">
+      <div class="fp-body">
         <!-- Success State -->
-        <div v-if="forgotSuccess" class="text-center py-4 space-y-4">
-          <div class="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto border border-emerald-200">
-            <CheckCircle class="w-8 h-8" />
+        <div v-if="forgotSuccess" class="fp-success">
+          <div class="fp-success-badge">
+            <CheckCircle class="fp-icon-lg" aria-hidden="true" />
           </div>
           <div>
-            <h3 class="text-[#0f1b3d] font-bold text-lg" style="font-family: 'Outfit', system-ui, sans-serif;">
+            <h3 class="fp-success-title">
               Password Reset Request Submitted!
             </h3>
-            <p class="text-[#475569] text-sm mt-1 leading-relaxed">
+            <p class="fp-success-desc">
               An official password reset request has been successfully dispatched.
             </p>
           </div>
-          <div class="bg-[#eef4ff] border border-[#d5deee] rounded-2xl p-3.5 text-xs text-[#0f1b3d] leading-relaxed text-left">
-            <p class="font-semibold text-[#1d4ed8] mb-1">What happens next?</p>
-            <p class="text-[#475569]">
+          <div class="fp-callout">
+            <p class="fp-callout-title">What happens next?</p>
+            <p>
               Your account will be verified and your password will be reset to your default credentials. Once processed, an automated confirmation email containing your login details will be sent to your registered email address.
             </p>
           </div>
           <button
             type="button"
             @click="closeForgotModal"
-            class="w-full py-3 px-5 bg-[#1d4ed8] hover:bg-[#1741b8] text-white font-semibold rounded-full text-sm transition-colors cursor-pointer"
+            class="fp-btn fp-btn-primary fp-btn-full"
           >
             Return to Sign In
           </button>
         </div>
 
         <!-- Form State -->
-        <form v-else @submit.prevent="handleForgotSubmit" class="space-y-4">
-          <div class="bg-[#eef4ff] border border-[#d5deee] rounded-2xl p-3.5 text-xs text-[#475569] leading-relaxed">
-            <p class="font-semibold text-[#1d4ed8] mb-0.5">CeSA Account Password Assistance</p>
+        <form v-else @submit.prevent="handleForgotSubmit" class="fp-form">
+          <div class="fp-callout">
+            <p class="fp-callout-title">CeSA Account Password Assistance</p>
             <p>Enter your Student ID (for students) or registered school email (for faculty and staff). A password reset request will be automatically dispatched.</p>
           </div>
 
-          <div v-if="forgotError" class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
-            <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span class="leading-relaxed">{{ forgotError }}</span>
+          <div v-if="forgotError" class="fp-error" role="alert">
+            <AlertCircle class="fp-error-icon" aria-hidden="true" />
+            <span>{{ forgotError }}</span>
           </div>
 
-          <div>
-            <label for="forgot-identifier" class="block text-xs font-semibold text-[#0f1b3d] mb-1.5">Student ID or Registered Email *</label>
-            <div class="relative">
-              <User class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#475569] pointer-events-none" />
+          <div class="fp-field">
+            <label for="forgot-identifier" class="fp-label">Student ID or Registered Email *</label>
+            <div class="fp-input-wrap">
+              <User class="fp-input-icon" aria-hidden="true" />
               <input
                 id="forgot-identifier"
                 v-model="forgotIdentifier"
                 type="text"
-                class="w-full pl-10 pr-3 py-2.5 text-sm text-[#0f1b3d] border border-[#d5deee] rounded-xl focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition-all"
+                class="fp-input fp-input--with-icon"
                 placeholder="e.g. 2026017 or student@mma.edu"
                 required
                 :disabled="isForgotSubmitting"
@@ -618,34 +614,34 @@ const handleSubmit = async (e: Event) => {
             </div>
           </div>
 
-          <div>
-            <label for="forgot-notes" class="block text-xs font-semibold text-[#0f1b3d] mb-1.5">Additional Note (Optional)</label>
+          <div class="fp-field">
+            <label for="forgot-notes" class="fp-label">Additional Note (Optional)</label>
             <textarea
               id="forgot-notes"
               v-model="forgotNotes"
               rows="2"
-              class="w-full px-3 py-2.5 text-sm text-[#0f1b3d] border border-[#d5deee] rounded-xl focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition-all resize-none"
+              class="fp-input fp-textarea"
               placeholder="e.g. I forgot my custom password and cannot log in."
               :disabled="isForgotSubmitting"
             ></textarea>
           </div>
 
-          <div class="flex items-center gap-2 pt-2">
+          <div class="fp-actions">
             <button
               type="button"
               @click="closeForgotModal"
-              class="flex-1 py-2.5 px-4 bg-white hover:bg-[#eef4ff] border border-[#d5deee] text-[#0f1b3d] font-semibold rounded-full text-sm transition-colors cursor-pointer"
+              class="fp-btn fp-btn-ghost"
               :disabled="isForgotSubmitting"
             >
               Cancel
             </button>
             <button
               type="submit"
-              class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#1d4ed8] hover:bg-[#1741b8] text-white font-semibold rounded-full text-sm transition-colors cursor-pointer disabled:opacity-50"
+              class="fp-btn fp-btn-primary"
               :disabled="isForgotSubmitting"
             >
-              <Loader2 v-if="isForgotSubmitting" class="w-4 h-4 animate-spin" />
-              <Send v-else class="w-4 h-4" />
+              <Loader2 v-if="isForgotSubmitting" class="fp-icon-sm fp-spin" aria-hidden="true" />
+              <Send v-else class="fp-icon-sm" aria-hidden="true" />
               <span>{{ isForgotSubmitting ? 'Submitting…' : 'Submit' }}</span>
             </button>
           </div>
@@ -1212,27 +1208,9 @@ h2 {
 
 .field-subtext-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-  margin-top: 4px;
-}
-
-.field-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  color: var(--muted);
-  margin: 0;
-}
-
-.hint-icon {
-  width: 14px;
-  height: 14px;
-  color: #15803d;
-  flex: none;
+  justify-content: flex-end;
+  margin-top: 2px;
 }
 
 .forgot-link {
@@ -1370,5 +1348,305 @@ footer .brand span {
 html:has(.login-root) {
   scrollbar-gutter: auto;
   overflow-x: clip;
+}
+
+/* Forgot Password Modal (rendered inside BaseModal Teleport) */
+.fp-header {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 18px 24px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.fp-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fp-header-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.fp-header-title {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.fp-header-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #dbeafe;
+}
+
+.fp-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  flex: none;
+}
+
+.fp-close-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.fp-icon-sm {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.fp-icon-md {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.fp-icon-lg {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+
+.fp-body {
+  padding: 24px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.fp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fp-callout {
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 0.8rem;
+  color: #475569;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.fp-callout p {
+  margin: 0;
+}
+
+.fp-callout-title {
+  font-weight: 600;
+  color: #1d4ed8;
+  margin-bottom: 4px !important;
+}
+
+.fp-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  color: #b91c1c;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.fp-error-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.fp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fp-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.fp-input-wrap {
+  position: relative;
+}
+
+.fp-input-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: #475569;
+  pointer-events: none;
+}
+
+.fp-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  color: #0f1b3d;
+  background: #f8fafc;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.fp-input--with-icon {
+  padding-left: 40px;
+}
+
+.fp-input::placeholder {
+  color: #64748b;
+  opacity: 0.85;
+}
+
+.fp-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+  background: #ffffff;
+}
+
+.fp-input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.fp-textarea {
+  resize: none;
+  min-height: 68px;
+}
+
+.fp-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.fp-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.fp-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fp-btn-ghost {
+  background: #ffffff;
+  color: #0f1b3d;
+  border: 1.5px solid #d5deee;
+}
+
+.fp-btn-ghost:hover:not(:disabled) {
+  background: #eef4ff;
+}
+
+.fp-btn-primary {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 0;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.fp-btn-primary:hover:not(:disabled) {
+  background: #1741b8;
+  transform: translateY(-1px);
+}
+
+.fp-btn-full {
+  width: 100%;
+  flex: none;
+}
+
+.fp-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.fp-success-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+  display: grid;
+  place-items: center;
+}
+
+.fp-success-title {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.fp-success-desc {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.fp-spin {
+  animation: fpSpin 0.8s linear infinite;
+}
+
+@keyframes fpSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
