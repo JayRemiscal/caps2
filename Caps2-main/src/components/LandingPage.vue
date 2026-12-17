@@ -479,13 +479,6 @@ onUnmounted(() => {
 
     <footer>
       <div class="wrap">
-        <a class="brand" href="#top" @click.prevent="scrollToTop">
-          <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
-          <div>
-            <b>Mindanao Mission Academy</b>
-            <span>Central Student Assembly</span>
-          </div>
-        </a>
         <span>{{ copyrightNotice }}</span>
       </div>
     </footer>
@@ -1162,19 +1155,7 @@ footer .wrap {
   flex-wrap: wrap;
   gap: 12px 24px;
   align-items: center;
-  justify-content: space-between;
-}
-
-footer .brand {
-  flex: 0 1 auto;
-}
-
-footer .brand b {
-  font-size: 1rem;
-}
-
-footer .brand span {
-  display: block;
+  justify-content: center;
 }
 
 @media (min-width: 640px) {
