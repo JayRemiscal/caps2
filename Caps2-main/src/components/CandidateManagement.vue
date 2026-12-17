@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
-import { Search, Trash2, X, Award, CheckCircle2, XCircle, AlertCircle, FileText, Clock, CheckCheck, Filter, Eye, ChevronRight, User, Mail, Phone, GraduationCap, TrendingUp, Users, ChevronDown, ChevronUp } from 'lucide-vue-next';
+import { Search, Trash2, X, Award, CheckCircle2, XCircle, AlertCircle, FileText, Clock, CheckCheck, Filter, Eye, User, Mail, Users, ChevronDown } from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import BaseModal from './common/BaseModal.vue';
 import type { Candidate } from '../App.vue';
@@ -780,133 +781,137 @@ const pendingCount = computed(() => {
 </script>
 
 <template>
-  <div class="p-3 sm:p-6">
-
-    <!-- ── Success Toast ── -->
-    <div v-if="showSuccess" class="fixed top-4 right-4 z-50" style="animation:slideDown .3s ease">
-      <div class="bg-green-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3">
-        <CheckCircle2 class="w-5 h-5 flex-shrink-0" />
-        <span class="font-semibold text-sm">{{ successMessage }}</span>
+  <div class="cm-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="cm-watermark-sticky" aria-hidden="true">
+      <div class="cm-watermark-frame">
+        <img :src="mmaLogo" alt="" />
       </div>
     </div>
 
-    <div class="space-y-3 max-w-[1400px] mx-auto">
+    <!-- ── Success Toast ── -->
+    <div v-if="showSuccess" class="cm-toast" role="status">
+      <CheckCircle2 class="cm-toast-ico" aria-hidden="true" />
+      <span>{{ successMessage }}</span>
+    </div>
 
-      <!-- View-only / role banner if non-admin -->
-      <div v-if="isPrincipal || isTeacher" class="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between text-xs sm:text-sm">
-        <span class="font-semibold text-amber-900">{{ isPrincipal ? 'View-Only Access' : 'Teacher Recommendations Mode' }}</span>
-        <span class="text-amber-700">{{ isPrincipal ? 'View-only access to all candidate applications' : 'Review applications as ' + getRoleDisplayName(userRole) }}</span>
-      </div>
-
-      <!-- ── Status Quick-Filter Pills ── -->
-      <div v-if="isMainAdmin" class="flex flex-wrap gap-2">
-        <button
-          @click="filterStage = 'all'"
-          :class="[
-            'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all shadow-xs',
-            filterStage === 'all'
-              ? 'bg-[#003399] text-white border-[#003399]'
-              : 'bg-white text-gray-600 border-gray-200 hover:border-[#003399]/40 hover:text-[#003399]'
-          ]"
-        >
-          <Users class="w-3.5 h-3.5" />
-          All <span class="ml-0.5 opacity-75">({{ candidates.length }})</span>
-        </button>
-        <button
-          @click="filterStage = 'pending-admin'"
-          :class="[
-            'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all shadow-xs',
-            filterStage === 'pending-admin'
-              ? 'bg-amber-500 text-white border-amber-500'
-              : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/70'
-          ]"
-        >
-          <Clock class="w-3.5 h-3.5" />
-          Pending <span class="ml-0.5 opacity-75">({{ stageCounts['pending-admin'] }})</span>
-        </button>
-        <button
-          @click="filterStage = 'approved'"
-          :class="[
-            'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all shadow-xs',
-            filterStage === 'approved'
-              ? 'bg-emerald-600 text-white border-emerald-600'
-              : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/70'
-          ]"
-        >
-          <CheckCircle2 class="w-3.5 h-3.5" />
-          Approved <span class="ml-0.5 opacity-75">({{ stageCounts['approved'] }})</span>
-        </button>
-        <button
-          @click="filterStage = 'rejected'"
-          :class="[
-            'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-all shadow-xs',
-            filterStage === 'rejected'
-              ? 'bg-red-600 text-white border-red-600'
-              : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100/70'
-          ]"
-        >
-          <XCircle class="w-3.5 h-3.5" />
-          Rejected <span class="ml-0.5 opacity-75">({{ stageCounts['rejected'] }})</span>
-        </button>
-      </div>
-
-      <!-- Phase notice when approvals are locked -->
-      <div v-if="!isCandidacyPhase" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start sm:items-center gap-3 text-amber-900 text-sm shadow-xs">
-        <AlertCircle class="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5 sm:mt-0" />
-        <div class="flex-1">
-          <strong class="font-bold">Application Approvals Locked:</strong> Candidate applications can only be accepted and approved during the <strong>Filing of Candidacy</strong> phase.
-          Approvals are disabled during Voting and Result phases. (Current phase: <span class="font-bold underline text-amber-950">{{ currentElectionPhase }}</span>).
+    <div class="cm-inner">
+      <!-- Role notice banner if non-admin -->
+      <div v-if="isPrincipal || isTeacher" class="cm-alert cm-alert--amber" role="status">
+        <span class="cm-alert-ico cm-alert-ico--amber" aria-hidden="true"><AlertCircle /></span>
+        <div>
+          <p class="cm-alert-title">{{ isPrincipal ? 'View-Only Access' : 'Teacher Recommendations Mode' }}</p>
+          <p class="cm-alert-desc">{{ isPrincipal ? 'View-only access to all candidate applications' : 'Review applications as ' + getRoleDisplayName(userRole) }}</p>
         </div>
       </div>
 
-      <!-- ── Search & Filters ── -->
-      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
-        <div class="flex flex-col sm:flex-row gap-2">
-          <!-- Search input -->
-          <div class="relative flex-1">
-            <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+      <!-- Phase notice when approvals are locked -->
+      <div v-if="!isCandidacyPhase" class="cm-alert cm-alert--amber" role="status">
+        <span class="cm-alert-ico cm-alert-ico--amber" aria-hidden="true"><Clock /></span>
+        <div>
+          <p class="cm-alert-title">Application Approvals Locked</p>
+          <p class="cm-alert-desc">
+            Candidate applications can only be accepted and approved during the <strong>Filing of Candidacy</strong> phase.
+            Approvals are disabled during Voting and Result phases (Current phase: <strong>{{ currentElectionPhase }}</strong>).
+          </p>
+        </div>
+      </div>
+
+      <!-- Executive Header & Quick-Filter Pills -->
+      <section class="cm-header-card" aria-labelledby="cm-heading">
+        <div class="cm-header-top">
+          <div class="cm-header-left">
+            <span class="ico ico--gold" aria-hidden="true"><Award /></span>
+            <div class="min-w-0">
+              <h1 id="cm-heading">Candidate Management</h1>
+              <p class="cm-sub">Review candidacy applications, verify eligibility, and oversee party rosters</p>
+            </div>
+          </div>
+
+          <!-- Status Quick-Filter Pills -->
+          <div v-if="isMainAdmin" class="cm-filter-pills" role="group" aria-label="Filter by approval status">
+            <button
+              type="button"
+              @click="filterStage = 'all'"
+              :class="['cm-pill', filterStage === 'all' ? 'cm-pill--brand-active' : 'cm-pill--neutral']"
+            >
+              <Users aria-hidden="true" />
+              <span>All</span>
+              <b>({{ candidates.length }})</b>
+            </button>
+            <button
+              type="button"
+              @click="filterStage = 'pending-admin'"
+              :class="['cm-pill', filterStage === 'pending-admin' ? 'cm-pill--amber-active' : 'cm-pill--amber']"
+            >
+              <Clock aria-hidden="true" />
+              <span>Pending</span>
+              <b>({{ stageCounts['pending-admin'] }})</b>
+            </button>
+            <button
+              type="button"
+              @click="filterStage = 'approved'"
+              :class="['cm-pill', filterStage === 'approved' ? 'cm-pill--green-active' : 'cm-pill--green']"
+            >
+              <CheckCircle2 aria-hidden="true" />
+              <span>Approved</span>
+              <b>({{ stageCounts['approved'] }})</b>
+            </button>
+            <button
+              type="button"
+              @click="filterStage = 'rejected'"
+              :class="['cm-pill', filterStage === 'rejected' ? 'cm-pill--red-active' : 'cm-pill--red']"
+            >
+              <XCircle aria-hidden="true" />
+              <span>Rejected</span>
+              <b>({{ stageCounts['rejected'] }})</b>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Position Filter Toolbar -->
+        <div class="cm-toolbar">
+          <div class="cm-search-wrap">
+            <Search class="cm-search-ico" aria-hidden="true" />
             <input
               type="text"
               placeholder="Search by name, ID, or position…"
               v-model="searchQuery"
-              class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none font-medium text-gray-800 placeholder-gray-400"
+              class="cm-search-input"
+              aria-label="Search candidates"
             />
           </div>
+
           <!-- Position Dropdown -->
-          <div class="relative sm:w-64">
+          <div class="cm-dropdown-wrap">
             <button
+              type="button"
               @click="positionDropdownOpen = !positionDropdownOpen"
-              :class="[
-                'w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-sm font-medium transition-all text-left',
-                positionDropdownOpen
-                  ? 'border-[#003399] bg-white shadow-xs'
-                  : filterPosition !== 'all'
-                    ? 'border-[#003399]/40 bg-blue-50 text-[#003399]'
-                    : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-white hover:border-gray-300'
-              ]"
+              :class="['cm-dropdown-btn', { 'cm-dropdown-btn--open': positionDropdownOpen, 'cm-dropdown-btn--filtered': filterPosition !== 'all' }]"
             >
-              <div class="flex items-center gap-2 min-w-0 flex-1">
-                <Filter class="w-3.5 h-3.5 flex-shrink-0" :class="filterPosition !== 'all' ? 'text-[#003399]' : 'text-gray-400'" />
-                <span class="truncate">
+              <span class="cm-dropdown-btn-left">
+                <Filter class="cm-dropdown-ico" aria-hidden="true" />
+                <span class="cm-dropdown-label">
                   {{ filterPosition === 'all' ? 'All Positions' : filterPosition }}
                 </span>
-              </div>
-              <div class="flex items-center gap-1.5 flex-shrink-0">
-                <span v-if="filterPosition !== 'all'"
+              </span>
+              <span class="cm-dropdown-btn-right">
+                <span
+                  v-if="filterPosition !== 'all'"
                   @click.stop="filterPosition = 'all'"
-                  class="w-4 h-4 rounded-full bg-[#003399]/10 hover:bg-red-100 hover:text-red-500 flex items-center justify-center text-[#003399] cursor-pointer transition-colors"
+                  class="cm-clear-filter"
                   title="Clear filter"
                 >
-                  <X class="w-2.5 h-2.5" style="width: 10px; height: 10px;" />
+                  <X aria-hidden="true" />
                 </span>
                 <ChevronDown
-                  class="w-3.5 h-3.5 transition-transform duration-200"
-                  :class="[positionDropdownOpen ? 'rotate-180' : '', filterPosition !== 'all' ? 'text-[#003399]' : 'text-gray-400']"
+                  class="cm-chevron"
+                  :class="{ 'cm-chevron--rot': positionDropdownOpen }"
+                  aria-hidden="true"
                 />
-              </div>
+              </span>
             </button>
 
-            <!-- Position Panel -->
             <transition
               enter-active-class="transition-all duration-200 ease-out origin-top"
               enter-from-class="opacity-0 scale-y-95 -translate-y-1"
@@ -915,43 +920,39 @@ const pendingCount = computed(() => {
               leave-from-class="opacity-100 scale-y-100 translate-y-0"
               leave-to-class="opacity-0 scale-y-95 -translate-y-1"
             >
-              <div
-                v-if="positionDropdownOpen"
-                class="absolute z-30 left-0 right-0 mt-1.5 bg-white rounded-xl border border-gray-100 shadow-2xl overflow-hidden"
-                style="max-height:260px; overflow-y:auto;"
-              >
+              <div v-if="positionDropdownOpen" class="cm-dropdown-menu">
                 <button
+                  type="button"
                   @click="filterPosition = 'all'; positionDropdownOpen = false"
-                  class="w-full text-left px-4 py-2.5 text-sm font-medium flex items-center justify-between gap-2 transition-colors"
-                  :class="filterPosition === 'all' ? 'bg-blue-50/70 text-[#003399] font-semibold' : 'text-gray-700 hover:bg-gray-50'"
+                  :class="['cm-dropdown-item', { 'cm-dropdown-item--active': filterPosition === 'all' }]"
                 >
-                  All Positions
-                  <CheckCircle2 v-if="filterPosition === 'all'" class="w-4 h-4 text-[#003399] flex-shrink-0" />
+                  <span>All Positions</span>
+                  <CheckCircle2 v-if="filterPosition === 'all'" class="cm-check-ico" aria-hidden="true" />
                 </button>
                 <button
-                  v-for="p in positions" :key="p"
+                  v-for="p in positions"
+                  :key="p"
+                  type="button"
                   @click="filterPosition = p; positionDropdownOpen = false"
-                  class="w-full text-left px-4 py-2.5 text-sm font-medium flex items-center justify-between gap-2 transition-colors border-t border-gray-50"
-                  :class="filterPosition === p ? 'bg-blue-50/70 text-[#003399] font-semibold' : 'text-gray-700 hover:bg-gray-50'"
+                  :class="['cm-dropdown-item', { 'cm-dropdown-item--active': filterPosition === p }]"
                 >
-                  {{ p }}
-                  <CheckCircle2 v-if="filterPosition === p" class="w-4 h-4 text-[#003399] flex-shrink-0" />
+                  <span>{{ p }}</span>
+                  <CheckCircle2 v-if="filterPosition === p" class="cm-check-ico" aria-hidden="true" />
                 </button>
               </div>
             </transition>
-            <div v-if="positionDropdownOpen" @click="positionDropdownOpen = false" class="fixed inset-0 z-20"></div>
+            <div v-if="positionDropdownOpen" @click="positionDropdownOpen = false" class="cm-dropdown-backdrop"></div>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- ── Empty State ── -->
-      <div v-if="filteredCandidates.length === 0"
-        class="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center justify-center py-16 sm:py-20 px-8 text-center">
-        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4 border border-blue-100 mx-auto">
-          <Award class="w-8 h-8 text-[#003399]/40 translate-y-1" style="transform: translateY(3.5px);" />
+      <div v-if="filteredCandidates.length === 0" class="cm-empty-card">
+        <div class="cm-empty-ico" aria-hidden="true">
+          <Award />
         </div>
-        <h3 class="text-base sm:text-lg font-bold text-gray-800 mb-1">No Candidates Found</h3>
-        <p class="text-gray-400 text-xs sm:text-sm max-w-sm leading-relaxed">
+        <h3>No Candidates Found</h3>
+        <p>
           {{ searchQuery || filterPosition !== 'all' || filterStage !== 'all'
             ? 'Try adjusting your filters or search query.'
             : 'Candidate applications will appear here once students apply.' }}
@@ -959,236 +960,201 @@ const pendingCount = computed(() => {
       </div>
 
       <!-- ── Party Groups ── -->
-      <div v-else class="flex flex-col gap-3">
-        <div
+      <div v-else class="cm-groups">
+        <section
           v-for="(partyCandidates, party) in groupedCandidatesByParty"
           :key="party"
-          class="rounded-2xl overflow-hidden border shadow-sm transition-all hover:shadow-md"
-          :class="party === 'Independent' ? 'border-amber-200 bg-amber-50/20' : 'border-gray-100 bg-white'"
+          :class="['cm-party-card', { 'cm-party-card--indep': party === 'Independent' }]"
         >
-
           <!-- Party Header Row -->
           <div
             @click="toggleParty(party)"
-            class="relative flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-3.5 cursor-pointer select-none group transition-colors"
-            :class="party === 'Independent'
-              ? 'bg-amber-50/70 hover:bg-amber-100/60'
-              : 'bg-white hover:bg-blue-50/30'"
+            :class="['cm-party-head', { 'cm-party-head--indep': party === 'Independent' }]"
           >
-            <!-- left accent bar -->
-            <div class="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-2xl"
-              :class="party === 'Independent' ? 'bg-amber-400' : 'bg-[#003399]'">
-            </div>
+            <span :class="['cm-party-ico', party === 'Independent' ? 'cm-party-ico--gold' : 'cm-party-ico--blue']" aria-hidden="true">
+              <User v-if="party === 'Independent'" />
+              <Users v-else />
+            </span>
 
-            <!-- Icon -->
-            <div class="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center border shadow-xs transition-transform group-hover:scale-105"
-              :class="party === 'Independent' ? 'bg-amber-100 border-amber-300' : 'bg-blue-50 border-blue-200'">
-              <User v-if="party === 'Independent'" class="w-4 h-4 text-amber-600" style="width: 16px; height: 16px;" />
-              <Users v-else class="w-4 h-4 text-[#003399]" style="width: 16px; height: 16px;" />
-            </div>
-
-            <!-- Name + status summary -->
-            <div class="flex-1 min-w-0 flex flex-col justify-center">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-bold text-sm sm:text-base leading-none"
-                  :class="party === 'Independent' ? 'text-amber-900' : 'text-[#003399]'">{{ party }}</span>
-                <span v-if="filterStage === 'pending-admin' && partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')"
-                  class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 bg-amber-100/90 text-amber-800 border border-amber-300 rounded-full shadow-xs leading-none">
-                  <Clock class="w-3 h-3 text-amber-700 flex-shrink-0" style="width: 12px; height: 12px;" />
+            <div class="cm-party-meta">
+              <div class="cm-party-title-row">
+                <span :class="['cm-party-name', { 'cm-party-name--indep': party === 'Independent' }]">{{ party }}</span>
+                <span
+                  v-if="filterStage === 'pending-admin' && partyCandidates.some(c => getApprovalStage(c) === 'pending-admin')"
+                  class="cm-mini-badge cm-mini-badge--amber"
+                >
+                  <Clock aria-hidden="true" />
                   <span>Pending</span>
                 </span>
-                <span v-else-if="filterStage === 'approved' && partyCandidates.length > 0 && partyCandidates.every(c => getApprovalStage(c) === 'approved')"
-                  class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 bg-emerald-100/90 text-emerald-800 border border-emerald-300 rounded-full shadow-xs leading-none">
-                  <CheckCircle2 class="w-3 h-3 text-emerald-700 flex-shrink-0" style="width: 12px; height: 12px;" />
+                <span
+                  v-else-if="filterStage === 'approved' && partyCandidates.length > 0 && partyCandidates.every(c => getApprovalStage(c) === 'approved')"
+                  class="cm-mini-badge cm-mini-badge--green"
+                >
+                  <CheckCircle2 aria-hidden="true" />
                   <span>Approved</span>
                 </span>
               </div>
-              <!-- mini member-status dots -->
-              <div class="flex items-center gap-1.5 mt-1 leading-none">
-                <span class="text-[11px] sm:text-xs text-gray-400 font-medium leading-none">{{ partyCandidates.length }} candidate{{ partyCandidates.length !== 1 ? 's' : '' }}</span>
-                <span class="flex items-center gap-0.5">
+
+              <div class="cm-party-sub">
+                <span>{{ partyCandidates.length }} candidate{{ partyCandidates.length !== 1 ? 's' : '' }}</span>
+                <span class="cm-dots" aria-hidden="true">
                   <span
-                    v-for="c in partyCandidates" :key="c.id"
+                    v-for="c in partyCandidates"
+                    :key="c.id"
                     :title="c.fullName + ' — ' + getStageInfo(getApprovalStage(c)).shortLabel"
-                    class="w-1.5 h-1.5 rounded-full border border-white/70 shadow-xs"
-                    :class="{
-                      'bg-amber-400':  getApprovalStage(c) === 'pending-admin',
-                      'bg-purple-400': getApprovalStage(c) === 'waiting-president',
-                      'bg-emerald-500':getApprovalStage(c) === 'approved',
-                      'bg-red-400':    getApprovalStage(c) === 'rejected',
-                    }"
+                    :class="['cm-dot', `cm-dot--${getApprovalStage(c)}`]"
                   ></span>
                 </span>
               </div>
             </div>
 
-            <!-- Chevron -->
             <ChevronDown
-              class="w-4 h-4 flex-shrink-0 transition-transform duration-300"
-              :class="party === 'Independent' ? 'text-amber-500' : 'text-gray-400'"
-              :style="{ transform: isPartyExpanded(party) ? 'rotate(180deg)' : 'none' }"
+              class="cm-chevron"
+              :class="{ 'cm-chevron--rot': isPartyExpanded(party) }"
+              aria-hidden="true"
             />
           </div>
 
           <!-- ── Candidate Rows (collapsible) ── -->
           <div
-            class="grid transition-all duration-500 ease-in-out"
+            class="cm-collapse"
             :style="{ gridTemplateRows: isPartyExpanded(party) ? '1fr' : '0fr', opacity: isPartyExpanded(party) ? 1 : 0 }"
           >
-            <div class="overflow-hidden min-h-0">
-              <div class="divide-y" :class="party === 'Independent' ? 'divide-amber-100/60' : 'divide-gray-100'">
-
+            <div class="cm-collapse-inner">
+              <div :class="['cm-cand-list', { 'cm-cand-list--indep': party === 'Independent' }]">
                 <div
                   v-for="candidate in partyCandidates"
                   :key="candidate.id"
-                  class="transition-colors duration-150"
-                  :class="expandedCandidate === candidate.id ? 'bg-blue-50/30' : 'hover:bg-slate-50/60'"
+                  :class="['cm-cand-item', { 'cm-cand-item--open': expandedCandidate === candidate.id }]"
                 >
-
-                  <!-- ── Candidate Summary Row ── -->
+                  <!-- Candidate Summary Row -->
                   <div
                     @click="expandedCandidate = expandedCandidate === candidate.id ? null : candidate.id"
-                    class="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50/70 transition-colors"
+                    class="cm-cand-row"
                   >
                     <!-- Avatar -->
-                    <div
-                      class="flex-shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white text-xs font-extrabold shadow-xs overflow-hidden border border-gray-200"
-                      style="width: 38px; height: 38px; min-width: 38px; min-height: 38px;"
-                      :class="{
-                        'bg-amber-500':   getApprovalStage(candidate) === 'pending-admin',
-                        'bg-purple-600':  getApprovalStage(candidate) === 'waiting-president',
-                        'bg-emerald-600': getApprovalStage(candidate) === 'approved',
-                        'bg-red-600':     getApprovalStage(candidate) === 'rejected',
-                      }"
-                    >
-                      <img v-if="candidate.photo || candidate.photoUrl" :src="candidate.photo || candidate.photoUrl" :alt="candidate.fullName"
-                        class="w-full h-full object-cover rounded-full"
-                        style="width: 100%; height: 100%; object-fit: cover;"
-                        @error="(e) => { (e.target as HTMLElement).style.display='none' }"
+                    <div :class="['cm-avatar', `cm-avatar--${getApprovalStage(candidate)}`]">
+                      <img
+                        v-if="candidate.photo || candidate.photoUrl"
+                        :src="candidate.photo || candidate.photoUrl"
+                        :alt="candidate.fullName"
+                        @error="(e) => { (e.target as HTMLElement).style.display = 'none' }"
                       />
-                      <span v-else>{{ candidate.fullName.split(' ').filter(Boolean).map((n: string) => n[0]).slice(0,2).join('') }}</span>
+                      <span v-else>{{ candidate.fullName.split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('') }}</span>
                     </div>
 
                     <!-- Info -->
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2">
-                        <span class="text-[#003399] font-bold text-xs sm:text-sm leading-tight truncate">{{ candidate.fullName }}</span>
-                      </div>
-                      <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span
-                          style="font-size: 10px; line-height: 13px;"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600 border border-gray-200"
-                        >
-                          {{ candidate.gradeLevel }}
-                        </span>
-                        <span
-                          style="font-size: 10px; line-height: 13px;"
-                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-[#003399] border border-blue-200 truncate max-w-[150px] sm:max-w-none"
-                        >
-                          {{ candidate.position }}
-                        </span>
+                    <div class="cm-cand-info">
+                      <span class="cm-cand-name">{{ candidate.fullName }}</span>
+                      <div class="cm-cand-tags">
+                        <span class="cm-tag-grade">{{ candidate.gradeLevel }}</span>
+                        <span class="cm-tag-pos">{{ candidate.position }}</span>
                       </div>
                     </div>
 
                     <!-- Status + toggle -->
-                    <div class="flex items-center gap-2 flex-shrink-0">
-                      <span class="inline-flex items-center justify-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-xs"
-                        :class="getStageInfo(getApprovalStage(candidate)).color">
-                        <component :is="getStageInfo(getApprovalStage(candidate)).icon" class="w-3 h-3 flex-shrink-0" style="width: 12px; height: 12px;" />
+                    <div class="cm-cand-right">
+                      <span :class="['cm-stage-pill', `cm-stage-pill--${getApprovalStage(candidate)}`]">
+                        <component :is="getStageInfo(getApprovalStage(candidate)).icon" class="cm-stage-ico" aria-hidden="true" />
                         <span>{{ getStageInfo(getApprovalStage(candidate)).shortLabel }}</span>
                       </span>
-                      <div class="w-6 h-6 rounded-md bg-gray-100 hover:bg-[#003399]/10 text-gray-500 hover:text-[#003399] flex items-center justify-center transition-colors flex-shrink-0">
-                        <ChevronDown class="w-3.5 h-3.5 transition-transform duration-300"
-                          :style="{ transform: expandedCandidate === candidate.id ? 'rotate(180deg)' : 'none' }" />
-                      </div>
+                      <span class="cm-expand-btn" aria-hidden="true">
+                        <ChevronDown class="cm-chevron-sm" :class="{ 'cm-chevron--rot': expandedCandidate === candidate.id }" />
+                      </span>
                     </div>
                   </div>
 
-                  <!-- ── Expanded Detail Panel ── -->
+                  <!-- Expanded Detail Panel -->
                   <div
-                    class="grid transition-all duration-500 ease-in-out"
+                    class="cm-collapse"
                     :style="{ gridTemplateRows: expandedCandidate === candidate.id ? '1fr' : '0fr', opacity: expandedCandidate === candidate.id ? 1 : 0 }"
                   >
-                    <div class="overflow-hidden min-h-0">
-                      <div class="px-3.5 sm:px-4 pb-3 pt-1 space-y-2" @click.stop>
+                    <div class="cm-collapse-inner">
+                      <div class="cm-cand-detail" @click.stop>
+                        <div class="cm-detail-divider"></div>
 
-                        <!-- Divider -->
-                        <div class="h-px bg-gray-100"></div>
-
-                        <!-- Approval Timeline — compact chips -->
-                        <div v-if="candidate.approvalHistory && candidate.approvalHistory.length > 0"
-                          class="space-y-1.5">
-                          <p class="text-[11px] font-bold text-gray-500 uppercase tracking-wider px-1">Approval Timeline</p>
-                          <div class="space-y-1">
-                            <div v-for="(entry, i) in candidate.approvalHistory" :key="i"
-                              class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs"
-                              :class="entry.action === 'approved'
-                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                                : 'bg-red-50 border border-red-200 text-red-700'"
+                        <!-- Approval Timeline -->
+                        <div v-if="candidate.approvalHistory && candidate.approvalHistory.length > 0" class="cm-history">
+                          <p class="cm-history-label">Approval Timeline</p>
+                          <div class="cm-history-list">
+                            <div
+                              v-for="(entry, i) in candidate.approvalHistory"
+                              :key="i"
+                              :class="['cm-history-row', entry.action === 'approved' ? 'cm-history-row--ok' : 'cm-history-row--no']"
                             >
-                              <CheckCircle2 v-if="entry.action === 'approved'" class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                              <XCircle v-else class="w-3.5 h-3.5 text-red-500 flex-shrink-0" />
-                              <span class="font-bold">
-                                {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}
-                              </span>
-                              <span class="text-gray-500">by {{ entry.role }}</span>
-                              <span class="ml-auto text-gray-400 font-medium text-[11px]">{{ new Date(entry.timestamp).toLocaleDateString() }}</span>
+                              <CheckCircle2 v-if="entry.action === 'approved'" class="cm-history-ico" aria-hidden="true" />
+                              <XCircle v-else class="cm-history-ico" aria-hidden="true" />
+                              <b>{{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}</b>
+                              <span class="cm-history-by">by {{ entry.role }}</span>
+                              <span class="cm-history-date">{{ new Date(entry.timestamp).toLocaleDateString() }}</span>
                             </div>
-                            <div v-if="candidate.approvalHistory[candidate.approvalHistory.length-1]?.comments"
-                              class="px-2.5 py-1.5 bg-gray-50 rounded-lg border border-gray-100 text-xs text-gray-500 italic">
-                              "{{ candidate.approvalHistory[candidate.approvalHistory.length-1].comments }}"
+                            <div v-if="candidate.approvalHistory[candidate.approvalHistory.length - 1]?.comments" class="cm-history-comment">
+                              "{{ candidate.approvalHistory[candidate.approvalHistory.length - 1].comments }}"
                             </div>
                           </div>
                         </div>
 
                         <!-- Actions -->
-                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-0.5">
-                          <button @click="viewingCandidate = candidate"
+                        <div class="cm-actions">
+                          <button
+                            type="button"
+                            @click="viewingCandidate = candidate"
                             @mouseenter="preloadCandidateDetails(candidate)"
                             @focus="preloadCandidateDetails(candidate)"
-                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#003399] hover:bg-[#002266] text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs cursor-pointer whitespace-nowrap min-h-[34px]">
-                            <Eye class="w-3.5 h-3.5 flex-shrink-0" />
-                            <span class="whitespace-nowrap">View Details</span>
+                            class="cm-btn cm-btn--brand"
+                          >
+                            <Eye aria-hidden="true" />
+                            <span>View Details</span>
                           </button>
+
                           <template v-if="canApprove(candidate) && !isPrincipal">
-                            <button @click="handleApprove(candidate)"
-                              style="background-color: #16a34a;"
-                              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-green-600 hover:bg-green-700 active:bg-green-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs cursor-pointer whitespace-nowrap min-h-[34px]">
-                              <CheckCircle2 class="w-3.5 h-3.5 flex-shrink-0" />
+                            <button
+                              type="button"
+                              @click="handleApprove(candidate)"
+                              class="cm-btn cm-btn--approve"
+                            >
+                              <CheckCircle2 aria-hidden="true" />
                               <span>Approve</span>
                             </button>
-                            <button @click="showRejectModal = candidate.id"
-                              style="background-color: #dc2626;"
-                              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-[11px] sm:text-xs font-bold rounded-lg transition-all shadow-xs cursor-pointer whitespace-nowrap min-h-[34px]">
-                              <XCircle class="w-3.5 h-3.5 flex-shrink-0" />
+                            <button
+                              type="button"
+                              @click="showRejectModal = candidate.id"
+                              class="cm-btn cm-btn--reject"
+                            >
+                              <XCircle aria-hidden="true" />
                               <span>Reject</span>
                             </button>
                           </template>
-                          <span v-else-if="getApprovalStage(candidate) === 'pending-admin' && !isCandidacyPhase && isMainAdmin"
-                            class="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg whitespace-nowrap min-h-[34px]"
-                            title="Candidate approvals are locked outside Filing of Candidacy phase">
-                            <Clock class="w-3.5 h-3.5 flex-shrink-0 text-amber-500" />
+
+                          <span
+                            v-else-if="getApprovalStage(candidate) === 'pending-admin' && !isCandidacyPhase && isMainAdmin"
+                            class="cm-locked-pill"
+                            title="Candidate approvals are locked outside Filing of Candidacy phase"
+                          >
+                            <Clock aria-hidden="true" />
                             <span>Approvals Locked ({{ currentElectionPhase }})</span>
                           </span>
-                          <button v-if="isMainAdmin" @click="handleDeleteCandidate(candidate.id)"
-                            class="w-8 h-8 flex items-center justify-center bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-lg border border-red-200 transition-all flex-shrink-0 shadow-xs cursor-pointer min-h-[34px] ml-auto"
-                            title="Delete Candidate">
-                            <Trash2 class="w-3.5 h-3.5" />
+
+                          <button
+                            v-if="isMainAdmin"
+                            type="button"
+                            @click="handleDeleteCandidate(candidate.id)"
+                            class="cm-del-btn"
+                            title="Delete Candidate"
+                            aria-label="Delete Candidate"
+                          >
+                            <Trash2 aria-hidden="true" />
                           </button>
                         </div>
-
                       </div>
                     </div>
                   </div>
-
                 </div>
               </div>
             </div>
           </div>
-
-        </div>
+        </section>
       </div>
-
     </div>
 
     <!-- ══════════════════════════════════════════
@@ -1196,208 +1162,196 @@ const pendingCount = computed(() => {
     ══════════════════════════════════════════ -->
     <BaseModal :open="!!viewingCandidate" @update:open="!$event && (viewingCandidate = null)" maxWidth="3xl" :maxHeight="true">
       <template #header>
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between rounded-t-2xl">
-          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
-            <Award class="w-5 h-5 text-white" /> Candidate Details
-          </h2>
-          <button @click="viewingCandidate = null" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors">
-            <X class="w-5 h-5" />
+        <div class="cm-modal-head">
+          <div class="cm-modal-head-left">
+            <span class="cm-modal-head-ico" aria-hidden="true"><Award /></span>
+            <h2>Candidate Details</h2>
+          </div>
+          <button type="button" @click="viewingCandidate = null" aria-label="Close modal" class="cm-modal-close">
+            <X aria-hidden="true" />
           </button>
         </div>
       </template>
 
-      <div v-if="viewingCandidate" class="p-4 sm:p-5 space-y-4 sm:space-y-5">
-
+      <div v-if="viewingCandidate" class="cm-modal-body">
         <!-- Profile header -->
-        <div class="flex flex-col sm:flex-row gap-4 sm:gap-5 items-center sm:items-start text-center sm:text-left">
-          <div class="flex-shrink-0 mx-auto sm:mx-0">
-            <ImageWithFallback v-if="viewingCandidate.photo || viewingCandidate.photoUrl"
-              :src="viewingCandidate.photo || viewingCandidate.photoUrl" :alt="viewingCandidate.fullName"
-              class="w-16 h-16 sm:w-24 sm:h-24 rounded-full object-cover shadow-lg border-4 border-white ring-2 ring-[#003399]/20" />
-            <div v-else
-              class="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center text-white text-2xl sm:text-3xl font-extrabold shadow-md"
-              :class="{
-                'bg-amber-500':   getApprovalStage(viewingCandidate) === 'pending-admin',
-                'bg-purple-600':  getApprovalStage(viewingCandidate) === 'waiting-president',
-                'bg-emerald-600': getApprovalStage(viewingCandidate) === 'approved',
-                'bg-red-600':     getApprovalStage(viewingCandidate) === 'rejected',
-              }">
-              {{ viewingCandidate.fullName.split(' ').map(n => n[0]).slice(0,2).join('') }}
+        <div class="cm-profile-top">
+          <div class="cm-profile-avatar-wrap">
+            <ImageWithFallback
+              v-if="viewingCandidate.photo || viewingCandidate.photoUrl"
+              :src="viewingCandidate.photo || viewingCandidate.photoUrl"
+              :alt="viewingCandidate.fullName"
+              class="cm-profile-photo"
+            />
+            <div v-else :class="['cm-profile-fallback', `cm-avatar--${getApprovalStage(viewingCandidate)}`]">
+              {{ viewingCandidate.fullName.split(' ').map(n => n[0]).slice(0, 2).join('') }}
             </div>
           </div>
-          <div class="flex-1 w-full">
-            <div class="flex flex-col sm:flex-row items-center sm:items-start justify-between gap-2 sm:gap-3">
+
+          <div class="cm-profile-info">
+            <div class="cm-profile-name-row">
               <div>
-                <h3 class="text-lg sm:text-2xl font-extrabold text-[#003399] leading-tight">{{ viewingCandidate.fullName }}</h3>
-                <p class="text-gray-500 font-semibold text-xs sm:text-sm mt-0.5">{{ viewingCandidate.position }}</p>
+                <h3>{{ viewingCandidate.fullName }}</h3>
+                <p class="cm-profile-pos">{{ viewingCandidate.position }}</p>
               </div>
-              <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border shadow-xs"
-                :class="getStageInfo(getApprovalStage(viewingCandidate)).color">
-                <component :is="getStageInfo(getApprovalStage(viewingCandidate)).icon" class="w-3.5 h-3.5" />
-                {{ getStageInfo(getApprovalStage(viewingCandidate)).label }}
+              <span :class="['cm-stage-pill cm-stage-pill--lg', `cm-stage-pill--${getApprovalStage(viewingCandidate)}`]">
+                <component :is="getStageInfo(getApprovalStage(viewingCandidate)).icon" class="cm-stage-ico" aria-hidden="true" />
+                <span>{{ getStageInfo(getApprovalStage(viewingCandidate)).label }}</span>
               </span>
             </div>
-            <div class="mt-3 grid grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-2 text-left text-[11px] sm:text-xs">
-              <div><p class="text-gray-400 font-medium mb-0.5">Student ID</p><p class="font-bold text-gray-800">#{{ viewingCandidate.studentId || viewingStudentProfile?.studentId }}</p></div>
-              <div v-if="viewingCandidate.lrn"><p class="text-gray-400 font-medium mb-0.5">LRN</p><p class="font-bold text-gray-800">{{ viewingCandidate.lrn }}</p></div>
-              <div><p class="text-gray-400 font-medium mb-0.5">Grade Level</p><p class="font-bold text-gray-800">{{ viewingCandidate.gradeLevel }}</p></div>
-              <div v-if="viewingCandidate.age"><p class="text-gray-400 font-medium mb-0.5">Age</p><p class="font-bold text-gray-800">{{ viewingCandidate.age }}</p></div>
-              <div><p class="text-gray-400 font-medium mb-0.5">Party</p><p class="font-bold text-gray-800">{{ viewingCandidate.partyAffiliation || 'Independent' }}</p></div>
-              <div><p class="text-gray-400 font-medium mb-0.5">Email</p><p class="font-bold text-gray-800 break-all">{{ viewingCandidate.email || viewingStudentProfile?.email || 'N/A' }}</p></div>
-              <div v-if="viewingCandidate.religion"><p class="text-gray-400 font-medium mb-0.5">Religion</p><p class="font-bold text-gray-800">{{ viewingCandidate.religion }}</p></div>
-              <div v-if="viewingCandidate.isTransferee !== undefined"><p class="text-gray-400 font-medium mb-0.5">Transferee</p><p class="font-bold text-gray-800">{{ viewingCandidate.isTransferee ? 'Yes' : 'No' }}</p></div>
-              <div><p class="text-gray-400 font-medium mb-0.5">Applied</p><p class="font-bold text-gray-800">{{ new Date(viewingCandidate.applicationDate).toLocaleDateString() }}</p></div>
+
+            <div class="cm-profile-grid">
+              <div><span class="cm-kv-k">Student ID</span><b class="cm-kv-v">#{{ viewingCandidate.studentId || viewingStudentProfile?.studentId }}</b></div>
+              <div v-if="viewingCandidate.lrn"><span class="cm-kv-k">LRN</span><b class="cm-kv-v">{{ viewingCandidate.lrn }}</b></div>
+              <div><span class="cm-kv-k">Grade Level</span><b class="cm-kv-v">{{ viewingCandidate.gradeLevel }}</b></div>
+              <div v-if="viewingCandidate.age"><span class="cm-kv-k">Age</span><b class="cm-kv-v">{{ viewingCandidate.age }}</b></div>
+              <div><span class="cm-kv-k">Party</span><b class="cm-kv-v">{{ viewingCandidate.partyAffiliation || 'Independent' }}</b></div>
+              <div><span class="cm-kv-k">Email</span><b class="cm-kv-v cm-kv-break">{{ viewingCandidate.email || viewingStudentProfile?.email || 'N/A' }}</b></div>
+              <div v-if="viewingCandidate.religion"><span class="cm-kv-k">Religion</span><b class="cm-kv-v">{{ viewingCandidate.religion }}</b></div>
+              <div v-if="viewingCandidate.isTransferee !== undefined"><span class="cm-kv-k">Transferee</span><b class="cm-kv-v">{{ viewingCandidate.isTransferee ? 'Yes' : 'No' }}</b></div>
+              <div><span class="cm-kv-k">Applied</span><b class="cm-kv-v">{{ new Date(viewingCandidate.applicationDate).toLocaleDateString() }}</b></div>
             </div>
           </div>
         </div>
 
         <!-- Eligibility Checklist Skeleton while loading -->
-        <div v-if="isLoadingDetails && !viewingStudentProfile" class="space-y-2 py-1">
-          <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-            <span class="w-3.5 h-3.5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin"></span>
+        <div v-if="isLoadingDetails && !viewingStudentProfile" class="cm-modal-sec">
+          <p class="cm-sec-title cm-loading-title">
+            <span class="cm-mini-spin" aria-hidden="true"></span>
             Loading Eligibility Checks...
           </p>
-          <div class="rounded-xl border border-gray-100 overflow-hidden divide-y divide-gray-50 animate-pulse">
-            <div class="h-9 bg-gray-50/80 px-4 flex items-center gap-3">
-              <div class="w-4 h-4 bg-gray-200 rounded-full"></div>
-              <div class="h-3 bg-gray-200 rounded w-48"></div>
-            </div>
-            <div class="h-9 bg-gray-50/80 px-4 flex items-center gap-3">
-              <div class="w-4 h-4 bg-gray-200 rounded-full"></div>
-              <div class="h-3 bg-gray-200 rounded w-64"></div>
-            </div>
-            <div class="h-9 bg-gray-50/80 px-4 flex items-center gap-3">
-              <div class="w-4 h-4 bg-gray-200 rounded-full"></div>
-              <div class="h-3 bg-gray-200 rounded w-52"></div>
+          <div class="cm-skel-list">
+            <div class="cm-skel-row" v-for="n in 3" :key="n">
+              <span class="cm-skel-dot"></span>
+              <span class="cm-skel-bar"></span>
             </div>
           </div>
         </div>
 
         <!-- Eligibility Checklist -->
-        <div v-else-if="viewingStudentProfile">
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <CheckCheck class="w-3.5 h-3.5 text-[#003399]" /> Eligibility Checklist
+        <div v-else-if="viewingStudentProfile" class="cm-modal-sec">
+          <p class="cm-sec-title">
+            <CheckCheck aria-hidden="true" /> Eligibility Checklist
           </p>
-          <div class="rounded-xl overflow-hidden border border-gray-100 divide-y divide-gray-50">
-            <div v-for="(check, i) in eligibilityChecks" :key="i"
-              class="flex items-center gap-3 px-4 py-2.5 text-xs"
-              :class="check.met ? 'bg-emerald-50' : 'bg-red-50'">
-              <CheckCircle2 v-if="check.met" class="w-4 h-4 text-emerald-600 flex-shrink-0" />
-              <XCircle v-else class="w-4 h-4 text-red-500 flex-shrink-0" />
-              <span :class="check.met ? 'text-emerald-800' : 'text-red-700'" class="font-medium">{{ check.label }}</span>
+          <div class="cm-check-list">
+            <div
+              v-for="(check, i) in eligibilityChecks"
+              :key="i"
+              :class="['cm-check-row', check.met ? 'cm-check-row--ok' : 'cm-check-row--no']"
+            >
+              <CheckCircle2 v-if="check.met" class="cm-check-row-ico" aria-hidden="true" />
+              <XCircle v-else class="cm-check-row-ico" aria-hidden="true" />
+              <span>{{ check.label }}</span>
             </div>
           </div>
         </div>
 
         <!-- Platform / Contribution -->
-        <div>
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+        <div class="cm-modal-sec">
+          <p class="cm-sec-title">
             {{ viewingCandidate.contributionStatement ? 'Contribution Statement' : 'Campaign Platform' }}
           </p>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words shadow-2xs">
+          <div class="cm-prose-box">
             {{ viewingCandidate.contributionStatement || viewingCandidate.platform }}
           </div>
         </div>
 
         <!-- Reason for applying -->
-        <div v-if="viewingCandidate.reasonForApplying">
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Reason for Applying</p>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words shadow-2xs">
+        <div v-if="viewingCandidate.reasonForApplying" class="cm-modal-sec">
+          <p class="cm-sec-title">Reason for Applying</p>
+          <div class="cm-prose-box">
             {{ viewingCandidate.reasonForApplying }}
           </div>
         </div>
 
         <!-- 3 things for MMA -->
-        <div v-if="viewingCandidateReason">
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Three Things CeSA Can Do for MMA</p>
-          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-700 leading-relaxed whitespace-pre-wrap break-words shadow-2xs">
+        <div v-if="viewingCandidateReason" class="cm-modal-sec">
+          <p class="cm-sec-title">Three Things CeSA Can Do for MMA</p>
+          <div class="cm-prose-box">
             {{ formattedCandidateReason }}
           </div>
         </div>
 
         <!-- Rejection Reason -->
-        <div v-if="viewingCandidate.status === 'rejected'" class="rounded-xl overflow-hidden border border-red-200">
-          <div class="bg-red-600 px-4 py-2.5 flex items-center gap-2">
-            <XCircle class="w-4 h-4 text-white" />
-            <p class="text-white font-bold text-sm">Rejection Reason</p>
+        <div v-if="viewingCandidate.status === 'rejected'" class="cm-reject-box">
+          <div class="cm-reject-box-head">
+            <XCircle aria-hidden="true" />
+            <p>Rejection Reason</p>
           </div>
-          <div class="bg-red-50 px-4 py-3">
-            <p v-if="viewingCandidateNote" class="text-red-800 italic text-sm">"{{ viewingCandidateNote }}"</p>
-            <p v-else class="text-gray-400 text-sm italic">No reason provided.</p>
+          <div class="cm-reject-box-body">
+            <p v-if="viewingCandidateNote" class="cm-reject-quote">"{{ viewingCandidateNote }}"</p>
+            <p v-else class="cm-reject-none">No reason provided.</p>
           </div>
         </div>
 
         <!-- Teacher Recommendations -->
-        <div v-if="viewingStudentRecommendations && viewingStudentRecommendations.length > 0">
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <FileText class="w-3.5 h-3.5 text-[#003399]" /> Teacher Recommendations ({{ viewingStudentRecommendations.length }})
+        <div v-if="viewingStudentRecommendations && viewingStudentRecommendations.length > 0" class="cm-modal-sec">
+          <p class="cm-sec-title">
+            <FileText aria-hidden="true" /> Teacher Recommendations ({{ viewingStudentRecommendations.length }})
           </p>
-          <div class="space-y-2.5">
-            <div v-for="rec in viewingStudentRecommendations" :key="rec.id"
-              class="bg-blue-50 border border-blue-100 rounded-xl p-4">
-              <div class="flex items-center gap-3 mb-2.5">
-                <div class="w-9 h-9 bg-[#003399] rounded-full flex items-center justify-center flex-shrink-0">
-                  <User class="w-4 h-4 text-white" />
+          <div class="cm-rec-list">
+            <div v-for="rec in viewingStudentRecommendations" :key="rec.id" class="cm-rec-card">
+              <div class="cm-rec-head">
+                <div class="cm-rec-avatar" aria-hidden="true">
+                  <User />
                 </div>
-                <div class="flex-1 min-w-0">
-                  <p class="font-bold text-[#003399] text-sm">{{ rec.teacherName }}</p>
-                  <p class="text-xs text-gray-400 flex items-center gap-1"><Mail class="w-3 h-3" /> {{ rec.teacherEmail }}</p>
+                <div class="cm-rec-meta">
+                  <p class="cm-rec-name">{{ rec.teacherName }}</p>
+                  <p class="cm-rec-email"><Mail aria-hidden="true" /> {{ rec.teacherEmail }}</p>
                 </div>
-                <span class="text-xs text-gray-400 flex-shrink-0">{{ new Date(rec.dateSubmitted).toLocaleDateString() }}</span>
+                <span class="cm-rec-date">{{ new Date(rec.dateSubmitted).toLocaleDateString() }}</span>
               </div>
-              <p class="text-sm text-gray-700 italic leading-relaxed bg-white rounded-lg px-3 py-2.5 border border-blue-100">
-                "{{ rec.remarks }}"
-              </p>
+              <p class="cm-rec-quote">"{{ rec.remarks }}"</p>
             </div>
           </div>
         </div>
 
         <!-- Eligibility Documents -->
-        <div v-if="viewingCandidate.eligibilityDocuments && viewingCandidate.eligibilityDocuments.length > 0">
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <FileText class="w-3.5 h-3.5 text-[#003399]" /> Submitted Documents ({{ viewingCandidate.eligibilityDocuments.length }})
+        <div v-if="viewingCandidate.eligibilityDocuments && viewingCandidate.eligibilityDocuments.length > 0" class="cm-modal-sec">
+          <p class="cm-sec-title">
+            <FileText aria-hidden="true" /> Submitted Documents ({{ viewingCandidate.eligibilityDocuments.length }})
           </p>
-          <div class="rounded-xl border border-gray-100 overflow-hidden divide-y divide-gray-50">
-            <div v-for="(doc, i) in viewingCandidate.eligibilityDocuments" :key="i"
-              class="flex items-center gap-3 bg-white px-4 py-3">
-              <div class="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                <CheckCircle2 class="w-4 h-4 text-emerald-600" />
+          <div class="cm-doc-list">
+            <div v-for="(doc, i) in viewingCandidate.eligibilityDocuments" :key="i" class="cm-doc-row">
+              <div class="cm-doc-ico" aria-hidden="true">
+                <CheckCircle2 />
               </div>
-              <div class="flex-1 min-w-0">
-                <p class="font-semibold text-gray-800 text-sm truncate">{{ doc.requirementLabel }}</p>
-                <p class="text-xs text-gray-400">{{ new Date(doc.submittedAt).toLocaleDateString() }}</p>
+              <div class="cm-doc-info">
+                <p class="cm-doc-name">{{ doc.requirementLabel }}</p>
+                <p class="cm-doc-date">{{ new Date(doc.submittedAt).toLocaleDateString() }}</p>
               </div>
-              <a :href="doc.fileUrl" target="_blank" rel="noopener noreferrer"
-                class="flex-shrink-0 flex items-center gap-1.5 text-xs font-bold text-[#003399] bg-blue-50 hover:bg-[#003399] hover:text-white px-3 py-1.5 rounded-lg transition-colors border border-blue-100">
-                <Eye class="w-3.5 h-3.5" /> View
+              <a :href="doc.fileUrl" target="_blank" rel="noopener noreferrer" class="cm-doc-link">
+                <Eye aria-hidden="true" /> View
               </a>
             </div>
           </div>
         </div>
 
         <!-- Approval History -->
-        <div v-if="viewingCandidate.approvalHistory && viewingCandidate.approvalHistory.length > 0">
-          <p class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Approval History</p>
-          <div class="space-y-1.5">
-            <div v-for="(entry, i) in viewingCandidate.approvalHistory" :key="i"
-              class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-xs"
-              :class="entry.action === 'approved' ? 'bg-emerald-50 border-emerald-100 text-emerald-800' : 'bg-red-50 border-red-100 text-red-700'">
-              <CheckCircle2 v-if="entry.action === 'approved'" class="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-              <XCircle v-else class="w-3.5 h-3.5 text-red-500 flex-shrink-0" />
-              <span class="font-bold">
-                {{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}
-              </span>
-              <span class="text-gray-500">by {{ entry.role }}</span>
-              <span class="text-gray-400 text-[11px]">({{ entry.approver }})</span>
-              <span class="ml-auto text-gray-400 font-medium whitespace-nowrap">{{ new Date(entry.timestamp).toLocaleDateString() }}</span>
+        <div v-if="viewingCandidate.approvalHistory && viewingCandidate.approvalHistory.length > 0" class="cm-modal-sec">
+          <p class="cm-sec-title">Approval History</p>
+          <div class="cm-history-list">
+            <div
+              v-for="(entry, i) in viewingCandidate.approvalHistory"
+              :key="i"
+              :class="['cm-history-row', entry.action === 'approved' ? 'cm-history-row--ok' : 'cm-history-row--no']"
+            >
+              <CheckCircle2 v-if="entry.action === 'approved'" class="cm-history-ico" aria-hidden="true" />
+              <XCircle v-else class="cm-history-ico" aria-hidden="true" />
+              <b>{{ entry.action === 'approved' ? 'Approved' : 'Rejected' }}</b>
+              <span class="cm-history-by">by {{ entry.role }}</span>
+              <span class="cm-history-approver">({{ entry.approver }})</span>
+              <span class="cm-history-date">{{ new Date(entry.timestamp).toLocaleDateString() }}</span>
             </div>
-            <div v-for="(entry, i) in viewingCandidate.approvalHistory.filter(e => e.comments)" :key="'c'+i"
-              class="px-3 py-2 bg-gray-50 border border-gray-100 rounded-xl text-xs text-gray-500 italic">
+            <div
+              v-for="(entry, i) in viewingCandidate.approvalHistory.filter(e => e.comments)"
+              :key="'c' + i"
+              class="cm-history-comment"
+            >
               "{{ entry.comments }}"
             </div>
           </div>
         </div>
-
       </div>
     </BaseModal>
 
@@ -1405,31 +1359,1779 @@ const pendingCount = computed(() => {
          Reject Modal
     ══════════════════════════════════════════ -->
     <BaseModal :open="!!showRejectModal" @update:open="!$event && (showRejectModal = null, rejectComment = '')" maxWidth="md">
-      <div class="bg-gradient-to-r from-red-600 to-red-500 px-6 py-4 rounded-t-2xl flex items-center gap-2">
-        <XCircle class="w-5 h-5 text-white" />
-        <h3 class="text-base font-bold text-white">Reject Application</h3>
+      <div class="cm-rej-head">
+        <div class="cm-rej-head-left">
+          <XCircle aria-hidden="true" />
+          <h3>Reject Application</h3>
+        </div>
+        <button
+          type="button"
+          @click="showRejectModal = null; rejectComment = ''"
+          aria-label="Close modal"
+          class="cm-rej-close"
+        >
+          <X aria-hidden="true" />
+        </button>
       </div>
-      <div class="p-5 space-y-4">
-        <p class="text-gray-600 text-sm font-medium">Provide a reason for rejecting this application:</p>
+      <div class="cm-rej-body">
+        <p class="cm-rej-prompt">Provide a reason for rejecting this application:</p>
         <textarea
           v-model="rejectComment"
           placeholder="Enter rejection reason…"
-          class="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-red-400 focus:ring-2 focus:ring-red-400/20 min-h-[110px] resize-none transition-all outline-none font-medium"
-        />
-        <div class="flex gap-3">
+          class="cm-rej-textarea"
+        ></textarea>
+        <div class="cm-rej-actions">
           <button
+            type="button"
             @click="showRejectModal = null; rejectComment = ''"
-            class="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 transition-colors text-sm font-semibold">
+            class="cm-rej-btn cm-rej-btn--ghost"
+          >
             Cancel
           </button>
           <button
+            type="button"
             @click="() => { const c = candidates.find(c => c.id === showRejectModal); if (c) handleReject(c); }"
-            class="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors text-sm font-semibold shadow-xs">
+            class="cm-rej-btn cm-rej-btn--danger"
+          >
             Confirm Reject
           </button>
         </div>
       </div>
     </BaseModal>
-
   </div>
 </template>
+
+<style scoped>
+.cm-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.cm-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.cm-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.cm-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.cm-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 60;
+  background: #15803d;
+  color: #ffffff;
+  padding: 12px 18px;
+  border-radius: 999px;
+  box-shadow: 0 14px 32px rgba(21, 128, 61, 0.32);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cm-toast-ico {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.cm-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Alerts */
+.cm-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  border: 1px solid;
+}
+
+.cm-alert--amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
+}
+
+.cm-alert-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cm-alert-ico--amber {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.cm-alert-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cm-alert-title {
+  margin: 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.cm-alert-desc {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+/* Header Card */
+.cm-header-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: visible;
+}
+
+.cm-header-top {
+  padding: 18px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  border-radius: 22px 22px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.cm-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.cm-header-top h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.cm-sub {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+/* Filter Pills */
+.cm-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: var(--body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.cm-pill svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.cm-pill b {
+  font-family: var(--head);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.88;
+}
+
+.cm-pill--neutral {
+  background: #ffffff;
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.cm-pill--neutral:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.cm-pill--brand-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.cm-pill--amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.cm-pill--amber-active {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
+}
+
+.cm-pill--green {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #15803d;
+}
+
+.cm-pill--green-active {
+  background: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.cm-pill--red {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.cm-pill--red-active {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Search & Position Filter Toolbar */
+.cm-toolbar {
+  padding: 14px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cm-search-wrap {
+  position: relative;
+  flex: 1;
+}
+
+.cm-search-ico {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.cm-search-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px 8px 40px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  font-family: var(--body);
+  font-size: 0.9rem;
+  color: var(--fg);
+  background: #f8fafc;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.cm-search-input::placeholder {
+  color: #64748b;
+  opacity: 0.85;
+}
+
+.cm-search-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+.cm-dropdown-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.cm-dropdown-btn {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.88rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.cm-dropdown-btn:hover,
+.cm-dropdown-btn--open {
+  background: #ffffff;
+  border-color: var(--brand);
+}
+
+.cm-dropdown-btn--filtered {
+  background: var(--soft);
+  border-color: #93c5fd;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.cm-dropdown-btn-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cm-dropdown-ico {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--brand);
+}
+
+.cm-dropdown-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-dropdown-btn-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.cm-clear-filter {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(29, 78, 216, 0.12);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cm-clear-filter:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.cm-clear-filter svg {
+  width: 11px;
+  height: 11px;
+}
+
+.cm-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  transition: transform 0.25s ease;
+  flex: none;
+}
+
+.cm-chevron-sm {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.25s ease;
+}
+
+.cm-chevron--rot {
+  transform: rotate(180deg);
+}
+
+.cm-dropdown-menu {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  right: 0;
+  margin-top: 6px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(15, 27, 61, 0.14);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.cm-dropdown-item {
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid #f1f5f9;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.cm-dropdown-item:last-child {
+  border-bottom: 0;
+}
+
+.cm-dropdown-item:hover {
+  background: var(--soft);
+  color: var(--brand);
+}
+
+.cm-dropdown-item--active {
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.cm-check-ico {
+  width: 15px;
+  height: 15px;
+  color: var(--brand);
+  flex: none;
+}
+
+.cm-dropdown-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+/* Empty State */
+.cm-empty-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 56px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 12px 28px rgba(15, 27, 61, 0.04);
+}
+
+.cm-empty-ico {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+
+.cm-empty-ico svg {
+  width: 28px;
+  height: 28px;
+}
+
+.cm-empty-card h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.cm-empty-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  max-width: 36ch;
+}
+
+/* Party Groups */
+.cm-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cm-party-card {
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(15, 27, 61, 0.05);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cm-party-card:hover {
+  border-color: #b7c8e6;
+  box-shadow: 0 14px 32px rgba(29, 78, 216, 0.08);
+}
+
+.cm-party-card--indep {
+  border-color: #fde68a;
+}
+
+.cm-party-head {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  user-select: none;
+  background: #ffffff;
+  transition: background-color 0.16s ease;
+}
+
+.cm-party-head:hover {
+  background: rgba(238, 244, 255, 0.55);
+}
+
+.cm-party-head--indep {
+  background: #fffbeb;
+}
+
+.cm-party-head--indep:hover {
+  background: #fef3c7;
+}
+
+.cm-party-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cm-party-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cm-party-ico--blue {
+  background: var(--soft);
+  color: var(--brand);
+}
+
+.cm-party-ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.cm-party-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cm-party-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cm-party-name {
+  font-family: var(--head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--brand);
+  line-height: 1.25;
+}
+
+.cm-party-name--indep {
+  color: #92400e;
+}
+
+.cm-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.cm-mini-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.cm-mini-badge--amber {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.cm-mini-badge--green {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.cm-party-sub {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.cm-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.cm-dot--pending-admin {
+  background: #f59e0b;
+}
+
+.cm-dot--waiting-president {
+  background: #6366f1;
+}
+
+.cm-dot--approved {
+  background: #16a34a;
+}
+
+.cm-dot--rejected {
+  background: #dc2626;
+}
+
+/* Smooth Collapse */
+.cm-collapse {
+  display: grid;
+  transition: grid-template-rows 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.28s ease;
+}
+
+.cm-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.cm-cand-list {
+  border-top: 1px solid #e7edf7;
+}
+
+.cm-cand-list--indep {
+  border-top-color: #fde68a;
+}
+
+.cm-cand-item {
+  border-bottom: 1px solid #e7edf7;
+  transition: background-color 0.16s ease;
+}
+
+.cm-cand-item:last-child {
+  border-bottom: 0;
+}
+
+.cm-cand-item--open {
+  background: rgba(238, 244, 255, 0.38);
+}
+
+.cm-cand-row {
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.cm-cand-row:hover {
+  background: rgba(238, 244, 255, 0.52);
+}
+
+.cm-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-family: var(--head);
+  font-size: 0.82rem;
+  font-weight: 700;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 27, 61, 0.12);
+}
+
+.cm-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cm-avatar--pending-admin {
+  background: #d97706;
+}
+
+.cm-avatar--waiting-president {
+  background: #4f46e5;
+}
+
+.cm-avatar--approved {
+  background: #15803d;
+}
+
+.cm-avatar--rejected {
+  background: #dc2626;
+}
+
+.cm-cand-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cm-cand-name {
+  display: block;
+  font-family: var(--head);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-cand-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.cm-tag-grade {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.cm-tag-pos {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--soft);
+  color: var(--brand);
+  border: 1px solid #c7d9f8;
+}
+
+.cm-cand-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cm-stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.cm-stage-pill--lg {
+  padding: 5px 12px;
+  font-size: 0.78rem;
+}
+
+.cm-stage-ico {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.cm-stage-pill--pending-admin {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.cm-stage-pill--waiting-president {
+  background: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.cm-stage-pill--approved {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.cm-stage-pill--rejected {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.cm-expand-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+}
+
+/* Expanded Candidate Detail Panel */
+.cm-cand-detail {
+  padding: 0 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cm-detail-divider {
+  height: 1px;
+  background: #e7edf7;
+}
+
+.cm-history-label {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.cm-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cm-history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  border: 1px solid;
+}
+
+.cm-history-row--ok {
+  background: #ecfdf5;
+  border-color: #bbf7d0;
+  color: #14532d;
+}
+
+.cm-history-row--no {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #7f1d1d;
+}
+
+.cm-history-ico {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.cm-history-by,
+.cm-history-approver {
+  color: var(--muted);
+}
+
+.cm-history-date {
+  margin-left: auto;
+  font-size: 0.74rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.cm-history-comment {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--muted);
+}
+
+/* Action Buttons */
+.cm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  font-family: var(--body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cm-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.cm-btn--brand {
+  background: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.22);
+}
+
+.cm-btn--brand:hover {
+  background: var(--brand-h);
+  transform: translateY(-1px);
+}
+
+.cm-btn--approve {
+  background: #15803d;
+  color: #ffffff;
+}
+
+.cm-btn--approve:hover {
+  background: #166534;
+  transform: translateY(-1px);
+}
+
+.cm-btn--reject {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.cm-btn--reject:hover {
+  background: #b91c1c;
+  transform: translateY(-1px);
+}
+
+.cm-locked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.cm-locked-pill svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.cm-del-btn {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.cm-del-btn:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.cm-del-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (min-width: 640px) {
+  .cm-inner {
+    padding: 22px 24px 36px;
+  }
+  .cm-toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+  .cm-dropdown-wrap {
+    width: 260px;
+    flex: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .cm-inner {
+    padding: 24px 28px 40px;
+  }
+}
+</style>
+
+<style>
+/* View Details & Reject Modals (rendered inside BaseModal Teleport) */
+.cm-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 16px 24px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.cm-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cm-modal-head-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cm-modal-head-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.cm-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.cm-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cm-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.cm-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cm-modal-body {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.cm-profile-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+@media (min-width: 640px) {
+  .cm-profile-top {
+    flex-direction: row;
+    align-items: flex-start;
+    text-align: left;
+    gap: 20px;
+  }
+}
+
+.cm-profile-avatar-wrap {
+  flex: none;
+}
+
+.cm-profile-photo,
+.cm-profile-fallback {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #ffffff;
+  box-shadow: 0 8px 22px rgba(15, 27, 61, 0.14);
+}
+
+.cm-profile-fallback {
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.cm-profile-info {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+.cm-profile-name-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .cm-profile-name-row {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+.cm-profile-name-row h3 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #0f1b3d;
+  line-height: 1.2;
+}
+
+.cm-profile-pos {
+  margin: 2px 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #1d4ed8;
+}
+
+.cm-profile-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 18px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+}
+
+.cm-kv-k {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.cm-kv-v {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f1b3d;
+  margin-top: 1px;
+}
+
+.cm-kv-break {
+  word-break: break-all;
+}
+
+.cm-modal-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cm-sec-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cm-sec-title svg {
+  width: 14px;
+  height: 14px;
+  color: #1d4ed8;
+}
+
+.cm-mini-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #1d4ed8;
+  border-top-color: transparent;
+  animation: cmSpin 0.8s linear infinite;
+}
+
+@keyframes cmSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cm-skel-list {
+  border-radius: 14px;
+  border: 1px solid #d5deee;
+  overflow: hidden;
+}
+
+.cm-skel-row {
+  height: 38px;
+  padding: 0 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e7edf7;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cm-skel-row:last-child {
+  border-bottom: 0;
+}
+
+.cm-skel-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+
+.cm-skel-bar {
+  height: 11px;
+  width: 200px;
+  border-radius: 6px;
+  background: #cbd5e1;
+}
+
+.cm-check-list {
+  border-radius: 14px;
+  border: 1px solid #d5deee;
+  overflow: hidden;
+}
+
+.cm-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(15, 27, 61, 0.06);
+}
+
+.cm-check-row:last-child {
+  border-bottom: 0;
+}
+
+.cm-check-row--ok {
+  background: #ecfdf5;
+  color: #14532d;
+}
+
+.cm-check-row--no {
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.cm-check-row-ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.cm-prose-box {
+  background: #f8fafc;
+  border: 1px solid #d5deee;
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #0f1b3d;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cm-reject-box {
+  border: 1px solid #fecaca;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.cm-reject-box-head {
+  background: #dc2626;
+  color: #ffffff;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cm-reject-box-head svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cm-reject-box-head p {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.cm-reject-box-body {
+  background: #fef2f2;
+  padding: 12px 14px;
+}
+
+.cm-reject-quote {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #7f1d1d;
+  font-style: italic;
+}
+
+.cm-reject-none {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #475569;
+  font-style: italic;
+}
+
+.cm-rec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cm-rec-card {
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.cm-rec-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cm-rec-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #1d4ed8;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cm-rec-avatar svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cm-rec-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cm-rec-name {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.cm-rec-email {
+  margin: 1px 0 0;
+  font-size: 0.75rem;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cm-rec-email svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cm-rec-date {
+  font-size: 0.74rem;
+  color: #475569;
+  flex: none;
+}
+
+.cm-rec-quote {
+  margin: 0;
+  background: #ffffff;
+  border: 1px solid #d5deee;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  color: #0f1b3d;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.cm-doc-list {
+  border: 1px solid #d5deee;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.cm-doc-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border-bottom: 1px solid #e7edf7;
+}
+
+.cm-doc-row:last-child {
+  border-bottom: 0;
+}
+
+.cm-doc-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #dcfce7;
+  color: #15803d;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cm-doc-ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cm-doc-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cm-doc-name {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f1b3d;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-doc-date {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: #475569;
+}
+
+.cm-doc-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cm-doc-link:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.cm-doc-link svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Reject Modal */
+.cm-rej-head {
+  background: #dc2626;
+  color: #ffffff;
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.cm-rej-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cm-rej-head-left svg {
+  width: 20px;
+  height: 20px;
+}
+
+.cm-rej-head h3 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.cm-rej-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cm-rej-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.cm-rej-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cm-rej-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.cm-rej-prompt {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #475569;
+}
+
+.cm-rej-textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 12px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  resize: none;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.cm-rej-textarea:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+  background: #ffffff;
+}
+
+.cm-rej-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.cm-rej-btn {
+  flex: 1;
+  min-height: 42px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.cm-rej-btn--ghost {
+  background: #ffffff;
+  color: #0f1b3d;
+  border: 1.5px solid #d5deee;
+}
+
+.cm-rej-btn--ghost:hover {
+  background: #eef4ff;
+}
+
+.cm-rej-btn--danger {
+  background: #dc2626;
+  color: #ffffff;
+  border: 0;
+}
+
+.cm-rej-btn--danger:hover {
+  background: #b91c1c;
+}
+</style>

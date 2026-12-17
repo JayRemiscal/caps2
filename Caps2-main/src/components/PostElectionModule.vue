@@ -1,6 +1,24 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { Trophy, Download, Users, UserX, TrendingUp, Award, Archive, Calendar, Eye, X, Save, AlertTriangle } from 'lucide-vue-next';
+import {
+  Trophy,
+  Download,
+  Users,
+  UserX,
+  Award,
+  Archive,
+  Calendar,
+  Eye,
+  X,
+  Save,
+  AlertTriangle,
+  Lock,
+  CheckCircle,
+  Clock,
+  Scale,
+  ArrowLeft
+} from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import ImageWithFallback from './common/ImageWithFallback.vue';
 import { voteService } from '../services/voteService';
 import { candidateService } from '../services/candidateService';
@@ -129,10 +147,6 @@ const checkElectionConfig = async () => {
   }
 };
 
-const checkPublicationStatus = checkElectionConfig;
-const checkPhase = checkElectionConfig;
-const checkVotingStatus = checkElectionConfig;
-
 const handleResultsPublicationChanged = async () => {
   await checkElectionConfig();
   if (canSeeResults.value) {
@@ -246,7 +260,7 @@ const handleResolveTie = (candidateId: string, candidateName: string, position: 
 const confirmResolveTie = async () => {
   if (!resolvingTieCandidate.value) return;
   const { id: candidateId, name: candidateName, position } = resolvingTieCandidate.value;
-  
+
   try {
     await candidateService.resolveTieBreaker(candidateId);
     activityLogService.log(
@@ -300,8 +314,8 @@ const loadResults = async () => {
     // Fetch candidate photos and party associations so they display correctly in results
     const photoMap: Record<string, string> = {};
     const partyMap: Record<string, string> = {};
-    allCandidates.forEach(c => { 
-      photoMap[c.id] = c.photoUrl ?? ''; 
+    allCandidates.forEach(c => {
+      photoMap[c.id] = c.photoUrl ?? '';
       partyMap[c.id] = c.partyAffiliation ?? '';
     });
 
@@ -341,7 +355,7 @@ const loadResults = async () => {
         let isWinner = item.totalVotes === maxVotes && item.totalVotes > 0;
         let isTied = false;
         let isTieLoser = false;
-        
+
         if (isTie) {
           if (tieBreakerWinnerId) {
             isWinner = item.candidateId === tieBreakerWinnerId;
@@ -416,8 +430,8 @@ const handleDownloadReport = () => {
 const handleDownloadArchiveReport = (archive: typeof viewingArchive.value) => {
   if (!archive) return;
   const parsedTurnout = parseFloat(archive.turnoutRate);
-  const notVotedCalc = parsedTurnout > 0 
-    ? Math.round(archive.totalVotes / (parsedTurnout / 100)) - archive.totalVotes 
+  const notVotedCalc = parsedTurnout > 0
+    ? Math.round(archive.totalVotes / (parsedTurnout / 100)) - archive.totalVotes
     : 0;
 
   const html = generateReportHTML(
@@ -434,7 +448,7 @@ const handleDownloadArchiveReport = (archive: typeof viewingArchive.value) => {
 };
 
 const handleArchiveElection = async () => {
-  if (isArchiving.value) return; // prevent double-submit
+  if (isArchiving.value) return;
   const archiveTitleTrimmed = archiveTitle.value.trim();
   if (!archiveTitleTrimmed) {
     alert('Please enter an archive title before saving.');
@@ -547,912 +561,2170 @@ const handleViewArchive = (archive: ArchivedElection) => {
 
 const handleCloseArchive = () => {
   viewingArchive.value = null;
-  showArchive.value = true; // go back to archive list, not current results
+  showArchive.value = true;
 };
 
+const archiveNotVoted = computed(() => {
+  if (!viewingArchive.value) return 0;
+  const rate = parseFloat(viewingArchive.value.turnoutRate);
+  if (!rate || rate <= 0) return 0;
+  return Math.max(0, Math.round(viewingArchive.value.totalVotes / (rate / 100)) - viewingArchive.value.totalVotes);
+});
+
+const sortedCandidates = (candidates: ElectionResult['candidates']) =>
+  [...candidates].sort((a, b) => (a.isWinner === b.isWinner ? b.votes - a.votes : a.isWinner ? -1 : 1));
 </script>
 
 <template>
-  <div class="p-2 sm:p-8">
-    <!-- Skeleton loading -->
-    <div v-if="isLoading" class="space-y-6">
-      <div class="flex justify-between"><Skeleton height="2rem" width="35%" /><Skeleton height="2.5rem" width="12rem" /></div>
-      <Skeleton height="8rem" />
-      <Skeleton height="10rem" />
-      <Skeleton height="6rem" :count="4" />
+  <div class="pe-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="pe-watermark-sticky" aria-hidden="true">
+      <div class="pe-watermark-frame">
+        <img :src="mmaLogo" alt="" />
+      </div>
     </div>
 
-    <div v-else class="space-y-6">
-      
-      <!-- Archive Controls Bar -->
-      <div class="mb-4 flex flex-wrap gap-2 justify-end">
-        <button
-          v-if="!viewingArchive"
-          @click="showArchive = !showArchive"
-          class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold transition-all text-xs sm:text-sm border-2"
-          :class="showArchive ? 'bg-[#003399] text-white border-[#003399]' : 'bg-white text-[#003399] border-[#003399] hover:bg-[#003399]/10'"
-        >
-          <Archive class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span class="hidden xs:inline">{{ showArchive ? 'Current Results' : 'View Archives' }}</span>
-          <span class="xs:hidden">{{ showArchive ? 'Results' : 'Archives' }}</span>
-        </button>
-        <button
-          v-if="viewingArchive"
-          @click="handleCloseArchive"
-          class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold text-[#003399] border-2 border-[#003399] hover:bg-[#003399]/10 transition-all text-xs sm:text-sm"
-        >
-          <Archive class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span class="hidden xs:inline">Back to Archives</span>
-          <span class="xs:hidden">Back</span>
-        </button>
-        <button
-          v-if="viewingArchive"
-          @click="handleDownloadArchiveReport(viewingArchive)"
-          class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-semibold hover:bg-[#FFDD66] transition-all text-xs sm:text-sm border-2 border-[#FFCC33]"
-          style="background-color: #FFCC33; color: #003399;"
-        >
-          <Download class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span class="hidden xs:inline">Download Report</span>
-          <span class="xs:hidden">PDF</span>
-        </button>
-      </div>
+    <div class="pe-inner">
+      <!-- Skeleton loading -->
+      <template v-if="isLoading">
+        <div class="pe-skel-top">
+          <Skeleton height="2rem" width="14rem" />
+          <Skeleton height="2.5rem" width="10rem" />
+        </div>
+        <div class="pe-stats-grid">
+          <Skeleton v-for="i in 3" :key="i" height="8.5rem" />
+        </div>
+        <Skeleton height="16rem" />
+        <Skeleton height="14rem" />
+      </template>
 
-
-      <!-- Archives List View -->
-      <template v-if="showArchive && !viewingArchive">
-        <div class="space-y-6">
-
-
-          <div v-if="archivedElections.length === 0" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
-            <Archive class="w-16 h-16 text-slate-300 mx-auto mb-4" />
-            <h3 class="text-slate-900 mb-2 font-bold text-xl">No Archived Elections</h3>
-            <p class="text-sm text-slate-500">Archive completed elections to view them here</p>
+      <template v-else>
+        <!-- Top Page Bar & Archive Toggle -->
+        <header class="pe-topbar">
+          <div>
+            <h1>
+              <template v-if="showArchive && viewingArchive">{{ viewingArchive.title }}</template>
+              <template v-else-if="showArchive">Election Archives</template>
+              <template v-else>Election Results</template>
+            </h1>
+            <p class="pe-top-sub">
+              <template v-if="showArchive && viewingArchive">
+                {{ viewingArchive.academicYear }} · {{ viewingArchive.date }}
+              </template>
+              <template v-else-if="showArchive">
+                Past election tallies preserved for school records
+              </template>
+              <template v-else>
+                Official CeSA Student Council tally · AY {{ currentAcademicYear }}
+              </template>
+            </p>
           </div>
-          <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div
+
+          <div class="pe-top-actions">
+            <button
+              v-if="!viewingArchive"
+              type="button"
+              @click="showArchive = !showArchive"
+              :class="['pe-btn', showArchive ? 'pe-btn--brand' : 'pe-btn--ghost']"
+            >
+              <Trophy v-if="showArchive" aria-hidden="true" />
+              <Archive v-else aria-hidden="true" />
+              <span>{{ showArchive ? 'Current Results' : 'View Archives' }}</span>
+            </button>
+
+            <template v-if="viewingArchive">
+              <button type="button" @click="handleCloseArchive" class="pe-btn pe-btn--ghost">
+                <ArrowLeft aria-hidden="true" />
+                <span>Back to Archives</span>
+              </button>
+              <button type="button" @click="handleDownloadArchiveReport(viewingArchive)" class="pe-btn pe-btn--gold">
+                <Download aria-hidden="true" />
+                <span>Download Report</span>
+              </button>
+            </template>
+          </div>
+        </header>
+
+        <!-- ── ARCHIVES LIST VIEW ── -->
+        <template v-if="showArchive && !viewingArchive">
+          <div v-if="archivedElections.length === 0" class="pe-card">
+            <div class="pe-empty">
+              <div class="pe-empty-ico" aria-hidden="true"><Archive /></div>
+              <h3>No Archived Elections</h3>
+              <p>Archive completed elections to preserve official winners and turnout history here.</p>
+            </div>
+          </div>
+
+          <div v-else class="pe-archive-grid">
+            <article
               v-for="archive in archivedElections"
               :key="archive.id"
-              class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hover:shadow-md transition-shadow cursor-pointer"
+              class="pe-archive-card"
               @click="handleViewArchive(archive)"
             >
-              <div class="flex items-start justify-between mb-4">
-                <div class="flex-1">
-                  <h3 class="text-slate-900 mb-1 font-bold">{{ archive.title }}</h3>
-                  <div class="flex items-center gap-2 text-sm text-slate-500">
-                    <Calendar class="w-4 h-4" />
-                    {{ archive.date }}
-                  </div>
+              <div class="pe-archive-top">
+                <div class="min-w-0">
+                  <h3>{{ archive.title }}</h3>
+                  <p class="pe-archive-date">
+                    <Calendar aria-hidden="true" />
+                    <span>{{ archive.date }}</span>
+                  </p>
                 </div>
-                <button
-                  @click.stop="handleViewArchive(archive)"
-                  class="flex items-center gap-2 px-3 py-1 bg-purple-50 text-purple-700 rounded-lg hover:bg-purple-100 transition-colors"
-                >
-                  <Eye class="w-4 h-4" />
-                  View
+                <button type="button" @click.stop="handleViewArchive(archive)" class="pe-btn pe-btn--soft pe-btn--sm">
+                  <Eye aria-hidden="true" />
+                  <span>View</span>
                 </button>
               </div>
 
-              <div class="space-y-2">
-                <div class="flex justify-between text-sm">
-                  <span class="text-slate-600">Academic Year</span>
-                  <span class="text-slate-900 font-semibold">{{ archive.academicYear }}</span>
+              <dl class="pe-archive-stats">
+                <div class="pe-archive-row">
+                  <dt>Academic Year</dt>
+                  <dd>{{ archive.academicYear }}</dd>
                 </div>
-                <div class="flex justify-between text-sm">
-                  <span class="text-slate-600">Total Votes</span>
-                  <span class="text-slate-900 font-semibold">{{ archive.totalVotes }}</span>
+                <div class="pe-archive-row">
+                  <dt>Total Votes</dt>
+                  <dd>{{ archive.totalVotes }}</dd>
                 </div>
-                <div class="flex justify-between text-sm">
-                  <span class="text-slate-600">Turnout Rate</span>
-                  <span class="text-green-700 font-semibold">{{ archive.turnoutRate }}</span>
+                <div class="pe-archive-row">
+                  <dt>Turnout Rate</dt>
+                  <dd class="pe-archive-rate">{{ archive.turnoutRate }}</dd>
                 </div>
-              </div>
+              </dl>
 
-              <div class="mt-4 pt-4 border-t border-slate-100">
-                <p class="text-xs text-slate-500">
-                  {{ archive.results.length }} positions • {{ archive.results.reduce((sum, r) => sum + r.candidates.length, 0) }} candidates
-                </p>
-              </div>
-            </div>
+              <p class="pe-archive-foot">
+                {{ archive.results.length }} positions · {{ archive.results.reduce((sum, r) => sum + r.candidates.length, 0) }} candidates
+              </p>
+            </article>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <!-- Archived Election Detail View -->
-      <template v-if="showArchive && viewingArchive">
-        <div class="space-y-6">
-          <!-- Archive stats banner - white card style -->
-          <div class="bg-white border-2 border-[#003399]/20 p-3 sm:p-6 shadow-xl rounded-2xl w-full">
-            <div class="flex items-center gap-3 sm:gap-4 mb-3">
-              <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                <Trophy class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
+        <!-- ── ARCHIVED ELECTION DETAIL VIEW ── -->
+        <template v-if="showArchive && viewingArchive">
+          <!-- Archive Summary Stats -->
+          <section class="pe-stats-grid" aria-label="Archived election summary">
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="ico ico--blue" aria-hidden="true"><Users /></span>
+                <span class="stat-tag">Archived</span>
               </div>
-              <div class="min-w-0">
-                <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight break-words">{{ viewingArchive.title }}</h2>
-                <p class="text-gray-500 text-xs sm:text-base leading-snug">{{ viewingArchive.academicYear }} · {{ viewingArchive.date }}</p>
+              <div class="stat-body">
+                <span class="stat-label">Total Votes Cast</span>
+                <strong class="stat-value">{{ viewingArchive.totalVotes }}</strong>
+                <p class="stat-desc">Submitted ballots</p>
               </div>
-            </div>
-            <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <!-- Total Votes Cast -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-[#66CCFF]/40 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] text-white shadow-md">
-                  <Users class="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p class="text-xs font-bold uppercase tracking-wider text-[#003399]">Total Votes Cast</p>
-                  <p class="text-[#003399] text-2xl font-extrabold tracking-tight leading-none mt-1">{{ viewingArchive.totalVotes }}</p>
-                </div>
-              </div>
-              <!-- Not Voted -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-gray-200 bg-gray-50/70 hover:bg-gray-100/70 transition-colors">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gray-400 text-white shadow-md">
-                  <UserX class="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p class="text-xs font-bold uppercase tracking-wider text-gray-500">Not Voted</p>
-                  <p class="text-gray-700 text-2xl font-extrabold tracking-tight leading-none mt-1">{{
-                    parseFloat(viewingArchive.turnoutRate) > 0
-                      ? Math.round(viewingArchive.totalVotes / (parseFloat(viewingArchive.turnoutRate) / 100)) - viewingArchive.totalVotes
-                      : 0
-                  }}</p>
-                </div>
-              </div>
-              <!-- Turnout Rate -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border-2 border-[#FFCC33]/70 bg-[#FFFDF0] hover:bg-[#FFFBE0] transition-colors">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#FFCC33] text-[#003399] shadow-md">
-                  <Award class="w-5 h-5 text-[#003399]" />
-                </div>
-                <div>
-                  <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Turnout Rate</p>
-                  <p class="text-amber-600 text-2xl font-extrabold tracking-tight leading-none mt-1">{{ viewingArchive.turnoutRate }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
+            </article>
 
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="ico ico--slate" aria-hidden="true"><UserX /></span>
+                <span class="stat-tag">Pending</span>
+              </div>
+              <div class="stat-body">
+                <span class="stat-label">Not Voted</span>
+                <strong class="stat-value">{{ archiveNotVoted }}</strong>
+                <p class="stat-desc">Non-participating voters</p>
+              </div>
+            </article>
 
-          <div class="bg-white rounded-2xl shadow-xl border-2 border-[#003399]/20 p-3 sm:p-6">
-            <div class="flex items-center gap-3 sm:gap-4 mb-3">
-              <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                <Award class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
+            <article class="stat-card">
+              <div class="stat-top">
+                <span class="ico ico--gold" aria-hidden="true"><Award /></span>
+                <span class="stat-tag stat-tag--green">Participation</span>
               </div>
-              <div class="min-w-0">
-                <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Elected Student Council Members</h2>
-                <p class="text-gray-500 text-xs sm:text-base leading-snug">Official winners for this election period</p>
+              <div class="stat-body">
+                <span class="stat-label">Turnout Rate</span>
+                <strong class="stat-value">{{ viewingArchive.turnoutRate }}</strong>
+                <p class="stat-desc">{{ viewingArchive.academicYear }}</p>
               </div>
-            </div>
-            <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-6"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            </article>
+          </section>
+
+          <!-- Archived Winners -->
+          <section class="pe-card" aria-labelledby="pe-arch-winners-heading">
+            <header class="pe-card-head">
+              <div class="pe-head-left">
+                <span class="ico ico--gold" aria-hidden="true"><Award /></span>
+                <div>
+                  <h2 id="pe-arch-winners-heading">Elected Student Council Members</h2>
+                  <p class="pe-sub">Official winners for this archived election period</p>
+                </div>
+              </div>
+            </header>
+
+            <div class="pe-winners-grid">
               <template v-for="result in viewingArchive.results" :key="result.position">
-                <div
+                <article
                   v-for="winner in result.candidates.filter(c => c.isWinner)"
                   :key="winner.id"
-                  class="relative rounded-xl p-6 border-2 overflow-hidden hover:shadow-xl transition-all" style="border-color: #66CCFF; background: linear-gradient(to bottom right, #F0F8FF, #ffffff);"
+                  class="pe-winner-card"
                 >
-                  <div class="absolute top-2 right-2">
-                    <div class="w-10 h-10 bg-gradient-to-br from-[#FFCC33] to-[#FFDD66] rounded-full flex items-center justify-center shadow-md">
-                      <Award class="w-6 h-6" style="color: #003399;" />
+                  <div class="pe-winner-ribbon" aria-hidden="true"></div>
+                  <span class="pe-winner-seal" aria-hidden="true"><Award /></span>
+
+                  <div class="pe-winner-body">
+                    <div class="pe-winner-avatar-wrap">
+                      <ImageWithFallback :src="winner.photo" :alt="winner.name" class="pe-winner-avatar" />
+                      <span class="pe-winner-trophy" aria-hidden="true"><Trophy /></span>
+                    </div>
+
+                    <h3>{{ winner.name }}</h3>
+                    <span class="pe-pos-pill">{{ result.position }}</span>
+
+                    <div class="pe-winner-metrics">
+                      <div>
+                        <strong>{{ winner.votes }}</strong>
+                        <span>Votes</span>
+                      </div>
+                      <i aria-hidden="true"></i>
+                      <div>
+                        <strong class="pe-pct-green">{{ winner.percentage }}%</strong>
+                        <span>Share</span>
+                      </div>
                     </div>
                   </div>
-                  
-                  <div class="flex flex-col items-center text-center">
-                    <ImageWithFallback
-                      :src="winner.photo"
-                      :alt="winner.name"
-                      class="w-24 h-24 rounded-full object-cover border-4 shadow-lg mb-4" style="border-color: #66CCFF;"
-                    />
-                    <h3 class="font-bold mb-1" style="color: #003399;">{{ winner.name }}</h3>
-                    <p class="text-sm text-gray-600 mb-3 font-semibold">{{ result.position }}</p>
-                    <div class="flex items-center gap-4">
-                      <div class="text-center">
-                        <p class="text-xl font-bold" style="color: #003399;">{{ winner.votes }}</p>
-                        <p class="text-xs text-gray-600">Votes</p>
-                      </div>
-                      <div class="text-center">
-                        <p class="text-xl font-bold" style="color: #33AA33;">{{ winner.percentage }}%</p>
-                        <p class="text-xs text-gray-600">Percentage</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                </article>
               </template>
             </div>
-          </div>
+          </section>
 
-          <div v-for="result in viewingArchive.results" :key="result.position" class="bg-white rounded-2xl shadow-lg border-2 p-4 sm:p-6" style="border-color: rgba(0, 51, 153, 0.2);">
-            <h3 class="text-lg sm:text-xl font-bold mb-4 sm:mb-6" style="color: #003399;">{{ result.position }}</h3>
-            
-            <!-- Candidate rows styling mirroring the active election view -->
-            <div class="space-y-3">
-              <div
-                v-for="(candidate, index) in [...result.candidates].sort((a, b) => (a.isWinner === b.isWinner ? b.votes - a.votes : a.isWinner ? -1 : 1))"
-                :key="candidate.id"
-                class="group relative flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl transition-all duration-300 hover:bg-slate-50 border border-transparent"
-                :style="candidate.isWinner ? 'background: linear-gradient(to right, rgba(34,197,94,0.03), transparent); border-color: rgba(34,197,94,0.2); box-shadow: 0 4px 15px -3px rgba(34,197,94,0.1);' : 'hover:border-slate-200'"
-              >
-                <!-- Winner background glow effect -->
-                <div v-if="candidate.isWinner" class="absolute inset-0 rounded-2xl bg-gradient-to-r from-green-50 to-transparent opacity-50" style="pointer-events: none;"></div>
+          <!-- Archived Per-Position Breakdown -->
+          <div class="pe-pos-stack">
+            <section v-for="result in viewingArchive.results" :key="result.position" class="pe-card">
+              <header class="pe-card-head">
+                <div class="pe-head-left">
+                  <span class="ico ico--blue ico--sm" aria-hidden="true"><Trophy /></span>
+                  <div>
+                    <h2>{{ result.position }}</h2>
+                    <p class="pe-sub">{{ result.candidates.length }} candidate(s)</p>
+                  </div>
+                </div>
+                <span v-if="result.candidates.length === 1" class="pe-badge pe-badge--amber">Unopposed</span>
+              </header>
 
-                <div class="relative w-full flex items-center gap-4 sm:flex-1">
-                  <!-- Rank badge -->
-                  <div class="flex-shrink-0 z-10">
-                    <span
-                      class="inline-flex items-center justify-center w-10 h-10 rounded-xl text-base font-black shadow-md border-2 border-white"
-                      :style="
-                        index === 0 ? 'background: linear-gradient(135deg, #FFCC33, #FFAA00); color: #5a3800;' :
-                        index === 1 ? 'background: linear-gradient(135deg, #e2e8f0, #94a3b8); color: #334155;' :
-                        index === 2 ? 'background: linear-gradient(135deg, #f59e0b, #b45309); color: #fff;' :
-                        'background-color: #f1f5f9; color: #64748b;'"
-                    >
+              <div class="pe-cand-list">
+                <div
+                  v-for="(candidate, index) in sortedCandidates(result.candidates)"
+                  :key="candidate.id"
+                  :class="['pe-cand-row', candidate.isWinner ? 'pe-cand-row--winner' : candidate.isTied ? 'pe-cand-row--tied' : '']"
+                >
+                  <div class="pe-cand-main">
+                    <span :class="['pe-rank', index === 0 ? 'pe-rank--1' : index === 1 ? 'pe-rank--2' : index === 2 ? 'pe-rank--3' : '']">
                       {{ index + 1 }}
                     </span>
-                  </div>
-
-                  <!-- Photo + name -->
-                  <div class="flex items-center gap-4 flex-1 min-w-0 z-10">
                     <ImageWithFallback
                       :src="candidate.photo"
                       :alt="candidate.name"
-                      class="w-12 h-12 rounded-full object-cover shadow-sm flex-shrink-0 border-2"
-                      :style="candidate.isWinner ? 'border-color: #22c55e;' : 'border-color: #e2e8f0;'"
+                      :class="['pe-cand-avatar', { 'pe-cand-avatar--winner': candidate.isWinner }]"
                     />
                     <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-2 flex-wrap mb-0.5">
-                        <span class="font-bold text-base truncate transition-colors group-hover:text-blue-800" style="color: #1e293b;">{{ candidate.name }}</span>
-                        <!-- Status Badge (Matching the old table's exact conditions but with new styling) -->
-                        <span v-if="candidate.isWinner" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0 shadow-sm" style="background: linear-gradient(to right, #22c55e, #16a34a); color: white;">
-                          <Trophy class="w-3 h-3" />
-                          Winner
+                      <div class="pe-cand-title-row">
+                        <span class="pe-cand-name">{{ candidate.name }}</span>
+                        <span v-if="candidate.isWinner" class="pe-status pe-status--winner">
+                          <Trophy aria-hidden="true" /> Winner
                         </span>
-                        <span v-else-if="candidate.isTied" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0 shadow-sm" style="background: linear-gradient(to right, #facc15, #eab308); color: white;">
-                          Tied
+                        <span v-else-if="candidate.isTied" class="pe-status pe-status--tied">
+                          <Scale aria-hidden="true" /> Tied
                         </span>
-                        <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0" style="background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">
-                          <X class="w-3 h-3" />
-                          Did Not Qualify
+                        <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="pe-status pe-status--dnq">
+                          <X aria-hidden="true" /> Did Not Qualify
                         </span>
-                        <span v-else-if="!candidate.isUnopposed" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold flex-shrink-0" style="background-color: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;">
+                        <span v-else-if="!candidate.isUnopposed" class="pe-status pe-status--lose">
                           Lose
                         </span>
                       </div>
-                      <div class="flex items-center gap-2">
-                        <span v-if="candidate.partyName" class="text-xs font-semibold px-2 py-0.5 rounded-md" style="background-color: #f1f5f9; color: #475569;">{{ candidate.partyName }}</span>
-                      </div>
-                      <div v-if="candidate.isTied && canPublishResults" class="mt-3">
-                        <button 
-                          @click="handleResolveTie(candidate.id, candidate.name, result.position)"
-                          class="cursor-pointer px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 text-[10px] font-bold rounded-full shadow-sm hover:shadow-md transition-all flex items-center gap-1 border border-blue-200 hover:border-blue-300 hover:scale-105"
-                        >
-                          <Award class="w-3 h-3" />
-                          Set as Winner
-                        </button>
-                      </div>
+                      <p v-if="candidate.partyName" class="pe-cand-party">{{ candidate.partyName }}</p>
+
+                      <button
+                        v-if="candidate.isTied && canPublishResults"
+                        type="button"
+                        @click="handleResolveTie(candidate.id, candidate.name, result.position)"
+                        class="pe-tie-btn"
+                      >
+                        <Award aria-hidden="true" />
+                        <span>Set as Winner</span>
+                      </button>
                     </div>
                   </div>
-                </div>
 
-                <!-- Vote bar & Count -->
-                <div class="relative w-full sm:w-auto flex items-center justify-between sm:justify-end gap-6 sm:pl-4 sm:border-l border-slate-100 mt-2 sm:mt-0 z-10 pl-14 sm:ml-0">
-                  <!-- Vote bar -->
-                  <div class="flex items-center gap-3 flex-1 sm:flex-initial sm:w-48">
-                    <div class="flex-1 rounded-full h-2.5 overflow-hidden shadow-inner" style="background-color: #e2e8f0;">
-                      <div
-                        class="h-2.5 rounded-full transition-all duration-1000 ease-out"
-                        :style="{ 
-                          width: `${candidate.percentage}%`,
-                          background: candidate.isWinner ? 'linear-gradient(90deg, #4ade80, #16a34a)' : 'linear-gradient(90deg, #60a5fa, #2563eb)'
-                        }"
-                      ></div>
+                  <div class="pe-cand-tally">
+                    <div class="pe-bar-wrap">
+                      <div class="pe-bar-track">
+                        <div
+                          :class="['pe-bar-fill', candidate.isWinner ? 'pe-bar-fill--winner' : candidate.isTied ? 'pe-bar-fill--tied' : '']"
+                          :style="{ width: `${candidate.percentage}%` }"
+                        ></div>
+                      </div>
+                      <span class="pe-pct-val">{{ candidate.percentage }}%</span>
                     </div>
-                    <span class="font-bold text-sm w-11 text-right tabular-nums" style="color: #334155;">{{ candidate.percentage }}%</span>
-                  </div>
-
-                  <!-- Vote count -->
-                  <div class="flex flex-col items-end justify-center flex-shrink-0 w-16">
-                    <p class="font-black text-2xl leading-none tabular-nums" style="color: #0d276b;">{{ candidate.votes }}</p>
-                    <p class="text-[10px] uppercase font-bold tracking-widest mt-1" style="color: #64748b;">votes</p>
+                    <div class="pe-votes-col">
+                      <strong>{{ candidate.votes }}</strong>
+                      <span>votes</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <!-- Current Results View -->
-      <template v-if="!showArchive">
+        <!-- ── CURRENT RESULTS VIEW ── -->
+        <template v-if="!showArchive">
+          <!-- Waiting message for non-admin/principal when results not visible -->
+          <section v-if="!canSeeResults" class="pe-card">
+            <div class="pe-empty">
+              <div class="pe-empty-ico" aria-hidden="true"><Trophy /></div>
 
-        <!-- Phase-aware waiting message for non-admin/principal when results not visible -->
-        <div v-if="!canSeeResults" class="text-center py-12">
-          <Trophy class="w-16 h-16 text-gray-300 mx-auto mb-4" />
-
-          <template v-if="currentPhase === 'pre-election'">
-            <h3 class="text-gray-900 mb-2 font-bold text-xl">Filing of Candidacy in Progress</h3>
-            <p class="text-sm text-gray-500 mb-4">Candidacy applications are still being submitted and reviewed.</p>
-          </template>
-          <template v-else-if="currentPhase === 'voting'">
-            <h3 class="text-gray-900 mb-2 font-bold text-xl">Voting Still in Progress</h3>
-            <p class="text-sm text-gray-500 mb-4">The election winners will be announced after the voting period ends.</p>
-          </template>
-          <template v-else-if="currentPhase === 'post-election' && !isResultsPublished">
-            <h3 class="text-gray-900 mb-2 font-bold text-xl">Results Not Yet Published</h3>
-            <p class="text-sm text-gray-500 mb-4">Voting has ended. The CeSA Admin is reviewing and will publish the official results soon.</p>
-          </template>
-          <template v-else>
-            <h3 class="text-gray-900 mb-2 font-bold text-xl">Results Not Yet Available</h3>
-            <p class="text-sm text-gray-500 mb-4">Election results will be displayed once the voting process has ended and results are officially published.</p>
-          </template>
-
-          <div class="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-left max-w-md mx-auto">
-            <p class="text-amber-900 mb-2 font-semibold">⏳ Please wait until:</p>
-            <ul class="list-disc list-inside text-amber-800 space-y-1">
               <template v-if="currentPhase === 'pre-election'">
-                <li>Candidacy applications are approved</li>
-                <li>The voting phase begins</li>
-                <li>All votes are cast and counted</li>
-                <li>Results are officially published</li>
+                <h3>Filing of Candidacy in Progress</h3>
+                <p>Candidacy applications are still being submitted and reviewed.</p>
               </template>
               <template v-else-if="currentPhase === 'voting'">
-                <li>The voting phase has ended</li>
-                <li>All votes have been counted</li>
-                <li>Results are officially published</li>
+                <h3>Voting Still in Progress</h3>
+                <p>The election winners will be announced after the voting period ends.</p>
               </template>
-              <template v-else-if="currentPhase === 'post-election'">
-                <li>The CeSA Admin reviews the final tally</li>
-                <li>Results are officially published</li>
+              <template v-else-if="currentPhase === 'post-election' && !isResultsPublished">
+                <h3>Results Not Yet Published</h3>
+                <p>Voting has ended. The CeSA Admin is reviewing and will publish the official results soon.</p>
               </template>
               <template v-else>
-                <li>An election is configured and started</li>
-                <li>The voting phase completes</li>
-                <li>Results are calculated and published</li>
+                <h3>Results Not Yet Available</h3>
+                <p>Election results will be displayed once voting has ended and results are officially published.</p>
               </template>
-            </ul>
-          </div>
-        </div>
 
-
-        <!-- Publication Status Card — UNPUBLISHED -->
-        <!-- Publication Status Card — UNPUBLISHED -->
-        <!-- Publication Status Card — UNPUBLISHED -->
-        <div
-          v-if="canPublishResults && isVotingEnded && results.length > 0 && !isResultsPublished"
-          class="rounded-xl overflow-hidden bg-white shadow-sm"
-          style="border: 1.5px solid #fcd34d; border-left: 4px solid #f59e0b;"
-        >
-          <div class="flex flex-row items-center justify-between gap-3 px-4 py-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <!-- Icon -->
-              <div class="relative flex-shrink-0">
-                <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:#FFCC33;">
-                  <svg class="w-4 h-4" style="color:#003399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                </div>
-                <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white animate-pulse" style="background:#f59e0b;"></span>
-              </div>
-              <!-- Text -->
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <p class="font-bold text-sm" style="color:#92400e;">Results Not Published Yet</p>
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap" style="background:rgba(245,158,11,0.1); color:#92400e; border:1px solid #fcd34d;">🔒 Unpublished</span>
-                </div>
-                <p class="text-xs mt-0.5 text-balance" style="color:#78350f;">Only you and the Principal can see these results. Click <strong>Publish</strong> to make them visible to all.</p>
-              </div>
-            </div>
-            <!-- Action button stays right -->
-            <button
-              @click="handlePublishResults"
-              class="flex items-center gap-1.5 px-3 py-2 rounded-lg font-bold text-xs text-white transition-all flex-shrink-0 active:scale-95 whitespace-nowrap"
-              style="background: linear-gradient(135deg, #003399, #0044cc); box-shadow: 0 2px 8px rgba(0,51,153,0.3);"
-              onmouseover="this.style.boxShadow='0 4px 14px rgba(0,51,153,0.4)'; this.style.transform='translateY(-1px)'"
-              onmouseout="this.style.boxShadow='0 2px 8px rgba(0,51,153,0.3)'; this.style.transform='translateY(0)'"
-            >
-              <Eye class="w-3.5 h-3.5" />
-              Publish
-            </button>
-          </div>
-        </div>
-
-        <!-- Publication Status Card — PUBLISHED -->
-        <div
-          v-if="canPublishResults && isVotingEnded && results.length > 0 && isResultsPublished"
-          class="rounded-xl overflow-hidden bg-white shadow-sm"
-          style="border: 1.5px solid #86efac; border-left: 4px solid #22c55e;"
-        >
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3">
-            <div class="flex items-center gap-3">
-              <!-- Icon -->
-              <div class="relative flex-shrink-0">
-                <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:#22c55e;">
-                  <Eye class="w-4 h-4 text-white" />
-                </div>
-                <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white animate-pulse" style="background:#4ade80;"></span>
-              </div>
-              <!-- Text -->
-              <div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <p class="font-bold text-sm" style="color:#14532d;">Results Are Live</p>
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:#dcfce7; color:#15803d; border:1px solid #86efac;">✅ Published</span>
-                </div>
-                <p class="text-xs mt-0.5" style="color:#166534;">All students and staff can now view the official election results.</p>
-              </div>
-            </div>
-            <!-- Action -->
-            <button
-              @click="handleUnpublishResults"
-              class="flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs transition-all flex-shrink-0 active:scale-95"
-              style="background:white; color:#92400e; border:1.5px solid #fcd34d;"
-              onmouseover="this.style.background='#fffbeb'"
-              onmouseout="this.style.background='white'"
-            >
-              <X class="w-3.5 h-3.5" />
-              Unpublish
-            </button>
-          </div>
-        </div>
-
-        <div v-if="props.userRole === 'principal' && !isResultsPublished && isVotingEnded && results.length > 0" class="border border-blue-200 rounded-2xl p-5 shadow-sm bg-gradient-to-r from-blue-50/80 to-slate-50">
-          <div class="flex items-start gap-4">
-            <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0 border border-blue-200">
-              <Eye class="w-5 h-5 text-[#003399]" />
-            </div>
-            <div class="flex-1">
-              <h3 class="text-[#003399] font-bold mb-1">Principal Preview Access</h3>
-              <p class="text-sm text-slate-700">
-                You have special access to view unpublished results. Only the CeSA Admin can publish results to make them visible to all users.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <template v-if="canSeeResults">
-          <!-- Official Election Results Stats Banner -->
-          <div class="bg-white border-2 border-[#003399]/20 p-3 sm:p-6 shadow-xl rounded-2xl w-full">
-            <div class="flex items-center gap-3 sm:gap-4 mb-3">
-              <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                <Trophy class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
-              </div>
-              <div class="min-w-0">
-                <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Official Election Results</h2>
-                <p class="text-gray-500 text-xs sm:text-base leading-snug">Final tally for the CeSA Student Council Election</p>
-              </div>
-            </div>
-            <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <!-- Total Votes -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-[#66CCFF]/40 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-[#003399] to-[#0044CC] text-white shadow-md">
-                  <Users class="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p class="text-xs font-bold uppercase tracking-wider text-[#003399]">Total Votes</p>
-                  <p class="text-[#003399] text-2xl font-extrabold tracking-tight leading-none mt-1">{{ totalVotes }}</p>
-                </div>
-              </div>
-              <!-- Not Voted -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border border-gray-200 bg-gray-50/70 hover:bg-gray-100/70 transition-colors">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-gray-400 text-white shadow-md">
-                  <UserX class="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p class="text-xs font-bold uppercase tracking-wider text-gray-500">Not Voted</p>
-                  <p class="text-gray-700 text-2xl font-extrabold tracking-tight leading-none mt-1">{{ notVoted }}</p>
-                </div>
-              </div>
-              <!-- Turnout Rate -->
-              <div class="flex items-center gap-3 rounded-xl px-4 py-3 border-2 border-[#FFCC33]/70 bg-[#FFFDF0] hover:bg-[#FFFBE0] transition-colors">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-[#FFCC33] text-[#003399] shadow-md">
-                  <Award class="w-5 h-5 text-[#003399]" />
-                </div>
-                <div>
-                  <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Turnout Rate</p>
-                  <p class="text-amber-600 text-2xl font-extrabold tracking-tight leading-none mt-1">{{ turnoutRate }}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div v-if="!isVotingEnded" class="bg-white rounded-2xl shadow-lg border-2 p-6" style="border-color: rgba(255, 204, 51, 0.5);">
-            <div class="text-center py-12">
-              <Trophy class="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <template v-if="currentPhase === 'pre-election'">
-                <h3 class="text-gray-900 mb-2 font-bold text-xl">Filing of Candidacy in Progress</h3>
-                <p class="text-sm text-gray-500 mb-4">Candidacy applications are being reviewed and processed.</p>
-              </template>
-              <template v-else-if="currentPhase === 'voting'">
-                <h3 class="text-gray-900 mb-2 font-bold text-xl">Voting Still in Progress</h3>
-                <p class="text-sm text-gray-500 mb-4">The election winners will be announced after the voting process ends.</p>
-              </template>
-              <template v-else-if="(currentPhase === 'post-election' || currentPhase === 'none') && !isVotingEnded">
-                <h3 class="text-gray-900 mb-2 font-bold text-xl">Results Not Yet Available</h3>
-                <p class="text-sm text-gray-500 mb-4">Election results will be displayed once the voting process has ended.</p>
-              </template>
-              
-              <div class="mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-left max-w-md mx-auto">
-                <p class="text-amber-900 mb-2 font-semibold">⏳ Please wait until:</p>
-                <ul class="list-disc list-inside text-amber-800 space-y-1">
+              <div class="pe-wait-box">
+                <p class="pe-wait-title">
+                  <Clock aria-hidden="true" />
+                  <span>Please wait until:</span>
+                </p>
+                <ul>
                   <template v-if="currentPhase === 'pre-election'">
                     <li>Candidacy applications are approved</li>
                     <li>The voting phase begins</li>
                     <li>All votes are cast and counted</li>
+                    <li>Results are officially published</li>
                   </template>
                   <template v-else-if="currentPhase === 'voting'">
                     <li>The voting phase has ended</li>
                     <li>All votes have been counted</li>
                     <li>Results are officially published</li>
                   </template>
-                  <template v-else-if="currentPhase === 'post-election' || currentPhase === 'none'">
-                    <li>An election is configured</li>
+                  <template v-else-if="currentPhase === 'post-election'">
+                    <li>The CeSA Admin reviews the final tally</li>
+                    <li>Results are officially published</li>
+                  </template>
+                  <template v-else>
+                    <li>An election is configured and started</li>
                     <li>The voting phase completes</li>
                     <li>Results are calculated and published</li>
                   </template>
                 </ul>
               </div>
             </div>
-          </div>
-          <div v-else class="bg-white rounded-2xl shadow-xl border-2 border-[#003399]/20 p-3 sm:p-6 overflow-hidden">
-            <!-- Winner cards header -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-              <div class="flex items-center gap-3 sm:gap-4">
-                <div class="w-9 h-9 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                  <Award class="w-4 h-4 sm:w-8 sm:h-8 text-white" />
-                </div>
-                <div class="min-w-0">
-                  <h2 class="text-[#003399] text-lg sm:text-3xl font-bold leading-tight">Elected Student Council Members</h2>
-                  <p class="text-gray-500 text-xs sm:text-base leading-snug">{{ results.filter(r => r.candidates.some(c => c.isWinner)).length }} positions filled</p>
-                </div>
-              </div>
-              <button
-                v-if="props.userRole === 'admin' || props.userRole === 'principal'"
-                @click="handleDownloadReport"
-                class="flex items-center gap-2 px-4 py-2.5 rounded-xl hover:bg-[#FFDD66] transition-all font-bold shadow-md text-sm border-2 border-[#FFCC33]" style="background-color: #FFCC33; color: #003399;"
-              >
-                <Download class="w-4 h-4" />
-                Download Report
-              </button>
-            </div>
-            <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4 sm:mb-6"></div>
+          </section>
 
-            <div v-if="results.length === 0" class="text-center py-12 px-6">
-              <Trophy class="w-16 h-16 text-slate-200 mx-auto mb-4" />
-              <h3 class="text-slate-700 mb-2 font-bold text-xl">No Results Available</h3>
-              <p class="text-sm text-slate-500">No votes have been cast yet, or there are no approved candidates in the ballot.</p>
-              <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-xl text-sm text-left max-w-md mx-auto">
-                <p class="text-blue-900 mb-2 font-bold">To see results, make sure:</p>
-                <ul class="list-disc list-inside text-blue-800 space-y-1">
-                  <li>Candidates have been approved and added to the ballot</li>
-                  <li>Students have cast their votes during the voting phase</li>
-                  <li>You are in the Result phase</li>
-                </ul>
-              </div>
-            </div>
-
-            <!-- Winner cards grid -->
-            <div v-else class="p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              <template v-for="result in results" :key="result.position">
-                <div
-                  v-for="winner in result.candidates.filter(c => c.isWinner)"
-                  :key="winner.id"
-                  class="group relative bg-gradient-to-br from-slate-50 to-white rounded-2xl overflow-hidden border border-slate-200 hover:border-[#FFCC33]/60 hover:shadow-xl transition-all duration-300"
-                >
-                  <!-- Gold ribbon stripe at top -->
-                  <div class="h-1.5" style="background: linear-gradient(to right, #FFAA00, #FFCC33, #FFAA00);"/>
-
-                  <!-- Award badge -->
-                  <div class="absolute top-4 right-4">
-                    <div class="w-9 h-9 bg-gradient-to-br from-[#FFCC33] to-[#FFAA00] rounded-full flex items-center justify-center shadow-lg border-2 border-white">
-                      <Award class="w-5 h-5" style="color: #7a4d00;" />
-                    </div>
-                  </div>
-
-                  <div class="p-5 flex flex-col items-center text-center">
-                    <!-- Photo -->
-                    <div style="position: relative; width: 96px; height: 96px; margin: 0 auto 16px auto; flex-shrink: 0;">
-                      <div style="width: 100%; height: 100%; border-radius: 9999px; overflow: hidden; border: 4px solid white; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);">
-                        <ImageWithFallback
-                          :src="winner.photo"
-                          :alt="winner.name"
-                          style="width: 100%; height: 100%; object-fit: cover;"
-                          class="transition-transform duration-300 group-hover:scale-105"
-                        />
-                      </div>
-                      <div style="position: absolute; bottom: -4px; right: 0px; width: 28px; height: 28px; border-radius: 9999px; background-color: #22c55e; border: 2px solid white; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); display: flex; align-items: center; justify-content: center; z-index: 10;">
-                        <Trophy style="width: 14px; height: 14px; color: white;" />
-                      </div>
-                    </div>
-
-                    <!-- Name -->
-                    <h3 class="font-bold text-sm leading-tight mb-1" style="color: #003399;">{{ winner.name }}</h3>
-                    <p v-if="winner.partyName" class="text-xs font-semibold mb-2" style="color: #64748b;">{{ winner.partyName }}</p>
-
-                    <!-- Position badge -->
-                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold mb-3 leading-tight text-center" style="background-color: rgba(0,51,153,0.08); color: #003399; border: 1px solid rgba(0,51,153,0.15);">
-                      {{ result.position }}
-                    </span>
-
-                    <!-- Stats row -->
-                    <div class="flex items-center gap-3 w-full pt-3 border-t border-slate-100">
-                      <div class="flex-1 text-center">
-                        <p class="text-xl font-black" style="color: #003399;">{{ winner.votes }}</p>
-                        <p class="text-xs font-medium" style="color: #64748b;">Votes</p>
-                      </div>
-                      <div class="w-px h-8" style="background-color: #e2e8f0;" />
-                      <div class="flex-1 text-center">
-                        <p class="text-xl font-black" style="color: #16a34a;">{{ winner.percentage }}%</p>
-                        <p class="text-xs font-medium" style="color: #64748b;">Percentage</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </template>
-            </div>
-          </div>
-
-
-          <!-- Per-position tables -->
-          <div class="space-y-6">
-            <div v-for="result in results" :key="result.position" class="bg-white rounded-2xl shadow-xl border-2 border-[#003399]/20 p-4 sm:p-6 overflow-hidden">
-              
-              <!-- Position header -->
-              <div class="flex items-center justify-between pb-3">
-                <h3 class="font-bold text-lg sm:text-2xl text-[#003399] leading-tight">{{ result.position }}</h3>
-                <span v-if="result.candidates.length === 1" class="text-xs px-3 py-1 rounded-full font-semibold bg-amber-50 text-amber-700 border border-amber-300">
-                  Unopposed
-                </span>
-              </div>
-              <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
-
-              <!-- Unopposed rule notice -->
-              <div v-if="result.candidates.length === 1 && result.candidates[0].percentageOfTotalPopulation" class="mx-6 mt-4 p-3 rounded-lg" style="background-color: #eff6ff; border: 1px solid #bfdbfe;">
-                <p class="text-xs" style="color: #1e40af;">
-                  <strong>Unopposed Candidate Rule:</strong> This candidate is running unopposed and needs 85% of total registered voters to win (Currently has {{ result.candidates[0].percentageOfTotalPopulation }}%).
-                </p>
-              </div>
-
-              <!-- Candidate Cards -->
-              <div class="mt-3 px-4 pb-4 space-y-2">
-                <div
-                  v-for="(candidate, index) in [...result.candidates].sort((a, b) => (a.isWinner === b.isWinner ? b.votes - a.votes : a.isWinner ? -1 : 1))"
-                  :key="candidate.id"
-                  class="p-3 rounded-xl border transition-all hover:shadow-sm"
-                  :style="candidate.isWinner
-                    ? 'background-color: #f0fdf4; border-color: #86efac; border-left: 4px solid #22c55e;'
-                    : candidate.isTied
-                      ? 'background-color: #fefce8; border-color: #fcd34d; border-left: 4px solid #f59e0b;'
-                      : 'background-color: #F8FBFF; border-color: rgba(102, 204, 255, 0.4); border-left: 4px solid #003399;'"
-                >
-                  <!-- Top row: photo + name + status -->
-                  <div class="flex items-center gap-2.5">
-                    <!-- Photo (clean, no overlay) -->
-                    <ImageWithFallback
-                      :src="candidate.photo"
-                      :alt="candidate.name"
-                      class="w-10 h-10 rounded-full object-cover border-2 flex-shrink-0"
-                      :style="candidate.isWinner ? 'border-color: #22c55e;' : 'border-color: #66CCFF;'"
-                    />
-
-                    <!-- Name + rank chip + party -->
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-1.5 mb-0.5">
-                        <!-- Rank badge (round circle) -->
-                        <span
-                          class="inline-flex items-center justify-center flex-shrink-0 font-black text-[9px]"
-                          style="width:18px; height:18px; border-radius:50%; line-height:1;"
-                          :style="
-                            index === 0 ? 'background: #FFCC33; color: #003399; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(255,204,51,0.6);' :
-                            index === 1 ? 'background: #94A3B8; color: #fff; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(148,163,184,0.5);' :
-                            index === 2 ? 'background: #CD7F32; color: #fff; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(205,127,50,0.5);' :
-                            'background: #003399; color: #fff; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0,51,153,0.3);'"
-                        >{{ index + 1 }}</span>
-                        <div class="font-bold text-sm truncate text-[#003399] leading-tight">{{ candidate.name }}</div>
-                      </div>
-                      <div class="text-xs text-gray-400 mt-0.5 leading-snug truncate pl-[24px]">{{ candidate.partyName || 'Independent' }}</div>
-                    </div>
-
-                    <!-- Status badge -->
-                    <span v-if="candidate.isWinner"
-                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap flex-shrink-0"
-                      style="background:#dcfce7; color:#15803d; border:1px solid #86efac;">
-                      <Trophy class="w-3 h-3" /> Winner
-                    </span>
-                    <span v-else-if="candidate.isTied"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap flex-shrink-0"
-                      style="background:#fef9c3; color:#92400e; border:1px solid #fcd34d;">
-                      ⚖ Tied
-                    </span>
-                    <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap flex-shrink-0"
-                      style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5;">
-                      ✗ DNQ
-                    </span>
-                    <span v-else-if="!candidate.isUnopposed"
-                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap flex-shrink-0"
-                      style="background:#f1f5f9; color:#94a3b8; border:1px solid #e2e8f0;">
-                      Lose
-                    </span>
-                  </div>
-
-                  <!-- Bottom row: vote bar + stats -->
-                  <div class="flex items-center gap-2 mt-2 pl-[3.25rem]">
-                    <div class="flex-1 rounded-full h-1.5 overflow-hidden" style="background:#e2e8f0;">
-                      <div class="h-1.5 rounded-full transition-all duration-700"
-                        :style="{ width: `${candidate.percentage}%`, background: candidate.isWinner ? '#22c55e' : candidate.isTied ? '#f59e0b' : '#93c5fd' }">
-                      </div>
-                    </div>
-                    <span class="text-[11px] font-bold tabular-nums flex-shrink-0" style="color:#64748b; min-width:2.5rem; text-align:right;">{{ candidate.percentage }}%</span>
-                    <span class="text-[11px] font-bold tabular-nums flex-shrink-0" style="color:#003399;">{{ candidate.votes }} <span style="color:#94a3b8; font-weight:400;">votes</span></span>
-                    <button
-                      v-if="candidate.isTied && canPublishResults && currentPhase === 'post-election'"
-                      @click="handleResolveTie(candidate.id, candidate.name, result.position)"
-                      class="px-2 py-0.5 text-[10px] font-bold rounded-full border transition-all flex items-center gap-1 whitespace-nowrap flex-shrink-0 hover:shadow"
-                      style="background:#eff6ff; color:#2563eb; border-color:#bfdbfe;"
-                    >
-                      <Award class="w-3 h-3" /> Set Winner
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-        </template>
-
-        <!-- Archive Section -->
-
-        <!-- Archive Section -->
-        <div v-if="props.userRole === 'admin' && canSeeResults" class="bg-white border-2 border-[#003399]/20 p-3 sm:p-6 shadow-xl rounded-2xl w-full">
-          <!-- Header -->
-          <div class="flex items-center gap-3 sm:gap-4 mb-3">
-            <div class="w-9 h-9 sm:w-14 sm:h-14 flex-shrink-0 rounded-xl flex items-center justify-center shadow-lg" style="background: linear-gradient(135deg, #003399, #0044CC);">
-              <Archive class="w-4 h-4 sm:w-7 sm:h-7 text-white" />
-            </div>
-            <div class="min-w-0">
-              <h2 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">Archive Current Election</h2>
-              <p class="text-gray-500 text-xs sm:text-sm leading-snug">Preserve results and reset for a new election cycle</p>
-            </div>
-          </div>
-          <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
-
-          <!-- Warning notice - danger style -->
-          <div class="rounded-xl mb-5 overflow-hidden border border-red-200">
-            <div class="flex items-center gap-2 px-4 py-2" style="background:#dc2626;">
-              <AlertTriangle class="w-3.5 h-3.5 text-white flex-shrink-0" />
-              <p class="font-bold text-xs text-white tracking-wide uppercase">Irreversible Action</p>
-            </div>
-            <div class="p-4 bg-red-50">
-              <p class="text-xs text-red-700 leading-relaxed">Archiving will <strong>permanently reset</strong> all vote data, candidates, and election configuration. All current results will be saved to the archive before clearing. <strong>This cannot be undone.</strong></p>
-            </div>
-          </div>
-
-          <button
-            @click="showArchiveModal = true"
-            class="flex items-center gap-2 px-5 py-3 rounded-xl font-bold transition-all text-sm text-white shadow-md hover:shadow-lg active:scale-95 mt-4"
-            style="background: linear-gradient(135deg, #dc2626, #b91c1c);"
-            onmouseover="this.style.background='linear-gradient(135deg,#b91c1c,#991b1b)'"
-            onmouseout="this.style.background='linear-gradient(135deg,#dc2626,#b91c1c)'"
+          <!-- Publication Status Banner — UNPUBLISHED -->
+          <div
+            v-if="canPublishResults && isVotingEnded && results.length > 0 && !isResultsPublished"
+            class="pe-banner pe-banner--amber"
+            role="status"
           >
-            <Archive class="w-4 h-4" />
-            Archive This Election
-          </button>
-        </div>
-
-        <!-- Archive Modal -->
-        <BaseModal v-model:open="showArchiveModal" maxWidth="md" :preventClose="isArchiving">
-            <!-- Modal header -->
-            <div class="px-6 py-5 flex items-center justify-between border-b border-gray-100 bg-white rounded-t-2xl">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl flex items-center justify-center shadow" style="background: linear-gradient(135deg, #003399, #0044CC);">
-                  <Archive class="w-4 h-4 text-white" />
+            <div class="pe-banner-left">
+              <span class="pe-banner-ico pe-banner-ico--amber" aria-hidden="true"><Lock /></span>
+              <div class="min-w-0">
+                <div class="pe-banner-title-row">
+                  <p class="pe-banner-title">Results Not Published Yet</p>
+                  <span class="pe-badge pe-badge--amber"><Lock aria-hidden="true" /> Unpublished</span>
                 </div>
+                <p class="pe-banner-desc">
+                  Only you and the Principal can see these results. Click <strong>Publish</strong> to make them visible to all.
+                </p>
+              </div>
+            </div>
+            <button type="button" @click="handlePublishResults" class="pe-btn pe-btn--brand pe-btn--sm">
+              <Eye aria-hidden="true" />
+              <span>Publish</span>
+            </button>
+          </div>
+
+          <!-- Publication Status Banner — PUBLISHED -->
+          <div
+            v-if="canPublishResults && isVotingEnded && results.length > 0 && isResultsPublished"
+            class="pe-banner pe-banner--green"
+            role="status"
+          >
+            <div class="pe-banner-left">
+              <span class="pe-banner-ico pe-banner-ico--green" aria-hidden="true"><CheckCircle /></span>
+              <div class="min-w-0">
+                <div class="pe-banner-title-row">
+                  <p class="pe-banner-title">Results Are Live</p>
+                  <span class="pe-badge pe-badge--green"><CheckCircle aria-hidden="true" /> Published</span>
+                </div>
+                <p class="pe-banner-desc">All students and staff can now view the official election results.</p>
+              </div>
+            </div>
+            <button type="button" @click="handleUnpublishResults" class="pe-btn pe-btn--ghost-amber pe-btn--sm">
+              <X aria-hidden="true" />
+              <span>Unpublish</span>
+            </button>
+          </div>
+
+          <!-- Principal Preview Banner -->
+          <div
+            v-if="props.userRole === 'principal' && !isResultsPublished && isVotingEnded && results.length > 0"
+            class="pe-banner pe-banner--blue"
+            role="status"
+          >
+            <div class="pe-banner-left">
+              <span class="pe-banner-ico pe-banner-ico--blue" aria-hidden="true"><Eye /></span>
+              <div>
+                <p class="pe-banner-title">Principal Preview Access</p>
+                <p class="pe-banner-desc">
+                  You have preview access to unpublished results. Only the CeSA Admin can publish results to all users.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <template v-if="canSeeResults">
+            <!-- Stats Overview -->
+            <section class="pe-stats-grid" aria-label="Election turnout statistics">
+              <article class="stat-card">
+                <div class="stat-top">
+                  <span class="ico ico--blue" aria-hidden="true"><Users /></span>
+                  <span class="stat-tag">Submitted</span>
+                </div>
+                <div class="stat-body">
+                  <span class="stat-label">Total Votes</span>
+                  <strong class="stat-value">{{ totalVotes }}</strong>
+                  <p class="stat-desc">Ballots recorded</p>
+                </div>
+              </article>
+
+              <article class="stat-card">
+                <div class="stat-top">
+                  <span class="ico ico--slate" aria-hidden="true"><UserX /></span>
+                  <span class="stat-tag">Remaining</span>
+                </div>
+                <div class="stat-body">
+                  <span class="stat-label">Not Voted</span>
+                  <strong class="stat-value">{{ notVoted }}</strong>
+                  <p class="stat-desc">Active voters pending</p>
+                </div>
+              </article>
+
+              <article class="stat-card">
+                <div class="stat-top">
+                  <span class="ico ico--gold" aria-hidden="true"><Award /></span>
+                  <span class="stat-tag stat-tag--green">Participation</span>
+                </div>
+                <div class="stat-body">
+                  <span class="stat-label">Turnout Rate</span>
+                  <strong class="stat-value">{{ turnoutRate }}</strong>
+                  <p class="stat-desc">AY {{ currentAcademicYear }}</p>
+                </div>
+              </article>
+            </section>
+
+            <!-- Waiting Card if voting has not ended -->
+            <section v-if="!isVotingEnded" class="pe-card">
+              <div class="pe-empty">
+                <div class="pe-empty-ico" aria-hidden="true"><Trophy /></div>
+                <template v-if="currentPhase === 'pre-election'">
+                  <h3>Filing of Candidacy in Progress</h3>
+                  <p>Candidacy applications are being reviewed and processed.</p>
+                </template>
+                <template v-else-if="currentPhase === 'voting'">
+                  <h3>Voting Still in Progress</h3>
+                  <p>The election winners will be announced after the voting process ends.</p>
+                </template>
+                <template v-else>
+                  <h3>Results Not Yet Available</h3>
+                  <p>Election results will be displayed once the voting process has ended.</p>
+                </template>
+
+                <div class="pe-wait-box">
+                  <p class="pe-wait-title">
+                    <Clock aria-hidden="true" />
+                    <span>Please wait until:</span>
+                  </p>
+                  <ul>
+                    <template v-if="currentPhase === 'pre-election'">
+                      <li>Candidacy applications are approved</li>
+                      <li>The voting phase begins</li>
+                      <li>All votes are cast and counted</li>
+                    </template>
+                    <template v-else-if="currentPhase === 'voting'">
+                      <li>The voting phase has ended</li>
+                      <li>All votes have been counted</li>
+                      <li>Results are officially published</li>
+                    </template>
+                    <template v-else>
+                      <li>An election is configured</li>
+                      <li>The voting phase completes</li>
+                      <li>Results are calculated and published</li>
+                    </template>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <!-- Elected Winners Section -->
+            <section v-else class="pe-card" aria-labelledby="pe-winners-heading">
+              <header class="pe-card-head">
+                <div class="pe-head-left">
+                  <span class="ico ico--gold" aria-hidden="true"><Award /></span>
+                  <div>
+                    <h2 id="pe-winners-heading">Elected Student Council Members</h2>
+                    <p class="pe-sub">
+                      {{ results.filter(r => r.candidates.some(c => c.isWinner)).length }} positions filled
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  v-if="props.userRole === 'admin' || props.userRole === 'principal'"
+                  type="button"
+                  @click="handleDownloadReport"
+                  class="pe-btn pe-btn--gold"
+                >
+                  <Download aria-hidden="true" />
+                  <span>Download Report</span>
+                </button>
+              </header>
+
+              <div v-if="results.length === 0" class="pe-empty">
+                <div class="pe-empty-ico" aria-hidden="true"><Trophy /></div>
+                <h3>No Results Available</h3>
+                <p>No votes have been cast yet, or there are no approved candidates in the ballot.</p>
+                <div class="pe-wait-box pe-wait-box--blue">
+                  <p class="pe-wait-title">To see results, make sure:</p>
+                  <ul>
+                    <li>Candidates have been approved and added to the ballot</li>
+                    <li>Students have cast their votes during the voting phase</li>
+                    <li>You are in the Result phase</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div v-else class="pe-winners-grid">
+                <template v-for="result in results" :key="result.position">
+                  <article
+                    v-for="winner in result.candidates.filter(c => c.isWinner)"
+                    :key="winner.id"
+                    class="pe-winner-card"
+                  >
+                    <div class="pe-winner-ribbon" aria-hidden="true"></div>
+                    <span class="pe-winner-seal" aria-hidden="true"><Award /></span>
+
+                    <div class="pe-winner-body">
+                      <div class="pe-winner-avatar-wrap">
+                        <ImageWithFallback :src="winner.photo" :alt="winner.name" class="pe-winner-avatar" />
+                        <span class="pe-winner-trophy" aria-hidden="true"><Trophy /></span>
+                      </div>
+
+                      <h3>{{ winner.name }}</h3>
+                      <p v-if="winner.partyName" class="pe-winner-party">{{ winner.partyName }}</p>
+                      <span class="pe-pos-pill">{{ result.position }}</span>
+
+                      <div class="pe-winner-metrics">
+                        <div>
+                          <strong>{{ winner.votes }}</strong>
+                          <span>Votes</span>
+                        </div>
+                        <i aria-hidden="true"></i>
+                        <div>
+                          <strong class="pe-pct-green">{{ winner.percentage }}%</strong>
+                          <span>Share</span>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                </template>
+              </div>
+            </section>
+
+            <!-- Per-position Tallies -->
+            <div v-if="isVotingEnded && results.length > 0" class="pe-pos-stack">
+              <section v-for="result in results" :key="result.position" class="pe-card">
+                <header class="pe-card-head">
+                  <div class="pe-head-left">
+                    <span class="ico ico--blue ico--sm" aria-hidden="true"><Trophy /></span>
+                    <div>
+                      <h2>{{ result.position }}</h2>
+                      <p class="pe-sub">{{ result.candidates.length }} candidate(s)</p>
+                    </div>
+                  </div>
+                  <span v-if="result.candidates.length === 1" class="pe-badge pe-badge--amber">Unopposed</span>
+                </header>
+
+                <div
+                  v-if="result.candidates.length === 1 && result.candidates[0].percentageOfTotalPopulation"
+                  class="pe-rule-note"
+                >
+                  <strong>Unopposed Candidate Rule:</strong> This candidate is running unopposed and needs 85% of total registered voters to win (currently has {{ result.candidates[0].percentageOfTotalPopulation }}%).
+                </div>
+
+                <div class="pe-cand-list">
+                  <div
+                    v-for="(candidate, index) in sortedCandidates(result.candidates)"
+                    :key="candidate.id"
+                    :class="['pe-cand-row', candidate.isWinner ? 'pe-cand-row--winner' : candidate.isTied ? 'pe-cand-row--tied' : '']"
+                  >
+                    <div class="pe-cand-main">
+                      <span :class="['pe-rank', index === 0 ? 'pe-rank--1' : index === 1 ? 'pe-rank--2' : index === 2 ? 'pe-rank--3' : '']">
+                        {{ index + 1 }}
+                      </span>
+                      <ImageWithFallback
+                        :src="candidate.photo"
+                        :alt="candidate.name"
+                        :class="['pe-cand-avatar', { 'pe-cand-avatar--winner': candidate.isWinner }]"
+                      />
+                      <div class="min-w-0 flex-1">
+                        <div class="pe-cand-title-row">
+                          <span class="pe-cand-name">{{ candidate.name }}</span>
+                          <span v-if="candidate.isWinner" class="pe-status pe-status--winner">
+                            <Trophy aria-hidden="true" /> Winner
+                          </span>
+                          <span v-else-if="candidate.isTied" class="pe-status pe-status--tied">
+                            <Scale aria-hidden="true" /> Tied
+                          </span>
+                          <span v-else-if="candidate.isUnopposed && candidate.percentageOfTotalPopulation" class="pe-status pe-status--dnq">
+                            <X aria-hidden="true" /> DNQ
+                          </span>
+                          <span v-else-if="!candidate.isUnopposed" class="pe-status pe-status--lose">
+                            Lose
+                          </span>
+                        </div>
+                        <p class="pe-cand-party">{{ candidate.partyName || 'Independent' }}</p>
+                      </div>
+                    </div>
+
+                    <div class="pe-cand-tally">
+                      <div class="pe-bar-wrap">
+                        <div class="pe-bar-track">
+                          <div
+                            :class="['pe-bar-fill', candidate.isWinner ? 'pe-bar-fill--winner' : candidate.isTied ? 'pe-bar-fill--tied' : '']"
+                            :style="{ width: `${candidate.percentage}%` }"
+                          ></div>
+                        </div>
+                        <span class="pe-pct-val">{{ candidate.percentage }}%</span>
+                      </div>
+
+                      <div class="pe-votes-col">
+                        <strong>{{ candidate.votes }}</strong>
+                        <span>votes</span>
+                      </div>
+
+                      <button
+                        v-if="candidate.isTied && canPublishResults && currentPhase === 'post-election'"
+                        type="button"
+                        @click="handleResolveTie(candidate.id, candidate.name, result.position)"
+                        class="pe-tie-btn"
+                      >
+                        <Award aria-hidden="true" />
+                        <span>Set Winner</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </template>
+
+          <!-- Archive Current Election Card -->
+          <section v-if="props.userRole === 'admin' && canSeeResults" class="pe-card" aria-labelledby="pe-archive-heading">
+            <header class="pe-card-head">
+              <div class="pe-head-left">
+                <span class="ico ico--red" aria-hidden="true"><Archive /></span>
                 <div>
-                  <h3 class="text-[#003399] font-bold text-lg leading-tight">Archive Election</h3>
-                  <p class="text-gray-500 text-xs">This cannot be undone</p>
+                  <h2 id="pe-archive-heading">Archive Current Election</h2>
+                  <p class="pe-sub">Preserve official results and reset the workspace for a new election cycle</p>
                 </div>
               </div>
-              <button
-                @click="showArchiveModal = false"
-                class="p-1.5 rounded-lg transition-colors text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-              >
-                <X class="w-5 h-5" />
-              </button>
-            </div>
+            </header>
 
-            <div class="p-6 space-y-4">
-              <!-- Warning in modal -->
-              <div class="p-3 rounded-xl" style="background-color: #fef2f2; border: 1px solid #fecaca;">
-                <p class="text-xs" style="color: #991b1b;">
-                  <strong>⚠️ Warning:</strong> This will permanently clear all current vote data, candidates, and election config. Make sure you have reviewed and confirmed the results before archiving.
-                </p>
-              </div>
-
-              <!-- Archive title input -->
-              <div class="space-y-1.5">
-                <label class="text-sm font-semibold" style="color: #334155;">Archive Title</label>
-                <input
-                  type="text"
-                  v-model="archiveTitle"
-                  placeholder="e.g., 2024-2025 CeSA Council Election"
-                  class="w-full px-4 py-2.5 rounded-xl text-sm transition-all outline-none"
-                  style="border: 1px solid #cbd5e1;"
-                  onfocus="this.style.borderColor='#003399'; this.style.boxShadow='0 0 0 2px rgba(0,51,153,0.2)';"
-                  onblur="this.style.borderColor='#cbd5e1'; this.style.boxShadow='none';"
-                />
-              </div>
-            </div>
-
-            <div class="px-6 pb-6 flex justify-end gap-3">
-              <button
-                @click="showArchiveModal = false"
-                class="px-4 py-2.5 rounded-xl transition-colors font-semibold text-sm"
-                style="border: 1px solid #cbd5e1; color: #475569;"
-                onmouseover="this.style.backgroundColor='#f8fafc';" onmouseout="this.style.backgroundColor='transparent';"
-              >
-                Cancel
-              </button>
-              <button
-                @click="handleArchiveElection"
-                :disabled="isArchiving"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold shadow-md transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed"
-                style="background-color: #003399; color: white;"
-                onmouseover="if(!this.disabled) this.style.backgroundColor='#002277';" onmouseout="if(!this.disabled) this.style.backgroundColor='#003399';"
-              >
-                <Save class="w-4 h-4" />
-                {{ isArchiving ? 'Archiving...' : 'Save & Archive' }}
-              </button>
-            </div>
-        </BaseModal>
-
-        <!-- Resolve Tie Confirmation Modal -->
-        <BaseModal :open="showResolveTieModal && !!resolvingTieCandidate" @update:open="!$event && (showResolveTieModal = false)" maxWidth="md">
-            <!-- Modal header -->
-            <div class="px-6 py-4 flex items-center justify-between rounded-t-2xl" style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-              <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-full flex items-center justify-center" style="background-color: #dbeafe;">
-                  <Award class="w-4 h-4" style="color: #2563eb;" />
+            <div class="pe-archive-action-body">
+              <div class="pe-danger-note">
+                <span class="pe-danger-ico" aria-hidden="true"><AlertTriangle /></span>
+                <div>
+                  <p class="pe-danger-title">Irreversible Action</p>
+                  <p class="pe-danger-desc">
+                    Archiving will <strong>permanently reset</strong> all vote data, candidates, and election configuration. Current results will be saved to the archive before clearing. <strong>This cannot be undone.</strong>
+                  </p>
                 </div>
-                <h3 class="font-bold text-slate-800">Resolve Election Tie</h3>
               </div>
-              <button
-                @click="showResolveTieModal = false"
-                class="p-1.5 rounded-lg transition-colors text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X class="w-4 h-4" />
-              </button>
-            </div>
 
-            <div v-if="resolvingTieCandidate" class="p-6 space-y-4">
-              <p class="text-sm text-slate-600 leading-relaxed">
-                You are about to declare <strong class="text-slate-900">{{ resolvingTieCandidate.name }}</strong> as the official winner for the <strong>{{ resolvingTieCandidate.position }}</strong> position.
-              </p>
-              
-              <div class="p-3 rounded-xl border" style="background-color: #fffbeb; border-color: #fde68a;">
-                <p class="text-xs" style="color: #92400e;">
-                  <strong>⚠️ Warning:</strong> This action is final and will permanently break the tie in favor of this candidate. The other tied candidates will be marked as lost.
-                </p>
-              </div>
-            </div>
-
-            <div class="px-6 py-4 flex justify-end gap-3 border-t" style="background-color: #f8fafc; border-color: #f1f5f9;">
-              <button
-                @click="showResolveTieModal = false"
-                class="px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
-                style="color: #475569; background-color: transparent;"
-                onmouseover="this.style.backgroundColor='#e2e8f0';"
-                onmouseout="this.style.backgroundColor='transparent';"
-              >
-                Cancel
-              </button>
-              <button
-                @click="confirmResolveTie"
-                class="flex items-center gap-2 px-4 py-2 rounded-xl font-bold shadow-sm transition-colors text-sm"
-                style="background-color: #2563eb; color: white;"
-                onmouseover="this.style.backgroundColor='#1d4ed8';"
-                onmouseout="this.style.backgroundColor='#2563eb';"
-              >
-                <Award class="w-3.5 h-3.5" />
-                Confirm Winner
+              <button type="button" @click="showArchiveModal = true" class="pe-btn pe-btn--danger">
+                <Archive aria-hidden="true" />
+                <span>Archive This Election</span>
               </button>
             </div>
-        </BaseModal>
+          </section>
+        </template>
       </template>
     </div>
+
+    <!-- Archive Modal -->
+    <BaseModal v-model:open="showArchiveModal" maxWidth="md" :preventClose="isArchiving">
+      <template #header>
+        <div class="pe-modal-head">
+          <div class="pe-modal-head-left">
+            <span class="pe-modal-head-ico" aria-hidden="true"><Archive /></span>
+            <div>
+              <h2>Archive Election</h2>
+              <p>Preserve tally & reset cycle</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            @click="showArchiveModal = false"
+            :disabled="isArchiving"
+            aria-label="Close modal"
+            class="pe-modal-close"
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      </template>
+
+      <template #default>
+        <div class="pe-modal-body">
+          <div class="pe-modal-warn pe-modal-warn--red">
+            <AlertTriangle class="pe-modal-warn-ico" aria-hidden="true" />
+            <p>
+              <strong>Warning:</strong> This will permanently clear all current vote data, candidates, and election config. Make sure you have reviewed and confirmed the results before archiving.
+            </p>
+          </div>
+
+          <div class="pe-field">
+            <label for="pe-archive-title" class="pe-label">Archive Title</label>
+            <input
+              id="pe-archive-title"
+              type="text"
+              v-model="archiveTitle"
+              placeholder="e.g., 2026–2027 CeSA Council Election"
+              class="pe-input"
+            />
+          </div>
+        </div>
+      </template>
+
+      <template #footer>
+        <div class="pe-modal-foot">
+          <button
+            type="button"
+            @click="showArchiveModal = false"
+            :disabled="isArchiving"
+            class="pe-modal-btn pe-modal-btn--ghost"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            @click="handleArchiveElection"
+            :disabled="isArchiving"
+            class="pe-modal-btn pe-modal-btn--brand"
+          >
+            <Save aria-hidden="true" />
+            <span>{{ isArchiving ? 'Archiving…' : 'Save & Archive' }}</span>
+          </button>
+        </div>
+      </template>
+    </BaseModal>
+
+    <!-- Resolve Tie Confirmation Modal -->
+    <BaseModal :open="showResolveTieModal && !!resolvingTieCandidate" @update:open="!$event && (showResolveTieModal = false)" maxWidth="md">
+      <template #header v-if="resolvingTieCandidate">
+        <div class="pe-modal-head">
+          <div class="pe-modal-head-left">
+            <span class="pe-modal-head-ico" aria-hidden="true"><Award /></span>
+            <div>
+              <h2>Resolve Election Tie</h2>
+              <p>{{ resolvingTieCandidate.position }}</p>
+            </div>
+          </div>
+          <button type="button" @click="showResolveTieModal = false" aria-label="Close modal" class="pe-modal-close">
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      </template>
+
+      <template #default v-if="resolvingTieCandidate">
+        <div class="pe-modal-body">
+          <p class="pe-modal-copy">
+            You are about to declare <strong>{{ resolvingTieCandidate.name }}</strong> as the official winner for the <strong>{{ resolvingTieCandidate.position }}</strong> position.
+          </p>
+
+          <div class="pe-modal-warn pe-modal-warn--amber">
+            <AlertTriangle class="pe-modal-warn-ico" aria-hidden="true" />
+            <p>
+              <strong>Warning:</strong> This action is final and will permanently break the tie in favor of this candidate. Other tied candidates will be marked as lost.
+            </p>
+          </div>
+        </div>
+      </template>
+
+      <template #footer v-if="resolvingTieCandidate">
+        <div class="pe-modal-foot">
+          <button type="button" @click="showResolveTieModal = false" class="pe-modal-btn pe-modal-btn--ghost">
+            Cancel
+          </button>
+          <button type="button" @click="confirmResolveTie" class="pe-modal-btn pe-modal-btn--brand">
+            <Award aria-hidden="true" />
+            <span>Confirm Winner</span>
+          </button>
+        </div>
+      </template>
+    </BaseModal>
   </div>
 </template>
+
+<style scoped>
+.pe-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.pe-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pe-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.pe-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.pe-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pe-skel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Top Bar */
+.pe-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.pe-topbar h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.pe-top-sub {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.pe-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Pill Buttons */
+.pe-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: var(--body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.pe-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.pe-btn--sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.8rem;
+}
+
+.pe-btn--brand {
+  background: var(--brand);
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.pe-btn--brand:hover {
+  background: var(--brand-h);
+  transform: translateY(-1px);
+}
+
+.pe-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  color: var(--fg);
+}
+
+.pe-btn--ghost:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.pe-btn--soft {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.pe-btn--soft:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.pe-btn--gold {
+  background: var(--gold);
+  border: 0;
+  color: #1a1300;
+}
+
+.pe-btn--gold:hover {
+  background: #e5aa00;
+  transform: translateY(-1px);
+}
+
+.pe-btn--ghost-amber {
+  background: #ffffff;
+  border: 1.5px solid #fde68a;
+  color: #92400e;
+}
+
+.pe-btn--ghost-amber:hover {
+  background: #fffbeb;
+}
+
+.pe-btn--danger {
+  background: #dc2626;
+  border: 0;
+  color: #ffffff;
+}
+
+.pe-btn--danger:hover {
+  background: #b91c1c;
+  transform: translateY(-1px);
+}
+
+/* Cards & Headers */
+.pe-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+.pe-card-head {
+  padding: 18px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.pe-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pe-card-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.pe-sub {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico--sm {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+}
+
+.ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.ico--blue {
+  background: var(--soft);
+  color: var(--brand);
+  border: 1px solid #c7d9f8;
+}
+
+.ico--slate {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid var(--line);
+}
+
+.ico--red {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* Stat Cards */
+.pe-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.stat-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 22px;
+  box-shadow: 0 12px 28px rgba(15, 27, 61, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stat-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--brand);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stat-tag--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.stat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stat-value {
+  font-family: var(--head);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.stat-desc {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* Status Banners */
+.pe-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  border: 1px solid;
+}
+
+.pe-banner--amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
+}
+
+.pe-banner--green {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #14532d;
+}
+
+.pe-banner--blue {
+  background: var(--soft);
+  border-color: #c7d9f8;
+  color: var(--fg);
+}
+
+.pe-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pe-banner-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.pe-banner-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pe-banner-ico--amber {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.pe-banner-ico--green {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.pe-banner-ico--blue {
+  background: #ffffff;
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.pe-banner-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pe-banner-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.pe-banner-desc {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.pe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.pe-badge svg {
+  width: 11px;
+  height: 11px;
+}
+
+.pe-badge--amber {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.pe-badge--green {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+/* Empty & Waiting States */
+.pe-empty {
+  padding: 52px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pe-empty-ico {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.pe-empty-ico svg {
+  width: 26px;
+  height: 26px;
+}
+
+.pe-empty h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pe-empty > p {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.pe-wait-box {
+  margin-top: 14px;
+  width: 100%;
+  max-width: 440px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+  text-align: left;
+  font-size: 0.84rem;
+}
+
+.pe-wait-box--blue {
+  background: var(--soft);
+  border-color: #c7d9f8;
+  color: var(--fg);
+}
+
+.pe-wait-title {
+  margin: 0 0 8px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pe-wait-title svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.pe-wait-box ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Archive Cards Grid */
+.pe-archive-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.pe-archive-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 22px;
+  box-shadow: 0 12px 28px rgba(15, 27, 61, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.pe-archive-card:hover {
+  transform: translateY(-2px);
+  border-color: #b7c8e6;
+  box-shadow: 0 16px 34px rgba(29, 78, 216, 0.09);
+}
+
+.pe-archive-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pe-archive-top h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pe-archive-date {
+  margin: 4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.pe-archive-date svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pe-archive-stats {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pe-archive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+}
+
+.pe-archive-row dt {
+  color: var(--muted);
+}
+
+.pe-archive-row dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.pe-archive-rate {
+  color: #15803d !important;
+}
+
+.pe-archive-foot {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid #e7edf7;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* Winners Grid */
+.pe-winners-grid {
+  padding: 22px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.pe-winner-card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #ffffff;
+  overflow: hidden;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pe-winner-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: 0 14px 28px rgba(15, 27, 61, 0.08);
+}
+
+.pe-winner-ribbon {
+  height: 4px;
+  background: var(--gold);
+}
+
+.pe-winner-seal {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+}
+
+.pe-winner-seal svg {
+  width: 17px;
+  height: 17px;
+}
+
+.pe-winner-body {
+  padding: 20px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.pe-winner-avatar-wrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  margin-bottom: 14px;
+}
+
+.pe-winner-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--soft);
+  box-shadow: 0 8px 18px rgba(15, 27, 61, 0.12);
+}
+
+.pe-winner-trophy {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.pe-winner-trophy svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pe-winner-body h3 {
+  margin: 0 0 4px;
+  font-family: var(--head);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pe-winner-party {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pe-pos-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+  font-size: 0.74rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.pe-winner-metrics {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid #e7edf7;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.pe-winner-metrics > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pe-winner-metrics strong {
+  font-family: var(--head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.pe-pct-green {
+  color: #15803d !important;
+}
+
+.pe-winner-metrics span {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.pe-winner-metrics i {
+  width: 1px;
+  height: 28px;
+  background: var(--line);
+}
+
+/* Per-Position Breakdown */
+.pe-pos-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pe-rule-note {
+  margin: 16px 22px 0;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  font-size: 0.82rem;
+  color: var(--fg);
+  line-height: 1.45;
+}
+
+.pe-cand-list {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pe-cand-row {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.pe-cand-row:hover {
+  border-color: #b7c8e6;
+}
+
+.pe-cand-row--winner {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.pe-cand-row--tied {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.pe-cand-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pe-rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--brand);
+  font-family: var(--head);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.pe-rank--1 {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.pe-rank--2 {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.pe-rank--3 {
+  background: #fed7aa;
+  color: #9a3412;
+}
+
+.pe-cand-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--line);
+  flex: none;
+}
+
+.pe-cand-avatar--winner {
+  border-color: #22c55e;
+}
+
+.pe-cand-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pe-cand-name {
+  font-family: var(--head);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.2;
+}
+
+.pe-cand-party {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.pe-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.pe-status svg {
+  width: 11px;
+  height: 11px;
+}
+
+.pe-status--winner {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #86efac;
+}
+
+.pe-status--tied {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.pe-status--dnq {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.pe-status--lose {
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: var(--line);
+}
+
+.pe-cand-tally {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.pe-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 140px;
+}
+
+.pe-bar-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #e7edf7;
+  overflow: hidden;
+}
+
+.pe-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  transition: width 0.7s ease-out;
+}
+
+.pe-bar-fill--winner {
+  background: #16a34a;
+}
+
+.pe-bar-fill--tied {
+  background: #d97706;
+}
+
+.pe-pct-val {
+  min-width: 3rem;
+  text-align: right;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.pe-votes-col {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 68px;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.pe-votes-col strong {
+  font-family: var(--head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pe-votes-col span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.pe-tie-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pe-tie-btn:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.pe-tie-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Archive Election Card Body */
+.pe-archive-action-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.pe-danger-note {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.pe-danger-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #dc2626;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.pe-danger-ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pe-danger-title {
+  margin: 0 0 2px;
+  font-family: var(--head);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pe-danger-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 640px) {
+  .pe-inner {
+    padding: 22px 24px 40px;
+  }
+  .pe-stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
+  .pe-archive-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pe-winners-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pe-cand-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pe-cand-tally {
+    flex: none;
+    min-width: 240px;
+  }
+}
+
+@media (min-width: 960px) {
+  .pe-inner {
+    padding: 24px 28px 44px;
+  }
+  .pe-winners-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+</style>
+
+<style>
+/* PostElection Modals (rendered inside BaseModal Teleport) */
+.pe-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 18px 24px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.pe-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pe-modal-head-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.pe-modal-head-ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pe-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.pe-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #dbeafe;
+}
+
+.pe-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.pe-modal-close:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.pe-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pe-modal-body {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.pe-modal-copy {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #334155;
+  line-height: 1.55;
+}
+
+.pe-modal-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.pe-modal-warn p {
+  margin: 0;
+}
+
+.pe-modal-warn-ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.pe-modal-warn--red {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.pe-modal-warn--amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
+}
+
+.pe-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pe-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.pe-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.pe-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+.pe-modal-foot {
+  padding: 14px 24px;
+  background: #f8fafc;
+  border-top: 1px solid #d5deee;
+  display: flex;
+  gap: 10px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.pe-modal-btn {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.pe-modal-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pe-modal-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.pe-modal-btn--brand {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 0;
+}
+
+.pe-modal-btn--brand:hover:not(:disabled) {
+  background: #1741b8;
+}
+
+.pe-modal-btn--ghost {
+  background: #ffffff;
+  color: #0f1b3d;
+  border: 1.5px solid #d5deee;
+}
+
+.pe-modal-btn--ghost:hover:not(:disabled) {
+  background: #eef4ff;
+}
+</style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, Lock, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet, Edit, ChevronDown } from 'lucide-vue-next';
+import { UserPlus, Shield, Trash2, Eye, EyeOff, Mail, User, X, Save, Search, Info, Upload, Download, FileSpreadsheet, Edit, Check, Lock } from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import * as XLSX from 'xlsx';
 import { authService } from '../services/authService';
 import { activityLogService } from '../services/activityLogService';
@@ -496,504 +497,496 @@ const roleFilterOptions = computed(() => [
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto p-3 sm:p-6 w-full min-h-full space-y-4 sm:space-y-6">
-    <!-- Skeleton -->
-    <template v-if="isLoading">
-      <Skeleton height="6rem" />
-      <Skeleton height="3rem" />
-      <Skeleton height="4rem" :count="5" />
-    </template>
-    <!-- Main content -->
-    <template v-else>
-
-    <!-- View-Only Banner for Principal -->
-    <div v-if="isPrincipal" class="p-4 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl">
-      <div class="flex items-center gap-3">
-        <Info class="w-5 h-5 text-amber-600 flex-shrink-0" />
-        <div>
-          <p class="text-amber-900 font-bold text-sm">View-Only Access</p>
-          <p class="text-amber-700 text-xs mt-0.5">You can view sub-admin accounts but cannot add or delete them.</p>
-        </div>
+  <div class="sa-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="sa-watermark-sticky" aria-hidden="true">
+      <div class="sa-watermark-frame">
+        <img :src="mmaLogo" alt="" />
       </div>
     </div>
 
-    <!-- Import/Export Section -->
-    <div v-if="!isPrincipal" class="bg-gradient-to-br from-white to-[#F0F8FF] rounded-xl shadow-lg border-2 border-[#66CCFF]/30 p-6">
-      <div class="flex items-center gap-3 mb-4">
-        <FileSpreadsheet class="w-6 h-6 text-[#003399]" />
-        <h3 class="text-[#003399] font-bold">Import / Export Sub-Admins</h3>
-      </div>
-      <p class="text-sm text-gray-600 mb-4">
-        Bulk import sub-admin accounts using Excel spreadsheet or export current data for backup.
-      </p>
-      <div class="flex flex-wrap items-center gap-3">
-        <button
-          @click="showAddModal = true"
-          class="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white rounded-xl hover:shadow-lg transition-all font-bold"
-        >
-          <UserPlus class="w-5 h-5" />
-          Add Sub-Admin
-        </button>
-        <button
-          @click="handleDownloadTemplate"
-          class="flex items-center gap-2 px-4 py-2.5 bg-white border-2 border-[#003399] text-[#003399] rounded-xl hover:bg-[#F0F8FF] transition-all font-semibold"
-        >
-          <FileSpreadsheet class="w-5 h-5" />
-          Download Template
-        </button>
-        <label
-          html="import-file"
-          class="flex items-center gap-2 px-4 py-2.5 bg-[#33AA33] text-white rounded-xl hover:bg-[#2a8f2a] transition-all cursor-pointer font-semibold shadow-md hover:shadow-lg"
-        >
-          <Upload class="w-5 h-5" />
-          Import Excel
-          <input
-            type="file"
-            id="import-file"
-            accept=".xlsx, .xls"
-            @change="handleImport"
-            class="hidden"
-          />
-        </label>
-        <button
-          @click="handleExport"
-          class="flex items-center gap-2 px-4 py-2.5 bg-[#FFCC33] text-[#003399] rounded-xl hover:bg-[#FFD966] transition-all font-semibold shadow-md hover:shadow-lg"
-        >
-          <Download class="w-5 h-5" />
-          Export to Excel
-        </button>
-      </div>
-      <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-        <p class="text-xs text-blue-900">
-          <strong>Template Format:</strong> The Excel file should have columns: Full Name, Email, Password, Role (teacher/principal/registrar/studentaffair), Teacher Type (adviser/subject), Grade Level, Section, Subject Field
-        </p>
-      </div>
-    </div>
+    <div class="sa-inner">
+      <!-- Skeleton -->
+      <template v-if="isLoading">
+        <Skeleton height="7rem" />
+        <Skeleton height="3.5rem" />
+        <Skeleton height="18rem" />
+      </template>
 
-    <!-- ── Filters ── -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-3">
-      <div class="flex flex-col sm:flex-row gap-2">
-        <div class="relative flex-1">
-          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-          <input
-            type="search"
-            name="search_subadmins_field"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            :readonly="showEditModal || showAddModal || showDetailsModal"
-            placeholder="Search by name or email..."
-            v-model="searchQuery"
-            class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none"
-          />
-        </div>
-        <div class="sm:w-52 flex-shrink-0">
-          <BaseSelect
-            v-model="filterRole"
-            :options="roleFilterOptions"
-            variant="gray"
-            rounded="rounded-xl"
-            className="py-2.5 font-medium bg-gray-50 text-gray-700"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Sub-Admin List ── -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden pb-4">
-      <div v-if="filteredSubAdmins.length === 0" class="flex flex-col items-center justify-center py-20 px-8 text-center">
-        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4 border border-blue-100 mx-auto">
-          <Shield class="w-8 h-8 text-[#003399]/40 translate-y-0.5" />
-        </div>
-        <h3 class="text-lg font-bold text-gray-800 mb-1">No Sub-Admins Yet</h3>
-        <p class="text-gray-400 text-sm">Create sub-admin accounts to delegate approval workflow.</p>
-      </div>
-      <div v-else class="w-full">
-        <!-- Desktop Table (sm and up) -->
-        <div class="hidden sm:block overflow-x-auto p-4 sm:p-6">
-          <table class="w-full">
-            <thead>
-              <tr class="border-b-2 border-[#FFCC33]">
-                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Sub-Admin</th>
-                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Role</th>
-                <th class="text-left text-[#003399] pb-3 pr-4 font-semibold uppercase text-xs tracking-wide">Date Created</th>
-                <th class="text-right text-[#003399] pb-3 pl-4 font-semibold uppercase text-xs tracking-wide">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[#66CCFF]/20">
-              <tr 
-                v-for="admin in filteredSubAdmins" 
-                :key="admin.id" 
-                class="hover:bg-[#F0F8FF] transition-colors"
-              >
-                <td class="py-3 pr-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#003399] to-[#66CCFF] flex items-center justify-center flex-shrink-0 text-white shadow-xs">
-                      <User class="w-4 h-4" />
-                    </div>
-                    <div class="min-w-0">
-                      <p class="text-[#003399] font-bold text-sm leading-tight truncate">{{ admin.fullName }}</p>
-                      <p class="text-gray-400 text-xs mt-0.5 truncate">{{ admin.email }}</p>
-                    </div>
-                  </div>
-                </td>
-                <td class="py-3 pr-4">
-                  <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border shadow-xs ${getRoleBadgeColor(admin.role)}`">
-                    {{ getRoleLabel(admin.role) }}
-                  </span>
-                </td>
-                <td class="py-3 pr-4 text-xs text-gray-500 whitespace-nowrap">
-                  {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
-                </td>
-                <td class="py-3 pl-4 text-right">
-                  <div class="flex items-center justify-end gap-1.5">
-                    <button
-                      @click="selectedAdmin = admin; showDetailsModal = true"
-                      class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs"
-                      title="View Details"
-                    >
-                      <Eye class="w-4 h-4" />
-                    </button>
-                    <button
-                      v-if="!isPrincipal"
-                      @click="openEditModal(admin)"
-                      class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs"
-                      title="Edit"
-                    >
-                      <Edit class="w-4 h-4" />
-                    </button>
-                    <button
-                      v-if="!isPrincipal"
-                      @click="handleDeleteSubAdmin(admin.id)"
-                      class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs"
-                      title="Delete"
-                    >
-                      <Trash2 class="w-4 h-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <!-- Main content -->
+      <template v-else>
+        <!-- View-Only Banner for Principal -->
+        <div v-if="isPrincipal" class="sa-alert sa-alert--amber" role="status">
+          <span class="sa-alert-ico sa-alert-ico--amber" aria-hidden="true"><Info /></span>
+          <div>
+            <p class="sa-alert-title">View-Only Access</p>
+            <p class="sa-alert-desc">You can view sub-admin accounts but cannot add or delete them.</p>
+          </div>
         </div>
 
-        <!-- Mobile Cards (below sm) -->
-        <div class="sm:hidden space-y-2 p-2.5">
-          <div
-            v-for="admin in filteredSubAdmins"
-            :key="admin.id"
-            @click="selectedAdmin = admin; showDetailsModal = true"
-            class="border border-[#66CCFF]/40 rounded-lg px-3 py-2.5 bg-[#F8FBFF] hover:bg-[#F0F8FF] transition-colors cursor-pointer"
-          >
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <!-- Name & Role Badge -->
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ admin.fullName }}</span>
-                  <span :class="`inline-flex px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-bold border shadow-xs ${getRoleBadgeColor(admin.role)}`">
-                    {{ getRoleLabel(admin.role) }}
-                  </span>
-                </div>
-                <!-- Email -->
-                <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ admin.email }}</p>
-                <!-- Date Created -->
-                <div class="mt-1 flex items-center gap-2 text-xs">
-                  <span class="text-[10px] text-gray-400">
-                    {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
-                  </span>
-                </div>
+        <!-- Import / Export & Actions Card -->
+        <section v-if="!isPrincipal" class="sa-card" aria-labelledby="sa-actions-heading">
+          <header class="sa-card-head">
+            <div class="sa-head-left">
+              <span class="ico ico--gold" aria-hidden="true"><FileSpreadsheet /></span>
+              <div class="min-w-0">
+                <h1 id="sa-actions-heading">Sub-Admin Accounts</h1>
+                <p class="sa-sub">Bulk import sub-admin accounts via Excel, export backups, or add individual roles</p>
               </div>
-              <!-- Action buttons -->
-              <div class="flex gap-1.5 flex-shrink-0 ml-1 items-center" @click.stop>
-                <button
-                  @click.stop="selectedAdmin = admin; showDetailsModal = true"
-                  class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs"
-                  title="View"
-                >
-                  <Eye class="w-3.5 h-3.5" />
-                </button>
-                <button
-                  v-if="!isPrincipal"
-                  @click.stop="openEditModal(admin)"
-                  class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs"
-                  title="Edit"
-                >
-                  <Edit class="w-3.5 h-3.5" />
-                </button>
-                <button
-                  v-if="!isPrincipal"
-                  @click.stop="handleDeleteSubAdmin(admin.id)"
-                  class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs"
-                  title="Delete"
-                >
-                  <Trash2 class="w-3.5 h-3.5" />
-                </button>
+            </div>
+
+            <div class="sa-head-actions">
+              <button type="button" @click="showAddModal = true" class="sa-btn sa-btn--brand">
+                <UserPlus aria-hidden="true" />
+                <span>Add Sub-Admin</span>
+              </button>
+
+              <button type="button" @click="handleDownloadTemplate" class="sa-btn sa-btn--ghost">
+                <FileSpreadsheet aria-hidden="true" />
+                <span>Download Template</span>
+              </button>
+
+              <label for="import-file" class="sa-file-label">
+                <span class="sa-btn sa-btn--ghost">
+                  <Upload aria-hidden="true" />
+                  <span>Import Excel</span>
+                </span>
+                <input
+                  type="file"
+                  id="import-file"
+                  accept=".xlsx, .xls"
+                  @change="handleImport"
+                  class="sa-file-input"
+                />
+              </label>
+
+              <button type="button" @click="handleExport" class="sa-btn sa-btn--gold">
+                <Download aria-hidden="true" />
+                <span>Export to Excel</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="sa-format-bar">
+            <Info class="sa-format-ico" aria-hidden="true" />
+            <p>
+              <strong>Template Format:</strong> Excel columns should include Full Name, Email, Password, Role (teacher / principal / registrar / studentaffair), Teacher Type (adviser / subject), Grade Level, Section, Subject Field.
+            </p>
+          </div>
+        </section>
+
+        <!-- Directory Card: Search, Filter & List -->
+        <section class="sa-card" aria-labelledby="sa-directory-heading">
+          <header class="sa-dir-head">
+            <div class="sa-head-left">
+              <span class="ico ico--blue" aria-hidden="true"><Shield /></span>
+              <div class="min-w-0">
+                <h2 id="sa-directory-heading">Sub-Admin Directory</h2>
+                <p class="sa-sub">{{ filteredSubAdmins.length }} of {{ subAdmins.length }} accounts shown</p>
+              </div>
+            </div>
+
+            <div class="sa-dir-controls">
+              <div class="sa-search-wrap">
+                <Search class="sa-search-ico" aria-hidden="true" />
+                <input
+                  type="search"
+                  name="search_subadmins_field"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  :readonly="showEditModal || showAddModal || showDetailsModal"
+                  placeholder="Search by name or email…"
+                  v-model="searchQuery"
+                  class="sa-search-input"
+                  aria-label="Search sub-admins"
+                />
+              </div>
+
+              <div class="sa-role-select">
+                <BaseSelect
+                  v-model="filterRole"
+                  :options="roleFilterOptions"
+                  variant="gray"
+                  rounded="rounded-xl"
+                  className="py-2 font-medium bg-white text-[#0f1b3d]"
+                />
+              </div>
+            </div>
+          </header>
+
+          <!-- Empty State -->
+          <div v-if="filteredSubAdmins.length === 0" class="sa-empty">
+            <div class="sa-empty-ico" aria-hidden="true">
+              <Shield />
+            </div>
+            <h3>No Sub-Admins Yet</h3>
+            <p>Create sub-admin accounts to delegate approval workflow.</p>
+          </div>
+
+          <div v-else>
+            <!-- Desktop Table -->
+            <div class="sa-table-wrap">
+              <table class="sa-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Sub-Admin</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Date Created</th>
+                    <th scope="col" class="th-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="admin in filteredSubAdmins" :key="admin.id">
+                    <td>
+                      <div class="sa-user-cell">
+                        <span class="sa-avatar" aria-hidden="true"><User /></span>
+                        <div class="min-w-0">
+                          <p class="sa-user-name">{{ admin.fullName }}</p>
+                          <p class="sa-user-email">{{ admin.email }}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span :class="['sa-role-pill', `sa-role-pill--${admin.role}`]">
+                        {{ getRoleLabel(admin.role) }}
+                      </span>
+                    </td>
+                    <td class="sa-date-cell">
+                      {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
+                    </td>
+                    <td class="td-right">
+                      <div class="sa-row-actions">
+                        <button
+                          type="button"
+                          @click="selectedAdmin = admin; showDetailsModal = true"
+                          class="sa-icon-btn sa-icon-btn--view"
+                          title="View Details"
+                          aria-label="View sub-admin details"
+                        >
+                          <Eye aria-hidden="true" />
+                        </button>
+                        <button
+                          v-if="!isPrincipal"
+                          type="button"
+                          @click="openEditModal(admin)"
+                          class="sa-icon-btn sa-icon-btn--edit"
+                          title="Edit"
+                          aria-label="Edit sub-admin"
+                        >
+                          <Edit aria-hidden="true" />
+                        </button>
+                        <button
+                          v-if="!isPrincipal"
+                          type="button"
+                          @click="handleDeleteSubAdmin(admin.id)"
+                          class="sa-icon-btn sa-icon-btn--del"
+                          title="Delete"
+                          aria-label="Delete sub-admin"
+                        >
+                          <Trash2 aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div class="sa-mobile-list">
+              <div
+                v-for="admin in filteredSubAdmins"
+                :key="admin.id"
+                @click="selectedAdmin = admin; showDetailsModal = true"
+                class="sa-mobile-card"
+              >
+                <div class="sa-mobile-main">
+                  <div class="sa-mobile-top">
+                    <span class="sa-user-name">{{ admin.fullName }}</span>
+                    <span :class="['sa-role-pill', `sa-role-pill--${admin.role}`]">
+                      {{ getRoleLabel(admin.role) }}
+                    </span>
+                  </div>
+                  <p class="sa-user-email">{{ admin.email }}</p>
+                  <p class="sa-mobile-date">
+                    {{ new Date(admin.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }}
+                  </p>
+                </div>
+
+                <div class="sa-row-actions" @click.stop>
+                  <button
+                    type="button"
+                    @click.stop="selectedAdmin = admin; showDetailsModal = true"
+                    class="sa-icon-btn sa-icon-btn--view"
+                    title="View"
+                    aria-label="View sub-admin details"
+                  >
+                    <Eye aria-hidden="true" />
+                  </button>
+                  <button
+                    v-if="!isPrincipal"
+                    type="button"
+                    @click.stop="openEditModal(admin)"
+                    class="sa-icon-btn sa-icon-btn--edit"
+                    title="Edit"
+                    aria-label="Edit sub-admin"
+                  >
+                    <Edit aria-hidden="true" />
+                  </button>
+                  <button
+                    v-if="!isPrincipal"
+                    type="button"
+                    @click.stop="handleDeleteSubAdmin(admin.id)"
+                    class="sa-icon-btn sa-icon-btn--del"
+                    title="Delete"
+                    aria-label="Delete sub-admin"
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
+      </template>
     </div>
-    </template>
 
     <!-- Add Sub-Admin Modal -->
     <BaseModal v-model:open="showAddModal" maxWidth="md">
-        <div class="sticky top-0 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between rounded-t-2xl">
-          <h2 class="text-slate-900">Add New Sub-Admin</h2>
-          <button
-            @click="showAddModal = false"
-            class="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-          >
-            <X class="w-5 h-5 text-slate-600" />
-          </button>
-        </div>
-
-        <div class="p-6 space-y-4">
-          <div>
-            <label class="block text-sm text-slate-700 mb-2">
-              Full Name
-            </label>
-            <input
-              type="text"
-              v-model="formData.fullName"
-              class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              placeholder="Enter full name"
-            />
-          </div>
-
-          <div>
-            <label class="block text-sm text-slate-700 mb-2">
-              Email
-            </label>
-            <input
-              type="email"
-              v-model="formData.email"
-              class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              placeholder="name@school.edu"
-            />
-          </div>
-
-          <div>
-            <label class="block text-sm text-slate-700 mb-2">
-              Password
-            </label>
-            <div class="relative">
-              <input
-                :type="showPassword ? 'text' : 'password'"
-                v-model="formData.password"
-                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent pr-12"
-                placeholder="Enter password"
-              />
-              <button
-                type="button"
-                @click="showPassword = !showPassword"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <EyeOff v-if="showPassword" class="w-5 h-5" />
-                <Eye v-else class="w-5 h-5" />
-              </button>
+      <template #header>
+        <div class="sa-modal-head">
+          <div class="sa-modal-head-left">
+            <span class="sa-modal-head-ico" aria-hidden="true"><UserPlus /></span>
+            <div>
+              <h2>Add New Sub-Admin</h2>
+              <p>Create a role-based staff or faculty account</p>
             </div>
           </div>
+          <button type="button" @click="showAddModal = false" aria-label="Close modal" class="sa-modal-close">
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      </template>
 
-          <div>
-            <label class="block text-sm text-slate-700 mb-2">
-              Role
-            </label>
+      <div class="sa-modal-body">
+        <div class="sa-field">
+          <label for="sa-add-name" class="sa-label">Full Name</label>
+          <input
+            id="sa-add-name"
+            type="text"
+            v-model="formData.fullName"
+            class="sa-input"
+            placeholder="Enter full name"
+          />
+        </div>
+
+        <div class="sa-field">
+          <label for="sa-add-email" class="sa-label">Email</label>
+          <input
+            id="sa-add-email"
+            type="email"
+            v-model="formData.email"
+            class="sa-input"
+            placeholder="name@school.edu"
+          />
+        </div>
+
+        <div class="sa-field">
+          <label for="sa-add-password" class="sa-label">Password</label>
+          <div class="sa-pw-wrap">
+            <input
+              id="sa-add-password"
+              :type="showPassword ? 'text' : 'password'"
+              v-model="formData.password"
+              class="sa-input sa-input--pw"
+              placeholder="Enter password"
+            />
+            <button
+              type="button"
+              @click="showPassword = !showPassword"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              class="sa-pw-toggle"
+            >
+              <EyeOff v-if="showPassword" aria-hidden="true" />
+              <Eye v-else aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div class="sa-field">
+          <label class="sa-label">Role</label>
+          <BaseSelect
+            v-model="formData.role"
+            :options="[
+              { value: 'teacher', label: 'Teacher' },
+              { value: 'principal', label: 'Principal' },
+              { value: 'registrar', label: 'Registrar' },
+              { value: 'studentaffair', label: 'Student Affairs' }
+            ]"
+            className="py-2"
+          />
+        </div>
+
+        <template v-if="formData.role === 'teacher'">
+          <div class="sa-field">
+            <label class="sa-label">Teacher Type</label>
             <BaseSelect
-              v-model="formData.role"
+              v-model="formData.teacherType"
               :options="[
-                { value: 'teacher', label: 'Teacher' },
-                { value: 'principal', label: 'Principal' },
-                { value: 'registrar', label: 'Registrar' },
-                { value: 'studentaffair', label: 'Student Affairs' }
+                { value: 'adviser', label: 'Adviser' },
+                { value: 'subject', label: 'Subject' }
               ]"
               className="py-2"
             />
           </div>
 
-          <template v-if="formData.role === 'teacher'">
-            <div>
-              <label class="block text-sm text-slate-700 mb-2">
-                Teacher Type
-              </label>
+          <template v-if="formData.teacherType === 'adviser'">
+            <div class="sa-field">
+              <label class="sa-label">Grade Level</label>
               <BaseSelect
-                v-model="formData.teacherType"
+                v-model="formData.gradeLevel"
                 :options="[
-                  { value: 'adviser', label: 'Adviser' },
-                  { value: 'subject', label: 'Subject' }
+                  { value: '', label: 'Select grade level' },
+                  { value: '7', label: 'Grade 7' },
+                  { value: '8', label: 'Grade 8' },
+                  { value: '9', label: 'Grade 9' },
+                  { value: '10', label: 'Grade 10' },
+                  { value: '11', label: 'Grade 11' },
+                  { value: '12', label: 'Grade 12' }
                 ]"
+                placeholder="Select grade level"
                 className="py-2"
               />
             </div>
 
-            <template v-if="formData.teacherType === 'adviser'">
-              <div>
-                <label class="block text-sm text-slate-700 mb-2">
-                  Grade Level
-                </label>
-                <BaseSelect
-                  v-model="formData.gradeLevel"
-                  :options="[
-                    { value: '', label: 'Select grade level' },
-                    { value: '7', label: 'Grade 7' },
-                    { value: '8', label: 'Grade 8' },
-                    { value: '9', label: 'Grade 9' },
-                    { value: '10', label: 'Grade 10' },
-                    { value: '11', label: 'Grade 11' },
-                    { value: '12', label: 'Grade 12' }
-                  ]"
-                  placeholder="Select grade level"
-                  className="py-2"
-                />
-              </div>
-
-              <div>
-                <label class="block text-sm text-slate-700 mb-2">
-                  Section
-                </label>
-                <BaseSelect
-                  v-model="formData.section"
-                  :disabled="!formData.gradeLevel"
-                  :options="[
-                    { value: '', label: 'Select section' },
-                    ...(GRADE_SECTIONS[formData.gradeLevel.replace('Grade ', '')] || []).map(s => ({ value: s, label: s }))
-                  ]"
-                  placeholder="Select section"
-                  className="py-2"
-                />
-              </div>
-            </template>
-
-            <div v-if="formData.teacherType === 'subject'">
-              <label class="block text-sm text-slate-700 mb-2">
-                Subject Field
-              </label>
-              <input
-                type="text"
-                v-model="formData.subjectField"
-                class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                placeholder="Enter subject field (e.g., Math, Science, English)"
+            <div class="sa-field">
+              <label class="sa-label">Section</label>
+              <BaseSelect
+                v-model="formData.section"
+                :disabled="!formData.gradeLevel"
+                :options="[
+                  { value: '', label: 'Select section' },
+                  ...(GRADE_SECTIONS[formData.gradeLevel.replace('Grade ', '')] || []).map(s => ({ value: s, label: s }))
+                ]"
+                placeholder="Select section"
+                className="py-2"
               />
             </div>
           </template>
 
-          <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
-            <p class="text-sm text-slate-700">
-              <strong class="text-slate-900">Note:</strong> Sub-admins can only view and recommend students. 
-              They cannot edit election settings or manage student accounts.
-            </p>
+          <div v-if="formData.teacherType === 'subject'" class="sa-field">
+            <label for="sa-add-subject" class="sa-label">Subject Field</label>
+            <input
+              id="sa-add-subject"
+              type="text"
+              v-model="formData.subjectField"
+              class="sa-input"
+              placeholder="Enter subject field (e.g., Math, Science, English)"
+            />
           </div>
-        </div>
+        </template>
 
-        <div class="sticky bottom-0 bg-white border-t border-slate-200 px-6 py-4 flex gap-3">
-          <button
-            @click="showAddModal = false"
-            class="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
-          >
+        <div class="sa-modal-note">
+          <p>
+            <strong>Note:</strong> Sub-admins have scoped permissions based on their assigned role and cannot access main administrator settings.
+          </p>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="sa-modal-foot">
+          <button type="button" @click="showAddModal = false" class="sa-modal-btn sa-modal-btn--ghost">
             Cancel
           </button>
-          <button
-            @click="handleAddSubAdmin"
-            class="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
-          >
-            Create Account
+          <button type="button" @click="handleAddSubAdmin" class="sa-modal-btn sa-modal-btn--brand">
+            <UserPlus aria-hidden="true" />
+            <span>Create Account</span>
           </button>
         </div>
+      </template>
     </BaseModal>
-
 
     <!-- Details Modal -->
     <BaseModal :open="showDetailsModal && !!selectedAdmin" @update:open="!$event && (showDetailsModal = false, selectedAdmin = null)" maxWidth="md">
       <template #header v-if="selectedAdmin">
-        <!-- Header -->
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-5 py-3.5 flex items-center justify-between rounded-t-2xl">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 bg-white/20 backdrop-blur rounded-xl flex items-center justify-center">
-              <User class="w-5 h-5 text-white" />
-            </div>
+        <div class="sa-modal-head">
+          <div class="sa-modal-head-left">
+            <span class="sa-modal-head-ico" aria-hidden="true"><User /></span>
             <div>
-              <h2 class="text-white text-base font-bold leading-tight">Account Details</h2>
-              <p class="text-[#99DDFF] text-xs leading-tight">{{ selectedAdmin.fullName }}</p>
+              <h2>Account Details</h2>
+              <p>{{ selectedAdmin.fullName }}</p>
             </div>
           </div>
           <button
+            type="button"
             @click="showDetailsModal = false; selectedAdmin = null;"
-            class="p-1.5 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+            aria-label="Close modal"
+            class="sa-modal-close"
           >
-            <X class="w-4 h-4 text-white" />
+            <X aria-hidden="true" />
           </button>
         </div>
       </template>
 
       <template #default v-if="selectedAdmin">
-        <!-- Body -->
-        <div class="p-4 sm:p-5 space-y-4">
-          <!-- Profile Section (Compact) -->
-          <div class="flex items-center gap-3 p-3 bg-gradient-to-br from-[#F0F8FF] to-white rounded-xl border border-[#66CCFF]/60 shadow-xs">
-            <div class="w-11 h-11 bg-gradient-to-br from-[#003399] to-[#66CCFF] rounded-xl flex items-center justify-center shadow-xs shrink-0">
-              <User class="w-6 h-6 text-white" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <h3 class="text-[#003399] text-base font-bold truncate leading-tight">{{ selectedAdmin.fullName }}</h3>
-              <span :class="`inline-flex px-2 py-0.5 rounded-full text-xs font-bold border mt-1 shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
+        <div class="sa-modal-body">
+          <!-- Profile Summary -->
+          <div class="sa-detail-hero">
+            <span class="sa-detail-avatar" aria-hidden="true"><User /></span>
+            <div class="min-w-0 flex-1">
+              <h3>{{ selectedAdmin.fullName }}</h3>
+              <span :class="['sa-role-pill', `sa-role-pill--${selectedAdmin.role}`]">
                 {{ getRoleLabel(selectedAdmin.role) }}
               </span>
             </div>
           </div>
 
           <!-- Account Information -->
-          <div class="space-y-2.5">
-            <h3 class="text-[#003399] font-bold text-sm border-b border-[#66CCFF]/40 pb-1.5">Account Information</h3>
-            
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
-                <div class="flex items-center gap-1.5 mb-1">
-                  <Mail class="w-3.5 h-3.5 text-[#003399]"/>
-                  <label class="text-xs text-gray-500 font-semibold">Email Address</label>
-                </div>
-                <p class="text-gray-900 font-medium text-sm truncate">{{ selectedAdmin.email }}</p>
+          <div class="sa-detail-sec">
+            <h4>Account Information</h4>
+            <div class="sa-kv-grid">
+              <div class="sa-kv-box">
+                <span class="sa-kv-k"><Mail aria-hidden="true" /> Email Address</span>
+                <b class="sa-kv-v">{{ selectedAdmin.email }}</b>
               </div>
-
-              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
-                <div class="flex items-center gap-1.5 mb-1">
-                  <Shield class="w-3.5 h-3.5 text-[#003399]"/>
-                  <label class="text-xs text-gray-500 font-semibold">Role</label>
-                </div>
+              <div class="sa-kv-box">
+                <span class="sa-kv-k"><Shield aria-hidden="true" /> Role</span>
                 <div>
-                  <span :class="`inline-flex px-2 py-0.5 rounded-full text-xs font-bold border shadow-xs ${getRoleBadgeColor(selectedAdmin.role)}`">
+                  <span :class="['sa-role-pill', `sa-role-pill--${selectedAdmin.role}`]">
                     {{ getRoleLabel(selectedAdmin.role) }}
                   </span>
                 </div>
               </div>
             </div>
 
-            <!-- Teacher-specific fields -->
-            <div v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || (selectedAdmin.teacherType !== 'adviser' && selectedAdmin.subjectField))" 
-                 :class="['grid grid-cols-1 gap-2.5 mt-2.5', (selectedAdmin.gradeLevel && selectedAdmin.section) ? 'sm:grid-cols-2' : 'grid-cols-1']">
-              <div v-if="selectedAdmin.gradeLevel" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
-                <label class="text-xs text-blue-700 font-semibold">Grade Level</label>
-                <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.gradeLevel }}</p>
+            <div
+              v-if="selectedAdmin.role === 'teacher' && (selectedAdmin.gradeLevel || selectedAdmin.section || (selectedAdmin.teacherType !== 'adviser' && selectedAdmin.subjectField))"
+              class="sa-kv-grid"
+            >
+              <div v-if="selectedAdmin.gradeLevel" class="sa-kv-box sa-kv-box--blue">
+                <span class="sa-kv-k">Grade Level</span>
+                <b class="sa-kv-v">{{ selectedAdmin.gradeLevel }}</b>
               </div>
-              <div v-if="selectedAdmin.section" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
-                <label class="text-xs text-blue-700 font-semibold">Section</label>
-                <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.section }}</p>
+              <div v-if="selectedAdmin.section" class="sa-kv-box sa-kv-box--blue">
+                <span class="sa-kv-k">Section</span>
+                <b class="sa-kv-v">{{ selectedAdmin.section }}</b>
               </div>
-              <div v-if="selectedAdmin.teacherType !== 'adviser' && !selectedAdmin.gradeLevel && selectedAdmin.subjectField" class="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
-                <label class="text-xs text-blue-700 font-semibold">Subject Field</label>
-                <p class="text-blue-900 font-bold text-sm mt-0.5">{{ selectedAdmin.subjectField }}</p>
+              <div v-if="selectedAdmin.teacherType !== 'adviser' && !selectedAdmin.gradeLevel && selectedAdmin.subjectField" class="sa-kv-box sa-kv-box--blue">
+                <span class="sa-kv-k">Subject Field</span>
+                <b class="sa-kv-v">{{ selectedAdmin.subjectField }}</b>
               </div>
             </div>
           </div>
 
           <!-- System Information -->
-          <div class="space-y-2.5">
-            <h3 class="text-[#003399] font-bold text-sm border-b border-[#66CCFF]/40 pb-1.5">System Information</h3>
-            
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
-                <label class="text-xs text-gray-500 font-semibold">Created At</label>
-                <p class="text-gray-900 font-medium text-xs mt-0.5">
+          <div class="sa-detail-sec">
+            <h4>System Information</h4>
+            <div class="sa-kv-grid">
+              <div class="sa-kv-box">
+                <span class="sa-kv-k">Created At</span>
+                <b class="sa-kv-v">
                   {{ new Date(selectedAdmin.createdAt).toLocaleString('en-US', {
                     month: 'short',
                     day: 'numeric',
@@ -1002,121 +995,58 @@ const roleFilterOptions = computed(() => [
                     minute: '2-digit',
                     hour12: true
                   }) }}
-                </p>
+                </b>
               </div>
-
-              <div class="p-3 bg-gray-50/80 rounded-xl border border-gray-200">
-                <label class="text-xs text-gray-500 font-semibold">Created By</label>
-                <p class="text-gray-900 font-medium text-xs mt-0.5 truncate">{{ selectedAdmin.createdBy }}</p>
+              <div class="sa-kv-box">
+                <span class="sa-kv-k">Created By</span>
+                <b class="sa-kv-v">{{ selectedAdmin.createdBy }}</b>
               </div>
             </div>
           </div>
 
           <!-- Role Permissions -->
-          <div class="space-y-2">
-            <h3 class="text-[#003399] font-bold text-sm border-b border-[#66CCFF]/40 pb-1.5">Role Permissions</h3>
-            
-            <div class="p-3 bg-gradient-to-br from-blue-50/70 to-slate-50/70 rounded-xl border border-blue-200/80">
-              <ul v-if="selectedAdmin.role === 'teacher'" class="space-y-1.5 text-xs text-gray-700">
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>View student Previous General Percentage (set by Registrar only)</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>Make recommendations for students in Grade {{ selectedAdmin.gradeLevel }} - Section {{ selectedAdmin.section }}</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>View candidacy applications</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot approve/reject applications</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot manage student accounts</span>
-                </li>
+          <div class="sa-detail-sec">
+            <h4>Role Permissions</h4>
+            <div class="sa-perm-box">
+              <ul v-if="selectedAdmin.role === 'teacher'" class="sa-perm-list">
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>View student Previous General Percentage (set by Registrar only)</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>Make recommendations for students in Grade {{ selectedAdmin.gradeLevel }} - Section {{ selectedAdmin.section }}</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>View candidacy applications</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot approve/reject applications</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot manage student accounts</span></li>
               </ul>
-              <ul v-else-if="selectedAdmin.role === 'principal'" class="space-y-1.5 text-xs text-gray-700">
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>View all candidacy applications</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>View monitoring dashboard</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>View election results and archives</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot approve/reject applications</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot modify election settings</span>
-                </li>
+              <ul v-else-if="selectedAdmin.role === 'principal'" class="sa-perm-list">
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>View all candidacy applications</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>View monitoring dashboard</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>View election results and archives</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot approve/reject applications</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot modify election settings</span></li>
               </ul>
-              <ul v-else-if="selectedAdmin.role === 'registrar'" class="space-y-1.5 text-xs text-gray-700">
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>Add and manage student records</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>Import/export student data via Excel</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>Send notifications to teachers</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot approve candidacy applications</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot modify election settings</span>
-                </li>
+              <ul v-else-if="selectedAdmin.role === 'registrar'" class="sa-perm-list">
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>Add and manage student records</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>Import/export student data via Excel</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>Send notifications to teachers</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot approve candidacy applications</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot modify election settings</span></li>
               </ul>
-              <ul v-else-if="selectedAdmin.role === 'studentaffair'" class="space-y-1.5 text-xs text-gray-700">
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>Record student behavior</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>View student behavior reports</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-green-600 font-bold">✓</span>
-                  <span>Monitor disciplinary records</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot manage student accounts</span>
-                </li>
-                <li class="flex items-start gap-1.5">
-                  <span class="text-red-600 font-bold">✗</span>
-                  <span>Cannot modify system settings</span>
-                </li>
+              <ul v-else-if="selectedAdmin.role === 'studentaffair'" class="sa-perm-list">
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>Record student behavior</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>View student behavior reports</span></li>
+                <li><Check class="sa-perm-ok" aria-hidden="true" /><span>Monitor disciplinary records</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot manage student accounts</span></li>
+                <li><X class="sa-perm-no" aria-hidden="true" /><span>Cannot modify system settings</span></li>
               </ul>
             </div>
           </div>
         </div>
-
       </template>
 
       <template #footer v-if="selectedAdmin">
-        <!-- Footer -->
-        <div class="bg-white border-t border-slate-200 px-5 py-3 flex justify-end gap-3 rounded-b-2xl">
+        <div class="sa-modal-foot">
           <button
+            type="button"
             @click="showDetailsModal = false; selectedAdmin = null;"
-            class="px-5 py-2 bg-[#003399] hover:bg-[#002266] text-white rounded-xl transition-colors font-semibold text-sm cursor-pointer shadow-sm"
+            class="sa-modal-btn sa-modal-btn--brand"
           >
             Close
           </button>
@@ -1126,30 +1056,36 @@ const roleFilterOptions = computed(() => [
 
     <!-- Edit Sub-Admin Modal -->
     <BaseModal :open="showEditModal && !!editingAdmin" @update:open="!$event && (showEditModal = false)" maxWidth="md">
-      <template v-if="editingAdmin">
-        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-              <Edit class="w-5 h-5 text-white" />
-            </div>
+      <template #header v-if="editingAdmin">
+        <div class="sa-modal-head">
+          <div class="sa-modal-head-left">
+            <span class="sa-modal-head-ico" aria-hidden="true"><Edit /></span>
             <div>
-              <h2 class="text-white font-bold text-lg">Edit Sub-Admin</h2>
-              <p class="text-blue-200 text-xs">{{ editingAdmin.email }}</p>
+              <h2>Edit Sub-Admin</h2>
+              <p>{{ editingAdmin.email }}</p>
             </div>
           </div>
-          <button @click="showEditModal = false" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
-            <X class="w-5 h-5 text-white" />
+          <button type="button" @click="showEditModal = false" aria-label="Close modal" class="sa-modal-close">
+            <X aria-hidden="true" />
           </button>
         </div>
-        <div class="p-6 space-y-4">
-          <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1">Full Name</label>
-            <input v-model="editForm.fullName" type="text" placeholder="Full name"
-              class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
+      </template>
+
+      <template #default v-if="editingAdmin">
+        <div class="sa-modal-body">
+          <div class="sa-field">
+            <label for="sa-edit-name" class="sa-label">Full Name</label>
+            <input
+              id="sa-edit-name"
+              v-model="editForm.fullName"
+              type="text"
+              placeholder="Full name"
+              class="sa-input"
+            />
           </div>
 
-          <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1">Role</label>
+          <div class="sa-field">
+            <label class="sa-label">Role</label>
             <BaseSelect
               v-model="editForm.role"
               :options="[
@@ -1161,9 +1097,10 @@ const roleFilterOptions = computed(() => [
               className="py-2"
             />
           </div>
+
           <template v-if="editForm.role === 'teacher'">
-            <div>
-              <label class="block text-sm font-semibold text-gray-700 mb-1">Teacher Type</label>
+            <div class="sa-field">
+              <label class="sa-label">Teacher Type</label>
               <BaseSelect
                 v-model="editForm.teacherType"
                 :options="[
@@ -1173,9 +1110,10 @@ const roleFilterOptions = computed(() => [
                 className="py-2"
               />
             </div>
+
             <template v-if="editForm.teacherType === 'adviser'">
-              <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Grade Level</label>
+              <div class="sa-field">
+                <label class="sa-label">Grade Level</label>
                 <BaseSelect
                   v-model="editForm.gradeLevel"
                   :options="[
@@ -1191,8 +1129,9 @@ const roleFilterOptions = computed(() => [
                   className="py-2"
                 />
               </div>
-              <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Section</label>
+
+              <div class="sa-field">
+                <label class="sa-label">Section</label>
                 <BaseSelect
                   v-model="editForm.section"
                   :disabled="!editForm.gradeLevel"
@@ -1205,21 +1144,29 @@ const roleFilterOptions = computed(() => [
                 />
               </div>
             </template>
-            <div v-if="editForm.teacherType === 'subject'">
-              <label class="block text-sm font-semibold text-gray-700 mb-1">Subject Field</label>
-              <input v-model="editForm.subjectField" type="text" placeholder="e.g. Math, Science"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF]/60 rounded-xl focus:outline-none focus:border-[#003399] text-sm" />
+
+            <div v-if="editForm.teacherType === 'subject'" class="sa-field">
+              <label for="sa-edit-subject" class="sa-label">Subject Field</label>
+              <input
+                id="sa-edit-subject"
+                v-model="editForm.subjectField"
+                type="text"
+                placeholder="e.g. Math, Science"
+                class="sa-input"
+              />
             </div>
           </template>
         </div>
-        <div class="sticky bottom-0 bg-white border-t border-gray-200 px-6 py-4 flex gap-3 rounded-b-2xl">
-          <button @click="showEditModal = false"
-            class="flex-1 px-4 py-2 border-2 border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-colors font-semibold text-sm">
+      </template>
+
+      <template #footer v-if="editingAdmin">
+        <div class="sa-modal-foot">
+          <button type="button" @click="showEditModal = false" class="sa-modal-btn sa-modal-btn--ghost">
             Cancel
           </button>
-          <button @click="handleUpdateSubAdmin"
-            class="flex-1 px-4 py-2 bg-[#003399] text-white rounded-xl hover:bg-[#002266] transition-colors font-semibold text-sm flex items-center justify-center gap-2">
-            <Save class="w-4 h-4" /> Save Changes
+          <button type="button" @click="handleUpdateSubAdmin" class="sa-modal-btn sa-modal-btn--brand">
+            <Save aria-hidden="true" />
+            <span>Save Changes</span>
           </button>
         </div>
       </template>
@@ -1228,52 +1175,993 @@ const roleFilterOptions = computed(() => [
 </template>
 
 <style scoped>
-/* Action Button Base and Hover Styles */
-.btn-action-view {
-  background-color: #eff6ff;
-  color: #2563eb;
-  border-color: #bfdbfe;
-}
-.btn-action-view:hover {
-  background-color: #2563eb !important;
-  color: #ffffff !important;
-  border-color: #2563eb !important;
-}
-.btn-action-view:hover :deep(svg),
-.btn-action-view:hover svg {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
-}
-
-.btn-action-edit {
-  background-color: rgba(102, 204, 255, 0.2);
-  color: #003399;
-  border-color: #66ccff;
-}
-.btn-action-edit:hover {
-  background-color: #003399 !important;
-  color: #ffffff !important;
-  border-color: #003399 !important;
-}
-.btn-action-edit:hover :deep(svg),
-.btn-action-edit:hover svg {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
+.sa-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
 }
 
-.btn-action-delete {
-  background-color: #fef2f2;
+.sa-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sa-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.sa-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.sa-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sa-alert {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  border: 1px solid;
+}
+
+.sa-alert--amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #78350f;
+}
+
+.sa-alert-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sa-alert-ico--amber {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.sa-alert-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sa-alert-title {
+  margin: 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.sa-alert-desc {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+}
+
+.sa-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+.sa-card-head,
+.sa-dir-head {
+  padding: 18px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.sa-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.ico--blue {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+}
+
+.sa-card-head h1,
+.sa-dir-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.sa-sub {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.sa-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sa-file-label {
+  cursor: pointer;
+}
+
+.sa-file-input {
+  display: none;
+}
+
+.sa-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-family: var(--body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.sa-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.sa-btn--brand {
+  background: var(--brand);
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.sa-btn--brand:hover {
+  background: var(--brand-h);
+  transform: translateY(-1px);
+}
+
+.sa-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  color: var(--fg);
+}
+
+.sa-btn--ghost:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.sa-btn--gold {
+  background: var(--gold);
+  border: 0;
+  color: #1a1300;
+}
+
+.sa-btn--gold:hover {
+  background: #e5aa00;
+  transform: translateY(-1px);
+}
+
+.sa-format-bar {
+  padding: 12px 22px;
+  background: #ffffff;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.sa-format-bar p {
+  margin: 0;
+}
+
+.sa-format-bar strong {
+  color: var(--fg);
+}
+
+.sa-format-ico {
+  width: 16px;
+  height: 16px;
+  color: var(--brand);
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Directory Filters */
+.sa-dir-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.sa-search-wrap {
+  position: relative;
+  flex: 1;
+}
+
+.sa-search-ico {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.sa-search-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px 8px 40px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.88rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sa-search-input::placeholder {
+  color: #64748b;
+  opacity: 0.85;
+}
+
+.sa-search-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.sa-role-select {
+  width: 100%;
+}
+
+/* Empty State */
+.sa-empty {
+  padding: 56px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sa-empty-ico {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+
+.sa-empty-ico svg {
+  width: 26px;
+  height: 26px;
+}
+
+.sa-empty h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sa-empty p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+/* Desktop Table */
+.sa-table-wrap {
+  display: none;
+  overflow-x: auto;
+}
+
+.sa-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.sa-table thead tr {
+  background: rgba(238, 244, 255, 0.52);
+  border-bottom: 1px solid var(--line);
+}
+
+.sa-table th {
+  padding: 12px 16px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sa-table th:first-child,
+.sa-table td:first-child {
+  padding-left: 22px;
+}
+
+.sa-table th:last-child,
+.sa-table td:last-child {
+  padding-right: 22px;
+}
+
+.th-right,
+.td-right {
+  text-align: right;
+}
+
+.sa-table tbody tr {
+  border-bottom: 1px solid #e7edf7;
+  transition: background-color 0.14s ease;
+}
+
+.sa-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.sa-table tbody tr:hover {
+  background: rgba(238, 244, 255, 0.5);
+}
+
+.sa-table td {
+  padding: 14px 16px;
+  vertical-align: middle;
+}
+
+.sa-user-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sa-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sa-avatar svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sa-user-name {
+  margin: 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--fg);
+  line-height: 1.25;
+}
+
+.sa-user-email {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sa-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.sa-role-pill--teacher {
+  background: var(--soft);
+  color: var(--brand);
+  border-color: #c7d9f8;
+}
+
+.sa-role-pill--principal {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.sa-role-pill--registrar {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.sa-role-pill--studentaffair {
+  background: #fce7f3;
+  color: #9d174d;
+  border-color: #fbcfe8;
+}
+
+.sa-date-cell {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sa-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.sa-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sa-icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.sa-icon-btn--view {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.sa-icon-btn--view:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.sa-icon-btn--edit {
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+
+.sa-icon-btn--edit:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.sa-icon-btn--del {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
   color: #dc2626;
-  border-color: #fecaca;
 }
-.btn-action-delete:hover {
-  background-color: #dc2626 !important;
-  color: #ffffff !important;
-  border-color: #dc2626 !important;
+
+.sa-icon-btn--del:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
 }
-.btn-action-delete:hover :deep(svg),
-.btn-action-delete:hover svg {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
+
+/* Mobile List */
+.sa-mobile-list {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sa-mobile-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: #ffffff;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.sa-mobile-card:hover {
+  border-color: #b7c8e6;
+  background: rgba(238, 244, 255, 0.35);
+}
+
+.sa-mobile-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.sa-mobile-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sa-mobile-date {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+@media (min-width: 640px) {
+  .sa-inner {
+    padding: 22px 24px 36px;
+  }
+  .sa-dir-controls {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    min-width: 380px;
+  }
+  .sa-role-select {
+    width: 190px;
+    flex: none;
+  }
+  .sa-table-wrap {
+    display: block;
+  }
+  .sa-mobile-list {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .sa-inner {
+    padding: 24px 28px 40px;
+  }
+}
+</style>
+
+<style>
+/* Sub-Admin Modals (rendered inside BaseModal Teleport) */
+.sa-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 18px 24px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.sa-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sa-modal-head-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sa-modal-head-ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sa-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.sa-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #dbeafe;
+}
+
+.sa-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.sa-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.sa-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sa-modal-body {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.sa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sa-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.sa-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.sa-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+.sa-pw-wrap {
+  position: relative;
+}
+
+.sa-input--pw {
+  padding-right: 44px;
+}
+
+.sa-pw-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: #475569;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.sa-pw-toggle:hover {
+  color: #1d4ed8;
+  background: #eef4ff;
+}
+
+.sa-pw-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.sa-modal-note {
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.sa-modal-note p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.sa-modal-note strong {
+  color: #0f1b3d;
+}
+
+.sa-modal-foot {
+  padding: 14px 24px;
+  background: #f8fafc;
+  border-top: 1px solid #d5deee;
+  display: flex;
+  gap: 10px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.sa-modal-btn {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.sa-modal-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.sa-modal-btn--brand {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 0;
+}
+
+.sa-modal-btn--brand:hover {
+  background: #1741b8;
+}
+
+.sa-modal-btn--ghost {
+  background: #ffffff;
+  color: #0f1b3d;
+  border: 1.5px solid #d5deee;
+}
+
+.sa-modal-btn--ghost:hover {
+  background: #eef4ff;
+}
+
+/* Account Details Modal */
+.sa-detail-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+  border-radius: 16px;
+}
+
+.sa-detail-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #1d4ed8;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sa-detail-avatar svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sa-detail-hero h3 {
+  margin: 0 0 4px;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f1b3d;
+  line-height: 1.2;
+}
+
+.sa-detail-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sa-detail-sec h4 {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e7edf7;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+.sa-kv-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 520px) {
+  .sa-kv-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.sa-kv-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #d5deee;
+}
+
+.sa-kv-box--blue {
+  background: #eef4ff;
+}
+
+.sa-kv-k {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+.sa-kv-k svg {
+  width: 13px;
+  height: 13px;
+  color: #1d4ed8;
+}
+
+.sa-kv-v {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f1b3d;
+  word-break: break-all;
+}
+
+.sa-perm-box {
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.sa-perm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: #0f1b3d;
+}
+
+.sa-perm-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sa-perm-ok,
+.sa-perm-no {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.sa-perm-ok {
+  color: #15803d;
+}
+
+.sa-perm-no {
+  color: #dc2626;
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue';
-import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, FileSpreadsheet, CheckCircle, AlertTriangle, User, Users, Info, Check, X, ChevronDown, TrendingUp } from 'lucide-vue-next';
+import { Plus, Upload, Download, FileDown, Trash2, Edit, Eye, Search, CheckCircle, AlertTriangle, User, Users, Check, X, ChevronDown, TrendingUp } from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import * as XLSX from 'xlsx';
 import { studentService } from '../services/studentService';
 import { recommendationService } from '../services/recommendationService';
@@ -9,7 +10,6 @@ import { candidateService } from '../services/candidateService';
 import { incidentService } from '../services/incidentService';
 import { emailService } from '../services/emailService';
 import Skeleton from './ui/skeleton.vue';
-import StatsCard from './ui/stats-card.vue';
 import BaseModal from './common/BaseModal.vue';
 import BaseSelect from './common/BaseSelect.vue';
 import { authService, type SubAdmin } from '../services/authService';
@@ -57,7 +57,6 @@ const props = withDefaults(defineProps<{
   userRole: 'admin',
 });
 
-const isPrincipal = computed(() => props.userRole === 'principal');
 const isRegistrar = computed(() => props.userRole === 'registrar');
 const canEdit = computed(() => isRegistrar.value);
 
@@ -627,454 +626,510 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 </script>
 
 <template>
-  <div class="p-3 sm:p-6">
-    <!-- Skeleton loading -->
-    <div v-if="isLoading" class="space-y-6">
-      <div class="space-y-2"><Skeleton height="2rem" width="40%" /><Skeleton height="1rem" width="55%" /></div>
-      <div class="grid grid-cols-3 gap-4"><Skeleton v-for="i in 3" :key="i" height="6rem" /></div>
-      <Skeleton height="3rem" />
-      <Skeleton height="4rem" :count="6" />
-    </div>
-    <!-- Main content -->
-    <template v-else>
-
-    <!-- ── Stat Cards ── -->
-    <div class="mb-4 sm:mb-6 dashboard-stats-grid gap-3 sm:gap-6">
-      <StatsCard
-        title="Registered"
-        :value="totalVoters"
-        :icon="Users"
-        color="blue"
-        description="Total enrolled voters"
-      />
-      <StatsCard
-        title="Voted"
-        :value="votesCast"
-        :icon="CheckCircle"
-        color="green"
-        description="Ballots cast"
-      />
-      <StatsCard
-        title="Turnout"
-        :value="`${turnoutRate}%`"
-        :icon="TrendingUp"
-        color="yellow"
-        description="Participation rate"
-      />
+  <div class="vm-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="vm-watermark-sticky" aria-hidden="true">
+      <div class="vm-watermark-frame">
+        <img :src="mmaLogo" alt="" />
+      </div>
     </div>
 
-    <!-- ── Student List ── -->
-    <div class="bg-white border border-gray-100 shadow-sm rounded-2xl">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between p-4 sm:p-6 gap-4 border-b border-gray-100">
-        <div>
-          <h3 class="text-[#003399] text-lg sm:text-xl font-extrabold mb-0.5">Student List</h3>
-          <p class="text-gray-500 text-xs sm:text-sm font-medium">All registered students and their voting status</p>
+    <div class="vm-inner">
+      <!-- Skeleton loading -->
+      <template v-if="isLoading">
+        <div class="vm-stats-grid">
+          <Skeleton v-for="i in 3" :key="i" height="8.5rem" />
         </div>
-        
-        <div v-if="isRegistrar" class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <button
-            @click="() => {
-              resetForm();
-              const nextId = generateNextStudentId();
-              formData.studentId = nextId;
-              showAddDialog = true;
-            }"
-            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold shadow-sm"
-          >
-            <Plus class="w-4 h-4 mr-2" />
-            Add Student
-          </button>
-          
-          <label class="cursor-pointer">
-            <span class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 font-semibold shadow-xs">
-              <Upload class="w-4 h-4 mr-2 text-slate-500" />
-              Import
-            </span>
-            <input
-              type="file"
-              accept=".csv,.xlsx,.xls"
-              @change="handleImport"
-              class="hidden"
-            />
-          </label>
-          
-          <button
-            @click="showExportFilter = true"
-            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 font-semibold shadow-xs"
-          >
-            <FileDown class="w-4 h-4 mr-2 text-slate-500" />
-            Export
-          </button>
-          
-          <button
-            @click="handleDownloadTemplate"
-            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 font-semibold shadow-xs"
-          >
-            <Download class="w-4 h-4 mr-2 text-slate-500" />
-            <span class="hidden sm:inline">Download </span>Template
-          </button>
-          
-          <button
-            @click="showDeleteAllDialog = true"
-            :disabled="students.length === 0"
-            class="inline-flex items-center justify-center rounded-xl text-sm transition-all h-10 py-2 px-3.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 hover:border-red-600 font-bold disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
-          >
-            <Trash2 class="w-4 h-4 mr-2" />
-            Delete All
-          </button>
-        </div>
-      </div>
+        <Skeleton height="3.5rem" />
+        <Skeleton height="18rem" />
+      </template>
 
-      <!-- Grade Filter Bar -->
-      <div class="px-4 sm:px-6 py-2.5 bg-slate-50/80 border-b border-gray-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        <span class="text-xs font-semibold text-gray-500 mr-1 hidden sm:inline">Grade:</span>
-        <button
-          @click="setGradeFilter('all')"
-          :class="[
-            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap',
-            selectedGradeFilter === 'all'
-              ? 'bg-[#003399] text-white shadow-xs'
-              : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200 hover:border-gray-300'
-          ]"
-        >
-          All
-        </button>
-        <button
-          v-for="grade in GRADE_ORDER"
-          :key="grade"
-          @click="setGradeFilter(grade)"
-          :class="[
-            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap',
-            selectedGradeFilter === grade
-              ? 'bg-[#003399] text-white shadow-xs'
-              : 'bg-white text-gray-600 hover:text-gray-900 border border-gray-200 hover:border-gray-300'
-          ]"
-        >
-          {{ grade }}
-        </button>
-      </div>
+      <!-- Main content -->
+      <template v-else>
+        <!-- ── Stat Cards ── -->
+        <section class="vm-stats-grid" aria-label="Voter registration summary">
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="ico ico--gold" aria-hidden="true"><Users /></span>
+              <span class="stat-tag">Roster</span>
+            </div>
+            <div class="stat-body">
+              <span class="stat-label">Registered</span>
+              <strong class="stat-value">{{ totalVoters }}</strong>
+              <p class="stat-desc">Total enrolled voters</p>
+            </div>
+          </article>
 
-      <!-- Search -->
-      <div class="px-4 sm:px-6 py-3 border-b border-gray-100 bg-white">
-        <div class="relative">
-          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-          <input
-            v-model="searchTerm"
-            placeholder="Search by name, student ID, or email..."
-            class="w-full pl-11 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-gray-50 focus:bg-white focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 transition-all outline-none font-medium text-gray-800 placeholder-gray-400"
-          />
-        </div>
-      </div>
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="ico ico--blue" aria-hidden="true"><CheckCircle /></span>
+              <span class="stat-tag stat-tag--green">Submitted</span>
+            </div>
+            <div class="stat-body">
+              <span class="stat-label">Voted</span>
+              <strong class="stat-value">{{ votesCast }}</strong>
+              <p class="stat-desc">Ballots cast</p>
+            </div>
+          </article>
 
-      <!-- Grouped Student List -->
-      <div v-if="filteredStudents.length === 0" class="flex flex-col items-center justify-center py-20 px-8 text-center">
-        <div class="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-4 border border-blue-100 mx-auto">
-          <User class="w-8 h-8 text-[#003399]/40 translate-y-0.5" />
-        </div>
-        <h3 class="text-base font-bold text-gray-800 mb-1">No Students Found</h3>
-        <p class="text-gray-400 text-xs sm:text-sm">Try adjusting your search query.</p>
-      </div>
-
-      <div v-else class="flex flex-col gap-3 p-4 sm:p-6 bg-gray-50/30">
-        <!-- Grade Level Group -->
-        <div v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-md transition-all">
-          
-          <!-- Grade Level Header -->
-          <button
-            @click="toggleGrade(gradeGroup.grade)"
-            class="w-full flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 bg-white hover:bg-blue-50/40 transition-colors group relative text-left"
-          >
-            <!-- Accent border -->
-            <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#003399] rounded-l-2xl opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            
-            <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-              <div class="w-9 h-9 sm:w-10 sm:h-10 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-center flex-shrink-0 shadow-xs group-hover:scale-105 group-hover:bg-blue-100 transition-all">
-                <Users class="w-4 h-4 sm:w-5 sm:h-5 text-[#003399]" />
-              </div>
-              <div class="text-left min-w-0 flex-1">
-                <p class="font-bold text-sm sm:text-base text-[#003399] leading-tight truncate">{{ gradeGroup.grade }}</p>
-                <p class="text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug">
-                  {{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)
-                </p>
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="ico ico--blue" aria-hidden="true"><TrendingUp /></span>
+              <span class="stat-tag">{{ turnoutRate }}% rate</span>
+            </div>
+            <div class="stat-body">
+              <span class="stat-label">Turnout</span>
+              <strong class="stat-value">{{ turnoutRate }}%</strong>
+              <div class="progress-track" role="progressbar" :aria-valuenow="turnoutRate" aria-valuemin="0" aria-valuemax="100" aria-label="Voter participation rate">
+                <div class="progress-fill" :style="{ width: `${turnoutRate}%` }"></div>
               </div>
             </div>
-            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gray-50 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-50 transition-colors ml-2">
-              <ChevronDown class="w-4 h-4 text-gray-400 group-hover:text-[#003399] transition-transform duration-300" :style="{ transform: isGradeExpanded(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
-            </div>
-          </button>
+          </article>
+        </section>
 
-          <!-- Grade Expanded Content -->
-          <div class="grid transition-all duration-500 ease-in-out bg-white border-t border-gray-50" :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }">
-            <div class="overflow-hidden min-h-0 min-w-0">
-              <div class="max-h-[60vh] overflow-y-auto">
-            <div class="px-4 sm:px-6 py-2.5 border-b border-gray-100 bg-gray-50/40">
-              <div class="relative">
-                <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+        <!-- ── Student List Surface ── -->
+        <section class="vm-card" aria-labelledby="vm-heading">
+          <header class="vm-card-head">
+            <div class="vm-head-left">
+              <span class="ico ico--gold" aria-hidden="true"><Users /></span>
+              <div class="min-w-0">
+                <h1 id="vm-heading">Student List</h1>
+                <p class="vm-sub">All registered students and their voting status</p>
+              </div>
+            </div>
+
+            <div v-if="isRegistrar" class="vm-head-actions">
+              <button
+                type="button"
+                @click="() => {
+                  resetForm();
+                  const nextId = generateNextStudentId();
+                  formData.studentId = nextId;
+                  showAddDialog = true;
+                }"
+                class="vm-btn vm-btn--brand"
+              >
+                <Plus aria-hidden="true" />
+                <span>Add Student</span>
+              </button>
+
+              <label class="vm-file-label">
+                <span class="vm-btn vm-btn--ghost">
+                  <Upload aria-hidden="true" />
+                  <span>Import</span>
+                </span>
                 <input
-                  :value="gradeSearchTerms[gradeGroup.grade]"
-                  @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
-                  :placeholder="`Search in ${gradeGroup.grade}...`"
-                  class="w-full pl-11 pr-3 py-2 text-xs sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 bg-white font-medium text-gray-800 placeholder-gray-400 transition-all"
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  @change="handleImport"
+                  class="vm-file-input"
                 />
-              </div>
+              </label>
+
+              <button
+                type="button"
+                @click="showExportFilter = true"
+                class="vm-btn vm-btn--ghost"
+              >
+                <FileDown aria-hidden="true" />
+                <span>Export</span>
+              </button>
+
+              <button
+                type="button"
+                @click="handleDownloadTemplate"
+                class="vm-btn vm-btn--ghost"
+              >
+                <Download aria-hidden="true" />
+                <span>Template</span>
+              </button>
+
+              <button
+                type="button"
+                @click="showDeleteAllDialog = true"
+                :disabled="students.length === 0"
+                class="vm-btn vm-btn--danger-soft"
+              >
+                <Trash2 aria-hidden="true" />
+                <span>Delete All</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Grade Filter Bar & Global Search -->
+          <div class="vm-controls">
+            <div class="vm-grade-pills" role="group" aria-label="Filter by grade level">
+              <span class="vm-grade-label">Grade:</span>
+              <button
+                type="button"
+                @click="setGradeFilter('all')"
+                :class="['vm-grade-pill', { 'vm-grade-pill--active': selectedGradeFilter === 'all' }]"
+              >
+                All
+              </button>
+              <button
+                v-for="grade in GRADE_ORDER"
+                :key="grade"
+                type="button"
+                @click="setGradeFilter(grade)"
+                :class="['vm-grade-pill', { 'vm-grade-pill--active': selectedGradeFilter === grade }]"
+              >
+                {{ grade }}
+              </button>
             </div>
 
-            <!-- Sections under this Grade -->
-            <div class="divide-y divide-gray-100">
-              <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
-                
-                <!-- Section Header -->
-                <button
-                  @click="toggleSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
-                  class="w-full flex items-center justify-between px-4 sm:px-6 py-2.5 sm:py-3 bg-blue-50/40 hover:bg-blue-100/60 transition-colors"
-                >
-                  <div class="flex items-center gap-3 min-w-0 flex-1">
-                    <div class="w-7 h-7 bg-[#003399]/10 rounded-lg flex items-center justify-center flex-shrink-0">
-                      <Users class="w-3.5 h-3.5 text-[#003399]" />
-                    </div>
-                    <div class="text-left min-w-0 flex-1">
-                      <p class="font-bold text-sm text-[#003399] leading-tight">Section {{ sectionGroup.name }}</p>
-                      <p class="text-gray-500 font-medium text-xs mt-0.5 leading-snug">
-                        <span v-if="getAdviser(sectionGroup.students[0])" class="font-semibold text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
-                        <span v-else class="italic">No Adviser &middot; </span>
-                        {{ sectionGroup.students.length }} student(s) · {{ sectionGroup.students.filter(s => s.hasVoted).length }} voted
-                      </p>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2 flex-shrink-0 ml-2">
-                    <span class="inline-flex text-xs bg-blue-100 text-[#003399] px-2.5 py-0.5 rounded-full font-bold shadow-xs">
-                      {{ Math.round((sectionGroup.students.filter(s => s.hasVoted).length / sectionGroup.students.length) * 100) }}%
-                      <span class="hidden sm:inline">&nbsp;turnout</span>
-                    </span>
-                    <ChevronDown class="w-4 h-4 text-[#003399] transition-transform duration-300" :style="{ transform: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }" />
-                  </div>
-                </button>
+            <div class="vm-search-wrap">
+              <Search class="vm-search-ico" aria-hidden="true" />
+              <input
+                v-model="searchTerm"
+                placeholder="Search by name, student ID, or email…"
+                class="vm-search-input"
+                aria-label="Search students"
+              />
+            </div>
+          </div>
 
-                <!-- Student Table -->
-                <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
-                  <div class="overflow-hidden min-h-0 min-w-0">
-                    <div v-if="isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`)">
+          <!-- Grouped Student List -->
+          <div v-if="filteredStudents.length === 0" class="vm-empty">
+            <div class="vm-empty-ico" aria-hidden="true">
+              <User />
+            </div>
+            <h3>No Students Found</h3>
+            <p>Try adjusting your search query or grade filter.</p>
+          </div>
 
-                      <!-- ── Desktop table (hidden on mobile) ── -->
-                      <div class="hidden sm:block overflow-x-auto">
-                        <table class="w-full">
-                          <thead>
-                            <tr class="bg-gray-50 border-b border-gray-200">
-                              <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
-                              <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Full Name</th>
-                              <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
-                              <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Voting Status</th>
-                              <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr
-                              v-for="(student, idx) in sectionGroup.students"
-                              :key="student.id"
-                              :class="['border-b border-gray-100 hover:bg-blue-50/40 transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
-                            >
-                              <td class="py-3 px-4">
-                                <span class="font-mono font-bold text-[#003399] text-xs bg-blue-50/80 border border-blue-100 px-2 py-0.5 rounded-md">{{ student.studentId }}</span>
-                              </td>
-                              <td class="py-3 px-4">
-                                <span class="text-gray-900 text-sm font-semibold">{{ student.fullName }}</span>
-                              </td>
-                              <td class="py-3 px-4">
-                                <span class="text-gray-600 text-sm">{{ student.email }}</span>
-                              </td>
-                              <td class="py-3 px-4 text-center">
-                                <div v-if="student.hasVoted" class="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-1 rounded-lg text-xs font-bold">
-                                  <Check class="w-3 h-3" /> Voted
-                                </div>
-                                <span v-else class="inline-flex items-center bg-gray-50 border border-gray-200 text-gray-500 px-2.5 py-1 rounded-lg text-xs font-medium">Not Voted</span>
-                              </td>
-                              <td class="py-3 px-4">
-                                <div class="flex gap-1.5 justify-center">
-                                  <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-[#003399] text-[#003399] hover:text-white rounded-lg border border-blue-200 hover:border-[#003399] transition-all" title="View">
-                                    <Eye class="w-4 h-4" />
-                                  </button>
-                                  <template v-if="canEdit">
-                                    <button @click="openEditDialog(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 hover:border-[#003399] transition-all" title="Edit">
-                                      <Edit class="w-4 h-4" />
-                                    </button>
-                                    <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 hover:border-red-600 transition-all" title="Delete">
-                                      <Trash2 class="w-4 h-4" />
-                                    </button>
-                                  </template>
-                                </div>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
+          <div v-else class="vm-grade-list">
+            <article v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="vm-grade-card">
+              <!-- Grade Level Header -->
+              <button
+                type="button"
+                @click="toggleGrade(gradeGroup.grade)"
+                class="vm-grade-head"
+              >
+                <div class="vm-grade-head-left">
+                  <span class="vm-grade-ico" aria-hidden="true"><Users /></span>
+                  <div class="min-w-0">
+                    <p class="vm-grade-title">{{ gradeGroup.grade }}</p>
+                    <p class="vm-grade-sub">
+                      {{ gradeGroup.sections.reduce((acc, s) => acc + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)
+                    </p>
+                  </div>
+                </div>
+                <span class="vm-chevron-badge" aria-hidden="true">
+                  <ChevronDown :class="['vm-chevron', { 'vm-chevron--rot': isGradeExpanded(gradeGroup.grade) }]" />
+                </span>
+              </button>
+
+              <!-- Grade Expanded Content -->
+              <div
+                class="vm-collapse"
+                :style="{ gridTemplateRows: isGradeExpanded(gradeGroup.grade) ? '1fr' : '0fr', opacity: isGradeExpanded(gradeGroup.grade) ? 1 : 0 }"
+              >
+                <div class="vm-collapse-inner">
+                  <div class="vm-grade-scroll">
+                    <div class="vm-grade-search-bar">
+                      <div class="vm-search-wrap">
+                        <Search class="vm-search-ico" aria-hidden="true" />
+                        <input
+                          :value="gradeSearchTerms[gradeGroup.grade]"
+                          @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
+                          :placeholder="`Search in ${gradeGroup.grade}…`"
+                          class="vm-search-input vm-search-input--sm"
+                        />
                       </div>
+                    </div>
 
-                      <!-- ── Mobile card list (shown on mobile only) ── -->
-                      <div class="sm:hidden space-y-2 p-3 bg-white">
-                        <div
-                          v-for="student in sectionGroup.students"
-                          :key="student.id"
-                          class="border border-slate-200 rounded-xl px-3 py-2.5 bg-white hover:bg-slate-50 transition-colors shadow-2xs"
+                    <!-- Sections under this Grade -->
+                    <div class="vm-sections">
+                      <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name" class="vm-section-block">
+                        <!-- Section Header -->
+                        <button
+                          type="button"
+                          @click="toggleSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
+                          class="vm-sec-head"
                         >
-                          <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0 flex-1">
-                              <div class="flex items-center justify-between gap-2">
-                                <span class="text-[#003399] font-bold text-sm leading-tight truncate">{{ student.fullName }}</span>
-                                <span class="font-mono font-bold text-xs bg-blue-50 text-[#003399] px-2 py-0.5 rounded border border-blue-100 flex-shrink-0">{{ student.studentId }}</span>
-                              </div>
-                              <p class="text-gray-500 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
-                              <div class="mt-1.5 flex items-center gap-2">
-                                <span v-if="student.hasVoted" class="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-bold">
-                                  <Check class="w-2.5 h-2.5" /> Voted
+                          <div class="vm-sec-left">
+                            <span class="vm-sec-ico" aria-hidden="true"><Users /></span>
+                            <div class="min-w-0">
+                              <p class="vm-sec-title">Section {{ sectionGroup.name }}</p>
+                              <p class="vm-sec-sub">
+                                <span v-if="getAdviser(sectionGroup.students[0])" class="vm-adviser-name">
+                                  Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} ·
                                 </span>
-                                <span v-else class="text-gray-400 text-[10px] border border-gray-200 bg-gray-50 px-2 py-0.5 rounded-full">Not Voted</span>
-                              </div>
+                                <span v-else class="vm-no-adviser">No Adviser · </span>
+                                {{ sectionGroup.students.length }} student(s) · {{ sectionGroup.students.filter(s => s.hasVoted).length }} voted
+                              </p>
                             </div>
-                            <div class="flex gap-1.5 flex-shrink-0 ml-1">
-                              <button @click="viewingStudent = student" class="p-1.5 bg-blue-50 hover:bg-[#003399] text-[#003399] hover:text-white rounded-lg border border-blue-200 transition-all" title="View">
-                                <Eye class="w-3.5 h-3.5" />
-                              </button>
-                              <template v-if="canEdit">
-                                <button @click="openEditDialog(student)" class="p-1.5 bg-slate-50 hover:bg-[#003399] text-slate-700 hover:text-white rounded-lg border border-slate-200 transition-all" title="Edit">
-                                  <Edit class="w-3.5 h-3.5" />
-                                </button>
-                                <button @click="handleDeleteStudent(student.id)" class="p-1.5 bg-red-50 hover:bg-red-600 text-red-600 hover:text-white rounded-lg border border-red-200 transition-all" title="Delete">
-                                  <Trash2 class="w-3.5 h-3.5" />
-                                </button>
-                              </template>
+                          </div>
+
+                          <div class="vm-sec-right">
+                            <span class="vm-turnout-pill">
+                              {{ Math.round((sectionGroup.students.filter(s => s.hasVoted).length / sectionGroup.students.length) * 100) }}%
+                              <span class="vm-turnout-word">turnout</span>
+                            </span>
+                            <ChevronDown
+                              :class="['vm-chevron', { 'vm-chevron--rot': isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) }]"
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </button>
+
+                        <!-- Student Table / Cards -->
+                        <div
+                          class="vm-collapse"
+                          :style="{ gridTemplateRows: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }"
+                        >
+                          <div class="vm-collapse-inner">
+                            <div v-if="isSectionExpanded(`${gradeGroup.grade}|${sectionGroup.name}`)">
+                              <!-- Desktop Table -->
+                              <div class="vm-table-wrap">
+                                <table class="vm-table">
+                                  <thead>
+                                    <tr>
+                                      <th scope="col">Student ID</th>
+                                      <th scope="col">Full Name</th>
+                                      <th scope="col">Email</th>
+                                      <th scope="col" class="th-center">Voting Status</th>
+                                      <th scope="col" class="th-center">Actions</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    <tr v-for="student in sectionGroup.students" :key="student.id">
+                                      <td>
+                                        <span class="vm-id-pill">{{ student.studentId }}</span>
+                                      </td>
+                                      <td>
+                                        <span class="vm-stu-name">{{ student.fullName }}</span>
+                                      </td>
+                                      <td>
+                                        <span class="vm-stu-email">{{ student.email }}</span>
+                                      </td>
+                                      <td class="td-center">
+                                        <span v-if="student.hasVoted" class="vm-vote-pill vm-vote-pill--yes">
+                                          <Check aria-hidden="true" /> Voted
+                                        </span>
+                                        <span v-else class="vm-vote-pill vm-vote-pill--no">Not Voted</span>
+                                      </td>
+                                      <td class="td-center">
+                                        <div class="vm-row-actions">
+                                          <button
+                                            type="button"
+                                            @click="viewingStudent = student"
+                                            class="vm-icon-btn vm-icon-btn--view"
+                                            title="View"
+                                            aria-label="View student details"
+                                          >
+                                            <Eye aria-hidden="true" />
+                                          </button>
+                                          <template v-if="canEdit">
+                                            <button
+                                              type="button"
+                                              @click="openEditDialog(student)"
+                                              class="vm-icon-btn vm-icon-btn--edit"
+                                              title="Edit"
+                                              aria-label="Edit student"
+                                            >
+                                              <Edit aria-hidden="true" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              @click="handleDeleteStudent(student.id)"
+                                              class="vm-icon-btn vm-icon-btn--del"
+                                              title="Delete"
+                                              aria-label="Delete student"
+                                            >
+                                              <Trash2 aria-hidden="true" />
+                                            </button>
+                                          </template>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              <!-- Mobile Cards -->
+                              <div class="vm-mobile-list">
+                                <div v-for="student in sectionGroup.students" :key="student.id" class="vm-mobile-card">
+                                  <div class="vm-mobile-main">
+                                    <div class="vm-mobile-top">
+                                      <span class="vm-stu-name">{{ student.fullName }}</span>
+                                      <span class="vm-id-pill">{{ student.studentId }}</span>
+                                    </div>
+                                    <p class="vm-stu-email">{{ student.email }}</p>
+                                    <div class="vm-mobile-status">
+                                      <span v-if="student.hasVoted" class="vm-vote-pill vm-vote-pill--yes">
+                                        <Check aria-hidden="true" /> Voted
+                                      </span>
+                                      <span v-else class="vm-vote-pill vm-vote-pill--no">Not Voted</span>
+                                    </div>
+                                  </div>
+                                  <div class="vm-mobile-actions">
+                                    <button
+                                      type="button"
+                                      @click="viewingStudent = student"
+                                      class="vm-icon-btn vm-icon-btn--view"
+                                      title="View"
+                                      aria-label="View student details"
+                                    >
+                                      <Eye aria-hidden="true" />
+                                    </button>
+                                    <template v-if="canEdit">
+                                      <button
+                                        type="button"
+                                        @click="openEditDialog(student)"
+                                        class="vm-icon-btn vm-icon-btn--edit"
+                                        title="Edit"
+                                        aria-label="Edit student"
+                                      >
+                                        <Edit aria-hidden="true" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        @click="handleDeleteStudent(student.id)"
+                                        class="vm-icon-btn vm-icon-btn--del"
+                                        title="Delete"
+                                        aria-label="Delete student"
+                                      >
+                                        <Trash2 aria-hidden="true" />
+                                      </button>
+                                    </template>
+                                  </div>
+                                </div>
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
-
                     </div>
                   </div>
                 </div>
-                <!-- end Student Table -->
-
               </div>
-            </div>
-            <!-- end Sections -->
-
-            </div>
-            <!-- end max-h scroll container -->
-            </div>
+            </article>
           </div>
-          <!-- end Grade Expanded Content -->
-
-        </div>
-        <!-- end Grade v-for -->
-
-      </div>
+        </section>
+      </template>
     </div>
-    </template>
-
-    <!-- Add/Edit Student Dialog -->
-    <Dialog :open="showAddDialog" @update:open="showAddDialog = $event">
 
     <!-- ── View Student Modal ─────────────────────────── -->
     <BaseModal :open="!!viewingStudent" @update:open="!$event && (viewingStudent = null)" maxWidth="2xl">
       <template v-if="viewingStudent">
-        <!-- Header -->
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-              <User class="w-5 h-5" />
-            </div>
+        <div class="vm-modal-head">
+          <div class="vm-modal-head-left">
+            <span class="vm-modal-head-ico" aria-hidden="true"><User /></span>
             <div>
-              <h2 class="text-lg font-bold">{{ viewingStudent.fullName }}</h2>
-              <p class="text-blue-200 text-xs">Student ID: {{ viewingStudent.studentId }}</p>
+              <h2>{{ viewingStudent.fullName }}</h2>
+              <p>Student ID: {{ viewingStudent.studentId }}</p>
             </div>
           </div>
-          <button @click="viewingStudent = null" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
-            <X class="w-5 h-5" />
+          <button type="button" @click="viewingStudent = null" aria-label="Close modal" class="vm-modal-close">
+            <X aria-hidden="true" />
           </button>
         </div>
 
-        <div class="p-6 space-y-5">
+        <div class="vm-modal-body">
           <!-- Adviser info -->
-          <div class="bg-blue-50/60 border border-blue-200/80 rounded-xl p-4">
-            <p class="text-xs font-bold text-[#003399] uppercase tracking-wide mb-2 flex items-center gap-1.5">
-              <Users class="w-3.5 h-3.5" /> Class Adviser / Teacher
+          <div class="vm-adviser-box">
+            <p class="vm-adviser-label">
+              <Users aria-hidden="true" /> Class Adviser / Teacher
             </p>
             <template v-if="getAdviser(viewingStudent)">
-              <p class="font-bold text-gray-900">{{ getAdviser(viewingStudent)!.fullName }}</p>
-              <p class="text-sm text-gray-500">{{ getAdviser(viewingStudent)!.email }}</p>
-              <p class="text-xs text-gray-400 mt-1">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.currentSection || viewingStudent.section }}</p>
+              <p class="vm-adviser-fullname">{{ getAdviser(viewingStudent)!.fullName }}</p>
+              <p class="vm-adviser-email">{{ getAdviser(viewingStudent)!.email }}</p>
+              <p class="vm-adviser-section">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.currentSection || viewingStudent.section }}</p>
             </template>
-            <p v-else class="text-gray-500 text-sm italic">No adviser assigned for this grade/section yet.</p>
+            <p v-else class="vm-adviser-none">No adviser assigned for this grade/section yet.</p>
           </div>
 
           <!-- Personal info -->
-          <div class="grid grid-cols-1 xs:grid-cols-2 gap-3">
-            <div v-for="(item, i) in [
-              { label: 'Grade Level', value: viewingStudent.gradeLevel },
-              { label: 'Section', value: viewingStudent.section },
-              { label: 'Email', value: viewingStudent.email },
-              { label: 'Voting Status', value: viewingStudent.hasVoted ? '✓ Voted' : 'Not Voted' },
-            ]" :key="i" class="bg-gray-50 rounded-xl p-3 border border-gray-100">
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">{{ item.label }}</p>
-              <p class="font-semibold text-gray-900 text-sm break-all">{{ item.value || '—' }}</p>
+          <div class="vm-info-grid">
+            <div
+              v-for="(item, i) in [
+                { label: 'Grade Level', value: viewingStudent.gradeLevel },
+                { label: 'Section', value: viewingStudent.section },
+                { label: 'Email', value: viewingStudent.email },
+                { label: 'Voting Status', value: viewingStudent.hasVoted ? 'Voted' : 'Not Voted' },
+              ]"
+              :key="i"
+              class="vm-info-cell"
+            >
+              <span class="vm-info-k">{{ item.label }}</span>
+              <b class="vm-info-v">{{ item.value || '—' }}</b>
             </div>
           </div>
 
           <!-- Action buttons -->
-          <div class="flex gap-3 pt-2">
-            <button v-if="canEdit" @click="() => { openEditDialog(viewingStudent!); viewingStudent = null; }"
-              class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-2.5 rounded-xl transition-all">
-              <Edit class="w-4 h-4" /> Edit Student
+          <div class="vm-modal-actions">
+            <button
+              v-if="canEdit"
+              type="button"
+              @click="() => { openEditDialog(viewingStudent!); viewingStudent = null; }"
+              class="vm-modal-btn vm-modal-btn--brand"
+            >
+              <Edit aria-hidden="true" />
+              <span>Edit Student</span>
             </button>
-            <button @click="viewingStudent = null"
-              class="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 rounded-xl transition-all">
-              <X class="w-4 h-4" /> Close
+            <button
+              type="button"
+              @click="viewingStudent = null"
+              class="vm-modal-btn vm-modal-btn--ghost"
+            >
+              <X aria-hidden="true" />
+              <span>Close</span>
             </button>
           </div>
         </div>
       </template>
     </BaseModal>
 
-
     <!-- ── Export Filter Modal ────────────────────────── -->
-    <BaseModal v-model:open="showExportFilter" contentClass="w-72">
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 rounded-t-xl flex items-center justify-between">
-          <h3 class="font-bold text-sm">Export Options</h3>
-          <button @click="showExportFilter = false" class="p-1 hover:bg-white/20 rounded-lg transition-colors"><X class="w-4 h-4" /></button>
+    <BaseModal v-model:open="showExportFilter" contentClass="w-80">
+      <div class="vm-modal-head vm-modal-head--compact">
+        <h3>Export Options</h3>
+        <button type="button" @click="showExportFilter = false" aria-label="Close modal" class="vm-modal-close">
+          <X aria-hidden="true" />
+        </button>
+      </div>
+      <div class="vm-export-body">
+        <div>
+          <label class="vm-field-lbl">Grade Level</label>
+          <BaseSelect
+            v-model="exportGrade"
+            :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
+            className="py-1.5"
+            @change="exportSection = ''"
+          />
         </div>
-        <div class="p-4 space-y-3">
-          <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level</label>
-            <BaseSelect
-              v-model="exportGrade"
-              :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
-              className="py-1.5"
-              @change="exportSection = ''"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gray-600 mb-1">Section</label>
-            <BaseSelect
-              v-model="exportSection"
-              :disabled="!exportGrade"
-              :options="[{ value: '', label: 'All Sections' }, ...exportSections.map(s => ({ value: s, label: 'Section ' + s }))]"
-              className="py-1.5"
-            />
-          </div>
-          <p class="text-xs text-gray-500">
-            <strong>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All' }}</strong>
-            · {{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || s.section === exportSection)) : students).length }} records
-          </p>
-          <div class="flex gap-2">
-            <button @click="handleExport" class="flex-1 flex items-center justify-center gap-1.5 bg-[#003399] text-white font-bold py-2 rounded-lg hover:bg-[#002266] transition-all text-sm">
-              <FileDown class="w-3.5 h-3.5" /> Export CSV
-            </button>
-            <button @click="showExportFilter = false" class="px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm transition-all">Cancel</button>
-          </div>
+        <div>
+          <label class="vm-field-lbl">Section</label>
+          <BaseSelect
+            v-model="exportSection"
+            :disabled="!exportGrade"
+            :options="[{ value: '', label: 'All Sections' }, ...exportSections.map(s => ({ value: s, label: 'Section ' + s }))]"
+            className="py-1.5"
+          />
         </div>
+        <p class="vm-export-count">
+          <b>{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All' }}</b>
+          · {{ (exportGrade ? students.filter(s => s.gradeLevel === exportGrade && (!exportSection || s.section === exportSection)) : students).length }} records
+        </p>
+        <div class="vm-modal-actions">
+          <button type="button" @click="handleExport" class="vm-modal-btn vm-modal-btn--brand">
+            <FileDown aria-hidden="true" />
+            <span>Export CSV</span>
+          </button>
+          <button type="button" @click="showExportFilter = false" class="vm-modal-btn vm-modal-btn--ghost">
+            Cancel
+          </button>
+        </div>
+      </div>
     </BaseModal>
 
-
+    <!-- Add/Edit Student Dialog -->
+    <Dialog :open="showAddDialog" @update:open="showAddDialog = $event">
       <DialogContent class="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle class="text-[#003399]">
+          <DialogTitle class="text-[#1d4ed8]">
             {{ editingStudent ? 'Edit Student' : 'Add New Student' }}
           </DialogTitle>
           <DialogDescription>
@@ -1153,17 +1208,19 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
 
         <div class="flex justify-end gap-2 mt-4">
           <button
+            type="button"
             @click="() => {
               showAddDialog = false;
               resetForm();
             }"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background bg-secondary text-secondary-foreground hover:bg-secondary/80 h-10 py-2 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 border-0"
+            class="vm-modal-btn vm-modal-btn--ghost"
           >
             Cancel
           </button>
           <button
+            type="button"
             @click="editingStudent ? handleEditStudent() : handleAddStudent()"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white border-0"
+            class="vm-modal-btn vm-modal-btn--brand"
           >
             {{ editingStudent ? 'Update Student' : 'Add Student' }}
           </button>
@@ -1185,8 +1242,8 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
         </DialogHeader>
 
         <div class="space-y-4 py-4">
-          <div class="bg-red-50 border-2 border-red-200 rounded-lg p-4">
-            <p class="text-red-800 font-semibold mb-2">âš ï¸ Warning: Critical Action</p>
+          <div class="bg-red-50 border border-red-200 rounded-xl p-4">
+            <p class="text-red-800 font-semibold mb-2">Warning: Critical Action</p>
             <p class="text-red-700 text-sm">
               You are about to delete <strong>all {{ students.length }} students</strong> from the system. This action will:
             </p>
@@ -1196,24 +1253,26 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
               <li>Cannot be undone</li>
             </ul>
           </div>
-          <p class="text-gray-700">
+          <p class="text-gray-700 text-sm">
             Are you absolutely sure you want to continue?
           </p>
         </div>
 
-        <div class="flex justify-end gap-2 mt-4 space-x-2">
+        <div class="flex justify-end gap-2 mt-4">
           <button
+            type="button"
             @click="showDeleteAllDialog = false"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 border-0"
+            class="vm-modal-btn vm-modal-btn--ghost"
           >
             Cancel
           </button>
           <button
+            type="button"
             @click="() => {
               showDeleteAllDialog = false;
               showFinalDeleteConfirm = true;
             }"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-red-600 hover:bg-red-700 text-white border-0"
+            class="vm-modal-btn vm-modal-btn--danger"
           >
             Continue
           </button>
@@ -1235,45 +1294,1210 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
         </DialogHeader>
 
         <div class="space-y-4 py-4">
-          <div class="bg-gradient-to-r from-red-100 to-red-200 border-2 border-red-400 rounded-lg p-4">
-            <p class="text-red-900 font-bold text-center text-lg mb-2">
+          <div class="bg-red-50 border border-red-200 rounded-xl p-4">
+            <p class="text-red-900 font-bold text-center text-base mb-1">
               LAST CHANCE TO CANCEL
             </p>
-            <p class="text-red-800 text-center">
+            <p class="text-red-800 text-center text-sm">
               This will permanently delete <strong>all {{ students.length }} students</strong>
             </p>
           </div>
-          
-          <div class="bg-yellow-50 border-2 border-yellow-300 rounded-lg p-4">
-            <p class="text-yellow-900 font-semibold text-sm">
-              ðŸ’¡ Consider exporting your data first before deleting
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5">
+            <p class="text-amber-900 font-semibold text-xs">
+              Tip: Consider exporting your data first before deleting.
             </p>
           </div>
 
-          <p class="text-gray-700 font-semibold text-center">
-            Click "Delete All Students" to proceed or "Cancel" to go back
+          <p class="text-gray-700 font-semibold text-center text-sm">
+            Click "Delete All Students" to proceed or "Cancel" to go back.
           </p>
         </div>
 
-        <div class="flex justify-end gap-2 mt-4 space-x-2">
+        <div class="flex justify-end gap-2 mt-4">
           <button
+            type="button"
             @click="() => {
               showFinalDeleteConfirm = false;
               showDeleteAllDialog = false;
             }"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 border-0 flex-1"
+            class="vm-modal-btn vm-modal-btn--ghost"
           >
             Cancel
           </button>
           <button
+            type="button"
             @click="handleDeleteAllStudents"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background h-10 py-2 px-4 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white border-0 flex-1"
+            class="vm-modal-btn vm-modal-btn--danger"
           >
-            <Trash2 class="w-4 h-4 mr-2" />
-            Delete All Students
+            <Trash2 aria-hidden="true" />
+            <span>Delete All Students</span>
           </button>
         </div>
       </DialogContent>
     </Dialog>
   </div>
 </template>
+
+<style scoped>
+.vm-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.vm-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.vm-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.vm-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.vm-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Stat Cards matching LandingPage / DashboardModule */
+.vm-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.stat-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: 0 12px 28px rgba(15, 27, 61, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: #b7c8e6;
+  box-shadow: 0 16px 34px rgba(29, 78, 216, 0.09);
+}
+
+.stat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.ico--blue {
+  background: var(--soft);
+  color: var(--brand);
+}
+
+.stat-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--brand);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stat-tag--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.stat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stat-value {
+  font-family: var(--head);
+  font-size: 1.95rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.stat-desc {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.progress-track {
+  margin-top: 8px;
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Main Card */
+.vm-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+.vm-card-head {
+  padding: 18px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.vm-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.vm-card-head h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.vm-sub {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.vm-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vm-file-label {
+  cursor: pointer;
+}
+
+.vm-file-input {
+  display: none;
+}
+
+.vm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-family: var(--body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.vm-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.vm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vm-btn--brand {
+  background: var(--brand);
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.vm-btn--brand:hover {
+  background: var(--brand-h);
+  transform: translateY(-1px);
+}
+
+.vm-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  color: var(--fg);
+}
+
+.vm-btn--ghost:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.vm-btn--danger-soft {
+  background: #fef2f2;
+  border: 1.5px solid #fecaca;
+  color: #dc2626;
+}
+
+.vm-btn--danger-soft:hover:not(:disabled) {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Controls: Grade Pills + Search */
+.vm-controls {
+  padding: 16px 22px;
+  border-bottom: 1px solid #e7edf7;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #ffffff;
+}
+
+.vm-grade-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.vm-grade-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.vm-grade-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--muted);
+  font-family: var(--body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.vm-grade-pill:hover:not(.vm-grade-pill--active) {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.vm-grade-pill--active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.22);
+}
+
+.vm-search-wrap {
+  position: relative;
+}
+
+.vm-search-ico {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.vm-search-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px 8px 40px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.vm-search-input--sm {
+  min-height: 38px;
+  font-size: 0.84rem;
+}
+
+.vm-search-input::placeholder {
+  color: #64748b;
+  opacity: 0.85;
+}
+
+.vm-search-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+/* Empty State */
+.vm-empty {
+  padding: 56px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.vm-empty-ico {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+
+.vm-empty-ico svg {
+  width: 26px;
+  height: 26px;
+}
+
+.vm-empty h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.vm-empty p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+/* Grade Accordion Cards */
+.vm-grade-list {
+  padding: 18px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: rgba(238, 244, 255, 0.26);
+}
+
+.vm-grade-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.vm-grade-card:hover {
+  border-color: #b7c8e6;
+  box-shadow: 0 10px 24px rgba(29, 78, 216, 0.06);
+}
+
+.vm-grade-head {
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.vm-grade-head:hover {
+  background: rgba(238, 244, 255, 0.55);
+}
+
+.vm-grade-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vm-grade-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.vm-grade-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.vm-grade-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.25;
+}
+
+.vm-grade-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.vm-chevron-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.vm-chevron {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.25s ease;
+}
+
+.vm-chevron--rot {
+  transform: rotate(180deg);
+}
+
+.vm-collapse {
+  display: grid;
+  transition: grid-template-rows 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.28s ease;
+}
+
+.vm-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+}
+
+.vm-grade-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+  border-top: 1px solid #e7edf7;
+}
+
+.vm-grade-search-bar {
+  padding: 12px 18px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e7edf7;
+}
+
+.vm-sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.vm-section-block {
+  border-bottom: 1px solid #e7edf7;
+}
+
+.vm-section-block:last-child {
+  border-bottom: 0;
+}
+
+.vm-sec-head {
+  width: 100%;
+  padding: 12px 18px;
+  border: 0;
+  background: rgba(238, 244, 255, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.vm-sec-head:hover {
+  background: var(--soft);
+}
+
+.vm-sec-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vm-sec-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.vm-sec-ico svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vm-sec-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--brand);
+  line-height: 1.25;
+}
+
+.vm-sec-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.vm-adviser-name {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.vm-no-adviser {
+  font-style: italic;
+}
+
+.vm-sec-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.vm-turnout-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vm-turnout-word {
+  display: none;
+}
+
+/* Desktop Table */
+.vm-table-wrap {
+  display: none;
+  overflow-x: auto;
+  background: #ffffff;
+}
+
+.vm-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.vm-table thead tr {
+  background: #f8fafc;
+  border-top: 1px solid #e7edf7;
+  border-bottom: 1px solid var(--line);
+}
+
+.vm-table th {
+  padding: 10px 16px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.th-center,
+.td-center {
+  text-align: center;
+}
+
+.vm-table tbody tr {
+  border-bottom: 1px solid #e7edf7;
+  transition: background-color 0.14s ease;
+}
+
+.vm-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.vm-table tbody tr:hover {
+  background: rgba(238, 244, 255, 0.45);
+}
+
+.vm-table td {
+  padding: 12px 16px;
+  vertical-align: middle;
+}
+
+.vm-id-pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.vm-stu-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.vm-stu-email {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vm-vote-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vm-vote-pill svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.vm-vote-pill--yes {
+  background: #dcfce7;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+}
+
+.vm-vote-pill--no {
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.vm-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vm-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.vm-icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.vm-icon-btn--view {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.vm-icon-btn--view:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.vm-icon-btn--edit {
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+
+.vm-icon-btn--edit:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+.vm-icon-btn--del {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+}
+
+.vm-icon-btn--del:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Mobile Card List */
+.vm-mobile-list {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #ffffff;
+}
+
+.vm-mobile-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #ffffff;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vm-mobile-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.vm-mobile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vm-mobile-top .vm-stu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vm-mobile-status {
+  margin-top: 8px;
+}
+
+.vm-mobile-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+@media (min-width: 640px) {
+  .vm-inner {
+    padding: 22px 24px 36px;
+  }
+  .vm-stats-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
+  .vm-turnout-word {
+    display: inline;
+  }
+  .vm-table-wrap {
+    display: block;
+  }
+  .vm-mobile-list {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .vm-inner {
+    padding: 24px 28px 40px;
+  }
+  .vm-stats-grid {
+    gap: 20px;
+  }
+}
+</style>
+
+<style>
+/* View Student & Export Modals (rendered inside BaseModal Teleport) */
+.vm-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 18px 24px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.vm-modal-head--compact {
+  padding: 14px 20px;
+}
+
+.vm-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vm-modal-head-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.vm-modal-head-ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.vm-modal-head h2,
+.vm-modal-head h3 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.vm-modal-head h2 {
+  font-size: 1.125rem;
+}
+
+.vm-modal-head h3 {
+  font-size: 0.96rem;
+}
+
+.vm-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #dbeafe;
+}
+
+.vm-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.vm-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.vm-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.vm-modal-body {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.vm-adviser-box {
+  background: #eef4ff;
+  border: 1px solid #d5deee;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.vm-adviser-label {
+  margin: 0 0 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #1d4ed8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vm-adviser-label svg {
+  width: 14px;
+  height: 14px;
+}
+
+.vm-adviser-fullname {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.vm-adviser-email {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: #475569;
+}
+
+.vm-adviser-section {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.vm-adviser-none {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #475569;
+  font-style: italic;
+}
+
+.vm-info-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 480px) {
+  .vm-info-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.vm-info-cell {
+  background: #f8fafc;
+  border: 1px solid #d5deee;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.vm-info-k {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  margin-bottom: 3px;
+}
+
+.vm-info-v {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0f1b3d;
+  word-break: break-all;
+}
+
+.vm-export-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.vm-field-lbl {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+.vm-export-count {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.vm-modal-actions {
+  display: flex;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.vm-modal-btn {
+  flex: 1;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.vm-modal-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.vm-modal-btn--brand {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: 0;
+}
+
+.vm-modal-btn--brand:hover {
+  background: #1741b8;
+}
+
+.vm-modal-btn--ghost {
+  background: #ffffff;
+  color: #0f1b3d;
+  border: 1.5px solid #d5deee;
+}
+
+.vm-modal-btn--ghost:hover {
+  background: #eef4ff;
+}
+
+.vm-modal-btn--danger {
+  background: #dc2626;
+  color: #ffffff;
+  border: 0;
+}
+
+.vm-modal-btn--danger:hover {
+  background: #b91c1c;
+}
+</style>
