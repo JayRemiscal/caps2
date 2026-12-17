@@ -2,8 +2,9 @@
 import { ref, reactive, onMounted, onUnmounted, computed, nextTick, watch } from 'vue';
 import {
   Users, UserPlus, Upload, Download, FileSpreadsheet,
-  Trash2, Search, GraduationCap, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle, Check, Key, Loader2
+  Trash2, Search, ChevronDown, Eye, User, Edit, X, FileDown, Bell, ClipboardList, CheckCircle, Clock, AlertTriangle, Check, Key, Loader2
 } from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import * as XLSX from 'xlsx';
 import { studentService } from '../services/studentService';
 import { authService } from '../services/authService';
@@ -12,10 +13,6 @@ import { emailService } from '../services/emailService';
 import { notificationService } from '../services/notificationService';
 import { infoRequestService, type InfoRequest } from '../services/infoRequestService';
 
-import PageContainer from './ui/page-container.vue';
-import PageHeader from './ui/page-header.vue';
-import { Card } from './ui/card';
-import ActionButton from './ui/action-button.vue';
 import BaseModal from './common/BaseModal.vue';
 import BaseSelect from './common/BaseSelect.vue';
 
@@ -1134,60 +1131,88 @@ const handleSyncConnections = async () => {
 </script>
 
 <template>
-  <PageContainer>
-    <div class="space-y-8">
+  <div class="rg-root">
+    <!-- 30% Opacity School Seal Watermark matching LandingPage -->
+    <div class="rg-watermark-sticky" aria-hidden="true">
+      <div class="rg-watermark-frame">
+        <img :src="mmaLogo" alt="" />
+      </div>
+    </div>
 
+    <div class="rg-inner">
       <!-- ── Info Requests Full Page ── -->
       <template v-if="currentView === 'info-requests'">
+        <section class="rg-card" aria-labelledby="rg-req-heading">
+          <header class="rg-card-head">
+            <div class="rg-head-left">
+              <span class="ico ico--gold" aria-hidden="true"><ClipboardList /></span>
+              <div>
+                <h1 id="rg-req-heading">Student Info Requests</h1>
+                <p class="rg-sub">Review and fulfill student GWA, behavior, and profile record requests</p>
+              </div>
+            </div>
+            <div class="rg-head-badges">
+              <span class="rg-pill rg-pill--amber">{{ filteredPendingRequests.length }} pending</span>
+              <span class="rg-pill rg-pill--green">{{ filteredFulfilledRequests.length }} fulfilled</span>
+            </div>
+          </header>
 
-        <!-- Search Bar -->
-        <div class="relative">
-          <Search class="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-          <input
-            v-model="infoRequestSearch"
-            type="text"
-            placeholder="Search requests by student name or ID..."
-            class="w-full pl-11 pr-4 py-3 bg-white border-2 border-[#003399]/20 focus:border-[#003399] rounded-xl outline-none transition-all shadow-sm focus:shadow-md"
-          />
-        </div>
+          <div class="rg-card-body">
+            <div class="rg-search-wrap">
+              <Search class="rg-search-ico" aria-hidden="true" />
+              <input
+                v-model="infoRequestSearch"
+                type="text"
+                placeholder="Search requests by student name or ID…"
+                aria-label="Search info requests"
+                class="rg-search-input"
+              />
+            </div>
+          </div>
+        </section>
 
-        <!-- Pending Requests Table -->
-        <div class="bg-white border-2 border-amber-200 rounded-xl shadow overflow-hidden">
-          <div class="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-3.5 sm:py-4 flex items-center gap-3">
-            <Clock class="w-5 h-5 text-amber-600" />
-            <h3 class="text-amber-800 font-bold text-base sm:text-lg">Pending Requests</h3>
-            <span class="ml-auto bg-amber-200 text-amber-800 text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredPendingRequests.length }}</span>
+        <!-- Pending Requests Card -->
+        <section class="rg-card" aria-labelledby="rg-pending-heading">
+          <header class="rg-card-head rg-card-head--amber">
+            <div class="rg-head-left">
+              <span class="ico ico--amber ico--sm" aria-hidden="true"><Clock /></span>
+              <div>
+                <h2 id="rg-pending-heading">Pending Requests</h2>
+                <p class="rg-sub">Awaiting registrar verification and entry</p>
+              </div>
+            </div>
+            <span class="rg-pill rg-pill--amber">{{ filteredPendingRequests.length }}</span>
+          </header>
+
+          <div v-if="filteredPendingRequests.length === 0" class="rg-empty">
+            <div class="rg-empty-ico rg-empty-ico--green" aria-hidden="true"><CheckCircle /></div>
+            <h3>{{ infoRequestSearch ? 'No Matching Pending Requests' : 'No Pending Requests' }}</h3>
+            <p>Student requests for academic and personal records will appear here.</p>
           </div>
-          <div v-if="filteredPendingRequests.length === 0" class="text-center py-12 text-gray-400">
-            <CheckCircle class="w-12 h-12 mx-auto mb-3 text-green-300" />
-            <p class="font-semibold">{{ infoRequestSearch ? 'No matching pending requests' : 'No pending requests' }}</p>
-          </div>
+
           <template v-else>
-            <!-- Desktop Table (sm and up) -->
-            <div class="hidden sm:block overflow-x-auto info-table-desktop">
-              <table class="w-full min-w-[640px]">
-                <thead class="bg-gray-50 border-b border-gray-200">
+            <div class="rg-table-wrap info-table-desktop">
+              <table class="rg-table">
+                <thead>
                   <tr>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Student</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Grade / Section</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Date Requested</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Notes</th>
-                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Action</th>
+                    <th scope="col">Student</th>
+                    <th scope="col">Grade / Section</th>
+                    <th scope="col">Date Requested</th>
+                    <th scope="col">Notes</th>
+                    <th scope="col" class="th-right">Action</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
-                  <tr v-for="req in filteredPendingRequests" :key="req.id" class="hover:bg-amber-50/70 transition-colors">
-                    <td class="px-4 py-3 whitespace-nowrap">
-                      <p class="font-semibold text-gray-900 text-sm leading-tight">{{ req.studentName }}</p>
-                      <p class="text-xs text-gray-500">ID: {{ req.studentId }}</p>
+                <tbody>
+                  <tr v-for="req in filteredPendingRequests" :key="req.id">
+                    <td>
+                      <p class="rg-name-cell">{{ req.studentName }}</p>
+                      <p class="rg-id-sub">ID: {{ req.studentId }}</p>
                     </td>
-                    <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap font-medium">
-                      {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
-                    </td>
-                    <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
-                    <td class="px-4 py-3 text-sm text-gray-500 italic max-w-xs truncate">{{ req.notes || '—' }}</td>
-                    <td class="px-4 py-3 text-center whitespace-nowrap">
-                      <button @click="openFulfillModal(req)" class="px-3.5 py-1.5 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-colors shadow-xs">
+                    <td>{{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</td>
+                    <td class="rg-muted-cell">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
+                    <td class="rg-notes-cell">{{ req.notes || '—' }}</td>
+                    <td class="td-right">
+                      <button type="button" @click="openFulfillModal(req)" class="rg-btn rg-btn--brand rg-btn--sm">
                         Fill In Info
                       </button>
                     </td>
@@ -1196,99 +1221,73 @@ const handleSyncConnections = async () => {
               </table>
             </div>
 
-            <!-- Mobile List (below sm) -->
-            <div class="sm:hidden divide-y divide-gray-100 bg-white info-cards-mobile">
-              <div
-                v-for="req in filteredPendingRequests"
-                :key="req.id"
-                class="p-4 hover:bg-amber-50/40 transition-colors space-y-2.5"
-              >
-                <!-- Top Row: Avatar + Student info + Action button -->
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
-                      <Clock class="w-4 h-4 text-amber-600" />
-                    </div>
-                    <div class="min-w-0">
-                      <p class="font-bold text-gray-900 text-sm leading-tight truncate">
-                        {{ req.studentName }}
-                      </p>
-                      <p class="text-xs text-gray-400 mt-0.5 font-medium">ID: #{{ req.studentId }}</p>
-                    </div>
+            <div class="rg-mobile-list info-cards-mobile">
+              <article v-for="req in filteredPendingRequests" :key="req.id" class="rg-mobile-card">
+                <div class="rg-mobile-top">
+                  <div class="min-w-0">
+                    <p class="rg-name-cell">{{ req.studentName }}</p>
+                    <p class="rg-id-sub">ID: #{{ req.studentId }} · {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</p>
                   </div>
-
-                  <button
-                    @click="openFulfillModal(req)"
-                    class="px-3 py-1.5 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-colors shadow-xs shrink-0 flex items-center gap-1"
-                  >
-                    Fill In Info →
+                  <button type="button" @click="openFulfillModal(req)" class="rg-btn rg-btn--brand rg-btn--xs">
+                    Fill In Info
                   </button>
                 </div>
-
-                <!-- Info Badges Row -->
-                <div class="flex flex-wrap items-center gap-1.5 pl-12 text-xs">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-semibold bg-gray-100 text-gray-700">
-                    {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
-                  </span>
-                  <span class="text-gray-400 ml-auto text-[11px] font-medium">
-                    {{ new Date(req.createdAt).toLocaleDateString() }}
-                  </span>
-                </div>
-
-                <!-- Optional Notes -->
-                <div v-if="req.notes" class="ml-12 bg-amber-50/80 border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-amber-900 italic">
-                  "{{ req.notes }}"
-                </div>
-              </div>
+                <p v-if="req.notes" class="rg-quote rg-quote--amber">"{{ req.notes }}"</p>
+                <p class="rg-mobile-date">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
+              </article>
             </div>
           </template>
-        </div>
+        </section>
 
-        <!-- Fulfilled Requests Table -->
-        <div class="bg-white border-2 border-green-200 rounded-xl shadow overflow-hidden">
-          <div class="bg-green-50 border-b border-green-200 px-4 sm:px-6 py-3.5 sm:py-4 flex items-center gap-3">
-            <CheckCircle class="w-5 h-5 text-green-600" />
-            <h3 class="text-green-800 font-bold text-base sm:text-lg">Fulfilled Requests</h3>
-            <span class="ml-auto bg-green-200 text-green-800 text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full">{{ filteredFulfilledRequests.length }}</span>
+        <!-- Fulfilled Requests Card -->
+        <section class="rg-card" aria-labelledby="rg-fulfilled-heading">
+          <header class="rg-card-head rg-card-head--green">
+            <div class="rg-head-left">
+              <span class="ico ico--green ico--sm" aria-hidden="true"><CheckCircle /></span>
+              <div>
+                <h2 id="rg-fulfilled-heading">Fulfilled Requests</h2>
+                <p class="rg-sub">Completed student record submissions</p>
+              </div>
+            </div>
+            <span class="rg-pill rg-pill--green">{{ filteredFulfilledRequests.length }}</span>
+          </header>
+
+          <div v-if="filteredFulfilledRequests.length === 0" class="rg-empty">
+            <div class="rg-empty-ico" aria-hidden="true"><Clock /></div>
+            <h3>{{ infoRequestSearch ? 'No Matching Fulfilled Requests' : 'No Fulfilled Requests Yet' }}</h3>
+            <p>Fulfilled student info requests will be listed here for reference and editing.</p>
           </div>
-          <div v-if="filteredFulfilledRequests.length === 0" class="text-center py-12 text-gray-400">
-            <Clock class="w-12 h-12 mx-auto mb-3 text-gray-300" />
-            <p class="font-semibold">{{ infoRequestSearch ? 'No matching fulfilled requests' : 'No fulfilled requests yet' }}</p>
-          </div>
+
           <template v-else>
-            <!-- Desktop Table (sm and up) -->
-            <div class="hidden sm:block overflow-x-auto info-table-desktop">
-              <table class="w-full min-w-[640px]">
-                <thead class="bg-gray-50 border-b border-gray-200">
+            <div class="rg-table-wrap info-table-desktop">
+              <table class="rg-table">
+                <thead>
                   <tr>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Student</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Grade / Section</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">GWA</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Behavior</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Date</th>
-                    <th class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Action</th>
+                    <th scope="col">Student</th>
+                    <th scope="col">Grade / Section</th>
+                    <th scope="col">GWA</th>
+                    <th scope="col">Behavior</th>
+                    <th scope="col">Date</th>
+                    <th scope="col" class="th-right">Action</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100">
-                  <tr v-for="req in filteredFulfilledRequests" :key="req.id" class="hover:bg-green-50/70 transition-colors">
-                    <td class="px-4 py-3 whitespace-nowrap">
-                      <p class="font-semibold text-gray-900 text-sm leading-tight">{{ req.studentName }}</p>
-                      <p class="text-xs text-gray-500">ID: {{ req.studentId }}</p>
+                <tbody>
+                  <tr v-for="req in filteredFulfilledRequests" :key="req.id">
+                    <td>
+                      <p class="rg-name-cell">{{ req.studentName }}</p>
+                      <p class="rg-id-sub">ID: {{ req.studentId }}</p>
                     </td>
-                    <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap font-medium">
-                      {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
+                    <td>{{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</td>
+                    <td class="rg-num-cell">{{ req.gwa ?? '—' }}</td>
+                    <td>
+                      <span v-if="req.behaviorGrade" class="rg-pill rg-pill--green">{{ req.behaviorGrade }}</span>
+                      <span v-else class="rg-muted-cell">—</span>
                     </td>
-                    <td class="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{{ req.gwa ?? '—' }}</td>
-                    <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">
-                      <span v-if="req.behaviorGrade" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">
-                        {{ req.behaviorGrade }}
-                      </span>
-                      <span v-else class="text-gray-400">—</span>
-                    </td>
-                    <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
-                    <td class="px-4 py-3 text-center whitespace-nowrap">
-                      <button @click="openEditFulfilledModal(req)" class="btn-edit-fulfilled px-3.5 py-1.5 text-xs font-bold rounded-lg shadow-xs flex items-center gap-1 mx-auto">
-                        <span>✎</span> Edit
+                    <td class="rg-muted-cell">{{ new Date(req.createdAt).toLocaleDateString() }}</td>
+                    <td class="td-right">
+                      <button type="button" @click="openEditFulfilledModal(req)" class="rg-act-pill rg-act-pill--green">
+                        <Edit aria-hidden="true" />
+                        <span>Edit</span>
                       </button>
                     </td>
                   </tr>
@@ -1296,978 +1295,856 @@ const handleSyncConnections = async () => {
               </table>
             </div>
 
-            <!-- Mobile List (below sm) -->
-            <div class="sm:hidden divide-y divide-gray-100 bg-white info-cards-mobile">
-              <div
-                v-for="req in filteredFulfilledRequests"
-                :key="req.id"
-                class="p-4 hover:bg-green-50/40 transition-colors space-y-2.5"
-              >
-                <!-- Top Row: Avatar + Student info + Edit button -->
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-9 h-9 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0 border border-green-200">
-                      <CheckCircle class="w-4 h-4 text-green-600" />
-                    </div>
-                    <div class="min-w-0">
-                      <p class="font-bold text-gray-900 text-sm leading-tight truncate">
-                        {{ req.studentName }}
-                      </p>
-                      <p class="text-xs text-gray-400 mt-0.5 font-medium">ID: #{{ req.studentId }}</p>
-                    </div>
+            <div class="rg-mobile-list info-cards-mobile">
+              <article v-for="req in filteredFulfilledRequests" :key="req.id" class="rg-mobile-card">
+                <div class="rg-mobile-top">
+                  <div class="min-w-0">
+                    <p class="rg-name-cell">{{ req.studentName }}</p>
+                    <p class="rg-id-sub">ID: #{{ req.studentId }} · {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}</p>
                   </div>
-
-                  <button
-                    @click="openEditFulfilledModal(req)"
-                    class="btn-edit-fulfilled px-3 py-1.5 text-xs font-bold rounded-lg shadow-xs flex items-center gap-1 shrink-0"
-                  >
-                    <span>✎</span> Edit
+                  <button type="button" @click="openEditFulfilledModal(req)" class="rg-act-pill rg-act-pill--green">
+                    <Edit aria-hidden="true" />
+                    <span>Edit</span>
                   </button>
                 </div>
-
-                <!-- Info Badges Row -->
-                <div class="flex flex-wrap items-center gap-1.5 pl-12 text-xs">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-semibold bg-gray-100 text-gray-700">
-                    {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
-                  </span>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-bold bg-green-50 text-green-700 border border-green-200">
-                    GWA: {{ req.gwa ?? '—' }}
-                  </span>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-md font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                    Behavior: {{ req.behaviorGrade ?? '—' }}
-                  </span>
-                  <span class="text-gray-400 ml-auto text-[11px] font-medium">
-                    {{ new Date(req.createdAt).toLocaleDateString() }}
-                  </span>
+                <div class="rg-chip-row">
+                  <span class="rg-pill rg-pill--green">GWA: {{ req.gwa ?? '—' }}</span>
+                  <span class="rg-pill rg-pill--blue">Behavior: {{ req.behaviorGrade ?? '—' }}</span>
+                  <span class="rg-mobile-date rg-ml-auto">{{ new Date(req.createdAt).toLocaleDateString() }}</span>
                 </div>
-              </div>
+              </article>
             </div>
           </template>
-        </div>
+        </section>
       </template>
 
       <!-- ── Main Registrar Dashboard ── -->
       <template v-else>
-
-      <!-- Student Records Management -->
-      <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
-        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-4">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg shrink-0">
-              <UserPlus class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
-            </div>
-            <div>
-              <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight whitespace-nowrap">Manage Records</h3>
-              <p class="text-gray-500 text-xs sm:text-sm leading-snug">Add, import, export, or manage student records</p>
-            </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <button
-              v-if="!showAddForm"
-              @click="showAddForm = true"
-              class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white text-sm font-semibold rounded-lg hover:bg-[#002266] transition-all shadow-md hover:shadow-lg"
-            >
-              <UserPlus class="w-4 h-4" />
-              Add Manually
-            </button>
-
-            <label class="cursor-pointer mb-0">
-              <input
-                type="file"
-                accept=".csv,.xlsx,.xls"
-                @change="handleImportCSV"
-                class="hidden"
-              />
-              <div class="flex items-center gap-2 px-4 py-2 bg-[#33AA33] text-white text-sm font-semibold rounded-lg hover:bg-[#2A8A2A] transition-colors shadow-md h-full">
-                <Upload class="w-4 h-4" />
-                Import
+        <!-- Manage Records Card -->
+        <section class="rg-card" aria-labelledby="rg-manage-heading">
+          <header class="rg-card-head">
+            <div class="rg-head-left">
+              <span class="ico ico--gold" aria-hidden="true"><UserPlus /></span>
+              <div>
+                <h1 id="rg-manage-heading">Manage Records</h1>
+                <p class="rg-sub">Add, import, export, or manage enrolled student records</p>
               </div>
-            </label>
+            </div>
 
-            <button
-              @click="handleDownloadSampleCSV"
-              class="flex items-center gap-2 px-4 py-2 bg-[#66CCFF] text-white text-sm font-semibold rounded-lg hover:bg-[#4DB8FF] transition-colors shadow-md"
-            >
-              <Download class="w-4 h-4" />
-              Download Template
-            </button>
+            <div class="rg-head-actions">
+              <button
+                v-if="!showAddForm"
+                type="button"
+                @click="showAddForm = true"
+                class="rg-btn rg-btn--brand"
+              >
+                <UserPlus aria-hidden="true" />
+                <span>Add Manually</span>
+              </button>
 
-            <button
-              @click="showExportFilter = true"
-              class="flex items-center gap-2 px-4 py-2 bg-[#003399] text-white text-sm font-semibold rounded-lg hover:bg-[#002266] transition-colors shadow-md"
-            >
-              <FileSpreadsheet class="w-4 h-4" />
-              Export
-            </button>
-
-            <button
-              @click="handleDeleteAll"
-              class="flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors shadow-md"
-            >
-              <Trash2 class="w-4 h-4" />
-              Delete
-            </button>
-          </div>
-        </div>
-
-        <div v-if="showAddForm" class="space-y-4 bg-[#F0F8FF] p-6 rounded-lg border-2 border-[#66CCFF]/30">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">
-                Student ID * <span class="text-xs text-gray-600">(Auto-generated)</span>
+              <label class="rg-file-label">
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  @change="handleImportCSV"
+                  class="rg-file-input"
+                />
+                <span class="rg-btn rg-btn--green">
+                  <Upload aria-hidden="true" />
+                  <span>Import</span>
+                </span>
               </label>
-              <input
-                type="text"
-                v-model="newStudent.studentId"
-                readonly
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] bg-gray-50 rounded-lg text-gray-700 cursor-not-allowed"
-              />
+
+              <button type="button" @click="handleDownloadSampleCSV" class="rg-btn rg-btn--ghost">
+                <Download aria-hidden="true" />
+                <span>Download Template</span>
+              </button>
+
+              <button type="button" @click="showExportFilter = true" class="rg-btn rg-btn--gold">
+                <FileSpreadsheet aria-hidden="true" />
+                <span>Export</span>
+              </button>
+
+              <button type="button" @click="handleDeleteAll" class="rg-btn rg-btn--danger">
+                <Trash2 aria-hidden="true" />
+                <span>Delete</span>
+              </button>
             </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Last Name *</label>
-              <input
-                type="text"
-                v-model="newStudent.lastName"
-                placeholder="e.g., Dela Cruz"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
+          </header>
+
+          <!-- Add Student Inline Form -->
+          <div v-if="showAddForm" class="rg-add-form">
+            <div class="rg-form-grid">
+              <div class="rg-field">
+                <label class="rg-label">
+                  Student ID * <span class="rg-label-hint">(Auto-generated)</span>
+                </label>
+                <input
+                  type="text"
+                  v-model="newStudent.studentId"
+                  readonly
+                  class="rg-input rg-input--disabled"
+                />
+              </div>
+
+              <div class="rg-field">
+                <label class="rg-label">Last Name *</label>
+                <input
+                  type="text"
+                  v-model="newStudent.lastName"
+                  placeholder="e.g., Dela Cruz"
+                  class="rg-input"
+                />
+              </div>
+
+              <div class="rg-field">
+                <label class="rg-label">First Name *</label>
+                <input
+                  type="text"
+                  v-model="newStudent.firstName"
+                  placeholder="e.g., Juan"
+                  class="rg-input"
+                />
+              </div>
+
+              <div class="rg-field">
+                <label class="rg-label">
+                  MI or Middle Initial <span class="rg-label-hint">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  v-model="newStudent.middleName"
+                  placeholder="e.g., S."
+                  class="rg-input"
+                />
+              </div>
+
+              <div class="rg-field">
+                <label class="rg-label">Email *</label>
+                <input
+                  type="email"
+                  v-model="newStudent.email"
+                  placeholder="e.g., juan.delacruz@example.com"
+                  class="rg-input"
+                />
+              </div>
+
+              <div class="rg-field">
+                <label class="rg-label">Gender *</label>
+                <BaseSelect
+                  v-model="newStudent.gender"
+                  :options="['Male', 'Female']"
+                  placeholder="Select Gender"
+                  className="py-2 px-4"
+                />
+              </div>
+
+              <div class="rg-field">
+                <label class="rg-label">Grade Level *</label>
+                <BaseSelect
+                  v-model="newStudent.gradeLevel"
+                  :options="['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']"
+                  placeholder="Select Grade"
+                  className="py-2 px-4"
+                  @change="(val) => {
+                    const avail = getAvailableSectionsForGrade(String(val));
+                    const valid = avail.includes(newStudent.currentSection);
+                    newStudent.currentSection = valid ? newStudent.currentSection : '';
+                    newStudent.section = valid ? newStudent.currentSection : '';
+                  }"
+                />
+              </div>
+
+              <div class="rg-field">
+                <label class="rg-label">Section *</label>
+                <BaseSelect
+                  v-model="newStudent.currentSection"
+                  :options="getAvailableSectionsForGrade(newStudent.gradeLevel)"
+                  :disabled="!newStudent.gradeLevel"
+                  :placeholder="!newStudent.gradeLevel ? 'Select Grade Level First' : 'Select Section'"
+                  className="py-2 px-4"
+                  @change="(val) => newStudent.section = String(val)"
+                />
+                <p class="rg-field-hint">
+                  {{ !newStudent.gradeLevel ? 'Please select a grade level first' : `Available sections: ${getAvailableSectionsForGrade(newStudent.gradeLevel).join(', ')}` }}
+                </p>
+              </div>
             </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">First Name *</label>
-              <input
-                type="text"
-                v-model="newStudent.firstName"
-                placeholder="e.g., Juan"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">MI or Middle Initial <span class="text-gray-400 font-normal text-xs">(optional)</span></label>
-              <input
-                type="text"
-                v-model="newStudent.middleName"
-                placeholder="e.g., S."
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Email *</label>
-              <input
-                type="email"
-                v-model="newStudent.email"
-                placeholder="e.g., juan.delacruz@example.com"
-                class="w-full px-4 py-2 border-2 border-[#66CCFF] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399]"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Gender *</label>
-              <BaseSelect
-                v-model="newStudent.gender"
-                :options="['Male', 'Female']"
-                placeholder="Select Gender"
-                className="py-2 px-4"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Grade Level *</label>
-              <BaseSelect
-                v-model="newStudent.gradeLevel"
-                :options="['Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12']"
-                placeholder="Select Grade"
-                className="py-2 px-4"
-                @change="(val) => {
-                  const avail = getAvailableSectionsForGrade(String(val));
-                  const valid = avail.includes(newStudent.currentSection);
-                  newStudent.currentSection = valid ? newStudent.currentSection : '';
-                  newStudent.section = valid ? newStudent.currentSection : '';
+
+            <div class="rg-form-actions">
+              <button type="button" @click="handleAddStudent" class="rg-btn rg-btn--brand">
+                <UserPlus aria-hidden="true" />
+                <span>Save Student</span>
+              </button>
+              <button
+                type="button"
+                @click="() => {
+                  showAddForm = false;
+                  religionSearch = '';
+                  showReligionDropdown = false;
+                  newStudent = {
+                    id: '', studentId: generateStudentId(),
+                    lastName: '', firstName: '', middleName: '', fullName: '',
+                    email: '', age: '', gender: '', gradeLevel: '', section: '', previousSection: '',
+                    currentSection: '', contactNumber: '', religion: '', isBaptized: false,
+                    lrn: '', homeAddress: '', status: 'active', isTransferee: false,
+                    transferDate: '', behaviorGrade: undefined, gwa: undefined
+                  };
                 }"
-              />
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-[#003399] mb-2">Section *</label>
-              <BaseSelect
-                v-model="newStudent.currentSection"
-                :options="getAvailableSectionsForGrade(newStudent.gradeLevel)"
-                :disabled="!newStudent.gradeLevel"
-                :placeholder="!newStudent.gradeLevel ? 'Select Grade Level First' : 'Select Section'"
-                className="py-2 px-4"
-                @change="(val) => newStudent.section = String(val)"
-              />
-              <p class="text-xs text-gray-500 mt-1">
-                {{ !newStudent.gradeLevel ? 'Please select a grade level first' : `Available sections: ${getAvailableSectionsForGrade(newStudent.gradeLevel).join(', ')}` }}
-              </p>
+                class="rg-btn rg-btn--ghost"
+              >
+                Cancel
+              </button>
             </div>
           </div>
-          <div class="flex gap-4 mt-4">
-            <ActionButton @click="handleAddStudent" variant="primary" :icon="UserPlus">
-              Save Student
-            </ActionButton>
-            <ActionButton
-              @click="() => {
-                showAddForm = false;
-                religionSearch = '';
-                showReligionDropdown = false;
-                newStudent = {
-                  id: '', studentId: generateStudentId(),
-                  lastName: '', firstName: '', middleName: '', fullName: '',
-                  email: '', age: '', gender: '', gradeLevel: '', section: '', previousSection: '',
-                  currentSection: '', contactNumber: '', religion: '', isBaptized: false,
-                  lrn: '', homeAddress: '', status: 'active', isTransferee: false,
-                  transferDate: '', behaviorGrade: undefined, gwa: undefined
-                };
-              }"
-              variant="secondary"
-            >
-              Cancel
-            </ActionButton>
-          </div>
-        </div>
-      </Card>
+        </section>
 
-
-      <!-- Student List -->
-      <Card class="bg-white border-2 border-[#003399]/20 p-4 sm:p-6 rounded-2xl shadow-lg">
-        <div class="flex items-center gap-3 mb-4">
-          <div class="w-9 h-9 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-xl flex items-center justify-center shadow-lg shrink-0">
-            <Users class="w-4 h-4 sm:w-6 sm:h-6 text-white" />
-          </div>
-          <div>
-            <h3 class="text-[#003399] text-lg sm:text-2xl font-bold leading-tight">Student List ({{ students.length }})</h3>
-            <p class="text-gray-500 text-xs sm:text-sm leading-snug">Browse enrolled students organized by grade and section</p>
-          </div>
-        </div>
-        <div class="h-0.5 bg-gradient-to-r from-[#003399] via-[#66CCFF] to-[#FFCC33] rounded-full mb-4"></div>
-
-        <!-- Global Search (Left-aligned) -->
-        <div class="relative w-full sm:max-w-md mb-4">
-          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-          <input
-            v-model="globalSearch"
-            type="text"
-            placeholder="Search all students..."
-            class="w-full pl-11 pr-9 py-2.5 border-2 border-[#66CCFF] rounded-xl focus:outline-none focus:border-[#003399] text-sm transition-colors"
-          />
-          <button v-if="globalSearch" @click="globalSearch = ''" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-            <X class="w-4 h-4" />
-          </button>
-        </div>
-        <p v-if="globalSearch" class="text-xs text-gray-500 mb-3">
-          {{ students.filter(s => (s.lastName + s.firstName + s.middleName).toLowerCase().includes(globalSearch.toLowerCase()) || s.studentId.toLowerCase().includes(globalSearch.toLowerCase())).length }} result(s) for "{{ globalSearch }}"
-        </p>
-
-        <div v-if="students.length === 0" class="text-center py-12 text-gray-500">
-          <Users class="w-16 h-16 mx-auto mb-4 opacity-30" />
-          <p>No students registered yet</p>
-        </div>
-
-        <div v-else class="space-y-3">
-          <!-- Grade Level Group -->
-          <div v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="border-2 border-[#003399]/20 rounded-xl overflow-hidden">
-
-            <!-- Grade Header -->
-            <button
-              @click="toggleRGrade(gradeGroup.grade)"
-              class="w-full flex items-center justify-between px-5 py-3 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white hover:from-[#002266] hover:to-[#003399] transition-all"
-            >
-              <div class="flex items-center gap-3">
-                <div class="w-7 h-7 bg-white/20 rounded-lg flex items-center justify-center">
-                  <Users class="w-4 h-4" />
-                </div>
-                <div class="text-left">
-                  <p class="font-bold text-sm sm:text-base leading-tight">{{ gradeGroup.grade }}</p>
-                  <p class="text-white/80 text-xs font-medium mt-0.5 leading-snug">{{ gradeGroup.sections.reduce((a, s) => a + s.students.length, 0) }} students &middot; {{ gradeGroup.sections.length }} section(s)</p>
-                </div>
+        <!-- Student List Card -->
+        <section class="rg-card" aria-labelledby="rg-list-heading">
+          <header class="rg-card-head">
+            <div class="rg-head-left">
+              <span class="ico ico--blue ico--sm" aria-hidden="true"><Users /></span>
+              <div>
+                <h2 id="rg-list-heading">Student List ({{ students.length }})</h2>
+                <p class="rg-sub">Browse enrolled students organized by grade and section</p>
               </div>
-              <ChevronDown class="w-5 h-5 transition-all duration-300" :style="{ transform: expandedRGrades.has(gradeGroup.grade) ? 'rotate(180deg)' : 'none' }" />
-            </button>
+            </div>
 
-          <!-- Grade Expanded Content -->
-          <div class="grid transition-all duration-500 ease-in-out bg-white" :style="{ gridTemplateRows: expandedRGrades.has(gradeGroup.grade) ? '1fr' : '0fr', opacity: expandedRGrades.has(gradeGroup.grade) ? 1 : 0 }">
-            <div class="overflow-hidden min-h-0 min-w-0">
-              <div class="max-h-[60vh] overflow-y-auto">
-              <!-- Per-grade search -->
-              <div class="px-5 py-3 border-b border-[#66CCFF]/30">
-                <div class="relative">
-                  <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                  <input
-                    :value="gradeSearchTerms[gradeGroup.grade]"
-                    @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
-                    :placeholder="`Search in ${gradeGroup.grade}...`"
-                    class="w-full pl-11 pr-3 py-2 text-sm border-2 border-[#66CCFF]/60 rounded-lg focus:outline-none focus:border-[#003399]"
-                  />
-                </div>
+            <div class="rg-head-search">
+              <div class="rg-search-wrap">
+                <Search class="rg-search-ico" aria-hidden="true" />
+                <input
+                  v-model="globalSearch"
+                  type="text"
+                  placeholder="Search all students…"
+                  aria-label="Search all students"
+                  class="rg-search-input rg-search-input--clear"
+                />
+                <button v-if="globalSearch" type="button" @click="globalSearch = ''" aria-label="Clear search" class="rg-search-clear">
+                  <X aria-hidden="true" />
+                </button>
               </div>
+            </div>
+          </header>
 
-              <!-- Sections -->
-              <div class="divide-y divide-gray-100">
-              <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name">
+          <div class="rg-card-body">
+            <p v-if="globalSearch" class="rg-search-meta">
+              {{ students.filter(s => (s.lastName + s.firstName + s.middleName).toLowerCase().includes(globalSearch.toLowerCase()) || s.studentId.toLowerCase().includes(globalSearch.toLowerCase())).length }} result(s) for "{{ globalSearch }}"
+            </p>
 
-                <!-- Section Header -->
-                <button
-                  @click="toggleRSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
-                  class="w-full flex items-center justify-between px-5 py-2.5 bg-[#F0F8FF] hover:bg-[#E0F0FF] transition-colors"
-                >
-                  <div class="flex items-center gap-3">
-                    <div class="w-6 h-6 bg-[#003399]/10 rounded-md flex items-center justify-center">
-                      <Users class="w-3 h-3 text-[#003399]" />
-                    </div>
+            <div v-if="students.length === 0" class="rg-empty">
+              <div class="rg-empty-ico" aria-hidden="true"><Users /></div>
+              <h3>No Students Registered Yet</h3>
+              <p>Add students manually or import a roster using the controls above.</p>
+            </div>
+
+            <div v-else class="rg-grade-list">
+              <article v-for="gradeGroup in groupedStudents" :key="gradeGroup.grade" class="rg-grade-card">
+                <button type="button" @click="toggleRGrade(gradeGroup.grade)" class="rg-grade-head">
+                  <div class="rg-head-left">
+                    <span class="rg-grade-ico" aria-hidden="true"><Users /></span>
                     <div class="text-left">
-                      <p class="font-semibold text-[#003399] text-sm">Section {{ sectionGroup.name }}</p>
-                      <p class="text-gray-500 text-xs">
-                        <span v-if="getAdviser(sectionGroup.students[0])" class="font-medium text-[#003399]">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} &middot; </span>
-                        <span v-else class="italic">No Adviser &middot; </span>
-                        {{ sectionGroup.students.length }} student(s)
+                      <p class="rg-grade-title">{{ gradeGroup.grade }}</p>
+                      <p class="rg-grade-sub">
+                        {{ gradeGroup.sections.reduce((a, s) => a + s.students.length, 0) }} students · {{ gradeGroup.sections.length }} section(s)
                       </p>
                     </div>
                   </div>
-                  <ChevronDown class="w-4 h-4 text-[#003399] transition-all duration-300" :style="{ transform: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 'rotate(180deg)' : 'none' }" />
+                  <span class="rg-chevron-badge" aria-hidden="true">
+                    <ChevronDown :class="['rg-chevron', { 'rg-chevron--rot': expandedRGrades.has(gradeGroup.grade) }]" />
+                  </span>
                 </button>
 
-                <!-- Student Table -->
-                <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }">
-                  <div class="overflow-hidden min-h-0 min-w-0">
-                    <!-- Desktop Table -->
-                    <div class="hidden sm:block overflow-x-auto" v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)">
-                      <table class="w-full">
-                        <thead>
-                          <tr class="bg-gray-50 border-b border-gray-200">
-                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Student ID</th>
-                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Last Name</th>
-                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">First Name</th>
-                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Middle Name</th>
-                            <th class="text-left py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Email</th>
-                            <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Gender</th>
-                            <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Current Section</th>
-                            <th class="text-center py-2 px-4 text-gray-500 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr
-                            v-for="(student, idx) in sectionGroup.students"
-                            :key="student.studentId"
-                            :class="['border-b border-gray-100 hover:bg-[#F0F8FF] transition-colors', idx % 2 === 0 ? 'bg-white' : 'bg-gray-50/40']"
-                          >
-                            <td class="py-3 px-4 text-gray-800 font-medium whitespace-nowrap">{{ student.studentId }}</td>
-                            <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ student.lastName || '—' }}</td>
-                            <td class="py-3 px-4 whitespace-nowrap">{{ student.firstName || '—' }}</td>
-                            <td class="py-3 px-4 text-gray-500 whitespace-nowrap">{{ student.middleName || '—' }}</td>
-                            <td class="py-3 px-4 text-gray-600 whitespace-nowrap">{{ student.email }}</td>
-                            <td class="py-3 px-4 text-center">
-                              <span v-if="student.gender" :class="`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${student.gender === 'Male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}`">
-                                {{ student.gender }}
-                              </span>
-                              <span v-else class="text-gray-400">-</span>
-                            </td>
-                            <td class="py-3 px-4 text-center">
-                              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                {{ student.currentSection || student.section || '-' }}
-                              </span>
-                            </td>
-                            <td class="py-3 px-4 text-center">
-                              <div class="flex gap-1.5 justify-center">
-                                <button @click="viewingStudent = student" class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs" title="View">
-                                  <Eye class="w-4 h-4" />
-                                </button>
-                                <button @click="openEditModal(student)" class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs" title="Edit">
-                                  <Edit class="w-4 h-4" />
-                                </button>
-                                <button @click="handleDeleteStudent(student)" class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs" title="Delete">
-                                  <Trash2 class="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
+                <div
+                  class="rg-collapse"
+                  :style="{ gridTemplateRows: expandedRGrades.has(gradeGroup.grade) ? '1fr' : '0fr', opacity: expandedRGrades.has(gradeGroup.grade) ? 1 : 0 }"
+                >
+                  <div class="rg-collapse-inner">
+                    <div class="rg-grade-scroll">
+                      <div class="rg-grade-search">
+                        <div class="rg-search-wrap">
+                          <Search class="rg-search-ico" aria-hidden="true" />
+                          <input
+                            :value="gradeSearchTerms[gradeGroup.grade]"
+                            @input="handleGradeSearch(gradeGroup.grade, ($event.target as HTMLInputElement).value)"
+                            :placeholder="`Search in ${gradeGroup.grade}…`"
+                            class="rg-search-input rg-search-input--sm"
+                          />
+                        </div>
+                      </div>
 
-                    <!-- Mobile Cards (below sm) -->
-                    <div v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)" class="sm:hidden space-y-2 p-3 bg-white">
-                      <div
-                        v-for="student in sectionGroup.students"
-                        :key="student.studentId"
-                        class="border border-slate-200 rounded-xl px-3 py-2.5 bg-white hover:bg-slate-50 transition-colors shadow-2xs"
-                      >
-                        <div class="flex items-start justify-between gap-2">
-                          <div class="min-w-0 flex-1">
-                            <div class="flex items-center justify-between gap-2">
-                              <span class="text-[#003399] font-bold text-sm leading-tight truncate">
-                                {{ student.lastName }}, {{ student.firstName }}
-                              </span>
-                              <div class="flex items-center gap-1 text-[#003399] flex-shrink-0">
-                                <span class="font-mono font-bold text-xs bg-blue-50 text-[#003399] px-2 py-0.5 rounded border border-blue-100">#{{ student.studentId }}</span>
+                      <div class="rg-sections">
+                        <div v-for="sectionGroup in gradeGroup.sections" :key="sectionGroup.name" class="rg-section-block">
+                          <button
+                            type="button"
+                            @click="toggleRSection(`${gradeGroup.grade}|${sectionGroup.name}`)"
+                            class="rg-sec-head"
+                          >
+                            <div class="rg-sec-left">
+                              <span class="rg-sec-ico" aria-hidden="true"><Users /></span>
+                              <div class="text-left">
+                                <p class="rg-sec-title">Section {{ sectionGroup.name }}</p>
+                                <p class="rg-sec-sub">
+                                  <span v-if="getAdviser(sectionGroup.students[0])" class="rg-adv-name">Adviser: {{ getAdviser(sectionGroup.students[0])?.fullName }} · </span>
+                                  <span v-else class="rg-adv-none">No Adviser · </span>
+                                  {{ sectionGroup.students.length }} student(s)
+                                </p>
                               </div>
                             </div>
-                            <p class="text-gray-400 text-xs mt-0.5 leading-snug truncate">{{ student.email }}</p>
-                            <div class="mt-1.5 flex items-center gap-2">
-                              <span v-if="student.gender" :class="`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${student.gender === 'Male' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'}`">
-                                {{ student.gender }}
-                              </span>
-                              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-[#003399] border border-blue-200">
-                                {{ student.currentSection || student.section || '-' }}
-                              </span>
+                            <ChevronDown
+                              :class="['rg-chevron', { 'rg-chevron--rot': expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) }]"
+                              aria-hidden="true"
+                            />
+                          </button>
+
+                          <div
+                            class="rg-collapse"
+                            :style="{ gridTemplateRows: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? '1fr' : '0fr', opacity: expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`) ? 1 : 0 }"
+                          >
+                            <div class="rg-collapse-inner">
+                              <!-- Desktop Table -->
+                              <div v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)" class="rg-table-wrap">
+                                <table class="rg-table">
+                                  <thead>
+                                    <tr>
+                                      <th scope="col">Student ID</th>
+                                      <th scope="col">Last Name</th>
+                                      <th scope="col">First Name</th>
+                                      <th scope="col">Middle Name</th>
+                                      <th scope="col">Email</th>
+                                      <th scope="col" class="th-center">Gender</th>
+                                      <th scope="col" class="th-center">Section</th>
+                                      <th scope="col" class="th-right">Action</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    <tr v-for="student in sectionGroup.students" :key="student.studentId">
+                                      <td><span class="rg-id-pill">{{ student.studentId }}</span></td>
+                                      <td class="rg-name-cell">{{ student.lastName || '—' }}</td>
+                                      <td>{{ student.firstName || '—' }}</td>
+                                      <td class="rg-muted-cell">{{ student.middleName || '—' }}</td>
+                                      <td class="rg-muted-cell">{{ student.email }}</td>
+                                      <td class="td-center">
+                                        <span v-if="student.gender" :class="['rg-pill', student.gender === 'Male' ? 'rg-pill--blue' : 'rg-pill--pink']">
+                                          {{ student.gender }}
+                                        </span>
+                                        <span v-else class="rg-muted-cell">-</span>
+                                      </td>
+                                      <td class="td-center">
+                                        <span class="rg-pill rg-pill--blue">{{ student.currentSection || student.section || '-' }}</span>
+                                      </td>
+                                      <td class="td-right">
+                                        <div class="rg-row-actions">
+                                          <button type="button" @click="viewingStudent = student" class="rg-icon-btn rg-icon-btn--view" title="View" aria-label="View student details">
+                                            <Eye aria-hidden="true" />
+                                          </button>
+                                          <button type="button" @click="openEditModal(student)" class="rg-icon-btn rg-icon-btn--edit" title="Edit" aria-label="Edit student">
+                                            <Edit aria-hidden="true" />
+                                          </button>
+                                          <button type="button" @click="handleDeleteStudent(student)" class="rg-icon-btn rg-icon-btn--del" title="Delete" aria-label="Delete student">
+                                            <Trash2 aria-hidden="true" />
+                                          </button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              <!-- Mobile Cards -->
+                              <div v-if="expandedRSections.has(`${gradeGroup.grade}|${sectionGroup.name}`)" class="rg-mobile-list">
+                                <article v-for="student in sectionGroup.students" :key="student.studentId" class="rg-mobile-card">
+                                  <div class="rg-mobile-top">
+                                    <div class="min-w-0 flex-1">
+                                      <div class="rg-chip-row">
+                                        <span class="rg-name-cell">{{ student.lastName }}, {{ student.firstName }}</span>
+                                        <span class="rg-id-pill">#{{ student.studentId }}</span>
+                                      </div>
+                                      <p class="rg-id-sub">{{ student.email }}</p>
+                                      <div class="rg-chip-row rg-mt-xs">
+                                        <span v-if="student.gender" :class="['rg-pill', student.gender === 'Male' ? 'rg-pill--blue' : 'rg-pill--pink']">
+                                          {{ student.gender }}
+                                        </span>
+                                        <span class="rg-pill rg-pill--blue">{{ student.currentSection || student.section || '-' }}</span>
+                                      </div>
+                                    </div>
+
+                                    <div class="rg-row-actions">
+                                      <button type="button" @click="viewingStudent = student" class="rg-icon-btn rg-icon-btn--view" title="View" aria-label="View student details">
+                                        <Eye aria-hidden="true" />
+                                      </button>
+                                      <button type="button" @click="openEditModal(student)" class="rg-icon-btn rg-icon-btn--edit" title="Edit" aria-label="Edit student">
+                                        <Edit aria-hidden="true" />
+                                      </button>
+                                      <button type="button" @click="handleDeleteStudent(student)" class="rg-icon-btn rg-icon-btn--del" title="Delete" aria-label="Delete student">
+                                        <Trash2 aria-hidden="true" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                </article>
+                              </div>
                             </div>
-                          </div>
-                          <div class="flex gap-1.5 flex-shrink-0 ml-1">
-                            <button @click="viewingStudent = student" class="btn-action-view p-1.5 rounded-lg border transition-all shadow-xs" title="View">
-                              <Eye class="w-3.5 h-3.5" />
-                            </button>
-                            <button @click="openEditModal(student)" class="btn-action-edit p-1.5 rounded-lg border transition-all shadow-xs" title="Edit">
-                              <Edit class="w-3.5 h-3.5" />
-                            </button>
-                            <button @click="handleDeleteStudent(student)" class="btn-action-delete p-1.5 rounded-lg border transition-all shadow-xs" title="Delete">
-                              <Trash2 class="w-3.5 h-3.5" />
-                            </button>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-
-              </div>
-            </div>
-            <!-- end max-h scroll container -->
-              </div>
+              </article>
             </div>
           </div>
-        </div>
-        </div>
-      </Card>
+        </section>
       </template>
     </div>
-  </PageContainer>
+  </div>
 
   <!-- ── View Student Modal ─────────────────────────── -->
   <BaseModal :open="!!viewingStudent" @update:open="!$event && (viewingStudent = null)" maxWidth="2xl" :maxHeight="true">
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center"><User class="w-5 h-5" /></div>
-          <div v-if="viewingStudent">
-            <h2 class="text-lg font-bold">{{ viewingStudent.lastName }}, {{ viewingStudent.firstName }} {{ viewingStudent.middleName }}</h2>
-            <p class="text-blue-200 text-xs">Student ID: {{ viewingStudent.studentId }}</p>
-          </div>
-        </div>
-        <button @click="viewingStudent = null" class="p-2 hover:bg-white/20 rounded-lg transition-colors"><X class="w-5 h-5" /></button>
-      </div>
-      <div v-if="viewingStudent" class="p-6 space-y-5">
-        <div class="bg-blue-50/60 border border-blue-200/80 rounded-xl p-4">
-          <p class="text-xs font-bold text-[#003399] uppercase tracking-wide mb-2 flex items-center gap-1.5">
-            <Users class="w-3.5 h-3.5" /> Class Adviser / Teacher
-          </p>
-          <template v-if="getAdviser(viewingStudent)">
-            <p class="font-bold text-gray-900">{{ getAdviser(viewingStudent)!.fullName }}</p>
-            <p class="text-sm text-gray-500">{{ getAdviser(viewingStudent)!.email }}</p>
-            <p class="text-xs text-gray-400 mt-1">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.currentSection || viewingStudent.section }}</p>
-          </template>
-          <p v-else class="text-gray-500 text-sm italic">No adviser assigned for this grade/section yet.</p>
-        </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div v-for="(item, i) in [
-            { label: 'Last Name', value: viewingStudent.lastName },
-            { label: 'First Name', value: viewingStudent.firstName },
-            { label: 'Middle Name', value: viewingStudent.middleName },
-            { label: 'Grade Level', value: viewingStudent.gradeLevel },
-            { label: 'Current Section', value: viewingStudent.currentSection || viewingStudent.section },
-            { label: 'Email', value: viewingStudent.email },
-          ]" :key="i" class="bg-gray-50 rounded-xl p-3 border border-gray-100">
-            <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">{{ item.label }}</p>
-            <p class="font-semibold text-gray-900 text-sm break-words">{{ item.value || '—' }}</p>
-          </div>
-        </div>
-        <div class="flex justify-end pt-2">
-          <button @click="viewingStudent = null" class="w-full sm:w-auto flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-2.5 px-6 rounded-xl transition-all text-sm">
-            <X class="w-4 h-4" /> Close
-          </button>
-        </div>
-      </div>
-  </BaseModal>
-
-  <!-- ── Edit Student Modal ─────────────────────────── -->
-  <BaseModal :open="!!editingStudent" @update:open="!$event && (editingStudent = null)" maxWidth="2xl" :maxHeight="true">
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><Edit class="w-4 h-4" /></div>
-          <div v-if="editingStudent">
-            <h2 class="font-bold">Edit Student</h2>
-        <p class="text-blue-200 text-xs">{{ editingStudent.lastName }}, {{ editingStudent.firstName }} {{ editingStudent.middleName }} · ID: {{ editingStudent.studentId }}</p>
-          </div>
-        </div>
-        <button @click="editingStudent = null" class="p-2 hover:bg-white/20 rounded-lg"><X class="w-5 h-5" /></button>
-      </div>
-      <div v-if="editingStudent" class="p-5 grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Last Name *</label>
-          <input v-model="editForm.lastName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">First Name *</label>
-          <input v-model="editForm.firstName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">MI or Middle Initial <span class="text-gray-400 font-normal text-xs">(optional)</span></label>
-          <input v-model="editForm.middleName" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" placeholder="e.g., S." />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Email *</label>
-          <input v-model="editForm.email" type="email" class="w-full border-2 border-[#66CCFF] rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-[#003399]" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Grade Level *</label>
-          <BaseSelect
-            v-model="editForm.gradeLevel"
-            :options="['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']"
-            className="py-1.5"
-            @change="(val) => {
-              const avail = getAvailableSectionsForGrade(String(val));
-              if (!avail.includes(editForm.currentSection || '')) {
-                editForm.currentSection = '';
-              }
-            }"
-          />
-        </div>
-        <div class="col-span-2">
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Section *</label>
-          <BaseSelect
-            v-model="editForm.currentSection"
-            :options="getAvailableSectionsForGrade(editForm.gradeLevel || '')"
-            placeholder="Select Section"
-            className="py-1.5"
-          />
-        </div>
-        <div class="col-span-2 flex gap-3 pt-1">
-          <button @click="handleUpdateStudent" class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white font-bold py-2.5 rounded-xl hover:from-[#002266] transition-all">
-            <Edit class="w-4 h-4" /> Save Changes
-          </button>
-          <button @click="editingStudent = null" class="px-5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all">Cancel</button>
-        </div>
-      </div>
-  </BaseModal>
-
-  <!-- ── Delete All Confirmation Modal ─────────────── -->
-  <BaseModal v-model:open="showDeleteAllConfirm" contentClass="w-full sm:w-96 mx-auto" :preventClose="isDeletingAll">
     <template #header>
-      <!-- Header -->
-      <div class="bg-gradient-to-r from-red-600 to-red-700 text-white px-5 py-4 flex items-center justify-between z-10">
-        <h3 class="font-bold text-base flex items-center gap-2">
-          <Trash2 class="w-5 h-5" /> {{ deleteGrade ? 'Delete Records' : 'Delete All Records' }}
-        </h3>
-        <button v-if="!isDeletingAll" @click="showDeleteAllConfirm = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors">
-          <X class="w-5 h-5" />
+      <div class="rg-modal-head">
+        <div class="rg-modal-head-left">
+          <span class="rg-modal-ico" aria-hidden="true"><User /></span>
+          <div v-if="viewingStudent">
+            <h2>{{ viewingStudent.lastName }}, {{ viewingStudent.firstName }} {{ viewingStudent.middleName }}</h2>
+            <p>Student ID: {{ viewingStudent.studentId }}</p>
+          </div>
+        </div>
+        <button type="button" @click="viewingStudent = null" aria-label="Close modal" class="rg-modal-close">
+          <X aria-hidden="true" />
         </button>
       </div>
     </template>
 
     <template #default>
-      <!-- Loading / Progress State -->
-      <div v-if="isDeletingAll" class="p-8 flex flex-col items-center gap-5">
-        <!-- Spinner -->
-        <div class="relative w-16 h-16">
-          <svg class="w-16 h-16 animate-spin text-red-600" viewBox="0 0 64 64" fill="none">
-            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
-              stroke-dasharray="130" stroke-dashoffset="40" opacity="0.25" />
-            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
-              stroke-dasharray="130" stroke-dashoffset="100" />
-          </svg>
-          <div class="absolute inset-0 flex items-center justify-center">
-            <Trash2 class="w-6 h-6 text-red-600" />
-          </div>
+      <div v-if="viewingStudent" class="rg-modal-body">
+        <div class="rg-modal-adviser">
+          <p class="rg-modal-kicker"><Users aria-hidden="true" /> Class Adviser / Teacher</p>
+          <template v-if="getAdviser(viewingStudent)">
+            <p class="rg-modal-adv-name">{{ getAdviser(viewingStudent)!.fullName }}</p>
+            <p class="rg-modal-adv-email">{{ getAdviser(viewingStudent)!.email }}</p>
+            <p class="rg-modal-adv-sec">{{ viewingStudent.gradeLevel }} — Section {{ viewingStudent.currentSection || viewingStudent.section }}</p>
+          </template>
+          <p v-else class="rg-modal-adv-none">No adviser assigned for this grade/section yet.</p>
         </div>
 
-        <!-- Counter -->
-        <div class="text-center">
-          <p class="text-gray-800 font-bold text-lg">Deleting...</p>
-          <p class="text-gray-500 text-sm mt-1">
+        <div class="rg-modal-kv-grid">
+          <div
+            v-for="(item, i) in [
+              { label: 'Last Name', value: viewingStudent.lastName },
+              { label: 'First Name', value: viewingStudent.firstName },
+              { label: 'Middle Name', value: viewingStudent.middleName },
+              { label: 'Grade Level', value: viewingStudent.gradeLevel },
+              { label: 'Current Section', value: viewingStudent.currentSection || viewingStudent.section },
+              { label: 'Email', value: viewingStudent.email },
+            ]"
+            :key="i"
+            class="rg-modal-kv"
+          >
+            <span>{{ item.label }}</span>
+            <b>{{ item.value || '—' }}</b>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <template #footer>
+      <div class="rg-modal-foot">
+        <button type="button" @click="viewingStudent = null" class="rg-modal-btn rg-modal-btn--brand">
+          Close
+        </button>
+      </div>
+    </template>
+  </BaseModal>
+
+  <!-- ── Edit Student Modal ─────────────────────────── -->
+  <BaseModal :open="!!editingStudent" @update:open="!$event && (editingStudent = null)" maxWidth="2xl" :maxHeight="true">
+    <template #header>
+      <div class="rg-modal-head">
+        <div class="rg-modal-head-left">
+          <span class="rg-modal-ico" aria-hidden="true"><Edit /></span>
+          <div v-if="editingStudent">
+            <h2>Edit Student</h2>
+            <p>{{ editingStudent.lastName }}, {{ editingStudent.firstName }} {{ editingStudent.middleName }} · ID: {{ editingStudent.studentId }}</p>
+          </div>
+        </div>
+        <button type="button" @click="editingStudent = null" aria-label="Close modal" class="rg-modal-close">
+          <X aria-hidden="true" />
+        </button>
+      </div>
+    </template>
+
+    <template #default>
+      <div v-if="editingStudent" class="rg-modal-body">
+        <div class="rg-modal-form-grid">
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">Last Name *</label>
+            <input v-model="editForm.lastName" class="rg-modal-input" />
+          </div>
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">First Name *</label>
+            <input v-model="editForm.firstName" class="rg-modal-input" />
+          </div>
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">MI or Middle Initial <span class="rg-modal-opt">(optional)</span></label>
+            <input v-model="editForm.middleName" placeholder="e.g., S." class="rg-modal-input" />
+          </div>
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">Email *</label>
+            <input v-model="editForm.email" type="email" class="rg-modal-input" />
+          </div>
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">Grade Level *</label>
+            <BaseSelect
+              v-model="editForm.gradeLevel"
+              :options="['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12']"
+              className="py-1.5"
+              @change="(val) => {
+                const avail = getAvailableSectionsForGrade(String(val));
+                if (!avail.includes(editForm.currentSection || '')) {
+                  editForm.currentSection = '';
+                }
+              }"
+            />
+          </div>
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">Section *</label>
+            <BaseSelect
+              v-model="editForm.currentSection"
+              :options="getAvailableSectionsForGrade(editForm.gradeLevel || '')"
+              placeholder="Select Section"
+              className="py-1.5"
+            />
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <template #footer>
+      <div class="rg-modal-foot">
+        <button type="button" @click="editingStudent = null" class="rg-modal-btn rg-modal-btn--ghost">
+          Cancel
+        </button>
+        <button type="button" @click="handleUpdateStudent" class="rg-modal-btn rg-modal-btn--brand">
+          <Edit aria-hidden="true" />
+          <span>Save Changes</span>
+        </button>
+      </div>
+    </template>
+  </BaseModal>
+
+  <!-- ── Delete All Confirmation Modal ─────────────── -->
+  <BaseModal v-model:open="showDeleteAllConfirm" contentClass="w-full sm:w-96 mx-auto" :preventClose="isDeletingAll">
+    <template #header>
+      <div class="rg-modal-head rg-modal-head--red">
+        <div class="rg-modal-head-left">
+          <span class="rg-modal-ico rg-modal-ico--red" aria-hidden="true"><Trash2 /></span>
+          <div>
+            <h2>{{ deleteGrade ? 'Delete Records' : 'Delete All Records' }}</h2>
+            <p>Permanent student removal</p>
+          </div>
+        </div>
+        <button v-if="!isDeletingAll" type="button" @click="showDeleteAllConfirm = false" aria-label="Close modal" class="rg-modal-close">
+          <X aria-hidden="true" />
+        </button>
+      </div>
+    </template>
+
+    <template #default>
+      <div v-if="isDeletingAll" class="rg-modal-body rg-modal-center">
+        <div class="rg-spinner-box rg-spinner-box--red">
+          <Loader2 class="rg-spin" aria-hidden="true" />
+        </div>
+        <div>
+          <p class="rg-progress-title">Deleting…</p>
+          <p class="rg-progress-sub">
             {{ deleteProgress.deleted.toLocaleString() }} / {{ deleteProgress.total.toLocaleString() }} students
           </p>
         </div>
-
-        <!-- Progress bar -->
-        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden shadow-inner mt-2">
+        <div class="rg-progress-track">
           <div
-            class="h-full bg-gradient-to-r from-red-500 to-red-600 rounded-full transition-all duration-300"
+            class="rg-progress-fill rg-progress-fill--red"
             :style="{ width: deleteProgress.total > 0 ? (deleteProgress.deleted / deleteProgress.total * 100) + '%' : '0%' }"
           />
         </div>
-        <p class="text-xs text-gray-400 font-medium">Please do not close this window</p>
+        <p class="rg-modal-opt">Please do not close this window</p>
       </div>
 
-      <!-- Confirm State -->
-      <div v-else class="p-5 space-y-4 bg-gray-50/30">
-        <div class="space-y-3">
-          <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Grade Level</label>
-            <BaseSelect
-              v-model="deleteGrade"
-              :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
-              rounded="rounded-xl"
-              @change="deleteSection = ''"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Section</label>
-            <BaseSelect
-              v-model="deleteSection"
-              :disabled="!deleteGrade"
-              :options="[{ value: '', label: 'All Sections' }, ...deleteSections.map(s => ({ value: s, label: 'Section ' + s }))]"
-              rounded="rounded-xl"
-            />
-          </div>
+      <div v-else class="rg-modal-body">
+        <div class="rg-modal-field">
+          <label class="rg-modal-label">Grade Level</label>
+          <BaseSelect
+            v-model="deleteGrade"
+            :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
+            rounded="rounded-xl"
+            @change="deleteSection = ''"
+          />
+        </div>
+        <div class="rg-modal-field">
+          <label class="rg-modal-label">Section</label>
+          <BaseSelect
+            v-model="deleteSection"
+            :disabled="!deleteGrade"
+            :options="[{ value: '', label: 'All Sections' }, ...deleteSections.map(s => ({ value: s, label: 'Section ' + s }))]"
+            rounded="rounded-xl"
+          />
         </div>
 
-        <div class="bg-red-50 border border-red-200 rounded-xl p-4 flex gap-3 items-start shadow-sm mt-4">
-          <AlertTriangle class="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-          <div>
-            <p class="text-red-900 text-xs font-semibold leading-relaxed">
-              This will permanently delete <strong>{{ deleteGrade ? (deleteSection ? `Section ${deleteSection}` : deleteGrade) : 'All' }} ({{ filteredDeleteStudents.length.toLocaleString() }} student(s))</strong> from the database.
-            </p>
-            <p class="text-red-600 text-xs mt-1.5 font-medium">This action cannot be undone.</p>
-          </div>
+        <div class="rg-modal-warn rg-modal-warn--red">
+          <AlertTriangle class="rg-modal-warn-ico" aria-hidden="true" />
+          <p>
+            This will permanently delete <strong>{{ deleteGrade ? (deleteSection ? `Section ${deleteSection}` : deleteGrade) : 'All' }} ({{ filteredDeleteStudents.length.toLocaleString() }} student(s))</strong> from the database. This action cannot be undone.
+          </p>
         </div>
-        
-        <div class="pt-3 border-t border-gray-100 mt-2">
-          <p class="text-xs text-gray-500 mb-3 font-medium text-center">Are you sure you want to continue?</p>
-          <div class="flex gap-3">
-            <button @click="showDeleteAllConfirm = false" class="flex-1 px-4 py-2.5 bg-white border-2 border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-gray-700 font-bold rounded-xl text-sm transition-all shadow-sm">
-              Cancel
-            </button>
-            <button @click="confirmDeleteAll" :disabled="filteredDeleteStudents.length === 0" class="flex-1 flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg">
-              <Trash2 class="w-4 h-4" /> Delete
-            </button>
-          </div>
-        </div>
+      </div>
+    </template>
+
+    <template #footer v-if="!isDeletingAll">
+      <div class="rg-modal-foot">
+        <button type="button" @click="showDeleteAllConfirm = false" class="rg-modal-btn rg-modal-btn--ghost">
+          Cancel
+        </button>
+        <button type="button" @click="confirmDeleteAll" :disabled="filteredDeleteStudents.length === 0" class="rg-modal-btn rg-modal-btn--danger">
+          <Trash2 aria-hidden="true" />
+          <span>Delete</span>
+        </button>
       </div>
     </template>
   </BaseModal>
 
   <!-- ── Import Progress Modal ──────────────────────── -->
   <BaseModal v-model:open="isImporting" contentClass="w-full sm:w-96 mx-auto" :preventClose="true">
-      <!-- Header -->
-      <div class="bg-gradient-to-r from-[#33AA33] to-[#2A8A2A] text-white px-4 py-3 flex items-center gap-2 rounded-t-2xl">
-        <Upload class="w-4 h-4" />
-        <h3 class="font-bold text-sm">Importing Students</h3>
-      </div>
-
-      <!-- Progress content -->
-      <div class="p-6 flex flex-col items-center gap-4">
-        <!-- Spinner -->
-        <div class="relative w-16 h-16">
-          <svg class="w-16 h-16 animate-spin text-green-600" viewBox="0 0 64 64" fill="none">
-            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
-              stroke-dasharray="130" stroke-dashoffset="40" opacity="0.25" />
-            <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="6" stroke-linecap="round"
-              stroke-dasharray="130" stroke-dashoffset="100" />
-          </svg>
-          <div class="absolute inset-0 flex items-center justify-center">
-            <Upload class="w-6 h-6 text-green-600" />
+    <template #header>
+      <div class="rg-modal-head">
+        <div class="rg-modal-head-left">
+          <span class="rg-modal-ico" aria-hidden="true"><Upload /></span>
+          <div>
+            <h2>Importing Students</h2>
+            <p>Uploading roster records</p>
           </div>
         </div>
+      </div>
+    </template>
 
-        <!-- Counter -->
-        <div class="text-center">
-          <p class="text-gray-800 font-bold text-base">Uploading...</p>
-          <p class="text-gray-500 text-sm mt-0.5">
+    <template #default>
+      <div class="rg-modal-body rg-modal-center">
+        <div class="rg-spinner-box">
+          <Loader2 class="rg-spin" aria-hidden="true" />
+        </div>
+        <div>
+          <p class="rg-progress-title">Uploading…</p>
+          <p class="rg-progress-sub">
             {{ importProgress.done.toLocaleString() }} / {{ importProgress.total.toLocaleString() }} students
           </p>
         </div>
-
-        <!-- Progress bar -->
-        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+        <div class="rg-progress-track">
           <div
-            class="h-full bg-gradient-to-r from-green-400 to-green-600 rounded-full transition-all duration-300"
+            class="rg-progress-fill"
             :style="{ width: importProgress.total > 0 ? (importProgress.done / importProgress.total * 100) + '%' : '0%' }"
           />
         </div>
-        <p class="text-xs text-gray-400">Please do not close this window</p>
+        <p class="rg-modal-opt">Please do not close this window</p>
       </div>
+    </template>
   </BaseModal>
 
   <!-- ── Export Filter Modal ────────────────────────── -->
   <BaseModal v-model:open="showExportFilter" contentClass="w-full sm:w-96 mx-auto">
     <template #header>
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-5 py-4 flex items-center justify-between z-10">
-        <h3 class="font-bold text-base flex items-center gap-2">
-          <FileDown class="w-5 h-5" /> Export Options
-        </h3>
-        <button @click="showExportFilter = false" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors">
-          <X class="w-5 h-5" />
+      <div class="rg-modal-head">
+        <div class="rg-modal-head-left">
+          <span class="rg-modal-ico" aria-hidden="true"><FileDown /></span>
+          <div>
+            <h2>Export Options</h2>
+            <p>Download filtered student CSV</p>
+          </div>
+        </div>
+        <button type="button" @click="showExportFilter = false" aria-label="Close modal" class="rg-modal-close">
+          <X aria-hidden="true" />
         </button>
       </div>
     </template>
-    
+
     <template #default>
-      <div class="p-5 space-y-4 bg-gray-50/30">
-        <div class="space-y-3">
-          <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Grade Level</label>
-            <BaseSelect
-              v-model="exportGrade"
-              :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
-              rounded="rounded-xl"
-              @change="exportSection = ''"
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wide">Section</label>
-            <BaseSelect
-              v-model="exportSection"
-              :disabled="!exportGrade"
-              :options="[{ value: '', label: 'All Sections' }, ...exportSections.map(s => ({ value: s, label: 'Section ' + s }))]"
-              rounded="rounded-xl"
-            />
-          </div>
+      <div class="rg-modal-body">
+        <div class="rg-modal-field">
+          <label class="rg-modal-label">Grade Level</label>
+          <BaseSelect
+            v-model="exportGrade"
+            :options="[{ value: '', label: 'All Grades' }, ...['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g => ({ value: g, label: g }))]"
+            rounded="rounded-xl"
+            @change="exportSection = ''"
+          />
         </div>
-        
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-center gap-3 shadow-sm mt-4">
-          <div class="w-10 h-10 bg-blue-100 text-[#003399] rounded-xl flex items-center justify-center flex-shrink-0">
-            <Users class="w-5 h-5" />
-          </div>
-          <div>
-            <p class="text-blue-900 text-xs font-bold leading-tight">{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All Records' }}</p>
-            <p class="text-blue-700 text-[11px] mt-1 font-medium">{{ filteredExportStudents.length.toLocaleString() }} student(s) selected</p>
-          </div>
+        <div class="rg-modal-field">
+          <label class="rg-modal-label">Section</label>
+          <BaseSelect
+            v-model="exportSection"
+            :disabled="!exportGrade"
+            :options="[{ value: '', label: 'All Sections' }, ...exportSections.map(s => ({ value: s, label: 'Section ' + s }))]"
+            rounded="rounded-xl"
+          />
         </div>
-        
-        <div class="pt-3 border-t border-gray-100 mt-2">
-          <div class="flex gap-3">
-            <button @click="showExportFilter = false" class="flex-1 px-4 py-2.5 bg-white border-2 border-gray-200 hover:bg-gray-50 hover:border-gray-300 text-gray-700 font-bold rounded-xl text-sm transition-all shadow-sm">
-              Cancel
-            </button>
-            <button @click="handleExportAll" class="flex-1 flex items-center justify-center gap-2 bg-[#003399] hover:bg-[#002266] text-white font-bold py-2.5 rounded-xl transition-all text-sm shadow-md hover:shadow-lg">
-              <FileDown class="w-4 h-4" /> Export CSV
-            </button>
-          </div>
+
+        <div class="rg-modal-adviser">
+          <p class="rg-modal-adv-name">{{ exportGrade ? (exportSection ? `Section ${exportSection}` : exportGrade) : 'All Records' }}</p>
+          <p class="rg-modal-adv-email">{{ filteredExportStudents.length.toLocaleString() }} student(s) selected</p>
         </div>
+      </div>
+    </template>
+
+    <template #footer>
+      <div class="rg-modal-foot">
+        <button type="button" @click="showExportFilter = false" class="rg-modal-btn rg-modal-btn--ghost">
+          Cancel
+        </button>
+        <button type="button" @click="handleExportAll" class="rg-modal-btn rg-modal-btn--brand">
+          <FileDown aria-hidden="true" />
+          <span>Export CSV</span>
+        </button>
       </div>
     </template>
   </BaseModal>
 
   <!-- ── Info Requests Notification Dropdown ─────────────────────────── -->
   <Teleport to="body">
-    <!-- Transparent click-outside backdrop -->
     <div v-if="showRequestsPanel" class="fixed inset-0 z-40" @click="showRequestsPanel = false" />
-    <!-- Floating Popover Card -->
     <Transition name="fade">
-      <div
-        v-if="showRequestsPanel"
-        class="notif-dropdown notif-dropdown--admin fixed top-16 right-4 md:right-8 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col"
-      >
-        <!-- Header -->
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
-          <div class="flex items-center gap-2 min-w-0">
-            <Bell class="w-4 h-4 text-[#FFCC33] flex-shrink-0" />
-            <h3 class="font-bold text-sm truncate">Notifications & Requests</h3>
-            <span
-              v-if="totalNotificationsCount > 0"
-              class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full font-semibold flex-shrink-0 tabular-nums"
-            >{{ totalNotificationsCount }} pending</span>
+      <div v-if="showRequestsPanel" class="notif-dropdown notif-dropdown--admin rg-drawer">
+        <div class="rg-drawer-head">
+          <div class="rg-drawer-title">
+            <Bell class="rg-drawer-bell" aria-hidden="true" />
+            <h3>Notifications &amp; Requests</h3>
+            <span v-if="totalNotificationsCount > 0" class="rg-drawer-count">{{ totalNotificationsCount }} pending</span>
           </div>
-          <button @click="showRequestsPanel = false" class="p-1 text-white/80 hover:text-white hover:bg-white/15 rounded-lg transition-colors flex-shrink-0">
-            <X class="w-4 h-4" />
+          <button type="button" @click="showRequestsPanel = false" aria-label="Close notifications" class="rg-drawer-close">
+            <X aria-hidden="true" />
           </button>
         </div>
 
-        <!-- Panel Navigation Tabs (Segmented Control) -->
-        <div class="p-2 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 flex-shrink-0">
+        <div class="rg-drawer-tabs">
           <button
+            type="button"
             @click="drawerActiveTab = 'passwords'"
-            :class="[
-              'flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
-              drawerActiveTab === 'passwords'
-                ? 'bg-white text-[#003399] shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-            ]"
+            :class="['rg-drawer-tab', { 'rg-drawer-tab--active': drawerActiveTab === 'passwords' }]"
           >
-            <Key class="w-3.5 h-3.5" />
+            <Key aria-hidden="true" />
             <span>Password Resets</span>
-            <span
-              v-if="unreadPasswordResetCount > 0"
-              class="ml-1 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
-            >{{ unreadPasswordResetCount }}</span>
+            <span v-if="unreadPasswordResetCount > 0" class="rg-drawer-badge rg-drawer-badge--red">{{ unreadPasswordResetCount }}</span>
           </button>
           <button
+            type="button"
             @click="drawerActiveTab = 'info'"
-            :class="[
-              'flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5',
-              drawerActiveTab === 'info'
-                ? 'bg-white text-[#003399] shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-            ]"
+            :class="['rg-drawer-tab', { 'rg-drawer-tab--active': drawerActiveTab === 'info' }]"
           >
-            <ClipboardList class="w-3.5 h-3.5" />
+            <ClipboardList aria-hidden="true" />
             <span>Info Requests</span>
-            <span
-              v-if="pendingCount > 0"
-              class="ml-1 flex-shrink-0 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-amber-500 text-white text-[11px] font-bold rounded-full leading-none tabular-nums shadow-xs"
-            >{{ pendingCount }}</span>
+            <span v-if="pendingCount > 0" class="rg-drawer-badge rg-drawer-badge--amber">{{ pendingCount }}</span>
           </button>
         </div>
 
-        <!-- Panel Body -->
-        <div class="max-h-[60vh] overflow-y-auto p-3 space-y-2.5">
-
-          <!-- ── TAB 1: Password Reset Requests ── -->
+        <div class="rg-drawer-body">
+          <!-- TAB 1: Password Reset Requests -->
           <template v-if="drawerActiveTab === 'passwords'">
-            <div v-if="passwordResetRequests.length === 0" class="flex flex-col items-center justify-center text-center py-8 px-4">
-              <div class="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mb-3">
-                <CheckCircle class="w-6 h-6 text-blue-400" />
-              </div>
-              <p class="text-gray-700 font-semibold text-sm">No Password Reset Requests</p>
-              <p class="text-gray-400 text-xs mt-1">Student reset requests submitted from the login page will appear here.</p>
+            <div v-if="passwordResetRequests.length === 0" class="rg-drawer-empty">
+              <CheckCircle aria-hidden="true" />
+              <p class="rg-drawer-empty-t">No Password Reset Requests</p>
+              <p class="rg-drawer-empty-s">Student reset requests submitted from the login page will appear here.</p>
             </div>
 
             <div
               v-for="req in uniquePasswordResetRequests"
               :key="req.relatedId || req.id"
-              class="bg-white border-2 rounded-xl p-4 transition-all shadow-sm"
-              :class="req.isRead ? 'border-gray-200' : 'border-amber-300 bg-amber-50/20'"
+              :class="['rg-drawer-item', req.isRead ? '' : 'rg-drawer-item--pending']"
             >
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <div
-                    class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                    :class="req.isRead ? 'bg-gray-100 text-gray-500' : 'bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-xs'"
-                  >
-                    <Key class="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <p class="font-bold text-gray-900 text-sm leading-tight">{{ getStudentDisplayName(req) }}</p>
-                      <span
-                        v-if="req.requestCount > 1"
-                        class="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-                      >
-                        {{ req.requestCount }} requests
-                      </span>
-                    </div>
-                    <p class="text-gray-500 text-xs mt-0.5">Student ID: <span class="font-mono font-bold text-slate-800">#{{ req.relatedId }}</span></p>
-                  </div>
+              <div class="rg-drawer-item-top">
+                <div class="min-w-0">
+                  <p class="rg-drawer-item-name">
+                    {{ getStudentDisplayName(req) }}
+                    <span v-if="req.requestCount > 1" class="rg-pill rg-pill--amber">{{ req.requestCount }} requests</span>
+                  </p>
+                  <p class="rg-drawer-item-id">Student ID: #{{ req.relatedId }}</p>
                 </div>
-                <div class="text-right flex-shrink-0">
-                  <span
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold"
-                    :class="req.isRead ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-700'"
-                  >
-                    <Check v-if="req.isRead" class="w-3 h-3" />
-                    <Clock v-else class="w-3 h-3" />
+                <div class="text-right">
+                  <span :class="['rg-pill', req.isRead ? 'rg-pill--muted' : 'rg-pill--amber']">
+                    <Check v-if="req.isRead" aria-hidden="true" />
+                    <Clock v-else aria-hidden="true" />
                     {{ req.isRead ? 'Resolved' : 'Pending' }}
                   </span>
-                  <p class="text-gray-400 text-[11px] mt-1">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
+                  <p class="rg-drawer-item-date">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
                 </div>
               </div>
 
-              <!-- Message / Note -->
-              <div v-if="req.message" class="mt-2.5 bg-white border border-gray-100 rounded-lg px-3 py-2 text-xs text-gray-600">
-                {{ req.message }}
-              </div>
+              <p v-if="req.message" class="rg-drawer-note">{{ req.message }}</p>
 
-              <!-- Action button -->
-              <div class="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2">
-                <button
-                  v-if="!req.isRead"
-                  @click="promptQuickReset(req)"
-                  class="w-full py-2 px-3 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                  :disabled="isDrawerResetting === req.relatedId"
-                >
-                  <Loader2 v-if="isDrawerResetting === req.relatedId" class="w-3.5 h-3.5 animate-spin" />
-                  <Key v-else class="w-3.5 h-3.5" />
-                  <span>{{ isDrawerResetting === req.relatedId ? 'Resetting & Notifying…' : 'Reset to Default ID' }}</span>
-                </button>
-                <div v-else class="w-full py-1 text-xs text-green-700 font-semibold flex items-center justify-center gap-1.5 bg-green-50 rounded-lg">
-                  <CheckCircle class="w-3.5 h-3.5 text-green-600" /> Password reset completed &amp; notified
-                </div>
+              <button
+                v-if="!req.isRead"
+                type="button"
+                @click="promptQuickReset(req)"
+                :disabled="isDrawerResetting === req.relatedId"
+                class="rg-drawer-action"
+              >
+                <Loader2 v-if="isDrawerResetting === req.relatedId" class="rg-spin" aria-hidden="true" />
+                <Key v-else aria-hidden="true" />
+                <span>{{ isDrawerResetting === req.relatedId ? 'Resetting & Notifying…' : 'Reset to Default ID' }}</span>
+              </button>
+              <div v-else class="rg-drawer-done">
+                <CheckCircle aria-hidden="true" />
+                <span>Password reset completed &amp; notified</span>
               </div>
             </div>
           </template>
 
-          <!-- ── TAB 2: Info Requests ── -->
+          <!-- TAB 2: Info Requests -->
           <template v-else>
-          <div v-if="pendingRequests.length === 0" class="flex flex-col items-center justify-center text-center py-8 px-4">
-            <div class="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center mb-3">
-              <CheckCircle class="w-6 h-6 text-green-400" />
+            <div v-if="pendingRequests.length === 0" class="rg-drawer-empty">
+              <CheckCircle aria-hidden="true" />
+              <p class="rg-drawer-empty-t">All caught up!</p>
+              <p class="rg-drawer-empty-s">No pending info requests from students.</p>
             </div>
-            <p class="text-gray-700 font-semibold text-sm">All caught up!</p>
-            <p class="text-gray-400 text-xs mt-1">No pending info requests from students.</p>
-          </div>
 
-          <div
-            v-for="req in pendingRequests"
-            :key="req.id"
-            class="bg-white border-2 border-[#66CCFF]/50 hover:border-[#003399]/50 rounded-xl p-4 transition-all shadow-sm hover:shadow-md cursor-pointer"
-            @click="openFulfillModal(req)"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-full flex items-center justify-center flex-shrink-0">
-                  <User class="w-5 h-5 text-white" />
+            <div
+              v-for="req in pendingRequests"
+              :key="req.id"
+              class="rg-drawer-item rg-drawer-item--pending rg-drawer-item--click"
+              @click="openFulfillModal(req)"
+            >
+              <div class="rg-drawer-item-top">
+                <div class="min-w-0">
+                  <p class="rg-drawer-item-name">{{ req.studentName }}</p>
+                  <p class="rg-drawer-item-id">ID: {{ req.studentId }}{{ req.gradeLevel ? ` · ${req.gradeLevel}` : '' }}{{ req.section ? ` · ${req.section}` : '' }}</p>
                 </div>
-                <div>
-                  <p class="font-bold text-gray-900 text-sm">{{ req.studentName }}</p>
-                  <p class="text-gray-500 text-xs">ID: {{ req.studentId }}</p>
-                  <p v-if="req.gradeLevel || req.section" class="text-[#003399] text-xs font-medium mt-0.5">
-                    {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
-                  </p>
+                <div class="text-right">
+                  <span class="rg-pill rg-pill--amber"><Clock aria-hidden="true" /> Pending</span>
+                  <p class="rg-drawer-item-date">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
                 </div>
               </div>
-              <div class="text-right flex-shrink-0">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
-                  <Clock class="w-3 h-3" /> Pending
-                </span>
-                <p class="text-gray-400 text-xs mt-1">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
-              </div>
-            </div>
-            <div v-if="req.notes" class="mt-2 bg-gray-50 rounded-lg px-3 py-2 text-xs text-gray-600 italic">
-              "{{ req.notes }}"
-            </div>
-            <div class="mt-3 pt-2 border-t border-gray-100">
-              <button
-                @click.stop="openFulfillModal(req)"
-                class="btn-fill-info w-full py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-xs"
-              >
+              <p v-if="req.notes" class="rg-drawer-note">"{{ req.notes }}"</p>
+              <button type="button" @click.stop="openFulfillModal(req)" class="rg-drawer-action">
                 Fill In Info →
               </button>
             </div>
-          </div>
 
-          <!-- Fulfilled Requests Section -->
-          <div v-if="fulfilledRequests.length > 0" class="mt-4">
-            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider px-1 mb-2">Already Fulfilled — Click to Edit</p>
-            <div
-              v-for="req in fulfilledRequests"
-              :key="req.id"
-              class="bg-green-50 border-2 border-green-200 hover:border-green-400 rounded-xl p-4 transition-all shadow-sm hover:shadow-md cursor-pointer"
-              @click="openEditFulfilledModal(req)"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center flex-shrink-0">
-                    <CheckCircle class="w-5 h-5 text-white" />
+            <div v-if="fulfilledRequests.length > 0" class="rg-drawer-subsec">
+              <p class="rg-drawer-subhead">Already Fulfilled — Click to Edit</p>
+              <div
+                v-for="req in fulfilledRequests"
+                :key="req.id"
+                class="rg-drawer-item rg-drawer-item--green rg-drawer-item--click"
+                @click="openEditFulfilledModal(req)"
+              >
+                <div class="rg-drawer-item-top">
+                  <div class="min-w-0">
+                    <p class="rg-drawer-item-name">{{ req.studentName }}</p>
+                    <p class="rg-drawer-item-id">ID: {{ req.studentId }}</p>
                   </div>
-                  <div>
-                    <p class="font-bold text-gray-900 text-sm">{{ req.studentName }}</p>
-                    <p class="text-gray-500 text-xs">ID: {{ req.studentId }}</p>
-                    <p v-if="req.gradeLevel || req.section" class="text-green-700 text-xs font-medium mt-0.5">
-                      {{ req.gradeLevel }}{{ req.section ? ' · ' + req.section : '' }}
-                    </p>
-                  </div>
+                  <span class="rg-pill rg-pill--green"><CheckCircle aria-hidden="true" /> Fulfilled</span>
                 </div>
-                <div class="text-right flex-shrink-0">
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
-                    <CheckCircle class="w-3 h-3" /> Fulfilled
-                  </span>
-                  <p class="text-gray-400 text-xs mt-1">{{ new Date(req.createdAt).toLocaleDateString() }}</p>
-                </div>
-              </div>
-              <div class="mt-3 pt-2 border-t border-green-100">
-                <button
-                  @click.stop="openEditFulfilledModal(req)"
-                  class="btn-edit-fulfilled w-full py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-xs"
-                >
-                  <span>✎</span> Edit Submitted Info
+                <button type="button" @click.stop="openEditFulfilledModal(req)" class="rg-drawer-action rg-drawer-action--green">
+                  <Edit aria-hidden="true" />
+                  <span>Edit Submitted Info</span>
                 </button>
               </div>
             </div>
-          </div>
           </template>
         </div>
       </div>
@@ -2277,283 +2154,1685 @@ const handleSyncConnections = async () => {
   <!-- ── Confirm Password Reset Modal ─────────────────── -->
   <BaseModal :open="!!confirmResetTarget" @update:open="!$event && (confirmResetTarget = null)" maxWidth="md">
     <template #header>
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center">
-            <Key class="w-5 h-5 text-white" />
-          </div>
+      <div class="rg-modal-head">
+        <div class="rg-modal-head-left">
+          <span class="rg-modal-ico" aria-hidden="true"><Key /></span>
           <div>
-            <h3 class="font-bold text-base text-white">Reset Student Password</h3>
-            <p class="text-blue-200 text-xs">Reset to default Student ID</p>
+            <h2>Reset Student Password</h2>
+            <p>Reset to default Student ID</p>
           </div>
         </div>
-        <button @click="confirmResetTarget = null" class="p-1.5 hover:bg-white/20 rounded-lg text-white">
-          <X class="w-4 h-4" />
+        <button type="button" @click="confirmResetTarget = null" aria-label="Close modal" class="rg-modal-close">
+          <X aria-hidden="true" />
         </button>
       </div>
     </template>
 
-    <div v-if="confirmResetTarget" class="p-6 space-y-4">
-      <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
-        <p class="text-[11px] text-blue-800 font-semibold uppercase tracking-wider mb-1">Student Account</p>
-        <p class="text-base font-bold text-slate-900">{{ confirmResetTarget.studentName }}</p>
-        <p class="text-xs text-slate-600 mt-0.5">Student ID: <span class="font-mono font-bold text-blue-700">#{{ confirmResetTarget.studentId }}</span></p>
-        <p v-if="confirmResetTarget.studentEmail" class="text-xs text-slate-500 mt-0.5">Email: {{ confirmResetTarget.studentEmail }}</p>
+    <template #default>
+      <div v-if="confirmResetTarget" class="rg-modal-body">
+        <div class="rg-modal-adviser">
+          <p class="rg-modal-kicker">Student Account</p>
+          <p class="rg-modal-adv-name">{{ confirmResetTarget.studentName }}</p>
+          <p class="rg-modal-adv-email">Student ID: <strong>#{{ confirmResetTarget.studentId }}</strong></p>
+          <p v-if="confirmResetTarget.studentEmail" class="rg-modal-adv-sec">{{ confirmResetTarget.studentEmail }}</p>
+        </div>
+
+        <p class="rg-modal-copy">
+          The student's password will be reset to their default Student ID (<code class="rg-code">{{ confirmResetTarget.studentId }}</code>). An automated confirmation email containing their credentials will be dispatched.
+        </p>
       </div>
+    </template>
 
-      <p class="text-xs text-slate-600 leading-relaxed">
-        The student's password will be reset to their default Student ID (<code class="bg-slate-100 px-1 py-0.5 rounded font-mono font-bold text-[#003399]">{{ confirmResetTarget.studentId }}</code>). An email notification containing their credentials will automatically be sent to the student.
-      </p>
-
-      <div class="flex items-center gap-2 pt-2">
+    <template #footer>
+      <div class="rg-modal-foot" v-if="confirmResetTarget">
         <button
           type="button"
           @click="confirmResetTarget = null"
-          class="flex-1 py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all"
           :disabled="isDrawerResetting === confirmResetTarget.studentId"
+          class="rg-modal-btn rg-modal-btn--ghost"
         >
           Cancel
         </button>
         <button
           type="button"
           @click="executeConfirmedReset"
-          class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
           :disabled="isDrawerResetting === confirmResetTarget.studentId"
+          class="rg-modal-btn rg-modal-btn--brand"
         >
-          <Loader2 v-if="isDrawerResetting === confirmResetTarget.studentId" class="w-4 h-4 animate-spin" />
-          <Key v-else class="w-4 h-4" />
+          <Loader2 v-if="isDrawerResetting === confirmResetTarget.studentId" class="rg-spin" aria-hidden="true" />
+          <Key v-else aria-hidden="true" />
           <span>{{ isDrawerResetting === confirmResetTarget.studentId ? 'Resetting…' : 'Confirm Reset' }}</span>
         </button>
       </div>
-    </div>
+    </template>
   </BaseModal>
 
   <!-- ── Fulfill Request Modal ───────────────────────── -->
   <BaseModal :open="!!fulfillingRequest" @update:open="!$event && (fulfillingRequest = null)" maxWidth="md">
     <template #header>
-    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-4 rounded-t-2xl flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center"><ClipboardList class="w-5 h-5" /></div>
-        <div>
-          <h3 class="font-bold">{{ isEditMode ? 'Edit Submitted Info' : 'Fill In Student Info' }}</h3>
-          <p v-if="fulfillingRequest" class="text-blue-200 text-xs">{{ fulfillingRequest.studentName }} · ID: {{ fulfillingRequest.studentId }}</p>
+      <div class="rg-modal-head">
+        <div class="rg-modal-head-left">
+          <span class="rg-modal-ico" aria-hidden="true"><ClipboardList /></span>
+          <div>
+            <h2>{{ isEditMode ? 'Edit Submitted Info' : 'Fill In Student Info' }}</h2>
+            <p v-if="fulfillingRequest">{{ fulfillingRequest.studentName }} · ID: {{ fulfillingRequest.studentId }}</p>
+          </div>
         </div>
-      </div>
-      <button @click="fulfillingRequest = null" class="p-2 hover:bg-white/20 rounded-lg"><X class="w-5 h-5" /></button>
-    </div>
-    </template>
-    <div v-if="fulfillingRequest" class="p-5 space-y-4">
-      <!-- Instruction Note -->
-      <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
-        <p class="text-xs text-amber-800 font-medium">
-          <strong>Note:</strong> GWA and Behaviour Grade must be based on the student's records from the <strong>last school year</strong>.
-        </p>
-      </div>
-      <!-- GWA -->
-      <div class="grid grid-cols-2 gap-4">
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">GWA <span class="text-gray-400 font-normal">(e.g. 90)</span></label>
-          <input
-            v-model="fulfillForm.gwa"
-            type="number" step="0.01" min="1" max="5"
-            placeholder="e.g. 90"
-            class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-lg px-3 py-2 text-sm outline-none transition-colors"
-          />
-        </div>
-        <!-- Behaviour Grade -->
-        <div>
-          <label class="block text-xs font-semibold text-gray-600 mb-1">Behaviour Grade</label>
-          <BaseSelect
-            v-model="fulfillForm.behaviorGrade"
-            :options="BEHAVIOR_GRADES"
-            placeholder="Select"
-          />
-        </div>
-      </div>
-
-      <!-- Religion -->
-      <div>
-        <label class="block text-xs font-semibold text-gray-600 mb-1">Religion</label>
-        <BaseSelect
-          v-model="fulfillForm.religion"
-          :options="RELIGIONS_LIST"
-          :searchable="true"
-          searchPlaceholder="Search religion..."
-          placeholder="Select Religion"
-        />
-      </div>
-
-      <!-- Baptized & Transferee -->
-      <div class="grid grid-cols-2 gap-4">
-        <div class="flex items-center gap-3 bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3">
-          <input type="checkbox" id="fulfillBaptized" v-model="fulfillForm.isBaptized" class="w-4 h-4 text-[#003399] border-2 border-[#66CCFF] rounded cursor-pointer" />
-          <label for="fulfillBaptized" class="text-sm font-semibold text-gray-700 cursor-pointer">Baptized</label>
-        </div>
-        <div class="flex items-center gap-3 bg-gray-50 border-2 border-gray-100 rounded-xl px-4 py-3">
-          <input type="checkbox" id="fulfillTransferee" v-model="fulfillForm.isTransferee" class="w-4 h-4 text-[#003399] border-2 border-[#66CCFF] rounded cursor-pointer" />
-          <label for="fulfillTransferee" class="text-sm font-semibold text-gray-700 cursor-pointer">Transferee</label>
-        </div>
-      </div>
-
-      <!-- Transfer Date (shown only when Transferee is checked) -->
-      <transition name="slide-down">
-        <div v-if="fulfillForm.isTransferee" class="flex flex-col gap-1.5">
-          <label for="fulfillTransferDate" class="text-xs font-semibold text-gray-600 flex items-center gap-1">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-[#003399]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-            Transfer Date
-            <span class="text-[#003399]">(date student transferred in)</span>
-          </label>
-          <input
-            type="date"
-            id="fulfillTransferDate"
-            v-model="fulfillForm.transferDate"
-            class="w-full border-2 border-[#66CCFF] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/20 transition-all bg-white"
-          />
-        </div>
-      </transition>
-
-      <!-- Notes (read-only) -->
-      <div v-if="fulfillingRequest.notes" class="bg-amber-50 border border-amber-200 rounded-xl p-3">
-        <p class="text-xs font-semibold text-amber-700 mb-1">Student's Note:</p>
-        <p class="text-sm text-amber-800 italic">"{{ fulfillingRequest.notes }}"</p>
-      </div>
-
-      <!-- Actions -->
-      <div class="flex gap-3 pt-2">
-        <button @click="fulfillingRequest = null" class="flex-1 py-2.5 rounded-xl border-2 border-gray-200 text-gray-600 font-semibold hover:bg-gray-50 transition-colors text-sm">Cancel</button>
-        <button
-          @click="handleFulfillRequest"
-          :disabled="isFulfilling || !fulfillForm.gwa || !fulfillForm.behaviorGrade || !fulfillForm.religion || (fulfillForm.isTransferee && !fulfillForm.transferDate)"
-          class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-semibold transition-all text-sm disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-        >
-          <CheckCircle class="w-4 h-4" />
-          {{ isFulfilling ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Save & Fulfill') }}
+        <button type="button" @click="fulfillingRequest = null" aria-label="Close modal" class="rg-modal-close">
+          <X aria-hidden="true" />
         </button>
       </div>
-    </div>
-  </BaseModal>
+    </template>
 
+    <template #default>
+      <div v-if="fulfillingRequest" class="rg-modal-body">
+        <div class="rg-modal-warn rg-modal-warn--amber">
+          <AlertTriangle class="rg-modal-warn-ico" aria-hidden="true" />
+          <p>
+            <strong>Note:</strong> GWA and Behaviour Grade must be based on the student's records from the <strong>last school year</strong>.
+          </p>
+        </div>
+
+        <div class="rg-modal-form-grid">
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">GWA <span class="rg-modal-opt">(e.g. 90)</span></label>
+            <input
+              v-model="fulfillForm.gwa"
+              type="number"
+              step="0.01"
+              min="1"
+              max="5"
+              placeholder="e.g. 90"
+              class="rg-modal-input"
+            />
+          </div>
+
+          <div class="rg-modal-field">
+            <label class="rg-modal-label">Behaviour Grade</label>
+            <BaseSelect
+              v-model="fulfillForm.behaviorGrade"
+              :options="BEHAVIOR_GRADES"
+              placeholder="Select"
+            />
+          </div>
+        </div>
+
+        <div class="rg-modal-field">
+          <label class="rg-modal-label">Religion</label>
+          <BaseSelect
+            v-model="fulfillForm.religion"
+            :options="RELIGIONS_LIST"
+            :searchable="true"
+            searchPlaceholder="Search religion..."
+            placeholder="Select Religion"
+          />
+        </div>
+
+        <div class="rg-modal-form-grid">
+          <label for="fulfillBaptized" class="rg-check-box">
+            <input type="checkbox" id="fulfillBaptized" v-model="fulfillForm.isBaptized" />
+            <span>Baptized</span>
+          </label>
+          <label for="fulfillTransferee" class="rg-check-box">
+            <input type="checkbox" id="fulfillTransferee" v-model="fulfillForm.isTransferee" />
+            <span>Transferee</span>
+          </label>
+        </div>
+
+        <transition name="slide-down">
+          <div v-if="fulfillForm.isTransferee" class="rg-modal-field">
+            <label for="fulfillTransferDate" class="rg-modal-label">
+              Transfer Date <span class="rg-modal-opt">(date student transferred in)</span>
+            </label>
+            <input
+              type="date"
+              id="fulfillTransferDate"
+              v-model="fulfillForm.transferDate"
+              class="rg-modal-input"
+            />
+          </div>
+        </transition>
+
+        <div v-if="fulfillingRequest.notes" class="rg-modal-warn rg-modal-warn--amber">
+          <p><strong>Student's Note:</strong> "{{ fulfillingRequest.notes }}"</p>
+        </div>
+      </div>
+    </template>
+
+    <template #footer>
+      <div class="rg-modal-foot" v-if="fulfillingRequest">
+        <button type="button" @click="fulfillingRequest = null" class="rg-modal-btn rg-modal-btn--ghost">
+          Cancel
+        </button>
+        <button
+          type="button"
+          @click="handleFulfillRequest"
+          :disabled="isFulfilling || !fulfillForm.gwa || !fulfillForm.behaviorGrade || !fulfillForm.religion || (fulfillForm.isTransferee && !fulfillForm.transferDate)"
+          class="rg-modal-btn rg-modal-btn--brand"
+        >
+          <CheckCircle aria-hidden="true" />
+          <span>{{ isFulfilling ? 'Saving…' : (isEditMode ? 'Save Changes' : 'Save & Fulfill') }}</span>
+        </button>
+      </div>
+    </template>
+  </BaseModal>
 </template>
 
 <style scoped>
+.rg-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  position: relative;
+  min-height: 100%;
+  font-family: var(--body);
+  color: var(--fg);
+  background: radial-gradient(900px 420px at 88% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.78), rgba(255, 255, 255, 0.65));
+}
+
+.rg-watermark-sticky {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.rg-watermark-frame {
+  height: calc(100vh - 80px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.rg-watermark-frame img {
+  width: min(56vw, 460px);
+  height: min(56vw, 460px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.rg-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 20px 16px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rg-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 14px 32px rgba(15, 27, 61, 0.05);
+  overflow: hidden;
+}
+
+.rg-card-head {
+  padding: 18px 22px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.rg-card-head--amber {
+  background: #fffbeb;
+  border-bottom-color: #fde68a;
+}
+
+.rg-card-head--green {
+  background: #f0fdf4;
+  border-bottom-color: #bbf7d0;
+}
+
+.rg-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ico--sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+
+.ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.ico--gold { background: var(--gold); color: #1a1300; }
+.ico--blue { background: #ffffff; border: 1px solid var(--line); color: var(--brand); }
+.ico--amber { background: #fef3c7; color: #b45309; }
+.ico--green { background: #dcfce7; color: #15803d; }
+
+.rg-card-head h1,
+.rg-card-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.22rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.rg-sub {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.rg-head-badges,
+.rg-head-actions,
+.rg-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rg-mt-xs {
+  margin-top: 6px;
+}
+
+.rg-ml-auto {
+  margin-left: auto;
+}
+
+.rg-head-search {
+  width: 100%;
+  max-width: 340px;
+}
+
+.rg-file-label {
+  cursor: pointer;
+}
+
+.rg-file-input {
+  display: none;
+}
+
+.rg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-family: var(--body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.rg-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.rg-btn--sm {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 0.78rem;
+}
+
+.rg-btn--xs {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 0.74rem;
+}
+
+.rg-btn--brand {
+  background: var(--brand);
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.rg-btn--brand:hover {
+  background: var(--brand-h);
+  transform: translateY(-1px);
+}
+
+.rg-btn--green {
+  background: #16a34a;
+  border: 0;
+  color: #ffffff;
+}
+
+.rg-btn--green:hover {
+  background: #15803d;
+}
+
+.rg-btn--gold {
+  background: var(--gold);
+  border: 0;
+  color: #1a1300;
+}
+
+.rg-btn--gold:hover {
+  background: #e5aa00;
+}
+
+.rg-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid var(--line);
+  color: var(--fg);
+}
+
+.rg-btn--ghost:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.rg-btn--danger {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+}
+
+.rg-btn--danger:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Inline Add Student Form */
+.rg-add-form {
+  padding: 20px 22px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rg-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.rg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rg-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.rg-label-hint {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.rg-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.9rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.rg-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.rg-input--disabled {
+  background: #f1f5f9;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.rg-field-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.rg-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.rg-card-body {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Search */
+.rg-search-wrap {
+  position: relative;
+}
+
+.rg-search-ico {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.rg-search-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px 8px 40px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.88rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.rg-search-input--clear {
+  padding-right: 36px;
+}
+
+.rg-search-input--sm {
+  min-height: 36px;
+  font-size: 0.84rem;
+}
+
+.rg-search-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.rg-search-clear {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px;
+}
+
+.rg-search-clear svg {
+  width: 15px;
+  height: 15px;
+}
+
+.rg-search-meta {
+  margin: -4px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* Grade & Section Accordions */
+.rg-grade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rg-grade-card {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.rg-grade-head {
+  width: 100%;
+  padding: 13px 18px;
+  background: var(--soft);
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.rg-grade-head:hover {
+  background: #e4eeff;
+}
+
+.rg-grade-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.rg-grade-ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-grade-title {
+  margin: 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 0.98rem;
+  color: var(--fg);
+}
+
+.rg-grade-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.rg-chevron-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+}
+
+.rg-chevron {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.25s ease;
+}
+
+.rg-chevron--rot {
+  transform: rotate(180deg);
+}
+
+.rg-collapse {
+  display: grid;
+  transition: grid-template-rows 0.35s ease, opacity 0.25s ease;
+}
+
+.rg-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+}
+
+.rg-grade-scroll {
+  max-height: 60vh;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.rg-grade-search {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e7edf7;
+}
+
+.rg-sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.rg-section-block {
+  border-bottom: 1px solid #e7edf7;
+}
+
+.rg-section-block:last-child {
+  border-bottom: 0;
+}
+
+.rg-sec-head {
+  width: 100%;
+  padding: 11px 18px;
+  background: #f8fafc;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.rg-sec-head:hover {
+  background: #f1f5f9;
+}
+
+.rg-sec-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rg-sec-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+}
+
+.rg-sec-ico svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-sec-title {
+  margin: 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.rg-sec-sub {
+  margin: 1px 0 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.rg-adv-name {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.rg-adv-none {
+  font-style: italic;
+}
+
+/* Tables */
+.rg-table-wrap {
+  display: none;
+  overflow-x: auto;
+}
+
+.rg-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.rg-table thead tr {
+  background: rgba(238, 244, 255, 0.55);
+  border-bottom: 1px solid var(--line);
+}
+
+.rg-table th {
+  padding: 11px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.th-center, .td-center { text-align: center; }
+.th-right, .td-right { text-align: right; }
+
+.rg-table tbody tr {
+  border-bottom: 1px solid #e7edf7;
+  transition: background-color 0.14s ease;
+}
+
+.rg-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.rg-table tbody tr:hover {
+  background: rgba(238, 244, 255, 0.5);
+}
+
+.rg-table td {
+  padding: 12px 14px;
+  vertical-align: middle;
+  font-size: 0.84rem;
+}
+
+.rg-id-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rg-name-cell {
+  margin: 0;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--fg);
+}
+
+.rg-id-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.rg-muted-cell {
+  color: var(--muted);
+}
+
+.rg-num-cell {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-notes-cell {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.rg-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.rg-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: 1px solid;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.rg-icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-icon-btn--view { background: var(--soft); border-color: #c7d9f8; color: var(--brand); }
+.rg-icon-btn--view:hover { background: var(--brand); border-color: var(--brand); color: #ffffff; }
+.rg-icon-btn--edit { background: #f8fafc; border-color: var(--line); color: var(--fg); }
+.rg-icon-btn--edit:hover { background: var(--brand); border-color: var(--brand); color: #ffffff; }
+.rg-icon-btn--del { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+.rg-icon-btn--del:hover { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+
+.rg-act-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid;
+  cursor: pointer;
+}
+
+.rg-act-pill svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rg-act-pill--green {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.rg-act-pill--green:hover {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+/* Mobile List */
+.rg-mobile-list {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rg-mobile-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rg-mobile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rg-mobile-date {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.rg-quote {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-style: italic;
+}
+
+.rg-quote--amber {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+}
+
+.rg-empty {
+  padding: 44px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.rg-empty-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.rg-empty-ico--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.rg-empty-ico svg {
+  width: 24px;
+  height: 24px;
+}
+
+.rg-empty h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.rg-empty p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+@media (min-width: 640px) {
+  .rg-inner {
+    padding: 22px 24px 40px;
+  }
+  .rg-form-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .rg-table-wrap {
+    display: block;
+  }
+  .rg-mobile-list {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .rg-inner {
+    padding: 24px 28px 44px;
+  }
+}
+
 .fade-enter-active, .fade-leave-active { transition: opacity 0.25s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
-.slide-right-enter-active, .slide-right-leave-active { transition: transform 0.3s ease; }
-.slide-right-enter-from, .slide-right-leave-to { transform: translateX(100%); }
 .slide-down-enter-active, .slide-down-leave-active { transition: all 0.25s ease; overflow: hidden; }
 .slide-down-enter-from, .slide-down-leave-to { opacity: 0; transform: translateY(-6px); max-height: 0; }
 .slide-down-enter-to, .slide-down-leave-from { opacity: 1; transform: translateY(0); max-height: 120px; }
 
 @media (min-width: 640px) {
-  .info-table-desktop {
-    display: block !important;
-  }
-  .info-cards-mobile {
-    display: none !important;
-  }
+  .info-table-desktop { display: block !important; }
+  .info-cards-mobile { display: none !important; }
 }
 
 @media (max-width: 639.98px) {
-  .info-table-desktop {
-    display: none !important;
-  }
-  .info-cards-mobile {
-    display: block !important;
-  }
-}
-
-.btn-fill-info {
-  background-color: #eff6ff !important;
-  color: #003399 !important;
-  border: 1.5px solid #bfdbfe !important;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-}
-
-.btn-fill-info:hover {
-  background-color: #003399 !important;
-  color: #ffffff !important;
-  border-color: #003399 !important;
-  box-shadow: 0 4px 10px rgba(0, 51, 153, 0.25);
-}
-
-.btn-fill-info:active {
-  background-color: #002266 !important;
-  transform: scale(0.98);
-}
-
-.btn-edit-fulfilled {
-  background-color: #f0fdf4 !important;
-  color: #15803d !important;
-  border: 1.5px solid #86efac !important;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-}
-
-.btn-edit-fulfilled:hover {
-  background-color: #16a34a !important;
-  color: #ffffff !important;
-  border-color: #16a34a !important;
-  box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25);
-}
-
-.btn-edit-fulfilled:active {
-  background-color: #15803d !important;
-  transform: scale(0.98);
-}
-
-/* Action Button Base and Hover Styles */
-.btn-action-view {
-  background-color: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-}
-.btn-action-view:hover {
-  background-color: #2563eb !important;
-  color: #ffffff !important;
-  border-color: #2563eb !important;
-}
-.btn-action-view:hover :deep(svg),
-.btn-action-view:hover svg {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
-}
-
-.btn-action-edit {
-  background-color: rgba(102, 204, 255, 0.2);
-  color: #003399;
-  border: 1px solid #66ccff;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-}
-.btn-action-edit:hover {
-  background-color: #003399 !important;
-  color: #ffffff !important;
-  border-color: #003399 !important;
-}
-.btn-action-edit:hover :deep(svg),
-.btn-action-edit:hover svg {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
-}
-
-.btn-action-delete {
-  background-color: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  cursor: pointer;
-  transition: all 0.2s ease-in-out;
-}
-.btn-action-delete:hover {
-  background-color: #dc2626 !important;
-  color: #ffffff !important;
-  border-color: #dc2626 !important;
-}
-.btn-action-delete:hover :deep(svg),
-.btn-action-delete:hover svg {
-  color: #ffffff !important;
-  stroke: #ffffff !important;
+  .info-table-desktop { display: none !important; }
+  .info-cards-mobile { display: block !important; }
 }
 </style>
+
+<style>
+/* Shared Pills + Modals + Notification Drawer (Teleported) */
+.rg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.rg-pill svg {
+  width: 11px;
+  height: 11px;
+}
+
+.rg-pill--blue { background: #eef4ff; border-color: #c7d9f8; color: #1d4ed8; }
+.rg-pill--pink { background: #fce7f3; border-color: #fbcfe8; color: #9d174d; }
+.rg-pill--green { background: #dcfce7; border-color: #86efac; color: #15803d; }
+.rg-pill--amber { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+.rg-pill--muted { background: #f1f5f9; border-color: #d5deee; color: #475569; }
+
+.rg-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 16px 22px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.rg-modal-head--red {
+  background: #dc2626;
+  border-bottom-color: #fca5a5;
+}
+
+.rg-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rg-modal-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.rg-modal-ico--red {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.rg-modal-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.rg-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.rg-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #dbeafe;
+}
+
+.rg-modal-head--red p {
+  color: #fee2e2;
+}
+
+.rg-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.rg-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.rg-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rg-modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.rg-modal-center {
+  text-align: center;
+  align-items: center;
+}
+
+.rg-modal-adviser {
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: #eef4ff;
+  border: 1px solid #c7d9f8;
+}
+
+.rg-modal-kicker {
+  margin: 0 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #1d4ed8;
+}
+
+.rg-modal-kicker svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rg-modal-adv-name {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.rg-modal-adv-email,
+.rg-modal-adv-sec {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.rg-modal-adv-none {
+  margin: 0;
+  font-size: 0.84rem;
+  font-style: italic;
+  color: #64748b;
+}
+
+.rg-modal-kv-grid,
+.rg-modal-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.rg-modal-kv {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #d5deee;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rg-modal-kv span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.rg-modal-kv b {
+  font-size: 0.86rem;
+  color: #0f1b3d;
+  overflow-wrap: anywhere;
+}
+
+.rg-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rg-modal-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.rg-modal-opt {
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.rg-modal-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1.5px solid #d5deee;
+  border-radius: 11px;
+  background: #f8fafc;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.86rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.rg-modal-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+  background: #ffffff;
+}
+
+.rg-check-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #d5deee;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f1b3d;
+  cursor: pointer;
+}
+
+.rg-check-box input {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-modal-copy {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.rg-code {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #eef4ff;
+  border: 1px solid #c7d9f8;
+  color: #1d4ed8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+}
+
+.rg-modal-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.rg-modal-warn p {
+  margin: 0;
+}
+
+.rg-modal-warn-ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.rg-modal-warn--red { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.rg-modal-warn--amber { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+
+.rg-spinner-box {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #eef4ff;
+  color: #1d4ed8;
+  display: grid;
+  place-items: center;
+}
+
+.rg-spinner-box--red {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.rg-spinner-box svg {
+  width: 26px;
+  height: 26px;
+}
+
+.rg-progress-title {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.rg-progress-sub {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-progress-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: #eef4ff;
+  overflow: hidden;
+}
+
+.rg-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #1d4ed8;
+  transition: width 0.25s ease;
+}
+
+.rg-progress-fill--red {
+  background: #dc2626;
+}
+
+.rg-modal-foot {
+  padding: 14px 22px;
+  background: #f8fafc;
+  border-top: 1px solid #d5deee;
+  display: flex;
+  gap: 10px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.rg-modal-btn {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.rg-modal-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rg-modal-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.rg-modal-btn--brand { background: #1d4ed8; color: #ffffff; border: 0; }
+.rg-modal-btn--ghost { background: #ffffff; color: #0f1b3d; border: 1.5px solid #d5deee; }
+.rg-modal-btn--danger { background: #dc2626; color: #ffffff; border: 0; }
+
+/* Notification & Requests Drawer */
+.rg-drawer {
+  position: fixed;
+  top: 68px;
+  right: 16px;
+  z-index: 50;
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #d5deee;
+  box-shadow: 0 20px 44px rgba(15, 27, 61, 0.16);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.rg-drawer-head {
+  padding: 13px 16px;
+  background: #1d4ed8;
+  border-bottom: 3px solid #f5b700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rg-drawer-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rg-drawer-bell {
+  width: 16px;
+  height: 16px;
+  color: #f5b700;
+  flex: none;
+}
+
+.rg-drawer-head h3 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.rg-drawer-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.rg-drawer-close {
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.rg-drawer-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.rg-drawer-tabs {
+  padding: 8px;
+  background: #eef4ff;
+  border-bottom: 1px solid #d5deee;
+  display: flex;
+  gap: 6px;
+}
+
+.rg-drawer-tab {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.rg-drawer-tab svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rg-drawer-tab--active {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(15, 27, 61, 0.08);
+}
+
+.rg-drawer-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  color: #ffffff;
+}
+
+.rg-drawer-badge--red { background: #dc2626; }
+.rg-drawer-badge--amber { background: #d97706; }
+
+.rg-drawer-body {
+  padding: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rg-drawer-empty {
+  padding: 32px 14px;
+  text-align: center;
+  color: #64748b;
+}
+
+.rg-drawer-empty svg {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 8px;
+  color: #93c5fd;
+}
+
+.rg-drawer-empty-t {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #0f1b3d;
+}
+
+.rg-drawer-empty-s {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+}
+
+.rg-drawer-item {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid #d5deee;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rg-drawer-item--pending {
+  border-color: #fde68a;
+  background: #fffdf5;
+}
+
+.rg-drawer-item--green {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.rg-drawer-item--click {
+  cursor: pointer;
+}
+
+.rg-drawer-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rg-drawer-item-name {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.rg-drawer-item-id,
+.rg-drawer-item-date {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.rg-drawer-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e7edf7;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.rg-drawer-action {
+  width: 100%;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.rg-drawer-action--green {
+  background: #16a34a;
+}
+
+.rg-drawer-action svg {
+  width: 13px;
+  height: 13px;
+}
+
+.rg-drawer-done {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.rg-drawer-done svg {
+  width: 14px;
+  height: 14px;
+}
+
+.rg-drawer-subsec {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rg-drawer-subhead {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+@keyframes rg-spin-anim {
+  to { transform: rotate(360deg); }
+}
+
+.rg-spin {
+  animation: rg-spin-anim 0.9s linear infinite;
+}
+</style>
+
