@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Clock, KeyRound, Send, X, CheckCircle } from 'lucide-vue-next';
+import { Vote, Lock, User, Shield, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, Clock, KeyRound, Send, X, CheckCircle, ArrowLeft } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import BaseModal from './common/BaseModal.vue';
 import { authService } from '../services/authService';
@@ -24,6 +24,7 @@ interface Props {
     section?: string,
     userId?: string
   ) => void;
+  onBack?: () => void;
 }
 
 const props = defineProps<Props>();
@@ -478,7 +479,18 @@ const handleSubmit = async (e: Event) => {
               </button>
             </form>
 
-            <p class="form-footer">{{ copyrightNotice }}</p>
+            <div class="mt-4 flex flex-col items-center gap-2">
+              <button
+                v-if="props.onBack"
+                type="button"
+                @click="props.onBack"
+                class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#003399] hover:text-[#002266] hover:underline transition-colors cursor-pointer bg-transparent border-0 p-1"
+              >
+                <ArrowLeft class="w-3.5 h-3.5" />
+                Back to Home
+              </button>
+              <p class="form-footer" style="margin-top: 0">{{ copyrightNotice }}</p>
+            </div>
           </div>
         </div>
       </div>

@@ -4894,8 +4894,8 @@ button:not(:disabled), a[href], [role='button']:not(:disabled), input[type='butt
    .app-sidebar, .base-modal-*, .phase-indicator-badge
    ========================================================================== */
 
-/* Global narrow-screen safety net */
-html, body { max-width: 100%; overflow-x: hidden; }
+/* Global narrow-screen safety net (use clip so position: sticky headers stay pinned) */
+html, body { max-width: 100%; overflow-x: clip; }
 img, video, canvas, svg { max-width: 100%; }
 h1, h2, h3, h4, p, li, td, th, label, span { overflow-wrap: break-word; }
 table { max-width: 100%; }

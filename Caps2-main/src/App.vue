@@ -31,6 +31,7 @@ import { notificationService } from './services/notificationService';
 import MonitoringDashboard from './components/MonitoringDashboard.vue';
 import CandidateManagement from './components/CandidateManagement.vue';
 import AdminLayout from './components/AdminLayout.vue';
+import LandingPage from './components/LandingPage.vue';
 import LoginPage from './components/LoginPage.vue';
 import SubAdminManagement from './components/SubAdminManagement.vue';
 import PasswordManagement from './components/PasswordManagement.vue';
@@ -177,6 +178,17 @@ function restoreSession() {
 // -----------------------------------
 
 const isLoggedIn = ref(false);
+const showLoginPage = ref(false);
+
+const openLoginPage = () => {
+  showLoginPage.value = true;
+  window.scrollTo({ top: 0 });
+};
+
+const openLandingPage = () => {
+  showLoginPage.value = false;
+  window.scrollTo({ top: 0 });
+};
 const userRole = ref<UserRole>(null);
 const activeModule = ref<Module>('pre-election');
 const userName = ref('');
@@ -656,6 +668,7 @@ const handleLogout = async () => {
   // Log before clearing state so we still have actor info
   activityLogService.log(userName.value || 'Unknown', userRole.value || 'admin', 'LOGOUT', `Logged out from the system`);
   isLoggedIn.value = false;
+  showLoginPage.value = false;
   userRole.value = null;
   userName.value = '';
   activeModule.value = 'home';
@@ -785,8 +798,12 @@ const shouldShowMaintenance = computed(() => {
   <!-- Maintenance Mode Screen (activates on Vercel when enabled) -->
   <MaintenancePage v-if="shouldShowMaintenance" />
 
+  <div v-else-if="!isLoggedIn && !showLoginPage">
+    <LandingPage @sign-in="openLoginPage" />
+  </div>
+
   <div v-else-if="!isLoggedIn">
-    <LoginPage @login="handleLogin" />
+    <LoginPage @login="handleLogin" @back="openLandingPage" />
   </div>
 
   <div v-else-if="userRole === 'admin' || userRole === 'teacher' || userRole === 'principal' || userRole === 'registrar' || userRole === 'studentaffair'">
