@@ -535,7 +535,7 @@ onUnmounted(() => {
   height: min(68vw, 540px);
   max-width: none;
   object-fit: contain;
-  opacity: 0.10;
+  opacity: 0.20;
 }
 
 main {
