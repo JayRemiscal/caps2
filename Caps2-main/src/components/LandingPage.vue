@@ -23,11 +23,13 @@ const navRef = ref<HTMLElement | null>(null);
 const featuresRef = ref<HTMLElement | null>(null);
 const howRef = ref<HTMLElement | null>(null);
 const rolesRef = ref<HTMLElement | null>(null);
+const aboutRef = ref<HTMLElement | null>(null);
 
 const navItems = [
   { id: 'features', label: 'Features' },
   { id: 'how', label: 'How it works' },
   { id: 'roles', label: 'Who it\u2019s for' },
+  { id: 'about', label: 'About us' },
 ];
 
 let navLocked = false;
@@ -41,6 +43,7 @@ const getSectionEls = (): (HTMLElement | null)[] => [
   featuresRef.value,
   howRef.value,
   rolesRef.value,
+  aboutRef.value,
 ];
 
 const placeIndicator = (index: number, instant = false) => {
@@ -203,6 +206,9 @@ onUnmounted(() => {
 
 <template>
   <div ref="rootRef" :class="['landing-root', { 'reveal-ready': revealReady }]">
+    <div class="bg-watermark" aria-hidden="true">
+      <img :src="mmaLogo" alt="" />
+    </div>
     <header :class="{ scrolled: isScrolled }">
       <div class="wrap bar">
         <a class="brand" href="#top" aria-label="CeSA Election System, home" @click.prevent="scrollToTop">
@@ -386,6 +392,82 @@ onUnmounted(() => {
         </div>
       </section>
 
+      <section ref="aboutRef" class="s alt" id="about">
+        <div class="wrap">
+          <p class="kick">About us</p>
+          <h2>Built for Mindanao Mission Academy</h2>
+          <p class="intro">
+            Designed to modernize student council elections with speed, accuracy, and transparency across every phase.
+          </p>
+          <div class="grid g2">
+            <div class="card about-card">
+              <div class="about-head">
+                <span class="ico">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                  </svg>
+                </span>
+                <div>
+                  <span class="about-tag">About the Website</span>
+                  <h3>CeSA Election System</h3>
+                </div>
+              </div>
+              <p>
+                The official web-based election platform for the Central Student Assembly (CeSA) at Mindanao Mission Academy.
+                It replaces manual paper ballots and hand counting with online candidacy filing, eligibility checks,
+                email OTP voter verification, automated vote tallying, and official election reports.
+              </p>
+              <div class="meta-pills">
+                <span>Candidacy &amp; Screening</span>
+                <span>Email OTP Verification</span>
+                <span>Automated Tally &amp; Reports</span>
+              </div>
+            </div>
+
+            <div class="card about-card">
+              <div class="about-head">
+                <span class="ico ico-blue">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </span>
+                <div>
+                  <span class="about-tag">The Developers</span>
+                  <h3>Capstone Development Team</h3>
+                </div>
+              </div>
+              <p>
+                Developed as an ITE192 Capstone Project by Bachelor of Science in Information Technology (BSIT 4-A)
+                students from Mindanao State University at Naawan.
+              </p>
+              <ul class="dev-list">
+                <li>
+                  <span class="dev-avatar">IG</span>
+                  <div>
+                    <b>Ivan Carl M. Graciano</b>
+                    <span>BSIT 4-A · MSU at Naawan</span>
+                  </div>
+                </li>
+                <li>
+                  <span class="dev-avatar">JR</span>
+                  <div>
+                    <b>Jay A. Remiscal</b>
+                    <span>BSIT 4-A · MSU at Naawan</span>
+                  </div>
+                </li>
+                <li>
+                  <span class="dev-avatar">PS</span>
+                  <div>
+                    <b>Pya Sue M. Sacay</b>
+                    <span>BSIT 4-A · MSU at Naawan</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <div class="wrap">
         <div class="band">
           <h2>Ready to make your vote count?</h2>
@@ -435,6 +517,30 @@ onUnmounted(() => {
   color: var(--fg);
   background: var(--bg);
   min-height: 100vh;
+  position: relative;
+}
+
+.bg-watermark {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.bg-watermark img {
+  width: min(68vw, 540px);
+  height: min(68vw, 540px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.10;
+}
+
+main {
+  position: relative;
+  z-index: 1;
 }
 
 .landing-root *,
@@ -539,6 +645,7 @@ nav.links a {
   color: var(--fg);
   text-decoration: none;
   font-weight: 500;
+  white-space: nowrap;
   transition: color 0.2s, background 0.2s;
 }
 
@@ -631,7 +738,8 @@ nav.links a[aria-current] {
 
 /* Hero */
 .hero {
-  background: radial-gradient(900px 480px at 85% 0%, #d6e6ff 0%, transparent 65%), linear-gradient(180deg, var(--soft), #fff);
+  background: radial-gradient(900px 480px at 85% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.75), rgba(255, 255, 255, 0.55));
   padding: 44px 0 56px;
 }
 
@@ -869,7 +977,7 @@ h2 {
 }
 
 .alt {
-  background: var(--soft);
+  background: rgba(238, 244, 255, 0.78);
 }
 
 .step {
@@ -917,6 +1025,103 @@ h2 {
   margin: 0;
 }
 
+/* About Us */
+.about-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.about-head .ico {
+  margin: 0;
+  flex: none;
+}
+
+.ico-blue {
+  background: var(--soft);
+  color: var(--brand);
+}
+
+.about-tag {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--brand);
+  margin-bottom: 2px;
+}
+
+.about-head h3 {
+  margin: 0;
+}
+
+.meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.meta-pills span {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--brand);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.dev-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.dev-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+
+.dev-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font: 700 0.85rem var(--head);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.dev-list b {
+  display: block;
+  font-family: var(--head);
+  font-size: 0.98rem;
+  line-height: 1.2;
+  color: var(--fg);
+}
+
+.dev-list li > div span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 /* CTA Band */
 .band {
   background: linear-gradient(135deg, #153fb8, var(--sky));
@@ -924,7 +1129,7 @@ h2 {
   border-radius: 28px;
   padding: 40px 24px;
   text-align: center;
-  margin: 0 0 64px;
+  margin: 48px 0 64px;
 }
 
 .band h2 {
@@ -938,6 +1143,9 @@ h2 {
 }
 
 footer {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.9);
   border-top: 1px solid var(--line);
   padding: 28px 0 36px;
   color: var(--muted);
@@ -959,6 +1167,9 @@ footer .brand b {
 @media (min-width: 640px) {
   .brand span {
     display: block;
+  }
+  .grid.g2 {
+    grid-template-columns: repeat(2, 1fr);
   }
   .grid.g3 {
     grid-template-columns: repeat(3, 1fr);
