@@ -516,7 +516,8 @@ onUnmounted(() => {
   line-height: 1.6;
   color: var(--fg);
   background: var(--bg);
-  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
   position: relative;
 }
 
@@ -563,9 +564,14 @@ main {
 
 .wrap {
   width: 100%;
-  max-width: 1120px;
+  max-width: none;
+  margin: 0;
+  padding: 0 16px;
+}
+
+main .wrap {
+  max-width: 1160px;
   margin: 0 auto;
-  padding: 0 20px;
 }
 
 h1,
@@ -740,12 +746,12 @@ nav.links a[aria-current] {
 .hero {
   background: radial-gradient(900px 480px at 85% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
     linear-gradient(180deg, rgba(238, 244, 255, 0.75), rgba(255, 255, 255, 0.55));
-  padding: 44px 0 56px;
+  padding: 28px 0 40px;
 }
 
 .hero .wrap {
   display: grid;
-  gap: 40px;
+  gap: 32px;
   align-items: center;
 }
 
@@ -771,9 +777,9 @@ nav.links a[aria-current] {
 }
 
 h1 {
-  font-size: clamp(2.25rem, 7vw, 3.75rem);
+  font-size: clamp(2rem, 5.2vw, 3.5rem);
   font-weight: 700;
-  margin: 18px 0 16px;
+  margin: 14px 0 14px;
   color: #0b2a8a;
 }
 
@@ -808,11 +814,10 @@ h1 em {
 /* Ballot Mock */
 .ballot {
   background: #fff;
-  border: 1px solid var(--line);
+  border: 1.5px solid #c7d9f8;
   border-radius: 24px;
   padding: 22px;
-  box-shadow: 0 24px 60px rgba(29, 78, 216, 0.18);
-  border-top: 5px solid var(--gold);
+  box-shadow: 0 24px 60px rgba(29, 78, 216, 0.16);
   max-width: 440px;
   width: 100%;
   justify-self: center;
@@ -1173,6 +1178,9 @@ footer .brand span {
 }
 
 @media (min-width: 640px) {
+  .wrap {
+    padding: 0 24px;
+  }
   .brand span {
     display: block;
   }
@@ -1191,15 +1199,57 @@ footer .brand span {
   nav.links {
     display: flex;
   }
+  .wrap {
+    padding: 0 36px;
+  }
   .hero {
-    padding: 72px 0 88px;
+    min-height: calc(100dvh - 75px);
+    display: flex;
+    align-items: center;
+    padding: clamp(24px, 4.5vh, 52px) 0;
   }
   .hero .wrap {
-    grid-template-columns: 1.1fr 0.9fr;
-    gap: 56px;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(32px, 4vw, 64px);
   }
+  .hero .wrap > div:last-child {
+    justify-self: end;
+    width: 100%;
+    max-width: 440px;
+  }
+}
+
+@media (min-width: 1200px) {
   .wrap {
-    padding: 0 32px;
+    padding: 0 48px;
+  }
+}
+
+@media (max-height: 760px) and (min-width: 900px) {
+  .hero {
+    padding: 20px 0 28px;
+  }
+  h1 {
+    font-size: clamp(1.95rem, 4.2vw, 3.1rem);
+    margin: 12px 0;
+  }
+  .lead {
+    font-size: 1.05rem;
+    margin-bottom: 20px;
+  }
+  .ballot {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand b {
+    font-size: 0.96rem;
+  }
+  .btn.sm {
+    padding: 0 14px;
+    min-height: 40px;
+    font-size: 0.9rem;
   }
 }
 

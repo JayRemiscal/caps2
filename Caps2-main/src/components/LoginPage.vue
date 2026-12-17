@@ -404,7 +404,6 @@ const handleSubmit = async (e: Event) => {
           <div class="auth-card">
             <div class="auth-card-top">
               <span class="chip">Portal Sign In</span>
-              <span class="chip">AY {{ currentAcademicYear }}</span>
             </div>
 
             <div class="auth-header">
@@ -678,6 +677,7 @@ const handleSubmit = async (e: Event) => {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
   position: relative;
 }
 
@@ -718,9 +718,9 @@ const handleSubmit = async (e: Event) => {
 
 .wrap {
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 0 20px;
+  max-width: none;
+  margin: 0;
+  padding: 0 16px;
 }
 
 h1,
@@ -844,20 +844,25 @@ h2 {
 
 /* Main */
 .login-main {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
-  padding: 16px 0;
+  padding: clamp(12px, 2vh, 24px) 0;
   position: relative;
   z-index: 1;
   background: radial-gradient(900px 480px at 85% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
     linear-gradient(180deg, rgba(238, 244, 255, 0.75), rgba(255, 255, 255, 0.55));
 }
 
+.wrap.login-grid {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
 .login-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 32px;
+  gap: 24px;
   align-items: center;
 }
 
@@ -890,9 +895,9 @@ h2 {
 }
 
 .login-info h1 {
-  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-size: clamp(1.85rem, 3.2vw, 2.75rem);
   font-weight: 700;
-  margin: 14px 0 10px;
+  margin: 12px 0 8px;
   color: #0b2a8a;
 }
 
@@ -902,10 +907,10 @@ h2 {
 }
 
 .lead {
-  font-size: 1.02rem;
+  font-size: 0.98rem;
   color: var(--muted);
   max-width: 34em;
-  margin: 0 0 20px;
+  margin: 0 0 16px;
 }
 
 .pillar-list {
@@ -913,7 +918,7 @@ h2 {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   max-width: 440px;
 }
@@ -967,7 +972,7 @@ h2 {
   background: rgba(255, 255, 255, 0.97);
   border: 1px solid var(--line);
   border-radius: 22px;
-  padding: 22px 20px;
+  padding: 20px;
   box-shadow: 0 24px 60px rgba(29, 78, 216, 0.14);
   max-width: 440px;
   width: 100%;
@@ -979,7 +984,7 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .chip {
@@ -992,11 +997,11 @@ h2 {
 }
 
 .auth-header {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .auth-header h2 {
-  font-size: 1.6rem;
+  font-size: 1.48rem;
   font-weight: 700;
   color: var(--fg);
   margin-bottom: 4px;
@@ -1101,7 +1106,7 @@ h2 {
 .form-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .field {
@@ -1265,9 +1270,9 @@ footer {
   z-index: 1;
   background: rgba(255, 255, 255, 0.9);
   border-top: 1px solid var(--line);
-  padding: 12px 0;
+  padding: 10px 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
 }
 
 footer .wrap {
@@ -1296,30 +1301,88 @@ footer .brand span {
 }
 
 @media (min-width: 640px) {
+  .wrap {
+    padding: 0 24px;
+  }
   .brand span {
     display: block;
   }
   .auth-card {
-    padding: 24px 28px;
+    padding: 22px 26px;
   }
 }
 
 @media (min-width: 900px) {
   .wrap {
-    padding: 0 32px;
+    padding: 0 36px;
   }
   .login-main {
-    padding: 16px 0;
+    padding: clamp(12px, 2vh, 20px) 0;
   }
   .login-grid {
-    grid-template-columns: 1.08fr 0.92fr;
-    gap: 48px;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(32px, 4vw, 64px);
   }
   .login-info {
     display: flex;
   }
   .auth-card {
     margin: 0 0 0 auto;
+  }
+}
+
+@media (min-width: 1200px) {
+  .wrap {
+    padding: 0 48px;
+  }
+}
+
+@media (max-height: 700px) and (min-width: 900px) {
+  .bar {
+    min-height: 54px;
+  }
+  .brand img {
+    width: 36px;
+    height: 36px;
+  }
+  .login-main {
+    padding: 8px 0;
+  }
+  .login-info h1 {
+    font-size: clamp(1.7rem, 2.8vw, 2.3rem);
+    margin: 8px 0 6px;
+  }
+  .lead {
+    font-size: 0.92rem;
+    margin-bottom: 12px;
+  }
+  .pillar-list {
+    gap: 8px;
+  }
+  .pillar-list .ico {
+    width: 38px;
+    height: 38px;
+  }
+  .auth-card {
+    padding: 16px 22px;
+  }
+  .auth-header {
+    margin-bottom: 10px;
+  }
+  .auth-header h2 {
+    font-size: 1.35rem;
+  }
+  .form-body {
+    gap: 10px;
+  }
+  .field-input {
+    min-height: 40px;
+  }
+  .submit-btn {
+    min-height: 42px;
+  }
+  footer {
+    padding: 8px 0;
   }
 }
 
