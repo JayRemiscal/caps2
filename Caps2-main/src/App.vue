@@ -177,16 +177,38 @@ function restoreSession() {
 }
 // -----------------------------------
 
+const LOGIN_VIEW_KEY = 'app_show_login';
+
+function getSavedLoginView(): boolean {
+  try {
+    return sessionStorage.getItem(LOGIN_VIEW_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setSavedLoginView(show: boolean) {
+  try {
+    if (show) {
+      sessionStorage.setItem(LOGIN_VIEW_KEY, '1');
+    } else {
+      sessionStorage.removeItem(LOGIN_VIEW_KEY);
+    }
+  } catch {}
+}
+
 const isLoggedIn = ref(false);
-const showLoginPage = ref(false);
+const showLoginPage = ref(getSavedLoginView());
 
 const openLoginPage = () => {
   showLoginPage.value = true;
+  setSavedLoginView(true);
   window.scrollTo({ top: 0 });
 };
 
 const openLandingPage = () => {
   showLoginPage.value = false;
+  setSavedLoginView(false);
   window.scrollTo({ top: 0 });
 };
 const userRole = ref<UserRole>(null);
@@ -641,6 +663,8 @@ const handleLogin = (role: 'voter' | 'admin' | 'teacher' | 'principal' | 'regist
   userSection.value = section || '';
   currentStudentPhoto.value = '';
   isLoggedIn.value = true;
+  showLoginPage.value = false;
+  setSavedLoginView(false);
 
   // Load student photo after login
   if (role === 'voter' && studentId) {
@@ -669,6 +693,7 @@ const handleLogout = async () => {
   activityLogService.log(userName.value || 'Unknown', userRole.value || 'admin', 'LOGOUT', `Logged out from the system`);
   isLoggedIn.value = false;
   showLoginPage.value = false;
+  setSavedLoginView(false);
   userRole.value = null;
   userName.value = '';
   activeModule.value = 'home';

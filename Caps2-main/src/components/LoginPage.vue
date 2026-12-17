@@ -325,76 +325,97 @@ const handleSubmit = async (e: Event) => {
 
 <template>
   <div class="login-root">
-    <!-- Animated background orbs -->
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
+    <div class="bg-watermark" aria-hidden="true">
+      <img :src="mmaLogo" alt="" />
+    </div>
 
-    <div class="login-grid">
-
-      <!-- Left: Branding (desktop only) -->
-      <div class="login-brand">
-        <div class="brand-logo-wrap">
-          <img :src="mmaLogo" alt="MMA Logo" class="brand-logo" />
-        </div>
-        <div>
-          <h1 class="brand-title">CeSA Election<br/>System</h1>
-          <p class="brand-sub">Central Student Assembly · Mindanao Mission Academy</p>
-        </div>
-        <div class="brand-divider"></div>
-        <div class="brand-features">
-          <div class="brand-feature">
-            <div class="feat-icon"><Vote class="feat-svg" /></div>
-            <div>
-              <p class="feat-title">Secure Voting</p>
-              <p class="feat-desc">Your vote is anonymous and securely recorded</p>
-            </div>
-          </div>
-          <div class="brand-feature">
-            <div class="feat-icon"><Shield class="feat-svg" /></div>
-            <div>
-              <p class="feat-title">Fair &amp; Transparent</p>
-              <p class="feat-desc">Every vote counts equally in our democratic process</p>
-            </div>
-          </div>
-          <div class="brand-feature">
-            <div class="feat-icon"><User class="feat-svg" /></div>
-            <div>
-              <p class="feat-title">Role-Based Access</p>
-              <p class="feat-desc">Each user sees only what their role permits</p>
-            </div>
-          </div>
-        </div>
-        <p class="brand-year">Academic Year {{ currentAcademicYear }}</p>
-      </div>
-
-      <!-- Right: Login Form -->
-      <div class="login-form-col">
-        <!-- Mobile logo -->
-        <div class="mobile-logo">
-          <div class="mobile-logo-ring">
-            <img :src="mmaLogo" alt="MMA Logo" class="mobile-logo-img" />
-          </div>
+    <header class="login-header">
+      <div class="wrap bar">
+        <a
+          v-if="props.onBack"
+          href="#home"
+          class="brand"
+          aria-label="CeSA Election System, back to home"
+          @click.prevent="props.onBack()"
+        >
+          <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
           <div>
-            <h1 class="mobile-logo-title">CeSA Election System</h1>
-            <p class="mobile-logo-sub">Mindanao Mission Academy</p>
+            <b>CeSA Election System</b>
+            <span>Mindanao Mission Academy</span>
+          </div>
+        </a>
+        <div v-else class="brand">
+          <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
+          <div>
+            <b>CeSA Election System</b>
+            <span>Mindanao Mission Academy</span>
           </div>
         </div>
 
-        <div class="form-card">
-          <!-- Shimmer accent bar -->
-          <div class="card-accent-bar"></div>
+        <button
+          v-if="props.onBack"
+          type="button"
+          class="btn sm ghost"
+          @click="props.onBack()"
+        >
+          <ArrowLeft class="btn-ico" aria-hidden="true" />
+          <span>Back to Home</span>
+        </button>
+      </div>
+    </header>
 
-          <div class="card-body">
-            <div class="form-header">
-              <h2 class="form-title">Welcome Back</h2>
-              <p class="form-sub">Sign in with your credentials to continue</p>
+    <main class="login-main">
+      <div class="wrap login-grid">
+        <!-- Left: Context & Trust Pillars (desktop) -->
+        <section class="login-info" aria-label="Election Portal Information">
+          <span class="ay-pill"><i aria-hidden="true"></i>Academic Year {{ currentAcademicYear }}</span>
+          <h1>Sign in to <em>CeSA Election</em></h1>
+          <p class="lead">
+            Access the Central Student Assembly voting portal, candidacy management, and election dashboards at Mindanao Mission Academy.
+          </p>
+
+          <ul class="pillar-list">
+            <li>
+              <span class="ico" aria-hidden="true"><Vote /></span>
+              <div>
+                <b>Secure voting</b>
+                <span>Your vote is anonymous and securely recorded.</span>
+              </div>
+            </li>
+            <li>
+              <span class="ico" aria-hidden="true"><Shield /></span>
+              <div>
+                <b>Fair &amp; transparent</b>
+                <span>Every vote counts equally in our democratic process.</span>
+              </div>
+            </li>
+            <li>
+              <span class="ico" aria-hidden="true"><User /></span>
+              <div>
+                <b>Role-based access</b>
+                <span>Each user sees only what their role permits.</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Right: Sign-In Card -->
+        <div class="login-form-col">
+          <div class="auth-card">
+            <div class="auth-card-top">
+              <span class="chip">Portal Sign In</span>
+              <span class="chip">AY {{ currentAcademicYear }}</span>
+            </div>
+
+            <div class="auth-header">
+              <h2>Welcome Back</h2>
+              <p class="auth-sub">Sign in with your credentials to continue.</p>
             </div>
 
             <!-- Rate Limit Lockout Banner -->
-            <div v-if="rateLimitStatus.isBlocked" class="lockout-banner">
+            <div v-if="rateLimitStatus.isBlocked" class="lockout-banner" role="alert">
               <div class="lockout-badge">
-                <Clock class="w-4 h-4 animate-pulse text-amber-700" />
+                <Clock class="lockout-ico" aria-hidden="true" />
                 <span>Rate Limit Lockout</span>
               </div>
               <p class="lockout-title">Too Many Failed Attempts</p>
@@ -408,18 +429,19 @@ const handleSubmit = async (e: Event) => {
             </div>
 
             <!-- Error -->
-            <div v-else-if="error" class="form-error">
-              <AlertCircle class="error-icon" />
+            <div v-else-if="error" class="form-error" role="alert">
+              <AlertCircle class="error-icon" aria-hidden="true" />
               <span>{{ error }}</span>
             </div>
 
             <form @submit="handleSubmit" class="form-body">
               <!-- Identifier -->
               <div class="field">
-                <label class="field-label">Email or Student ID</label>
+                <label class="field-label" for="login-identifier">Email or Student ID</label>
                 <div class="field-wrap">
-                  <User class="field-icon" />
+                  <User class="field-icon" aria-hidden="true" />
                   <input
+                    id="login-identifier"
                     v-model="identifier"
                     type="text"
                     class="field-input"
@@ -433,10 +455,11 @@ const handleSubmit = async (e: Event) => {
 
               <!-- Password -->
               <div class="field">
-                <label class="field-label">Password</label>
+                <label class="field-label" for="login-password">Password</label>
                 <div class="field-wrap">
-                  <Lock class="field-icon" />
+                  <Lock class="field-icon" aria-hidden="true" />
                   <input
+                    id="login-password"
                     v-model="password"
                     :type="showPw ? 'text' : 'password'"
                     class="field-input field-input--pw"
@@ -445,21 +468,27 @@ const handleSubmit = async (e: Event) => {
                     autocomplete="current-password"
                     :disabled="isLoading || rateLimitStatus.isBlocked"
                   />
-                  <button type="button" class="pw-toggle" @click="showPw = !showPw" tabindex="-1" :disabled="rateLimitStatus.isBlocked">
-                    <EyeOff v-if="showPw" class="pw-toggle-icon" />
-                    <Eye v-else class="pw-toggle-icon" />
+                  <button
+                    type="button"
+                    class="pw-toggle"
+                    :aria-label="showPw ? 'Hide password' : 'Show password'"
+                    @click="showPw = !showPw"
+                    :disabled="rateLimitStatus.isBlocked"
+                  >
+                    <EyeOff v-if="showPw" class="pw-toggle-icon" aria-hidden="true" />
+                    <Eye v-else class="pw-toggle-icon" aria-hidden="true" />
                   </button>
                 </div>
+
                 <div class="field-subtext-row">
                   <p class="field-hint">
-                    <CheckCircle2 class="hint-icon" />
-                    <span>Default password for students is your Student ID</span>
+                    <CheckCircle2 class="hint-icon" aria-hidden="true" />
+                    <span>Default student password is your Student ID</span>
                   </p>
                   <button
                     type="button"
                     @click="openForgotModal"
                     class="forgot-link"
-                    tabindex="-1"
                   >
                     Forgot password?
                   </button>
@@ -469,51 +498,63 @@ const handleSubmit = async (e: Event) => {
               <!-- Submit -->
               <button
                 type="submit"
-                class="submit-btn"
+                class="btn submit-btn"
                 :class="{ 'submit-btn--locked': rateLimitStatus.isBlocked }"
                 :disabled="isLoading || rateLimitStatus.isBlocked"
               >
-                <Loader2 v-if="isLoading" class="submit-spinner" />
-                <Clock v-else-if="rateLimitStatus.isBlocked" class="w-4 h-4 text-white" />
+                <Loader2 v-if="isLoading" class="submit-spinner" aria-hidden="true" />
+                <Clock v-else-if="rateLimitStatus.isBlocked" class="submit-clock" aria-hidden="true" />
                 <span>{{ rateLimitStatus.isBlocked ? `Locked (${rateLimitStatus.formattedWaitTime})` : (isLoading ? 'Signing in…' : 'Sign In') }}</span>
               </button>
             </form>
-
-            <div class="mt-4 flex flex-col items-center gap-2">
-              <button
-                v-if="props.onBack"
-                type="button"
-                @click="props.onBack"
-                class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#003399] hover:text-[#002266] hover:underline transition-colors cursor-pointer bg-transparent border-0 p-1"
-              >
-                <ArrowLeft class="w-3.5 h-3.5" />
-                Back to Home
-              </button>
-              <p class="form-footer" style="margin-top: 0">{{ copyrightNotice }}</p>
-            </div>
           </div>
         </div>
       </div>
+    </main>
 
-    </div>
+    <footer>
+      <div class="wrap">
+        <a
+          v-if="props.onBack"
+          href="#home"
+          class="brand"
+          @click.prevent="props.onBack()"
+        >
+          <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
+          <div>
+            <b>Mindanao Mission Academy</b>
+            <span>Central Student Assembly</span>
+          </div>
+        </a>
+        <div v-else class="brand">
+          <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
+          <div>
+            <b>Mindanao Mission Academy</b>
+            <span>Central Student Assembly</span>
+          </div>
+        </div>
+        <span>{{ copyrightNotice }}</span>
+      </div>
+    </footer>
 
     <!-- ── Forgot Password Modal ────────────────────────────── -->
     <BaseModal :open="showForgotModal" @update:open="!$event && closeForgotModal()" maxWidth="md">
       <template #header>
-        <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl flex items-center justify-between">
+        <div class="bg-[#1d4ed8] text-white px-6 py-5 rounded-t-2xl border-b-[3px] border-[#f5b700] flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-              <KeyRound class="w-5 h-5 text-white" />
+            <div class="w-10 h-10 bg-[#f5b700] text-[#1a1300] rounded-xl flex items-center justify-center flex-shrink-0">
+              <KeyRound class="w-5 h-5" />
             </div>
             <div>
-              <h2 class="text-lg font-bold">Forgot Password</h2>
-              <p class="text-blue-200 text-xs">Request password reset assistance</p>
+              <h2 class="text-lg font-bold tracking-tight" style="font-family: 'Outfit', system-ui, sans-serif;">Forgot Password</h2>
+              <p class="text-blue-100 text-xs">Request password reset assistance</p>
             </div>
           </div>
           <button
             type="button"
             @click="closeForgotModal"
-            class="p-2 hover:bg-white/20 rounded-lg transition-colors text-white"
+            aria-label="Close modal"
+            class="p-2 hover:bg-white/15 rounded-full transition-colors text-white cursor-pointer"
           >
             <X class="w-5 h-5" />
           </button>
@@ -523,27 +564,27 @@ const handleSubmit = async (e: Event) => {
       <div class="p-6">
         <!-- Success State -->
         <div v-if="forgotSuccess" class="text-center py-4 space-y-4">
-          <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto border border-emerald-200 shadow-sm">
+          <div class="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto border border-emerald-200">
             <CheckCircle class="w-8 h-8" />
           </div>
           <div>
-            <h3 class="text-slate-900 font-extrabold text-lg">
+            <h3 class="text-[#0f1b3d] font-bold text-lg" style="font-family: 'Outfit', system-ui, sans-serif;">
               Password Reset Request Submitted!
             </h3>
-            <p class="text-slate-600 text-sm mt-1 leading-relaxed">
+            <p class="text-[#475569] text-sm mt-1 leading-relaxed">
               An official password reset request has been successfully dispatched.
             </p>
           </div>
-          <div class="bg-blue-50/80 border border-blue-200/80 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed text-left">
-            <p class="font-semibold text-[#003399] mb-1">What happens next?</p>
-            <p>
+          <div class="bg-[#eef4ff] border border-[#d5deee] rounded-2xl p-3.5 text-xs text-[#0f1b3d] leading-relaxed text-left">
+            <p class="font-semibold text-[#1d4ed8] mb-1">What happens next?</p>
+            <p class="text-[#475569]">
               Your account will be verified and your password will be reset to your default credentials. Once processed, an automated confirmation email containing your login details will be sent to your registered email address.
             </p>
           </div>
           <button
             type="button"
             @click="closeForgotModal"
-            class="w-full py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm"
+            class="w-full py-3 px-5 bg-[#1d4ed8] hover:bg-[#1741b8] text-white font-semibold rounded-full text-sm transition-colors cursor-pointer"
           >
             Return to Sign In
           </button>
@@ -551,24 +592,25 @@ const handleSubmit = async (e: Event) => {
 
         <!-- Form State -->
         <form v-else @submit.prevent="handleForgotSubmit" class="space-y-4">
-          <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed">
-            <p class="font-semibold text-[#003399] mb-0.5">CeSA Account Password Assistance</p>
+          <div class="bg-[#eef4ff] border border-[#d5deee] rounded-2xl p-3.5 text-xs text-[#475569] leading-relaxed">
+            <p class="font-semibold text-[#1d4ed8] mb-0.5">CeSA Account Password Assistance</p>
             <p>Enter your Student ID (for students) or registered school email (for faculty and staff). A password reset request will be automatically dispatched.</p>
           </div>
 
-          <div v-if="forgotError" class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 flex items-start gap-2">
+          <div v-if="forgotError" class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 flex items-start gap-2">
             <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
             <span class="leading-relaxed">{{ forgotError }}</span>
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Student ID or Registered Email *</label>
+            <label for="forgot-identifier" class="block text-xs font-semibold text-[#0f1b3d] mb-1.5">Student ID or Registered Email *</label>
             <div class="relative">
-              <User class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <User class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#475569] pointer-events-none" />
               <input
+                id="forgot-identifier"
                 v-model="forgotIdentifier"
                 type="text"
-                class="w-full pl-10 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 outline-none transition-all"
+                class="w-full pl-10 pr-3 py-2.5 text-sm text-[#0f1b3d] border border-[#d5deee] rounded-xl focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition-all"
                 placeholder="e.g. 2026017 or student@mma.edu"
                 required
                 :disabled="isForgotSubmitting"
@@ -577,11 +619,12 @@ const handleSubmit = async (e: Event) => {
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Additional Note (Optional)</label>
+            <label for="forgot-notes" class="block text-xs font-semibold text-[#0f1b3d] mb-1.5">Additional Note (Optional)</label>
             <textarea
+              id="forgot-notes"
               v-model="forgotNotes"
               rows="2"
-              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:border-[#003399] focus:ring-2 focus:ring-[#003399]/15 outline-none transition-all resize-none"
+              class="w-full px-3 py-2.5 text-sm text-[#0f1b3d] border border-[#d5deee] rounded-xl focus:border-[#1d4ed8] focus:ring-2 focus:ring-[#1d4ed8]/15 outline-none transition-all resize-none"
               placeholder="e.g. I forgot my custom password and cannot log in."
               :disabled="isForgotSubmitting"
             ></textarea>
@@ -591,14 +634,14 @@ const handleSubmit = async (e: Event) => {
             <button
               type="button"
               @click="closeForgotModal"
-              class="flex-1 py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all"
+              class="flex-1 py-2.5 px-4 bg-white hover:bg-[#eef4ff] border border-[#d5deee] text-[#0f1b3d] font-semibold rounded-full text-sm transition-colors cursor-pointer"
               :disabled="isForgotSubmitting"
             >
               Cancel
             </button>
             <button
               type="submit"
-              class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
+              class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#1d4ed8] hover:bg-[#1741b8] text-white font-semibold rounded-full text-sm transition-colors cursor-pointer disabled:opacity-50"
               :disabled="isForgotSubmitting"
             >
               <Loader2 v-if="isForgotSubmitting" class="w-4 h-4 animate-spin" />
@@ -614,233 +657,718 @@ const handleSubmit = async (e: Event) => {
 
 <style scoped>
 .login-root {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #001a66 0%, #003399 45%, #0055cc 80%, #0077ee 100%);
-  display: flex; align-items: center; justify-content: center;
-  padding: 1.5rem; overflow: hidden; position: relative;
-}
-
-/* Animated orbs */
-.orb { position: absolute; border-radius: 50%; filter: blur(70px); pointer-events: none; animation: float 14s ease-in-out infinite; }
-.orb-1 { width: 520px; height: 520px; background: radial-gradient(circle, #66ccff, transparent); top: -180px; left: -120px; opacity: 0.22; animation-delay: 0s; }
-.orb-2 { width: 380px; height: 380px; background: radial-gradient(circle, #ffcc33, transparent); bottom: -100px; right: -80px; opacity: 0.14; animation-delay: -5s; }
-.orb-3 { width: 300px; height: 300px; background: radial-gradient(circle, #aa88ff, transparent); top: 50%; left: 55%; opacity: 0.10; animation-delay: -9s; }
-@keyframes float { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-40px) scale(1.07); } }
-
-/* Grid */
-.login-grid { width: 100%; max-width: 68rem; display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: center; position: relative; z-index: 1; }
-@media (min-width: 1024px) { .login-grid { grid-template-columns: 1fr 1fr; } }
-
-/* Brand */
-.login-brand { display: none; color: white; }
-@media (min-width: 1024px) { .login-brand { display: flex; flex-direction: column; gap: 1.5rem; } }
-
-.brand-logo-wrap { width: 7rem; height: 7rem; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.25); border-radius: 50%; padding: 0.5rem; box-shadow: 0 8px 32px rgba(0,0,0,0.25), 0 0 0 5px rgba(255,204,51,0.18); }
-.brand-logo { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
-.brand-title { font-size: 2.5rem; font-weight: 900; margin: 0; line-height: 1.15; letter-spacing: -0.02em; }
-.brand-sub   { color: #99ddff; margin: 0.25rem 0 0; font-size: 0.875rem; }
-.brand-divider { height: 3px; background: linear-gradient(to right, #ffcc33, #66ccff 60%, transparent); border-radius: 9999px; width: 75%; }
-.brand-features { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(12px); border-radius: 1.25rem; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
-.brand-feature  { display: flex; gap: 1rem; align-items: flex-start; }
-.feat-icon { width: 2.25rem; height: 2.25rem; background: #ffcc33; border-radius: 0.625rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 12px rgba(255,204,51,0.35); }
-.feat-svg  { width: 1.1rem; height: 1.1rem; color: #003399; }
-.feat-title { font-weight: 700; font-size: 0.875rem; margin: 0 0 0.15rem; }
-.feat-desc  { font-size: 0.78rem; color: #99ddff; margin: 0; line-height: 1.4; }
-.brand-year { font-size: 0.75rem; color: rgba(255,255,255,0.4); text-align: center; }
-
-/* Mobile logo */
-.mobile-logo { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
-@media (min-width: 1024px) { .mobile-logo { display: none; } }
-.mobile-logo-ring { width: 4.5rem; height: 4.5rem; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3); padding: 3px; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(255,204,51,0.22); }
-.mobile-logo-img   { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.mobile-logo-title { font-size: 1.05rem; font-weight: 800; color: white; margin: 0; }
-.mobile-logo-sub   { font-size: 0.72rem; color: #99ddff; margin: 0.1rem 0 0; }
-
-/* Card */
-.login-form-col { width: 100%; }
-.form-card {
-  background: rgba(255,255,255,0.97);
-  backdrop-filter: blur(20px);
-  border-radius: 1.75rem;
-  box-shadow: 0 32px 80px -12px rgba(0,0,60,0.5), 0 0 0 1px rgba(255,255,255,0.4);
-  overflow: hidden;
-}
-.card-accent-bar {
-  height: 5px;
-  background: linear-gradient(90deg, #003399, #66ccff, #ffcc33, #66ccff, #003399);
-  background-size: 300% 100%;
-  animation: shimmer 4s linear infinite;
-}
-@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-.card-body { padding: 2.25rem; }
-
-/* Small phones → ultra-narrow (down to 200px) */
-@media (max-width: 479px) {
-  .login-root { padding: 0.75rem; }
-  .card-body { padding: 1.25rem; }
-  .form-card { border-radius: 1.25rem; }
-  .form-title { font-size: 1.5rem; }
-  .mobile-logo { gap: 0.75rem; margin-bottom: 1rem; }
-  .mobile-logo-ring { width: 3.5rem; height: 3.5rem; }
-  .field-subtext-row { flex-wrap: wrap; gap: 0.35rem; }
-}
-@media (max-width: 319px) {
-  .login-root { padding: 0.5rem; }
-  .card-body { padding: 0.875rem; }
-  .form-card { border-radius: 1rem; }
-  .form-header { margin-bottom: 1rem; }
-  .form-title { font-size: 1.2rem; }
-  .form-sub { font-size: 0.75rem; }
-  .mobile-logo { flex-direction: column; text-align: center; }
-  .mobile-logo-ring { width: 3rem; height: 3rem; }
-  .mobile-logo-title { font-size: 0.9rem; }
-  .orb { display: none; }
-}
-
-.form-header  { margin-bottom: 1.75rem; }
-.form-title   { font-size: 1.85rem; font-weight: 900; color: #003399; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
-.form-sub     { color: #6b7280; font-size: 0.875rem; margin: 0; }
-
-/* Error */
-.form-error { display: flex; align-items: flex-start; gap: 0.625rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 0.75rem; padding: 0.875rem 1rem; margin-bottom: 1.25rem; color: #dc2626; font-size: 0.875rem; }
-.error-icon { width: 1rem; height: 1rem; flex-shrink: 0; margin-top: 1px; }
-
-/* Rate Limit Lockout Banner */
-.lockout-banner {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 0.875rem;
-  padding: 1rem 1.15rem;
-  margin-bottom: 1.25rem;
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --sky: #2a6fe0;
+  --gold: #f5b700;
+  --ring: #1d4ed8;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+  margin: 0;
+  font-family: var(--body);
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--fg);
+  background: var(--bg);
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  animation: pulseLockout 2s infinite ease-in-out;
-}
-@keyframes pulseLockout {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
-  50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.15); }
-}
-.lockout-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: #b45309;
-  letter-spacing: 0.04em;
-}
-.lockout-title {
-  font-size: 0.95rem;
-  font-weight: 800;
-  color: #92400e;
-  margin: 0;
-}
-.lockout-desc {
-  font-size: 0.78rem;
-  color: #78350f;
-  margin: 0;
-  line-height: 1.35;
-}
-.lockout-timer-box {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.5rem;
-  width: fit-content;
-}
-.lockout-timer-label {
-  font-size: 0.72rem;
-  color: #92400e;
-  font-weight: 600;
-}
-.lockout-timer-val {
-  font-family: monospace;
-  font-size: 0.875rem;
-  font-weight: 800;
-  color: #78350f;
+  position: relative;
 }
 
-.submit-btn--locked {
-  background: linear-gradient(135deg, #d97706, #b45309) !important;
-  box-shadow: 0 4px 15px rgba(180, 83, 9, 0.3) !important;
+.login-root *,
+.login-root *::before,
+.login-root *::after {
+  box-sizing: border-box;
 }
 
-/* Form */
-.form-body { display: flex; flex-direction: column; gap: 1.25rem; }
-.field      { display: flex; flex-direction: column; gap: 0.375rem; }
-.field-label { font-size: 0.75rem; font-weight: 700; color: #374151; text-transform: uppercase; letter-spacing: 0.05em; }
-.field-subtext-row {
+.login-root ::selection {
+  background: #dbeafe;
+  color: var(--fg);
+}
+
+.login-root :focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.bg-watermark {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.bg-watermark img {
+  width: min(68vw, 540px);
+  height: min(68vw, 540px);
+  max-width: none;
+  object-fit: contain;
+  opacity: 0.3;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+h1,
+h2 {
+  font-family: var(--head);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0 0 12px;
+}
+
+/* Header matching LandingPage */
+.login-header {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 3px solid var(--gold);
+}
+
+.bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
+  gap: 12px;
+  min-height: 60px;
 }
-.field-hint { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: #6b7280; margin: 0; }
-.hint-icon  { width: 0.75rem; height: 0.75rem; color: #22c55e; flex-shrink: 0; }
-.forgot-link {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #0044cc;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: color 0.15s ease;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  white-space: nowrap;
-}
-.forgot-link:hover { color: #002266; }
 
-.field-wrap  { position: relative; }
-.field-icon  { position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%); width: 1rem; height: 1rem; color: #9ca3af; pointer-events: none; transition: color 0.15s; }
-.field-wrap:focus-within .field-icon { color: #003399; }
-.field-input {
-  width: 100%; padding: 0.8rem 1rem 0.8rem 2.75rem;
-  border: 2px solid #e5e7eb; border-radius: 0.875rem;
-  font-size: 0.9rem; outline: none; background: #f9fafb;
-  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
-  box-sizing: border-box; color: #111827;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--fg);
+  flex: 1;
+  min-width: 0;
 }
-.field-input::placeholder { color: #d1d5db; }
-.field-input:focus { border-color: #003399; box-shadow: 0 0 0 4px rgba(0,51,153,0.1); background: white; }
-.field-input--pw { padding-right: 3rem; }
+
+.brand img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.brand b {
+  display: block;
+  font-family: var(--head);
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+
+.brand span {
+  display: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Buttons matching LandingPage */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  white-space: nowrap;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-family: var(--body);
+  font-weight: 600;
+  font-size: 1rem;
+  border: 0;
+  cursor: pointer;
+  text-decoration: none;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(29, 78, 216, 0.24);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s ease, box-shadow 0.22s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--brand-h);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(29, 78, 216, 0.3);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn.sm {
+  min-height: 42px;
+  padding: 0 16px;
+  font-size: 0.9rem;
+}
+
+.btn.ghost {
+  background: #fff;
+  color: var(--brand);
+  border: 2px solid var(--brand);
+  box-shadow: none;
+}
+
+.btn.ghost:hover:not(:disabled) {
+  background: var(--soft);
+  box-shadow: none;
+}
+
+.btn-ico {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* Main */
+.login-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 16px 0;
+  position: relative;
+  z-index: 1;
+  background: radial-gradient(900px 480px at 85% 0%, rgba(214, 230, 255, 0.72) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(238, 244, 255, 0.75), rgba(255, 255, 255, 0.55));
+}
+
+.login-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: center;
+}
+
+/* Left info column (desktop) */
+.login-info {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ay-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.ay-pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  display: inline-block;
+}
+
+.login-info h1 {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 700;
+  margin: 14px 0 10px;
+  color: #0b2a8a;
+}
+
+.login-info h1 em {
+  font-style: normal;
+  color: var(--sky);
+}
+
+.lead {
+  font-size: 1.02rem;
+  color: var(--muted);
+  max-width: 34em;
+  margin: 0 0 20px;
+}
+
+.pillar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.pillar-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pillar-list .ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.pillar-list .ico svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+  flex: none;
+}
+
+.pillar-list b {
+  display: block;
+  font-family: var(--head);
+  font-size: 1.02rem;
+  line-height: 1.25;
+  color: var(--fg);
+  margin-bottom: 2px;
+}
+
+.pillar-list li > div > span {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Sign-In Card matching LandingPage .ballot / .card */
+.login-form-col {
+  width: 100%;
+}
+
+.auth-card {
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 22px 20px;
+  box-shadow: 0 24px 60px rgba(29, 78, 216, 0.14);
+  max-width: 440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.auth-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.auth-header {
+  margin-bottom: 16px;
+}
+
+.auth-header h2 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--fg);
+  margin-bottom: 4px;
+}
+
+.auth-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* Error & Lockout */
+.form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  color: #b91c1c;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.error-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.lockout-banner {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lockout-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #b45309;
+}
+
+.lockout-ico {
+  width: 15px;
+  height: 15px;
+}
+
+.lockout-title {
+  font-family: var(--head);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #92400e;
+  margin: 0;
+}
+
+.lockout-desc {
+  font-size: 0.82rem;
+  color: #78350f;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.lockout-timer-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  background: rgba(245, 183, 0, 0.2);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  padding: 5px 10px;
+  border-radius: 8px;
+  width: fit-content;
+}
+
+.lockout-timer-label {
+  font-size: 0.75rem;
+  color: #92400e;
+  font-weight: 600;
+}
+
+.lockout-timer-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #78350f;
+}
+
+/* Form fields */
+.form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.field-wrap {
+  position: relative;
+}
+
+.field-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  pointer-events: none;
+  transition: color 0.15s ease;
+}
+
+.field-wrap:focus-within .field-icon {
+  color: var(--brand);
+}
+
+.field-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px 9px 42px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  font-family: var(--body);
+  font-size: 0.98rem;
+  color: var(--fg);
+  caret-color: var(--brand);
+  background: #f8fafc;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.field-input::placeholder {
+  color: #64748b;
+  opacity: 0.85;
+}
+
+.field-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.15);
+  background: #fff;
+}
+
+.field-input:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.field-input--pw {
+  padding-right: 46px;
+}
+
 .field-input--pw::-ms-reveal,
 .field-input--pw::-ms-clear,
 .field-input--pw::-webkit-contacts-auto-fill-button,
-.field-input--pw::-webkit-credentials-auto-fill-button { display: none !important; }
-
-.pw-toggle      { position: absolute; right: 0.875rem; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 0.25rem; color: #9ca3af; transition: color 0.15s; display: flex; align-items: center; border-radius: 0.375rem; }
-.pw-toggle:hover { color: #003399; }
-.pw-toggle-icon  { width: 1rem; height: 1rem; }
-
-/* Submit */
-.submit-btn {
-  width: 100%; padding: 0.9rem;
-  background: linear-gradient(135deg, #003399, #0044cc);
-  color: white; font-weight: 800; font-size: 1rem;
-  border: none; border-radius: 0.875rem; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 0.5rem;
-  box-shadow: 0 4px 20px rgba(0,51,153,0.4);
-  transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
-  margin-top: 0.5rem; letter-spacing: 0.01em;
+.field-input--pw::-webkit-credentials-auto-fill-button {
+  display: none !important;
 }
-.submit-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,51,153,0.5); }
-.submit-btn:active:not(:disabled){ transform: translateY(0); }
-.submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.submit-spinner { width: 1.1rem; height: 1.1rem; animation: spin 0.8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
-.form-footer { text-align: center; font-size: 0.72rem; color: #9ca3af; margin: 1.75rem 0 0; }
+.pw-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.pw-toggle:hover:not(:disabled) {
+  color: var(--brand);
+  background: var(--soft);
+}
+
+.pw-toggle-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.field-subtext-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 4px;
+}
+
+.field-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.hint-icon {
+  width: 14px;
+  height: 14px;
+  color: #15803d;
+  flex: none;
+}
+
+.forgot-link {
+  font-family: var(--body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--brand);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.forgot-link:hover {
+  color: var(--brand-h);
+}
+
+.submit-btn {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 2px;
+}
+
+.submit-btn--locked {
+  background: #b45309;
+  box-shadow: 0 6px 18px rgba(180, 83, 9, 0.25);
+}
+
+.submit-spinner,
+.submit-clock {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.submit-spinner {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Footer matching LandingPage */
+footer {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.9);
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+footer .brand {
+  flex: 0 1 auto;
+}
+
+footer .brand img {
+  width: 34px;
+  height: 34px;
+}
+
+footer .brand b {
+  font-size: 0.95rem;
+}
+
+footer .brand span {
+  display: block;
+}
+
+@media (min-width: 640px) {
+  .brand span {
+    display: block;
+  }
+  .auth-card {
+    padding: 24px 28px;
+  }
+}
+
+@media (min-width: 900px) {
+  .wrap {
+    padding: 0 32px;
+  }
+  .login-main {
+    padding: 16px 0;
+  }
+  .login-grid {
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 48px;
+  }
+  .login-info {
+    display: flex;
+  }
+  .auth-card {
+    margin: 0 0 0 auto;
+  }
+}
+
+@media (max-width: 390px) {
+  .brand b {
+    font-size: 0.95rem;
+  }
+  .btn.sm {
+    padding: 0 12px;
+    font-size: 0.82rem;
+  }
+  .auth-card {
+    padding: 22px 18px;
+    border-radius: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-root * {
+    transition-duration: 0.01ms !important;
+  }
+}
 </style>
 
 <style>
-html:has(.login-root) { scrollbar-gutter: auto; overflow: hidden; }
+html:has(.login-root) {
+  scrollbar-gutter: auto;
+  overflow-x: clip;
+}
 </style>
