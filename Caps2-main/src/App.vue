@@ -19,6 +19,7 @@ import {
   Bell,
   GraduationCap
 } from 'lucide-vue-next';
+import mmaLogo from './assets/logo.png';
 import { candidateService } from './services/candidateService';
 import { studentService } from './services/studentService';
 import { electionService } from './services/electionService';
@@ -728,12 +729,12 @@ const getNavigationItems = () => {
 
 const getStudentPhaseColor = () => {
   switch (electionPhase.value) {
-    case 'Filing of Candidacy': return 'bg-blue-500 text-white';
-    case 'Voting': return 'bg-green-500 text-white';
-    case 'Result': return 'bg-purple-500 text-white';
-    case 'Election Not Started': return 'bg-gray-400 text-white';
-    case 'Between Phases': return 'bg-amber-500 text-white';
-    default: return 'bg-red-400 text-white';
+    case 'Filing of Candidacy': return 'st-phase--filing';
+    case 'Voting': return 'st-phase--voting';
+    case 'Result': return 'st-phase--result';
+    case 'Election Not Started': return 'st-phase--idle';
+    case 'Between Phases': return 'st-phase--between';
+    default: return 'st-phase--ended';
   }
 };
 
@@ -850,14 +851,16 @@ const shouldShowMaintenance = computed(() => {
       <template v-if="userRole === 'registrar'" #header-actions>
         <div class="relative inline-flex">
           <button
+            type="button"
             @click="handleOpenRegistrarRequests"
-            class="relative p-3 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
+            class="topbar-bell al-bell"
+            :aria-label="`${registrarPendingCount} pending notification${registrarPendingCount !== 1 ? 's' : ''}`"
             :title="`${registrarPendingCount} pending notification${registrarPendingCount !== 1 ? 's' : ''}`"
           >
-            <Bell class="w-6 h-6 text-[#003399]" />
+            <Bell aria-hidden="true" />
             <span
               v-if="registrarPendingCount > 0"
-              class="absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white pointer-events-none"
+              class="topbar-bell-count al-bell-count pointer-events-none"
             >{{ registrarPendingCount > 99 ? '99+' : registrarPendingCount }}</span>
           </button>
         </div>
@@ -937,219 +940,210 @@ const shouldShowMaintenance = computed(() => {
   </div>
 
   <template v-else>
-    <div class="flex overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]" style="height: var(--app-h, 100vh);">
-      
+    <div class="st-root" style="height: var(--app-h, 100vh);">
       <!-- Mobile Overlay -->
-      <div 
-        v-if="isMobileMenuOpen" 
+      <div
+        v-if="isMobileMenuOpen"
         @click="isMobileMenuOpen = false"
-        @touchstart="isMobileMenuOpen = false" 
-        class="fixed inset-0 bg-black/50 z-40 md:hidden cursor-pointer"
+        @touchstart="isMobileMenuOpen = false"
+        class="st-overlay md:hidden"
       ></div>
 
-      <!-- Sidebar -->
-      <aside :class="[
-        'app-sidebar fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-hidden transition-transform duration-300 ease-in-out',
-        isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
-      ]" style="height: var(--app-h, 100vh);">
-        <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] pl-3.5 pr-2 bg-white/10 flex-shrink-0 gap-2" style="padding-left: 14px; padding-right: 8px;">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            <img src="./assets/logo.png" alt="MMA Logo" class="w-7.5 h-7.5 object-contain drop-shadow-md flex-shrink-0" style="width: 30px; height: 30px;" />
-            <h1 class="text-white font-bold text-sm leading-tight tracking-tight flex-1" style="font-size: 14px; line-height: 1.25;">Mindanao Mission Academy</h1>
+      <!-- Sidebar matching AdminLayout & LandingPage -->
+      <aside
+        :class="[
+          'app-sidebar st-sidebar fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 flex flex-col overflow-hidden transition-transform duration-300 ease-in-out',
+          isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
+        ]"
+        style="height: var(--app-h, 100vh);"
+      >
+        <div class="st-sidebar-head">
+          <div class="st-brand">
+            <img :src="mmaLogo" alt="MMA Logo" class="st-brand-logo" />
+            <div class="st-brand-text">
+              <h1>Mindanao Mission Academy</h1>
+              <span>CeSA Student Portal</span>
+            </div>
           </div>
-
         </div>
 
-        <nav class="flex-1 px-2 py-2 overflow-y-auto min-h-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          <ul class="space-y-0.5">
-            <li v-for="item in getNavigationItems()" :key="item.id" class="mt-0 px-2 pt-1 pb-0.5">
+        <nav class="st-nav [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]" aria-label="Student Navigation">
+          <ul class="st-nav-list">
+            <li v-for="item in getNavigationItems()" :key="item.id">
               <button
+                type="button"
                 @click="setActiveModule(item.id); isMobileMenuOpen = false"
-                :class="`relative w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all font-semibold text-sm ${
-                  activeModule === item.id 
-                    ? 'bg-white text-[#003399] shadow-lg' 
-                    : 'text-white hover:text-[#FFCC33] hover:bg-white/10'
-                }`"
+                :class="['st-nav-btn', { 'st-nav-btn--active': activeModule === item.id }]"
               >
-                <component :is="item.icon" class="w-4 h-4 flex-shrink-0" />
-                <span>{{ item.label }}</span>
-                
-                <!-- Notification Dot for Presidential Applications -->
-                <div 
+                <component :is="item.icon" class="st-nav-ico" aria-hidden="true" />
+                <span class="st-nav-label">{{ item.label }}</span>
+
+                <span
                   v-if="item.id === 'pre-election' && hasPendingPresidentApprovals"
                   title="Applications awaiting your approval in your party"
-                  class="absolute right-4 w-3 h-3 bg-red-500 rounded-full shadow-[0_0_8px_rgba(239,68,68,0.8)] animate-pulse"
-                ></div>
+                  class="st-nav-dot"
+                ></span>
               </button>
             </li>
           </ul>
         </nav>
 
-        <div class="px-3 py-2 border-t-2 border-white/20 flex-shrink-0">
+        <div class="st-account-wrap">
           <button
+            type="button"
             @click="setActiveModule('profile'); isMobileMenuOpen = false"
-            :class="`w-full flex items-center gap-3 px-3 py-1.5 rounded-lg transition-all ${
-              activeModule === 'profile'
-                ? 'bg-white text-[#003399] shadow-lg'
-                : 'text-white hover:bg-white/10'
-            }`"
+            :class="['st-account-btn', { 'st-account-btn--active': activeModule === 'profile' }]"
           >
-            <div 
-              class="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border"
-              :class="activeModule === 'profile' ? 'border-[#003399]/20' : 'border-white/30'"
-            >
-              <img v-if="currentStudentPhoto" :src="currentStudentPhoto" alt="Photo" class="w-full h-full object-cover" />
-              <div 
-                v-else 
-                class="w-full h-full flex items-center justify-center"
-                :class="activeModule === 'profile' ? 'bg-[#003399]/10 text-[#003399]' : 'bg-white/20 text-white'"
-              >
-                <User class="w-4 h-4" />
-              </div>
+            <div class="st-account-avatar">
+              <img v-if="currentStudentPhoto" :src="currentStudentPhoto" alt="Photo" />
+              <User v-else aria-hidden="true" />
             </div>
-            <div class="flex-1 text-left min-w-0">
-              <p class="text-sm font-semibold leading-tight truncate">{{ userName }}</p>
-              <p 
-                class="text-[11px] leading-tight font-medium"
-                :class="activeModule === 'profile' ? 'text-[#003399]/70' : 'text-white/70'"
-              >
-                Student
-              </p>
+            <div class="st-account-info">
+              <p class="st-account-name">{{ userName }}</p>
+              <p class="st-account-role">Student</p>
             </div>
           </button>
         </div>
       </aside>
 
       <!-- Main Content -->
-      <div class="flex-1 flex flex-col min-w-0 desktop-content-margin overflow-x-hidden">
-        <!-- Top Bar (Mirrors AdminLayout design exactly) -->
-        <header class="app-topbar sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8 flex-shrink-0">
-          <!-- Left: Mobile Menu + Dynamic Module Header in Top Bar -->
-          <div class="topbar-left flex items-center gap-3 min-w-0 flex-1">
-            <button 
-              @click="isMobileMenuOpen = true" 
-              class="topbar-menu-btn hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+      <div class="st-main-col desktop-content-margin">
+        <!-- Top Bar matching LandingPage Header & AdminLayout -->
+        <header class="app-topbar st-topbar">
+          <!-- Left: Mobile Menu + Dynamic Module Header -->
+          <div class="topbar-left st-topbar-left">
+            <button
+              type="button"
+              @click="isMobileMenuOpen = true"
+              class="topbar-menu-btn hide-on-desktop st-menu-btn"
               aria-label="Open navigation menu"
             >
-              <Menu class="w-6 h-6" />
+              <Menu aria-hidden="true" />
             </button>
-            <div class="min-w-0">
-              <h1 class="topbar-title text-[#003399] text-base sm:text-lg md:text-xl font-bold leading-tight truncate">
+            <div class="st-title-block">
+              <h1 class="topbar-title st-topbar-title">
                 {{ currentStudentHeaderInfo.title }}
               </h1>
-              <p class="topbar-subtitle text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug truncate">
+              <p class="topbar-subtitle st-topbar-subtitle">
                 {{ currentStudentHeaderInfo.subtitle }}
               </p>
             </div>
           </div>
-          
-          <!-- Right: Phase Indicator, Notification Bell & Logout Actions (matching Admin exactly) -->
-          <div class="topbar-actions flex items-center gap-2 sm:gap-3 flex-shrink-0 shrink-0 ml-3">
-            <span 
+
+          <!-- Right: Phase Indicator, Notification Bell & Logout -->
+          <div class="topbar-actions st-topbar-actions">
+            <span
               :class="[
-                'phase-indicator-badge inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap shrink-0 select-none shadow-xs',
+                'phase-indicator-badge st-phase',
                 getStudentPhaseColor()
               ]"
             >
-              {{ electionPhase }}
+              <i aria-hidden="true"></i>
+              <span>{{ electionPhase }}</span>
             </span>
 
-            <!-- Student Notifications Bell (mirrors Admin) -->
-            <div class="relative" ref="studentNotifDropdownRef">
+            <!-- Student Notifications Bell -->
+            <div class="st-notif-wrap" ref="studentNotifDropdownRef">
               <button
+                type="button"
                 @click="showStudentNotifications = !showStudentNotifications"
-                class="topbar-bell relative p-2.5 sm:p-3 hover:bg-gray-100 rounded-full transition-colors cursor-pointer"
+                class="topbar-bell st-bell"
+                :aria-label="`${unreadStudentNotifCount} unread notification${unreadStudentNotifCount !== 1 ? 's' : ''}`"
                 :title="`${unreadStudentNotifCount} unread notification${unreadStudentNotifCount !== 1 ? 's' : ''}`"
               >
-                <Bell class="w-5 h-5 sm:w-6 sm:h-6 text-[#003399]" />
+                <Bell aria-hidden="true" />
                 <span
                   v-if="unreadStudentNotifCount > 0"
-                  class="topbar-bell-count absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white animate-pulse"
+                  class="topbar-bell-count st-bell-count"
                 >{{ unreadStudentNotifCount }}</span>
               </button>
 
               <!-- Notifications Dropdown -->
-              <div 
-                v-if="showStudentNotifications" 
-                class="notif-dropdown absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col"
+              <div
+                v-if="showStudentNotifications"
+                class="notif-dropdown st-notif-panel"
               >
-                <!-- Header -->
-                <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-4 py-3 flex justify-between items-center text-white">
-                  <div class="flex items-center gap-2">
-                    <Bell class="w-4 h-4 text-[#FFCC33]" />
-                    <h3 class="font-bold text-sm">Notifications</h3>
-                    <span v-if="unreadStudentNotifCount > 0" class="text-[11px] bg-white/20 px-2 py-0.5 rounded-full font-semibold">
+                <div class="st-notif-head">
+                  <div class="st-notif-head-left">
+                    <Bell class="st-notif-head-ico" aria-hidden="true" />
+                    <h3>Notifications</h3>
+                    <span v-if="unreadStudentNotifCount > 0" class="st-notif-new-pill">
                       {{ unreadStudentNotifCount }} new
                     </span>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="st-notif-head-actions">
                     <button
                       v-if="unreadStudentNotifCount > 0"
+                      type="button"
                       @click="handleMarkAllStudentNotifsRead"
-                      class="text-xs hover:underline text-white/90 font-medium cursor-pointer"
+                      class="st-notif-mark-all"
                     >
                       Mark all read
                     </button>
-                    <button @click="showStudentNotifications = false" class="text-white/80 hover:text-white p-1 cursor-pointer">
-                      <X class="w-4 h-4" />
+                    <button
+                      type="button"
+                      @click="showStudentNotifications = false"
+                      aria-label="Close notifications"
+                      class="st-notif-close"
+                    >
+                      <X aria-hidden="true" />
                     </button>
                   </div>
                 </div>
 
-                <!-- Notification Items List -->
-                <div class="p-3 max-h-[60vh] overflow-y-auto space-y-2.5">
-                  <div v-if="studentNotifications.length === 0" class="text-center py-10 text-gray-400">
-                    <Bell class="w-10 h-10 mx-auto mb-2 opacity-30 text-[#003399]" />
-                    <p class="text-sm font-medium text-gray-600">All caught up!</p>
-                    <p class="text-xs text-gray-400 mt-0.5">No notifications right now.</p>
+                <div class="st-notif-body">
+                  <div v-if="studentNotifications.length === 0" class="st-notif-empty">
+                    <Bell class="st-notif-empty-ico" aria-hidden="true" />
+                    <p class="st-notif-empty-title">All caught up!</p>
+                    <p class="st-notif-empty-sub">No notifications right now.</p>
                   </div>
 
                   <div
                     v-for="notif in studentNotifications"
                     :key="notif.id"
                     :class="[
-                      'flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group transition-all',
-                      !notif.read ? 'bg-blue-50/70 border-blue-200' : 'bg-white border-gray-200 hover:bg-gray-50'
+                      'st-notif-card group',
+                      !notif.read ? 'st-notif-card--unread' : 'st-notif-card--read'
                     ]"
                   >
-                    <!-- Left Accent Strip -->
-                    <div 
-                      class="absolute left-0 top-0 bottom-0 w-1" 
-                      :class="!notif.read ? 'bg-[#003399]' : 'bg-transparent'"
-                    ></div>
-
-                    <!-- Icon Avatar -->
-                    <div 
-                      class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-                      :class="!notif.read ? 'bg-blue-100 text-[#003399]' : 'bg-gray-100 text-gray-500'"
+                    <div
+                      :class="[
+                        'st-notif-avatar',
+                        !notif.read ? 'st-notif-avatar--unread' : 'st-notif-avatar--read'
+                      ]"
                     >
-                      <GraduationCap v-if="notif.from === 'Recommendation' || (notif.title || '').includes('Recommendation')" class="w-4 h-4" />
-                      <Bell v-else class="w-4 h-4" />
+                      <GraduationCap v-if="notif.from === 'Recommendation' || (notif.title || '').includes('Recommendation')" aria-hidden="true" />
+                      <Bell v-else aria-hidden="true" />
                     </div>
 
-                    <!-- Content -->
-                    <div class="flex-1 min-w-0">
-                      <div class="flex items-center justify-between gap-2">
-                        <p class="text-sm font-bold text-gray-800 truncate">{{ notif.title }}</p>
+                    <div class="st-notif-content">
+                      <div class="st-notif-title-row">
+                        <div class="st-notif-title-wrap">
+                          <span v-if="!notif.read" class="st-unread-dot" aria-hidden="true"></span>
+                          <p class="st-notif-title">{{ notif.title }}</p>
+                        </div>
                         <button
+                          type="button"
                           @click.stop="handleDismissStudentNotif(notif.id)"
-                          class="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-500 transition-opacity rounded cursor-pointer"
+                          class="st-notif-dismiss"
                           title="Dismiss"
+                          aria-label="Dismiss notification"
                         >
-                          <X class="w-3.5 h-3.5" />
+                          <X aria-hidden="true" />
                         </button>
                       </div>
-                      <p class="text-xs text-gray-600 mt-0.5 leading-snug break-words">{{ notif.message }}</p>
-                      
-                      <div class="flex items-center justify-between mt-2 pt-1 border-t border-gray-100">
-                        <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">
+                      <p class="st-notif-msg">{{ notif.message }}</p>
+
+                      <div class="st-notif-foot">
+                        <span class="st-notif-time">
                           {{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
                         </span>
-                        
+
                         <button
                           v-if="!notif.read"
+                          type="button"
                           @click.stop="handleMarkStudentNotifRead(notif.id)"
-                          class="text-[11px] text-[#003399] hover:underline font-bold cursor-pointer"
+                          class="st-notif-read-btn"
                         >
                           Mark read
                         </button>
@@ -1158,15 +1152,15 @@ const shouldShowMaintenance = computed(() => {
                   </div>
                 </div>
 
-                <!-- Footer -->
-                <div v-if="studentNotifications.length > 0" class="px-4 py-2.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-xs">
-                  <span class="text-gray-400 font-medium">
+                <div v-if="studentNotifications.length > 0" class="st-notif-footer">
+                  <span class="st-notif-total">
                     {{ studentNotifications.length }} total notification{{ studentNotifications.length !== 1 ? 's' : '' }}
                   </span>
                   <button
                     v-if="studentNotifications.some(n => n.read)"
+                    type="button"
                     @click="handleClearReadStudentNotifs"
-                    class="text-red-500 hover:text-red-700 font-semibold cursor-pointer"
+                    class="st-notif-clear-btn"
                   >
                     Clear read
                   </button>
@@ -1175,19 +1169,20 @@ const shouldShowMaintenance = computed(() => {
             </div>
 
             <button
+              type="button"
               @click="handleLogout"
-              class="topbar-logout flex items-center justify-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-gray-700 hover:text-red-700 rounded-lg border-2 border-gray-300 hover:border-red-300 transition-all shadow-md font-semibold text-sm cursor-pointer"
+              class="topbar-logout st-logout-btn"
               title="Logout"
               aria-label="Logout"
             >
-              <LogOut class="w-4 h-4" />
+              <LogOut aria-hidden="true" />
               <span class="topbar-logout-label">Logout</span>
             </button>
           </div>
         </header>
 
         <!-- Content Area -->
-        <main class="flex-1 overflow-auto">
+        <main class="st-main">
           <StudentHome 
             v-if="activeModule === 'home'" 
             @logout="handleLogout" 
@@ -1251,31 +1246,792 @@ const shouldShowMaintenance = computed(() => {
 </template>
 
 <style scoped>
-.phase-indicator-badge {
+.st-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  overflow: hidden;
+  font-family: var(--body);
+  color: var(--fg);
+  background: #f8fafc;
+}
+
+.st-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 27, 61, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 40;
+  cursor: pointer;
+}
+
+/* Sidebar matching LandingPage */
+.st-sidebar {
+  background: #ffffff;
+  border-right: 1px solid var(--line);
+  box-shadow: 4px 0 24px rgba(15, 27, 61, 0.05);
+}
+
+.st-sidebar-head {
+  height: 76px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 3px solid var(--gold);
+}
+
+.st-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.st-brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.st-brand-text {
+  min-width: 0;
+}
+
+.st-brand-text h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--fg);
+}
+
+.st-brand-text span {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* Sidebar Nav */
+.st-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 10px;
+}
+
+.st-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.st-nav-btn {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-family: var(--body);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.st-nav-btn:hover {
+  background: var(--soft);
+  color: var(--brand);
+}
+
+.st-nav-btn--active {
+  background: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.st-nav-btn--active:hover {
+  background: var(--brand-h);
+  color: #ffffff;
+}
+
+.st-nav-ico {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.st-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-nav-dot {
+  margin-left: auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+  flex: none;
+}
+
+/* Sidebar Bottom Account Card */
+.st-account-wrap {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+  background: #ffffff;
+}
+
+.st-account-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.st-account-btn:hover {
+  background: #e0ecff;
+  border-color: var(--brand);
+}
+
+.st-account-btn--active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.st-account-btn--active:hover {
+  background: var(--brand-h);
+  border-color: var(--brand-h);
+}
+
+.st-account-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+
+.st-account-btn--active .st-account-avatar {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.st-account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.st-account-avatar svg {
+  width: 17px;
+  height: 17px;
+}
+
+.st-account-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.st-account-name {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-account-role {
+  margin: 1px 0 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--brand);
+  line-height: 1.2;
+}
+
+.st-account-btn--active .st-account-name,
+.st-account-btn--active .st-account-role {
+  color: #ffffff;
+}
+
+/* Main Content Area & Top Bar matching LandingPage Header */
+.st-main-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.st-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 76px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 3px solid var(--gold);
+  box-shadow: 0 4px 18px rgba(15, 27, 61, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  gap: 12px;
+}
+
+.st-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.st-menu-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.st-menu-btn:hover {
+  background: var(--soft);
+  border-color: var(--brand);
+}
+
+.st-menu-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.st-title-block {
+  min-width: 0;
+}
+
+.st-topbar-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: #0b2a8a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-topbar-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Phase Pill matching LandingPage .eyebrow */
+.phase-indicator-badge.st-phase {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 72px;
-  padding: 4px 16px;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.25rem;
+  gap: 7px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
   white-space: nowrap;
   flex-shrink: 0;
   user-select: none;
 }
+
+.st-phase i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.st-phase--filing { background: #eef4ff; border-color: #c7d9f8; color: #1d4ed8; }
+.st-phase--filing i { background: #f5b700; }
+.st-phase--voting { background: #dcfce7; border-color: #86efac; color: #15803d; }
+.st-phase--voting i { background: #16a34a; }
+.st-phase--result { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+.st-phase--result i { background: #f5b700; }
+.st-phase--between { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+.st-phase--between i { background: #d97706; }
+.st-phase--idle { background: #f1f5f9; border-color: #d5deee; color: #475569; }
+.st-phase--idle i { background: #94a3b8; }
+.st-phase--ended { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.st-phase--ended i { background: #dc2626; }
+
+/* Notification Bell */
+.st-notif-wrap {
+  position: relative;
+}
+
+.st-bell {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.st-bell:hover {
+  background: #dce8ff;
+  border-color: var(--brand);
+}
+
+.st-bell svg {
+  width: 20px;
+  height: 20px;
+}
+
+.st-bell-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ffffff;
+}
+
+/* Notifications Dropdown Panel */
+.st-notif-panel {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 22px 48px rgba(15, 27, 61, 0.16);
+  z-index: 50;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.st-notif-head {
+  background: var(--brand);
+  border-bottom: 3px solid var(--gold);
+  padding: 13px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-notif-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-notif-head-ico {
+  width: 16px;
+  height: 16px;
+  color: var(--gold);
+}
+
+.st-notif-head h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.st-notif-new-pill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.st-notif-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-notif-mark-all {
+  border: 0;
+  background: none;
+  color: #dbeafe;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.st-notif-mark-all:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.st-notif-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.st-notif-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.st-notif-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.st-notif-body {
+  padding: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-notif-empty {
+  text-align: center;
+  padding: 32px 14px;
+}
+
+.st-notif-empty-ico {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 8px;
+  color: #94a3b8;
+}
+
+.st-notif-empty-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.st-notif-empty-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.st-notif-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.st-notif-card--unread {
+  background: var(--soft);
+  border-color: #c7d9f8;
+}
+
+.st-notif-card--read {
+  background: #ffffff;
+  border-color: var(--line);
+}
+
+.st-notif-card--read:hover {
+  background: #f8fafc;
+}
+
+.st-notif-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.st-notif-avatar svg {
+  width: 16px;
+  height: 16px;
+}
+
+.st-notif-avatar--unread {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.st-notif-avatar--read {
+  background: #f1f5f9;
+  color: var(--muted);
+}
+
+.st-notif-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.st-notif-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-notif-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.st-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+  flex: none;
+}
+
+.st-notif-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-notif-dismiss {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.st-notif-card:hover .st-notif-dismiss {
+  opacity: 1;
+}
+
+.st-notif-dismiss:hover {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.st-notif-dismiss svg {
+  width: 14px;
+  height: 14px;
+}
+
+.st-notif-msg {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.st-notif-foot {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(213, 222, 238, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-notif-time {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.st-notif-read-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--brand);
+  cursor: pointer;
+}
+
+.st-notif-read-btn:hover {
+  text-decoration: underline;
+}
+
+.st-notif-footer {
+  padding: 10px 14px;
+  background: #f8fafc;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+}
+
+.st-notif-total {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.st-notif-clear-btn {
+  border: 0;
+  background: none;
+  color: #dc2626;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-notif-clear-btn:hover {
+  text-decoration: underline;
+}
+
+/* Logout Pill Button */
+.st-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: #ffffff;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.st-logout-btn:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+.st-logout-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.st-main {
+  flex: 1;
+  overflow: auto;
+}
+
 @media (max-width: 767px) {
   .mobile-sidebar-hide {
     transform: translateX(-100%) !important;
   }
 }
+
 @media (min-width: 768px) {
   .desktop-content-margin {
     margin-left: 240px !important;
   }
   .hide-on-desktop {
     display: none !important;
+  }
+  .st-topbar {
+    padding: 0 28px;
   }
 }
 </style>

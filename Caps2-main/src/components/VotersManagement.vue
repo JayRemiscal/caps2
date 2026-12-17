@@ -1145,7 +1145,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                 id="studentId"
                 v-model="formData.studentId"
                 placeholder="11112"
-                class="flex h-10 w-full rounded-lg border border-slate-300 focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                class="flex h-10 w-full rounded-xl border border-[#d5deee] focus:border-[#1d4ed8] bg-white px-3 py-2 text-sm text-[#0f1b3d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d4ed8]/20 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
             <div>
@@ -1154,7 +1154,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
                 id="name"
                 v-model="formData.name"
                 placeholder="John Doe"
-                class="flex h-10 w-full rounded-lg border border-slate-300 focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                class="flex h-10 w-full rounded-xl border border-[#d5deee] focus:border-[#1d4ed8] bg-white px-3 py-2 text-sm text-[#0f1b3d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d4ed8]/20 disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
           </div>
@@ -1166,7 +1166,7 @@ const turnoutRate = computed(() => totalVoters.value > 0 ? Math.round((votesCast
               type="email"
               v-model="formData.email"
               placeholder="john@school.edu"
-              class="flex h-10 w-full rounded-lg border border-slate-300 focus:border-[#003399] bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              class="flex h-10 w-full rounded-xl border border-[#d5deee] focus:border-[#1d4ed8] bg-white px-3 py-2 text-sm text-[#0f1b3d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1d4ed8]/20 disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
 

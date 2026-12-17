@@ -1324,594 +1324,526 @@ const downloadApplication = async () => {
 
 <template>
   <BaseModal v-if="hasExistingApplication" :open="true" @update:open="!$event && $emit('close')" maxWidth="lg">
-      <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 rounded-t-2xl">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
-            <FileText class="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h2 class="text-lg font-bold">Candidacy Application</h2>
-            <p class="text-[#99CCFF] text-xs">Student Council Election</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Content -->
-      <div class="p-6 space-y-4">
-        <!-- Status Banner -->
-        <div :class="[
-          'flex items-center gap-3 p-4 rounded-xl border-2',
-          candidateStatus === 'approved'
-            ? 'bg-green-50 border-green-400'
-            : candidateStatus === 'pending_president_approval'
-            ? 'bg-purple-50 border-purple-400'
-            : existingApplicationData?.status === 'submitted'
-            ? 'bg-amber-50 border-amber-400'
-            : 'bg-red-50 border-red-400'
-        ]">
-          <CheckCircle2 v-if="candidateStatus === 'approved'" class="w-7 h-7 text-green-600 flex-shrink-0" />
-          <Clock v-else-if="candidateStatus === 'pending_president_approval'" class="w-7 h-7 text-purple-600 flex-shrink-0" />
-          <Clock v-else-if="existingApplicationData?.status === 'submitted'" class="w-7 h-7 text-amber-600 flex-shrink-0" />
-          <XCircle v-else class="w-7 h-7 text-red-600 flex-shrink-0" />
-          <div>
-            <p :class="[
-              'font-bold text-base',
-              candidateStatus === 'approved' ? 'text-green-700' :
-              candidateStatus === 'pending_president_approval' ? 'text-purple-700' :
-              existingApplicationData?.status === 'submitted' ? 'text-amber-700' : 'text-red-700'
-            ]">
-              {{ candidateStatus === 'approved' ? '✓ Application Approved!' :
-                 candidateStatus === 'pending_president_approval' ? '⏳ Pending President Approval' :
-                 existingApplicationData?.status === 'submitted' ? '⏳ Pending CeSA Admin Review' :
-                 'Application Status: ' + (existingApplicationData?.status ?? '').toUpperCase() }}
-            </p>
-            <p class="text-sm text-gray-600 mt-0.5">
-              {{ candidateStatus === 'approved'
-                ? 'Your candidacy has been officially approved. You are now an official candidate!'
-                : candidateStatus === 'pending_president_approval'
-                ? 'CeSA Admin approved your application. Waiting for the party president to give final approval.'
-                : existingApplicationData?.status === 'submitted'
-                ? 'Your application is under review by the CeSA Admin.'
-                : 'You can only submit one application per election.' }}
-            </p>
+    <template #header>
+      <div class="cf-modal-head">
+        <div class="cf-modal-head-left">
+          <span class="cf-modal-logo" aria-hidden="true">
+            <img :src="mmaLogo" alt="" />
+          </span>
+          <div class="cf-modal-title-wrap">
+            <h2>Candidacy Application</h2>
+            <p>Student Council Election</p>
           </div>
         </div>
-
-        <!-- Application Summary -->
-        <div v-if="existingApplicationData" class="bg-[#F0F8FF] border border-[#66CCFF]/50 rounded-xl p-4 space-y-3">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Position Applied</p>
-              <p class="text-[#003399] font-bold">{{ existingApplicationData.positionApplying }}</p>
-            </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Party</p>
-              <p class="text-[#003399] font-bold">{{ existingApplicationData.partyAffiliation || '—' }}</p>
-            </div>
-            <div>
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Date Submitted</p>
-              <p class="text-gray-800 font-semibold text-sm">
-                {{ existingApplicationData.submittedDate ? new Date(existingApplicationData.submittedDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—' }}
-              </p>
-            </div>
-            <div v-if="existingApplicationData.reviewedBy">
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Approved By</p>
-              <p class="text-gray-800 font-semibold text-sm">{{ existingApplicationData.reviewedBy }}</p>
-            </div>
-          </div>
-          <div v-if="existingApplicationData.platformStatement">
-            <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Platform Statement</p>
-            <p class="text-gray-700 text-sm line-clamp-3">{{ existingApplicationData.platformStatement }}</p>
-          </div>
-        </div>
-
-        <!-- Download info note (always shown when there's an application) -->
-        <div v-if="existingApplicationData" class="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <Info class="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-          <p class="text-xs text-blue-800">You can download a copy of your candidacy application as a PDF. Use your browser's <strong>"Save as PDF"</strong> option when the print dialog opens.</p>
-        </div>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="px-4 sm:px-6 pb-4 sm:pb-6 flex flex-col xs:flex-row gap-3 flex-wrap">
-        <!-- Withdraw button — always shown when application exists -->
-        <button
-          v-if="existingApplicationData"
-          @click="handleWithdrawCandidacy"
-          :disabled="isSubmitting"
-          class="flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md w-full sm:w-auto sm:min-w-[140px]"
-        >
-          <XCircle class="w-4 h-4" />
-          Withdraw / Backout
+        <button type="button" @click="$emit('close')" aria-label="Close modal" class="cf-modal-close">
+          <X aria-hidden="true" />
         </button>
-        <!-- Download button — always shown when application exists -->
-        <button
-          v-if="existingApplicationData"
-          @click="downloadApplication"
-          class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg w-full sm:w-auto"
-        >
-          <Download class="w-4 h-4" />
-          Download Application
-        </button>
-        <button
-          @click="$emit('close')"
+      </div>
+    </template>
+
+    <div class="cf-modal-body">
+      <!-- Status Banner -->
+      <div
+        :class="[
+          'cf-banner',
+          candidateStatus === 'approved' ? 'cf-banner--green' :
+          candidateStatus === 'pending_president_approval' ? 'cf-banner--blue' :
+          existingApplicationData?.status === 'submitted' ? 'cf-banner--amber' :
+          'cf-banner--red'
+        ]"
+      >
+        <span
           :class="[
-            'font-bold py-3 px-4 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2',
-            existingApplicationData
-              ? 'flex-none bg-gray-100 hover:bg-gray-200 text-gray-700'
-              : 'flex-1 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white shadow-lg'
+            'cf-banner-ico',
+            candidateStatus === 'approved' ? 'cf-banner-ico--green' :
+            candidateStatus === 'pending_president_approval' ? 'cf-banner-ico--blue' :
+            existingApplicationData?.status === 'submitted' ? 'cf-banner-ico--amber' :
+            'cf-banner-ico--red'
           ]"
+          aria-hidden="true"
         >
-          <X class="w-4 h-4" />
-          Close
-        </button>
+          <CheckCircle2 v-if="candidateStatus === 'approved'" />
+          <Clock v-else-if="candidateStatus === 'pending_president_approval' || existingApplicationData?.status === 'submitted'" />
+          <XCircle v-else />
+        </span>
+        <div>
+          <p class="cf-banner-title">
+            {{ candidateStatus === 'approved' ? 'Application Approved' :
+               candidateStatus === 'pending_president_approval' ? 'Pending President Approval' :
+               existingApplicationData?.status === 'submitted' ? 'Pending CeSA Admin Review' :
+               'Application Status: ' + (existingApplicationData?.status ?? '').toUpperCase() }}
+          </p>
+          <p class="cf-banner-desc">
+            {{ candidateStatus === 'approved'
+              ? 'Your candidacy has been officially approved. You are now an official candidate!'
+              : candidateStatus === 'pending_president_approval'
+              ? 'CeSA Admin approved your application. Waiting for the party president to give final approval.'
+              : existingApplicationData?.status === 'submitted'
+              ? 'Your application is under review by the CeSA Admin.'
+              : 'You can only submit one application per election.' }}
+          </p>
+        </div>
       </div>
+
+      <!-- Application Summary -->
+      <div v-if="existingApplicationData" class="cf-summary-box">
+        <div class="cf-kv-grid">
+          <div class="cf-kv">
+            <span class="cf-kv-label">Position Applied</span>
+            <span class="cf-kv-val cf-kv-val--brand">{{ existingApplicationData.positionApplying }}</span>
+          </div>
+          <div class="cf-kv">
+            <span class="cf-kv-label">Party</span>
+            <span class="cf-kv-val cf-kv-val--brand">{{ existingApplicationData.partyAffiliation || '—' }}</span>
+          </div>
+          <div class="cf-kv">
+            <span class="cf-kv-label">Date Submitted</span>
+            <span class="cf-kv-val">
+              {{ existingApplicationData.submittedDate ? new Date(existingApplicationData.submittedDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—' }}
+            </span>
+          </div>
+          <div v-if="existingApplicationData.reviewedBy" class="cf-kv">
+            <span class="cf-kv-label">Approved By</span>
+            <span class="cf-kv-val">{{ existingApplicationData.reviewedBy }}</span>
+          </div>
+        </div>
+
+        <div v-if="existingApplicationData.platformStatement" class="cf-kv cf-kv--full">
+          <span class="cf-kv-label">Platform Statement</span>
+          <p class="cf-platform-preview">{{ existingApplicationData.platformStatement }}</p>
+        </div>
+      </div>
+
+      <!-- Download info note -->
+      <div v-if="existingApplicationData" class="cf-note-box cf-note-box--blue">
+        <Info aria-hidden="true" />
+        <p>
+          You can download a copy of your candidacy application as a PDF. Use your browser's <strong>"Save as PDF"</strong> option when the print dialog opens.
+        </p>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="cf-modal-footer">
+      <button
+        v-if="existingApplicationData"
+        type="button"
+        @click="handleWithdrawCandidacy"
+        :disabled="isSubmitting"
+        class="cf-btn cf-btn--danger"
+      >
+        <XCircle aria-hidden="true" />
+        <span>Withdraw / Backout</span>
+      </button>
+      <button
+        v-if="existingApplicationData"
+        type="button"
+        @click="downloadApplication"
+        class="cf-btn cf-btn--green cf-btn--flex"
+      >
+        <Download aria-hidden="true" />
+        <span>Download Application</span>
+      </button>
+      <button
+        type="button"
+        @click="$emit('close')"
+        :class="['cf-btn', existingApplicationData ? 'cf-btn--ghost' : 'cf-btn--brand cf-btn--flex']"
+      >
+        <X aria-hidden="true" />
+        <span>Close</span>
+      </button>
+    </div>
   </BaseModal>
 
   <BaseModal v-else :open="true" @update:open="!$event && handleClose()" :maxWidth="latestRequest?.status !== 'fulfilled' ? '2xl' : '5xl'" :maxHeight="true">
-      <template #header>
-        <!-- Header -->
-      <div class="bg-gradient-to-r from-[#003399] via-[#0044CC] to-[#0055BB] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between rounded-t-2xl z-10">
-        <!-- Left: Logo + Title -->
-        <div class="flex items-center gap-3 min-w-0 flex-1 pr-2">
-          <div style="width: 42px; height: 42px; min-width: 42px; max-width: 42px; flex-shrink: 0; background-color: #ffffff; border-radius: 10px; padding: 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.12); display: flex; align-items: center; justify-content: center;">
-            <img :src="mmaLogo" alt="MMA Logo" style="width: 100%; height: 100%; object-fit: contain;" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <h2 class="text-base sm:text-xl font-bold leading-tight truncate">
-              Candidacy Application Form
-            </h2>
-            <p class="text-[#66CCFF] text-xs sm:text-sm leading-snug truncate mt-0.5">
-              Student Council Election • Automatic Eligibility
-            </p>
+    <template #header>
+      <div class="cf-modal-head">
+        <div class="cf-modal-head-left">
+          <span class="cf-modal-logo" aria-hidden="true">
+            <img :src="mmaLogo" alt="" />
+          </span>
+          <div class="cf-modal-title-wrap">
+            <h2>Candidacy Application Form</h2>
+            <p>Student Council Election · Automatic Eligibility</p>
           </div>
         </div>
 
-        <!-- Right: Close Button (flex-aligned, cannot overlap) -->
         <button
+          type="button"
           @click="handleClose"
-          class="text-white/80 hover:text-white hover:bg-white/20 rounded-lg p-1.5 sm:p-2 transition-all cursor-pointer flex-shrink-0 -mr-1"
-          aria-label="Close"
+          aria-label="Close modal"
+          class="cf-modal-close"
         >
-          <X class="w-5 h-5 sm:w-6 sm:h-6" />
+          <X aria-hidden="true" />
         </button>
       </div>
+    </template>
+
+    <div class="cf-modal-body cf-modal-body--form">
+      <!-- BLOCK FORM IF NOT FULFILLED -->
+      <template v-if="latestRequest?.status !== 'fulfilled'">
+        <div class="cf-gate">
+          <div class="cf-gate-ico" aria-hidden="true">
+            <ClipboardList />
+          </div>
+          <h3>Information Update Required</h3>
+          <p class="cf-gate-desc">
+            Before you can apply for candidacy, the registrar needs to fill in your supplementary information (GWA, Behaviour Grade, Religion, etc.) to verify your eligibility.
+          </p>
+
+          <div v-if="latestRequest?.status === 'pending'" class="cf-banner cf-banner--amber cf-banner--left">
+            <span class="cf-banner-ico cf-banner-ico--amber" aria-hidden="true">
+              <Clock />
+            </span>
+            <div>
+              <p class="cf-banner-title">Request is Pending</p>
+              <p class="cf-banner-desc">Submitted on {{ new Date(latestRequest.createdAt).toLocaleDateString() }}</p>
+              <p class="cf-banner-sub">Please wait for the registrar to review and fill in your records.</p>
+            </div>
+          </div>
+
+          <button
+            v-else
+            type="button"
+            @click="showRequestModal = true"
+            class="cf-btn cf-btn--brand cf-btn--lg"
+          >
+            <Send aria-hidden="true" />
+            <span>Send Request to Registrar</span>
+          </button>
+        </div>
       </template>
 
-      <div class="px-4 sm:px-8 py-4 sm:py-6 bg-gradient-to-b from-gray-50/30 to-white">
-        
-        <!-- BLOCK FORM IF NOT FULFILLED -->
-        <template v-if="latestRequest?.status !== 'fulfilled'">
-          <div class="max-w-md mx-auto py-6 sm:py-10 text-center">
-              <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-5">
-                <ClipboardList class="w-8 h-8 text-[#003399]" />
-              </div>
-              <h3 class="text-xl font-extrabold text-[#003399] mb-3">Information Update Required</h3>
-              <p class="text-gray-600 mb-8 max-w-lg mx-auto">Before you can apply for candidacy, the registrar needs to fill in your supplementary information (GWA, Behaviour Grade, Religion, etc.) to verify your eligibility.</p>
-              
-              <div v-if="latestRequest?.status === 'pending'" class="bg-amber-50 border-2 border-amber-200 rounded-xl p-5 inline-flex flex-col sm:flex-row items-center gap-4 max-w-md mx-auto text-left w-full">
-                <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
-                  <Clock class="w-6 h-6 text-amber-600" />
-                </div>
-                <div>
-                  <p class="text-amber-800 font-bold text-base">Request is Pending</p>
-                  <p class="text-amber-700 text-sm mt-1">Submitted on {{ new Date(latestRequest.createdAt).toLocaleDateString() }}</p>
-                  <p class="text-amber-600 text-xs mt-1.5">Please wait for the registrar to review and fill in your records.</p>
-                </div>
-              </div>
-              
-              <button
-                v-else
-                @click="showRequestModal = true"
-                class="inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white rounded-xl font-bold transition-all shadow-md hover:shadow-lg w-full sm:w-auto"
-              >
-                <Send class="w-5 h-5" />
-                Send Request to Registrar
-              </button>
-          </div>
-        </template>
+      <template v-else>
+        <!-- Student Info Card -->
+        <section class="cf-section-card" aria-labelledby="cf-student-info-heading">
+          <header class="cf-section-head">
+            <span class="cf-sec-ico cf-sec-ico--gold" aria-hidden="true"><User /></span>
+            <div>
+              <h3 id="cf-student-info-heading">Student Information</h3>
+              <p>Verified profile and academic records on file</p>
+            </div>
+          </header>
 
-        <template v-else>
-        <!-- Student Info - Compact Grid -->
-        <div class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/40 rounded-xl p-6 mb-6 shadow-sm">
-          <div class="flex items-center gap-3 mb-4 pb-3 border-b-2 border-[#66CCFF]/20">
-            <div class="w-10 h-10 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex items-center justify-center shadow-md">
-              <User class="w-5 h-5 text-white" />
+          <div class="cf-info-grid">
+            <div class="cf-kv">
+              <span class="cf-kv-label">Full Name</span>
+              <span class="cf-kv-val">{{ currentStudent?.fullName }}</span>
             </div>
-            <h3 class="text-[#003399] font-bold text-lg">Student Information</h3>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-4">
-            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Full Name</p>
-              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.fullName }}</p>
+            <div class="cf-kv">
+              <span class="cf-kv-label">Student ID</span>
+              <span class="cf-kv-val cf-kv-mono">{{ currentStudent?.studentId }}</span>
             </div>
-            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Student ID</p>
-              <p class="font-semibold text-gray-900 font-mono text-sm break-words">{{ currentStudent?.studentId }}</p>
+            <div class="cf-kv">
+              <span class="cf-kv-label">Email</span>
+              <span class="cf-kv-val cf-kv-truncate" :title="currentStudent?.email">{{ currentStudent?.email }}</span>
             </div>
-            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Email</p>
-              <p class="font-semibold text-gray-900 text-sm break-words truncate" :title="currentStudent?.email">{{ currentStudent?.email }}</p>
+            <div class="cf-kv">
+              <span class="cf-kv-label">Grade Level</span>
+              <span class="cf-kv-val">{{ currentStudent?.gradeLevel }}</span>
             </div>
-            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Grade Level</p>
-              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.gradeLevel }}</p>
-            </div>
-            <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
-              <p class="text-xs text-gray-500 uppercase tracking-wide mb-0.5">Current Section</p>
-              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.currentSection || currentStudent?.section || 'Not set' }}</p>
+            <div class="cf-kv">
+              <span class="cf-kv-label">Current Section</span>
+              <span class="cf-kv-val">{{ currentStudent?.currentSection || currentStudent?.section || 'Not set' }}</span>
             </div>
 
             <!-- Read-only Registrar fields -->
-            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
-              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> General Average (GWA %)</p>
-              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.gwa ? currentStudent.gwa.toFixed(2) + '%' : 'Not set' }}</p>
+            <div class="cf-kv cf-kv--soft">
+              <span class="cf-kv-label cf-kv-label--lock"><Lock aria-hidden="true" /> General Average (GWA %)</span>
+              <span class="cf-kv-val cf-num">{{ currentStudent?.gwa ? currentStudent.gwa.toFixed(2) + '%' : 'Not set' }}</span>
             </div>
-            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
-              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> Behavior Grade</p>
+            <div class="cf-kv cf-kv--soft">
+              <span class="cf-kv-label cf-kv-label--lock"><Lock aria-hidden="true" /> Behavior Grade</span>
               <template v-if="currentStudent?.behaviorGrade">
-                <span :class="[
-                  'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold mt-0.5',
-                  currentStudent.behaviorGrade === 'A' ? 'bg-green-100 text-green-800' :
-                  currentStudent.behaviorGrade === 'B' ? 'bg-blue-100 text-blue-800' :
-                  currentStudent.behaviorGrade === 'C' ? 'bg-yellow-100 text-yellow-800' :
-                  'bg-red-100 text-red-800'
-                ]">
+                <span
+                  :class="[
+                    'cf-pill',
+                    currentStudent.behaviorGrade === 'A' ? 'cf-pill--green' :
+                    currentStudent.behaviorGrade === 'B' ? 'cf-pill--blue' :
+                    currentStudent.behaviorGrade === 'C' ? 'cf-pill--amber' :
+                    'cf-pill--red'
+                  ]"
+                >
                   Grade {{ currentStudent.behaviorGrade }}
                 </span>
               </template>
-              <p v-else class="text-gray-500 text-sm">Not set</p>
+              <span v-else class="cf-kv-empty">Not set</span>
             </div>
-            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
-              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> Religion</p>
-              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent?.religion || 'Not set' }}</p>
-            </div>
-
-            <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100 flex flex-col justify-center">
-              <div class="flex items-center gap-2 mb-2">
-                <div class="w-4 h-4 rounded border flex items-center justify-center bg-gray-100 border-gray-300">
-                  <CheckCircle2 v-if="currentStudent?.isBaptized" class="w-3 h-3 text-[#003399]" />
-                </div>
-                <span class="text-xs font-semibold text-blue-800 flex items-center gap-1.5">Baptized? <Lock class="w-3 h-3 text-blue-400" /></span>
-              </div>
-              <div class="flex items-center gap-2">
-                <div class="w-4 h-4 rounded border flex items-center justify-center bg-gray-100 border-gray-300">
-                  <CheckCircle2 v-if="currentStudent?.isTransferee" class="w-3 h-3 text-[#003399]" />
-                </div>
-                <span class="text-xs font-semibold text-blue-800 flex items-center gap-1.5">Transferee? <Lock class="w-3 h-3 text-blue-400" /></span>
-              </div>
+            <div class="cf-kv cf-kv--soft">
+              <span class="cf-kv-label cf-kv-label--lock"><Lock aria-hidden="true" /> Religion</span>
+              <span class="cf-kv-val">{{ currentStudent?.religion || 'Not set' }}</span>
             </div>
 
-            <div v-if="currentStudent?.isTransferee" class="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
-              <p class="text-xs text-blue-600 uppercase tracking-wide mb-0.5 flex items-center gap-1.5"><Lock class="w-3 h-3"/> Transfer Date</p>
-              <p class="font-semibold text-gray-900 text-sm break-words">{{ currentStudent.transferDate ? new Date(currentStudent.transferDate).toLocaleDateString() : 'Not set' }}</p>
+            <div class="cf-kv cf-kv--soft cf-kv--checks">
+              <div class="cf-check-row">
+                <span :class="['cf-mini-check', { 'cf-mini-check--on': currentStudent?.isBaptized }]">
+                  <CheckCircle2 v-if="currentStudent?.isBaptized" aria-hidden="true" />
+                </span>
+                <span>Baptized?</span>
+                <Lock class="cf-lock-sm" aria-hidden="true" />
+              </div>
+              <div class="cf-check-row">
+                <span :class="['cf-mini-check', { 'cf-mini-check--on': currentStudent?.isTransferee }]">
+                  <CheckCircle2 v-if="currentStudent?.isTransferee" aria-hidden="true" />
+                </span>
+                <span>Transferee?</span>
+                <Lock class="cf-lock-sm" aria-hidden="true" />
+              </div>
+            </div>
+
+            <div v-if="currentStudent?.isTransferee" class="cf-kv cf-kv--soft">
+              <span class="cf-kv-label cf-kv-label--lock"><Lock aria-hidden="true" /> Transfer Date</span>
+              <span class="cf-kv-val cf-num">{{ currentStudent.transferDate ? new Date(currentStudent.transferDate).toLocaleDateString() : 'Not set' }}</span>
             </div>
           </div>
-        </div>
+        </section>
 
         <!-- Position Selection -->
-        <div class="mb-6">
-          <label class="block text-[#003399] font-bold mb-3 flex items-center gap-2">
-            <Award class="w-5 h-5" />
-            Position Applying For *
+        <div class="cf-field-block">
+          <label class="cf-field-heading">
+            <Award aria-hidden="true" />
+            <span>Position Applying For *</span>
           </label>
-          <div v-if="qualifiedPositions.length === 0" class="bg-red-50 border-2 border-red-300 rounded-xl p-4">
-            <div class="flex items-start gap-3">
-              <XCircle class="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />
-              <div class="flex-1">
-                <p class="text-red-700 font-bold mb-2">No Positions Available</p>
-                <p class="text-red-600 text-sm mb-3">
-                  You do not currently meet the eligibility requirements for any available positions.
-                </p>
-                <p class="text-gray-700 font-semibold text-sm mb-2">
-                  Requirements Status:
-                </p>
-                <ul class="space-y-2">
-                  <!-- General Average Check -->
-                  <li :class="['flex items-start gap-2 text-sm', currentStudent?.gwa && currentStudent.gwa >= 80 ? 'text-green-700' : 'text-red-600']">
-                    <CheckCircle2 v-if="currentStudent?.gwa && currentStudent.gwa >= 80" class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <XCircle v-else class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>
-                      General Average ≥ 80% 
-                      <span v-if="currentStudent?.gwa" class="font-semibold ml-1">
-                        (Your GWA: {{ currentStudent.gwa.toFixed(2) }}%)
-                      </span>
-                    </span>
-                  </li>
 
-                  <!-- Behavior Records Check -->
-                  <li :class="['flex items-start gap-2 text-sm', !hasBehaviorRecords ? 'text-green-700' : 'text-red-600']">
-                    <CheckCircle2 v-if="!hasBehaviorRecords" class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <XCircle v-else class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>No behavior records in Student Affairs</span>
-                  </li>
+          <div v-if="qualifiedPositions.length === 0" class="cf-banner cf-banner--red cf-banner--col">
+            <div class="cf-banner-row">
+              <span class="cf-banner-ico cf-banner-ico--red" aria-hidden="true"><XCircle /></span>
+              <div>
+                <p class="cf-banner-title">No Positions Available</p>
+                <p class="cf-banner-desc">You do not currently meet the eligibility requirements for any available positions.</p>
+              </div>
+            </div>
 
-                  <!-- Behavior Grade Check -->
-                  <li :class="['flex items-start gap-2 text-sm', currentStudent?.behaviorGrade && ['A', 'B'].includes(currentStudent.behaviorGrade) ? 'text-green-700' : 'text-red-600']">
-                    <CheckCircle2 v-if="currentStudent?.behaviorGrade && ['A', 'B'].includes(currentStudent.behaviorGrade)" class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <XCircle v-else class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>
-                      Behavior Grade A or B
-                      <span v-if="currentStudent?.behaviorGrade" class="font-semibold ml-1">
-                        (Your Grade: {{ currentStudent.behaviorGrade }})
-                      </span>
-                    </span>
-                  </li>
-
-                  <!-- Teacher Recommendations Check -->
-                  <li :class="['flex items-start gap-2 text-sm', receivedRecommendations.length >= MINIMUM_RECOMMENDATIONS ? 'text-green-700' : 'text-red-600']">
-                    <CheckCircle2 v-if="receivedRecommendations.length >= MINIMUM_RECOMMENDATIONS" class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <XCircle v-else class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>
-                      At least {{ MINIMUM_RECOMMENDATIONS }} teacher recommendations
-                      <span class="font-semibold ml-1">
-                        (You have: {{ receivedRecommendations.length }})
-                      </span>
-                    </span>
-                  </li>
-
-                  <!-- Transferee 1-Year Check (Only shows if student is a transferee) -->
-                  <li v-if="currentStudent?.isTransferee" :class="['flex items-start gap-2 text-sm', (() => {
+            <p class="cf-req-heading">Requirements Status:</p>
+            <ul class="cf-req-list">
+              <li :class="currentStudent?.gwa && currentStudent.gwa >= 80 ? 'cf-req--ok' : 'cf-req--bad'">
+                <CheckCircle2 v-if="currentStudent?.gwa && currentStudent.gwa >= 80" aria-hidden="true" />
+                <XCircle v-else aria-hidden="true" />
+                <span>
+                  General Average ≥ 80%
+                  <strong v-if="currentStudent?.gwa" class="cf-num"> (Your GWA: {{ currentStudent.gwa.toFixed(2) }}%)</strong>
+                </span>
+              </li>
+              <li :class="!hasBehaviorRecords ? 'cf-req--ok' : 'cf-req--bad'">
+                <CheckCircle2 v-if="!hasBehaviorRecords" aria-hidden="true" />
+                <XCircle v-else aria-hidden="true" />
+                <span>No behavior records in Student Affairs</span>
+              </li>
+              <li :class="currentStudent?.behaviorGrade && ['A', 'B'].includes(currentStudent.behaviorGrade) ? 'cf-req--ok' : 'cf-req--bad'">
+                <CheckCircle2 v-if="currentStudent?.behaviorGrade && ['A', 'B'].includes(currentStudent.behaviorGrade)" aria-hidden="true" />
+                <XCircle v-else aria-hidden="true" />
+                <span>
+                  Behavior Grade A or B
+                  <strong v-if="currentStudent?.behaviorGrade"> (Your Grade: {{ currentStudent.behaviorGrade }})</strong>
+                </span>
+              </li>
+              <li :class="receivedRecommendations.length >= MINIMUM_RECOMMENDATIONS ? 'cf-req--ok' : 'cf-req--bad'">
+                <CheckCircle2 v-if="receivedRecommendations.length >= MINIMUM_RECOMMENDATIONS" aria-hidden="true" />
+                <XCircle v-else aria-hidden="true" />
+                <span>
+                  At least {{ MINIMUM_RECOMMENDATIONS }} teacher recommendations
+                  <strong class="cf-num"> (You have: {{ receivedRecommendations.length }})</strong>
+                </span>
+              </li>
+              <li
+                v-if="currentStudent?.isTransferee"
+                :class="(() => {
+                  if (!currentStudent?.transferDate) return false;
+                  const d = new Date(currentStudent.transferDate);
+                  d.setFullYear(d.getFullYear() + 1);
+                  return new Date() >= d;
+                })() ? 'cf-req--ok' : 'cf-req--bad'"
+              >
+                <CheckCircle2
+                  v-if="(() => {
                     if (!currentStudent?.transferDate) return false;
                     const d = new Date(currentStudent.transferDate);
                     d.setFullYear(d.getFullYear() + 1);
                     return new Date() >= d;
-                  })() ? 'text-green-700' : 'text-red-600']">
-                    <CheckCircle2 v-if="(() => {
-                      if (!currentStudent?.transferDate) return false;
-                      const d = new Date(currentStudent.transferDate);
-                      d.setFullYear(d.getFullYear() + 1);
-                      return new Date() >= d;
-                    })()" class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <XCircle v-else class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>
-                      Transferee: Must have studied at MMA for at least one school year
-                      <span class="font-semibold ml-1">
-                        (Since: {{ currentStudent?.transferDate ? new Date(currentStudent.transferDate).toLocaleDateString() : 'Not Set' }})
-                      </span>
-                    </span>
-                  </li>
-
-                  <!-- President/VP Specific Requirements -->
-                  <li class="flex items-start gap-2 text-sm text-gray-600">
-                    <AlertCircle class="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>
-                      For President/VP: Must be SDA Baptized and Senior High (Grade 11-12)
-                    </span>
-                  </li>
-                </ul>
-              </div>
-            </div>
+                  })()"
+                  aria-hidden="true"
+                />
+                <XCircle v-else aria-hidden="true" />
+                <span>
+                  Transferee: Must have studied at MMA for at least one school year
+                  <strong class="cf-num"> (Since: {{ currentStudent?.transferDate ? new Date(currentStudent.transferDate).toLocaleDateString() : 'Not Set' }})</strong>
+                </span>
+              </li>
+              <li class="cf-req--muted">
+                <AlertCircle aria-hidden="true" />
+                <span>For President/VP: Must be SDA Baptized and Senior High (Grade 11-12)</span>
+              </li>
+            </ul>
           </div>
+
           <template v-else>
             <BaseSelect
               v-model="formData.positionApplying"
               :options="qualifiedPositions.map(p => ({ value: p.title, label: p.title }))"
               placeholder="Select a position"
               rounded="rounded-xl"
-              className="py-3 px-4 font-semibold text-gray-700"
+              className="py-3 px-4 font-semibold"
             />
-            <div v-if="qualifiedPositions.length < positions.length" class="mt-3 bg-yellow-50 border-2 border-yellow-300 rounded-xl p-3">
-              <div class="flex items-start gap-2">
-                <Info class="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-                <p class="text-yellow-800 text-sm">
-                  <strong>Note:</strong> Only positions you qualify for are shown. 
-                  {{ positions.length - qualifiedPositions.length }} position(s) hidden due to eligibility requirements.
-                </p>
-              </div>
+            <div v-if="qualifiedPositions.length < positions.length" class="cf-note-box cf-note-box--amber">
+              <Info aria-hidden="true" />
+              <p>
+                <strong>Note:</strong> Only positions you qualify for are shown.
+                <span class="cf-num">{{ positions.length - qualifiedPositions.length }}</span> position(s) hidden due to eligibility requirements.
+              </p>
             </div>
           </template>
         </div>
 
         <!-- Automatic Eligibility Check Results -->
-        <div v-if="formData.positionApplying" class="mb-6">
-          <h3 class="text-[#003399] font-bold text-lg mb-4 flex items-center gap-2">
-            <Shield class="w-6 h-6" />
-            Automatic Eligibility Verification
+        <div v-if="formData.positionApplying" class="cf-field-block">
+          <h3 class="cf-field-heading">
+            <Shield aria-hidden="true" />
+            <span>Automatic Eligibility Verification</span>
           </h3>
-          
-          <div class="space-y-3">
+
+          <div class="cf-check-list">
             <div
               v-for="(check, index) in eligibilityChecks"
               :key="index"
-              :class="['flex items-start gap-3 p-4 rounded-xl border-2',
-                check.icon === 'verified'
-                  ? 'bg-[#33AA33]/10 border-[#33AA33]'
-                  : 'bg-red-50 border-red-300'
-              ]"
+              :class="['cf-check-item', check.icon === 'verified' ? 'cf-check-item--ok' : 'cf-check-item--bad']"
             >
-              <CheckCircle2 v-if="check.icon === 'verified'" class="w-6 h-6 text-[#33AA33] flex-shrink-0 mt-0.5" />
-              <XCircle v-else class="w-6 h-6 text-red-600 flex-shrink-0 mt-0.5" />
-              <div class="flex-1">
-                <p :class="['font-semibold', check.icon === 'verified' ? 'text-[#33AA33]' : 'text-red-700']">
-                  {{ check.label }}
-                </p>
-                <p v-if="check.reason" class="text-red-600 text-sm mt-1">{{ check.reason }}</p>
+              <CheckCircle2 v-if="check.icon === 'verified'" aria-hidden="true" />
+              <XCircle v-else aria-hidden="true" />
+              <div>
+                <p class="cf-check-label">{{ check.label }}</p>
+                <p v-if="check.reason" class="cf-check-reason">{{ check.reason }}</p>
               </div>
             </div>
           </div>
 
           <!-- Overall Eligibility Status -->
-          <div :class="['mt-4 p-6 rounded-xl border-2',
-            isEligible 
-              ? 'bg-gradient-to-r from-[#33AA33]/20 to-[#66CC66]/20 border-[#33AA33]'
-              : 'bg-gradient-to-r from-red-100 to-red-200 border-red-400'
-          ]">
-            <div class="flex items-center gap-3">
-              <template v-if="isEligible">
-                <CheckCircle2 class="w-8 h-8 text-[#33AA33]" />
-                <div>
-                  <p class="text-[#33AA33] font-bold text-lg">✓ Eligible - Application will be automatically approved</p>
-                  <p class="text-gray-700 text-sm mt-1">All requirements met! Your application will be approved immediately upon submission.</p>
-                </div>
-              </template>
-              <template v-else>
-                <XCircle class="w-8 h-8 text-red-600" />
-                <div>
-                  <p class="text-red-700 font-bold text-lg">✗ Not Eligible - Application will be automatically rejected</p>
-                  <p class="text-red-600 text-sm mt-1">Reason: {{ rejectionReason }}</p>
-                </div>
-              </template>
+          <div :class="['cf-banner', isEligible ? 'cf-banner--green' : 'cf-banner--red']">
+            <span :class="['cf-banner-ico', isEligible ? 'cf-banner-ico--green' : 'cf-banner-ico--red']" aria-hidden="true">
+              <CheckCircle2 v-if="isEligible" />
+              <XCircle v-else />
+            </span>
+            <div>
+              <p class="cf-banner-title">
+                {{ isEligible ? 'Eligible - Application will be automatically approved' : 'Not Eligible - Application will be automatically rejected' }}
+              </p>
+              <p class="cf-banner-desc">
+                {{ isEligible ? 'All requirements met! Your application will be approved immediately upon submission.' : `Reason: ${rejectionReason}` }}
+              </p>
             </div>
           </div>
         </div>
 
-        <!-- Party Affiliation - Only show if position is selected -->
-        <div v-if="formData.positionApplying" class="mb-6">
-          <label class="block text-[#003399] font-bold mb-2">
-            <Users class="w-5 h-5 inline mr-2" />
-            Party Affiliation *
+        <!-- Party Affiliation -->
+        <div v-if="formData.positionApplying" class="cf-field-block">
+          <label class="cf-field-heading">
+            <Users aria-hidden="true" />
+            <span>Party Affiliation *</span>
           </label>
-          
+
           <div v-if="formData.positionApplying === 'President'">
-            <p class="text-gray-600 text-sm mb-3">
+            <p class="cf-field-hint">
               As a Presidential candidate, you can create your own party or run as Independent.
             </p>
 
-            <!-- Party already created — show success state -->
-            <div v-if="formData.partyAffiliation && formData.partyAffiliation !== 'Independent' && !showCreateParty" class="bg-green-50 border-2 border-[#33AA33] rounded-xl p-5">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <CheckCircle2 class="w-7 h-7 text-[#33AA33] flex-shrink-0" />
-                  <div>
-                    <p class="text-[#33AA33] font-bold text-base">Party Created!</p>
-                    <p class="text-gray-700 font-semibold text-lg">{{ formData.partyAffiliation }}</p>
-                    <p class="text-gray-500 text-xs mt-0.5">This party will become official once your application is approved.</p>
-                  </div>
+            <!-- Party already created -->
+            <div v-if="formData.partyAffiliation && formData.partyAffiliation !== 'Independent' && !showCreateParty" class="cf-choice-box cf-choice-box--green">
+              <div class="cf-choice-left">
+                <CheckCircle2 aria-hidden="true" />
+                <div>
+                  <span class="cf-choice-tag">Party Created</span>
+                  <p class="cf-choice-val">{{ formData.partyAffiliation }}</p>
+                  <p class="cf-choice-sub">This party will become official once your application is approved.</p>
                 </div>
-                <button
-                  @click="handleCancelParty"
-                  class="text-xs text-gray-500 hover:text-red-600 underline flex-shrink-0 transition-colors"
-                >
-                  Change
-                </button>
               </div>
+              <button type="button" @click="handleCancelParty" class="cf-link-btn">Change</button>
             </div>
 
             <!-- Independent selected -->
-            <div v-else-if="formData.partyAffiliation === 'Independent' && !showCreateParty" class="bg-gray-50 border-2 border-gray-300 rounded-xl p-5">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <User class="w-7 h-7 text-gray-500 flex-shrink-0" />
-                  <div>
-                    <p class="text-gray-700 font-bold text-base">Running as Independent</p>
-                    <p class="text-gray-500 text-xs mt-0.5">You will not be affiliated with any party.</p>
-                  </div>
+            <div v-else-if="formData.partyAffiliation === 'Independent' && !showCreateParty" class="cf-choice-box cf-choice-box--muted">
+              <div class="cf-choice-left">
+                <User aria-hidden="true" />
+                <div>
+                  <span class="cf-choice-tag">Running as Independent</span>
+                  <p class="cf-choice-sub">You will not be affiliated with any party.</p>
                 </div>
-                <button
-                  @click="formData.partyAffiliation = ''"
-                  class="text-xs text-gray-500 hover:text-red-600 underline flex-shrink-0 transition-colors"
-                >
-                  Change
-                </button>
               </div>
+              <button type="button" @click="formData.partyAffiliation = ''" class="cf-link-btn">Change</button>
             </div>
 
-            <!-- Not yet created and not showing form -->
-            <div v-else-if="!showCreateParty">
-              <div class="flex flex-col sm:flex-row gap-3">
-                <button
-                  @click="showCreateParty = true"
-                  class="flex-1 bg-gradient-to-r from-[#33AA33] to-[#66CC66] hover:from-[#2a8c2a] hover:to-[#33AA33] text-white font-bold px-6 py-4 rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
-                >
-                  <Users class="w-5 h-5" />
-                  Create New Party
-                </button>
-                <button
-                  @click="formData.partyAffiliation = 'Independent'"
-                  class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-6 py-4 rounded-xl transition-all shadow-md flex items-center justify-center gap-2 border-2 border-gray-200"
-                >
-                  <User class="w-5 h-5" />
-                  Run as Independent
-                </button>
-              </div>
+            <!-- Choice buttons -->
+            <div v-else-if="!showCreateParty" class="cf-choice-actions">
+              <button type="button" @click="showCreateParty = true" class="cf-btn cf-btn--green cf-btn--flex">
+                <Users aria-hidden="true" />
+                <span>Create New Party</span>
+              </button>
+              <button type="button" @click="formData.partyAffiliation = 'Independent'" class="cf-btn cf-btn--ghost cf-btn--flex">
+                <User aria-hidden="true" />
+                <span>Run as Independent</span>
+              </button>
             </div>
 
             <!-- Create party form -->
-            <div v-else class="space-y-3">
+            <div v-else class="cf-create-party">
               <input
                 type="text"
                 v-model="newPartyName"
                 placeholder="Enter new party name"
-                class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors"
+                class="cf-input"
               />
-              <div class="flex gap-2">
-                <button
-                  @click="handleCreateParty"
-                  class="flex-1 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg"
-                >
+              <div class="cf-choice-actions">
+                <button type="button" @click="handleCreateParty" class="cf-btn cf-btn--brand cf-btn--flex">
                   Create Party
                 </button>
-                <button
-                  @click="showCreateParty = false; newPartyName = ''"
-                  class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-xl transition-all"
-                >
+                <button type="button" @click="showCreateParty = false; newPartyName = ''" class="cf-btn cf-btn--ghost cf-btn--flex">
                   Cancel
                 </button>
               </div>
             </div>
           </div>
+
           <div v-else>
             <!-- Independent selected -->
-            <div v-if="formData.partyAffiliation === 'Independent'" class="bg-gray-50 border-2 border-gray-300 rounded-xl p-5 mb-4">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <User class="w-7 h-7 text-gray-500 flex-shrink-0" />
-                  <div>
-                    <p class="text-gray-700 font-bold text-base">Running as Independent</p>
-                    <p class="text-gray-500 text-xs mt-0.5">You will not be affiliated with any party.</p>
-                  </div>
+            <div v-if="formData.partyAffiliation === 'Independent'" class="cf-choice-box cf-choice-box--muted">
+              <div class="cf-choice-left">
+                <User aria-hidden="true" />
+                <div>
+                  <span class="cf-choice-tag">Running as Independent</span>
+                  <p class="cf-choice-sub">You will not be affiliated with any party.</p>
                 </div>
-                <button
-                  @click="formData.partyAffiliation = ''"
-                  class="text-xs text-gray-500 hover:text-red-600 underline flex-shrink-0 transition-colors"
-                >
-                  Change
-                </button>
               </div>
+              <button type="button" @click="formData.partyAffiliation = ''" class="cf-link-btn">Change</button>
             </div>
 
-            <!-- Party selected (not independent) -->
-            <div v-else-if="formData.partyAffiliation" class="bg-blue-50 border-2 border-[#003399] rounded-xl p-5 mb-4">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <Users class="w-7 h-7 text-[#003399] flex-shrink-0" />
-                  <div>
-                    <p class="text-[#003399] font-bold text-base">Applying to Join Party</p>
-                    <p class="text-gray-700 font-semibold text-lg">{{ formData.partyAffiliation }}</p>
-                  </div>
+            <!-- Party selected -->
+            <div v-else-if="formData.partyAffiliation" class="cf-choice-box cf-choice-box--blue">
+              <div class="cf-choice-left">
+                <Users aria-hidden="true" />
+                <div>
+                  <span class="cf-choice-tag">Applying to Join Party</span>
+                  <p class="cf-choice-val">{{ formData.partyAffiliation }}</p>
                 </div>
-                <button
-                  @click="formData.partyAffiliation = ''"
-                  class="text-xs text-gray-500 hover:text-red-600 underline flex-shrink-0 transition-colors"
-                >
-                  Change
-                </button>
               </div>
+              <button type="button" @click="formData.partyAffiliation = ''" class="cf-link-btn">Change</button>
             </div>
 
             <!-- Nothing selected yet -->
             <div v-else>
-              <p class="text-gray-600 text-sm mb-3">
+              <p class="cf-field-hint">
                 Select a party to join, or choose to run as an independent candidate.
               </p>
-              <div class="flex flex-col sm:flex-row gap-3 items-stretch">
-                <div class="flex-1">
+              <div class="cf-choice-actions">
+                <div class="cf-select-flex">
                   <BaseSelect
                     v-model="formData.partyAffiliation"
                     :options="availableParties.map(p => ({ value: p, label: p }))"
                     placeholder="Select an existing party"
                     rounded="rounded-xl"
-                    className="py-3 px-4 font-bold text-gray-700"
+                    className="py-3 px-4 font-bold"
                   />
                 </div>
-                <button
-                  @click="formData.partyAffiliation = 'Independent'"
-                  class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-6 py-3 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 border-2 border-gray-200"
-                >
-                  <User class="w-5 h-5" />
-                  Run as Independent
+                <button type="button" @click="formData.partyAffiliation = 'Independent'" class="cf-btn cf-btn--ghost cf-btn--flex">
+                  <User aria-hidden="true" />
+                  <span>Run as Independent</span>
                 </button>
               </div>
             </div>
@@ -1919,39 +1851,36 @@ const downloadApplication = async () => {
         </div>
 
         <!-- Platform Statement -->
-        <div v-if="formData.positionApplying && formData.partyAffiliation" class="mb-6">
-          <label class="block text-[#003399] font-bold mb-2">
+        <div v-if="formData.positionApplying && formData.partyAffiliation" class="cf-field-block">
+          <label for="cf-platform" class="cf-field-heading">
             1. I would like to be on the Central Student Assembly because: * (Minimum 50 characters)
           </label>
           <textarea
+            id="cf-platform"
             v-model="formData.platformStatement"
-            placeholder="Describe your vision, goals, and how you plan to contribute to the student body..."
+            placeholder="Describe your vision, goals, and how you plan to contribute to the student body…"
             rows="6"
-            class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors resize-none"
+            class="cf-textarea"
           />
-          <p class="text-gray-500 text-sm mt-1">
+          <p class="cf-char-count cf-num">
             {{ formData.platformStatement.length }} / 50 characters minimum
           </p>
         </div>
 
         <!-- Question 2 (Three Things) -->
-        <div v-if="formData.positionApplying && formData.partyAffiliation" class="mb-6">
-          <label class="block text-[#003399] font-bold mb-2">
+        <div v-if="formData.positionApplying && formData.partyAffiliation" class="cf-field-block">
+          <label class="cf-field-heading">
             2. List three things you think the Central Student Assembly can do to help Mindanao Mission Academy and our community: *
           </label>
 
-          <div class="border-2 border-[#66CCFF] rounded-xl bg-white p-3.5 sm:p-4 focus-within:border-[#003399] transition-all shadow-xs">
-            <div class="space-y-2.5">
+          <div class="cf-three-box">
+            <div class="cf-three-list">
               <!-- Item 1 -->
               <div
                 @click="handleThreeThingsClick(0)"
-                class="flex items-start gap-2.5 p-2 rounded-lg transition-all"
-                :class="activeItemIndex === 0 ? 'bg-blue-50/70 ring-1 ring-[#003399]/20' : 'hover:bg-gray-50/60'"
+                :class="['cf-three-row', { 'cf-three-row--active': activeItemIndex === 0 }]"
               >
-                <span class="flex-shrink-0 w-6 font-bold text-sm sm:text-base pt-1 select-none transition-colors"
-                  :class="threeThings[0].trim() ? 'text-[#003399]' : 'text-gray-400'">
-                  1.
-                </span>
+                <span :class="['cf-three-num cf-num', { 'cf-three-num--filled': threeThings[0].trim() }]">1.</span>
                 <textarea
                   ref="item0Ref"
                   v-model="threeThings[0]"
@@ -1959,27 +1888,20 @@ const downloadApplication = async () => {
                   @input="handleThreeThingsInput(0)"
                   @keydown.enter.exact.prevent="handleThreeThingsEnter(0)"
                   rows="2"
-                  placeholder="Enter the first thing..."
-                  class="flex-1 bg-transparent text-sm sm:text-base text-gray-800 placeholder-gray-400 focus:outline-none resize-none leading-relaxed"
+                  placeholder="Enter the first thing…"
+                  class="cf-three-input"
                 />
-                <span v-if="threeThings[0].trim()" class="text-emerald-600 pt-1 flex-shrink-0">
-                  <CheckCircle2 class="w-4 h-4" />
+                <span v-if="threeThings[0].trim()" class="cf-three-done" aria-hidden="true">
+                  <CheckCircle2 />
                 </span>
               </div>
 
               <!-- Item 2 -->
               <div
                 @click="handleThreeThingsClick(1)"
-                class="flex items-start gap-2.5 p-2 rounded-lg transition-all cursor-pointer"
-                :class="[
-                  activeItemIndex === 1 ? 'bg-blue-50/70 ring-1 ring-[#003399]/20' : 'hover:bg-gray-50/60',
-                  !threeThings[0].trim() ? 'opacity-55' : ''
-                ]"
+                :class="['cf-three-row', { 'cf-three-row--active': activeItemIndex === 1, 'cf-three-row--locked': !threeThings[0].trim() }]"
               >
-                <span class="flex-shrink-0 w-6 font-bold text-sm sm:text-base pt-1 select-none transition-colors"
-                  :class="threeThings[1].trim() ? 'text-[#003399]' : 'text-gray-400'">
-                  2.
-                </span>
+                <span :class="['cf-three-num cf-num', { 'cf-three-num--filled': threeThings[1].trim() }]">2.</span>
                 <textarea
                   ref="item1Ref"
                   v-model="threeThings[1]"
@@ -1989,27 +1911,20 @@ const downloadApplication = async () => {
                   @keydown.backspace="handleThreeThingsBackspace(1, $event)"
                   :disabled="!threeThings[0].trim()"
                   rows="2"
-                  :placeholder="threeThings[0].trim() ? 'Enter the second thing...' : 'Complete #1 first...'"
-                  class="flex-1 bg-transparent text-sm sm:text-base text-gray-800 placeholder-gray-400 focus:outline-none resize-none leading-relaxed disabled:cursor-not-allowed"
+                  :placeholder="threeThings[0].trim() ? 'Enter the second thing…' : 'Complete #1 first…'"
+                  class="cf-three-input"
                 />
-                <span v-if="threeThings[1].trim()" class="text-emerald-600 pt-1 flex-shrink-0">
-                  <CheckCircle2 class="w-4 h-4" />
+                <span v-if="threeThings[1].trim()" class="cf-three-done" aria-hidden="true">
+                  <CheckCircle2 />
                 </span>
               </div>
 
               <!-- Item 3 -->
               <div
                 @click="handleThreeThingsClick(2)"
-                class="flex items-start gap-2.5 p-2 rounded-lg transition-all cursor-pointer"
-                :class="[
-                  activeItemIndex === 2 ? 'bg-blue-50/70 ring-1 ring-[#003399]/20' : 'hover:bg-gray-50/60',
-                  (!threeThings[0].trim() || !threeThings[1].trim()) ? 'opacity-55' : ''
-                ]"
+                :class="['cf-three-row', { 'cf-three-row--active': activeItemIndex === 2, 'cf-three-row--locked': !threeThings[0].trim() || !threeThings[1].trim() }]"
               >
-                <span class="flex-shrink-0 w-6 font-bold text-sm sm:text-base pt-1 select-none transition-colors"
-                  :class="threeThings[2].trim() ? 'text-[#003399]' : 'text-gray-400'">
-                  3.
-                </span>
+                <span :class="['cf-three-num cf-num', { 'cf-three-num--filled': threeThings[2].trim() }]">3.</span>
                 <textarea
                   ref="item2Ref"
                   v-model="threeThings[2]"
@@ -2019,27 +1934,26 @@ const downloadApplication = async () => {
                   @keydown.backspace="handleThreeThingsBackspace(2, $event)"
                   :disabled="!threeThings[0].trim() || !threeThings[1].trim()"
                   rows="2"
-                  :placeholder="(threeThings[0].trim() && threeThings[1].trim()) ? 'Enter the third thing...' : 'Complete #1 and #2 first...'"
-                  class="flex-1 bg-transparent text-sm sm:text-base text-gray-800 placeholder-gray-400 focus:outline-none resize-none leading-relaxed disabled:cursor-not-allowed"
+                  :placeholder="(threeThings[0].trim() && threeThings[1].trim()) ? 'Enter the third thing…' : 'Complete #1 and #2 first…'"
+                  class="cf-three-input"
                 />
-                <span v-if="threeThings[2].trim()" class="text-emerald-600 pt-1 flex-shrink-0">
-                  <CheckCircle2 class="w-4 h-4" />
+                <span v-if="threeThings[2].trim()" class="cf-three-done" aria-hidden="true">
+                  <CheckCircle2 />
                 </span>
               </div>
             </div>
 
-            <!-- Helper text & status footer -->
-            <div class="mt-2.5 pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div v-if="threeThingsWarning" class="text-amber-600 font-semibold flex items-center gap-1.5 animate-pulse">
-                <AlertCircle class="w-3.5 h-3.5 flex-shrink-0" />
+            <div class="cf-three-foot">
+              <div v-if="threeThingsWarning" class="cf-three-warn">
+                <AlertCircle aria-hidden="true" />
                 <span>{{ threeThingsWarning }}</span>
               </div>
-              <div v-else class="text-gray-400 flex items-center gap-1">
+              <div v-else class="cf-three-hint">
                 <span>Press</span>
-                <kbd class="px-1.5 py-0.5 rounded bg-gray-100 border border-gray-200 text-[10px] font-mono text-gray-600">Enter ↵</kbd>
+                <kbd class="cf-kbd">Enter</kbd>
                 <span>or click to advance to next number</span>
               </div>
-              <span class="font-bold text-xs" :class="threeThingsFilledCount === 3 ? 'text-emerald-600' : 'text-gray-400'">
+              <span :class="['cf-three-count cf-num', { 'cf-three-count--done': threeThingsFilledCount === 3 }]">
                 {{ threeThingsFilledCount }} / 3 completed
               </span>
             </div>
@@ -2047,85 +1961,1108 @@ const downloadApplication = async () => {
         </div>
 
         <!-- Teacher Recommendations Count -->
-        <div v-if="formData.positionApplying" class="mb-6">
-          <div class="bg-[#F0F8FF] border-2 border-[#66CCFF] rounded-2xl p-4">
-            <p class="text-[#003399] font-bold mb-2">Teacher Recommendations</p>
-            <p class="text-gray-700">
-              You have <span class="font-bold text-[#003399]">{{ receivedRecommendations.length }}</span> recommendation(s).
-              <span v-if="receivedRecommendations.length >= MINIMUM_RECOMMENDATIONS" class="text-[#33AA33] font-semibold"> ✓ Requirement met!</span>
-              <span v-else class="text-red-600 font-semibold"> Need {{ MINIMUM_RECOMMENDATIONS - receivedRecommendations.length }} more.</span>
-            </p>
+        <div v-if="formData.positionApplying" class="cf-summary-box cf-rec-box">
+          <div class="cf-rec-head">
+            <Award aria-hidden="true" />
+            <span>Teacher Recommendations</span>
           </div>
+          <p class="cf-rec-copy">
+            You have <strong class="cf-num">{{ receivedRecommendations.length }}</strong> recommendation(s).
+            <span v-if="receivedRecommendations.length >= MINIMUM_RECOMMENDATIONS" class="cf-rec-ok">
+              <CheckCircle2 aria-hidden="true" /> Requirement met!
+            </span>
+            <span v-else class="cf-rec-bad">
+              Need <span class="cf-num">{{ MINIMUM_RECOMMENDATIONS - receivedRecommendations.length }}</span> more.
+            </span>
+          </p>
         </div>
 
-        <!-- Action Buttons -->
-        <div class="mt-8 bg-white border-t-2 border-gray-100 pt-6 pb-8">
+        <!-- Submit Bar -->
+        <div class="cf-submit-wrap">
           <button
+            type="button"
             @click="handleSubmit"
             :disabled="!formData.positionApplying || !formData.partyAffiliation || formData.platformStatement.length < 50 || isSubmitting"
-            class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-4 px-8 rounded-xl transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-lg"
+            class="cf-btn cf-btn--brand cf-btn--lg cf-btn--full"
           >
-            <Send class="w-5 h-5" />
-            {{ isSubmitting ? 'Submitting…' : 'Submit Application' }}
+            <Send aria-hidden="true" />
+            <span>{{ isSubmitting ? 'Submitting…' : 'Submit Application' }}</span>
           </button>
         </div>
-        </template>
-      </div>
+      </template>
+    </div>
   </BaseModal>
 
   <!-- Request Info Modal -->
   <BaseModal v-model:open="showRequestModal" maxWidth="md">
-    <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-6 py-5 flex items-center justify-between shadow-sm relative overflow-hidden">
-      <!-- Abstract pattern for header -->
-      <div class="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-white via-transparent to-transparent"></div>
-      <div class="relative z-10 flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm shadow-inner">
-          <ClipboardList class="w-5 h-5 text-white" />
+    <template #header>
+      <div class="cf-modal-head">
+        <div class="cf-modal-head-left">
+          <span class="cf-modal-ico" aria-hidden="true">
+            <ClipboardList />
+          </span>
+          <div class="cf-modal-title-wrap">
+            <h2>Request Info Update</h2>
+            <p>Registrar Verification</p>
+          </div>
         </div>
-        <div>
-          <h3 class="font-extrabold text-lg tracking-wide leading-tight">Request Info Update</h3>
-          <p class="text-blue-200 text-xs mt-0.5">Registrar Verification</p>
-        </div>
+        <button type="button" @click="showRequestModal = false" aria-label="Close modal" class="cf-modal-close">
+          <X aria-hidden="true" />
+        </button>
       </div>
-      <button @click="showRequestModal = false" class="relative z-10 p-2 hover:bg-white/20 rounded-full transition-colors"><X class="w-5 h-5" /></button>
-    </div>
+    </template>
 
-    <div class="p-6 sm:p-8 space-y-6 bg-[#F8FAFC]">
-      <p class="text-gray-600 text-sm text-center leading-relaxed max-w-[420px] mx-auto">
-        The registrar will securely verify and update your records for your application. 
-        <span class="block mt-2 text-amber-700 bg-amber-50 rounded-lg p-2.5 font-medium border border-amber-200 shadow-sm text-xs">
-          Note: Your GWA and Behaviour will be based on your grades from the last school year.
-        </span>
+    <div class="cf-modal-body">
+      <p class="cf-req-intro">
+        The registrar will securely verify and update your records for your application.
       </p>
 
-      <!-- Notes field -->
-      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden focus-within:border-[#003399] focus-within:ring-1 focus-within:ring-[#003399] transition-all">
-        <div class="px-4 py-2 bg-gray-50/50 border-b border-gray-100">
-          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">Additional Notes <span class="font-normal normal-case opacity-70">(optional)</span></label>
-        </div>
+      <div class="cf-note-box cf-note-box--amber">
+        <Info aria-hidden="true" />
+        <p>Your GWA and Behaviour will be based on your grades from the last school year.</p>
+      </div>
+
+      <div class="cf-field-block">
+        <label for="cf-request-notes" class="cf-field-heading">
+          Additional Notes <span class="cf-opt-tag">(optional)</span>
+        </label>
         <textarea
+          id="cf-request-notes"
           v-model="requestNotes"
-          rows="2"
-          placeholder="e.g. I am a transferee from ABC School..."
-          class="w-full bg-transparent border-0 focus:ring-0 text-sm px-4 py-3 outline-none resize-none placeholder-gray-400"
+          rows="3"
+          placeholder="e.g. I am a transferee from ABC School…"
+          class="cf-textarea"
         />
       </div>
 
-      <!-- Buttons -->
-      <div class="flex flex-col-reverse sm:flex-row items-center gap-3 pt-2">
-        <button @click="showRequestModal = false" class="w-full sm:w-1/3 py-3 rounded-xl text-gray-500 font-bold hover:bg-gray-200 hover:text-gray-700 transition-all text-sm">
+      <div class="cf-modal-actions">
+        <button type="button" @click="showRequestModal = false" class="cf-btn cf-btn--ghost cf-btn--flex">
           Cancel
         </button>
         <button
+          type="button"
           @click="handleSubmitRequest"
           :disabled="isSubmittingRequest"
-          class="w-full sm:flex-1 py-3 rounded-xl bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold transition-all text-sm disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-md hover:shadow-lg hover:-translate-y-0.5"
+          class="cf-btn cf-btn--brand cf-btn--flex"
         >
-          <Send class="w-4 h-4" />
-          {{ isSubmittingRequest ? 'Submitting...' : 'Submit Request' }}
+          <Send aria-hidden="true" />
+          <span>{{ isSubmittingRequest ? 'Submitting…' : 'Submit Request' }}</span>
         </button>
       </div>
     </div>
   </BaseModal>
-
 </template>
+
+<style>
+/* CandidacyForm Modal & Form UI matching LandingPage */
+.cf-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 16px 22px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.cf-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cf-modal-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #ffffff;
+  padding: 3px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: 0 4px 10px rgba(15, 27, 61, 0.2);
+}
+
+.cf-modal-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+}
+
+.cf-modal-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cf-modal-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.cf-modal-title-wrap {
+  min-width: 0;
+}
+
+.cf-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.cf-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #dbeafe;
+  line-height: 1.3;
+}
+
+.cf-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.cf-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.cf-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cf-modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.cf-modal-body--form {
+  padding: 22px 24px 24px;
+  gap: 20px;
+  background: #f8fafc;
+}
+
+.cf-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 22px 18px;
+  background: #f8fafc;
+  border-top: 1px solid #d5deee;
+}
+
+.cf-modal-actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .cf-modal-actions {
+    flex-direction: row;
+  }
+}
+
+/* Gate State */
+.cf-gate {
+  max-width: 480px;
+  margin: 12px auto;
+  padding: 24px 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.cf-gate-ico {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: #eef4ff;
+  border: 1px solid #c7d9f8;
+  color: #1d4ed8;
+  display: grid;
+  place-items: center;
+}
+
+.cf-gate-ico svg {
+  width: 28px;
+  height: 28px;
+}
+
+.cf-gate h3 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.cf-gate-desc {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #475569;
+}
+
+/* Banners */
+.cf-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid;
+  text-align: left;
+  width: 100%;
+}
+
+.cf-banner--col {
+  flex-direction: column;
+}
+
+.cf-banner--left {
+  text-align: left;
+}
+
+.cf-banner--green { background: #f0fdf4; border-color: #86efac; color: #14532d; }
+.cf-banner--blue { background: #eef4ff; border-color: #c7d9f8; color: #0f1b3d; }
+.cf-banner--amber { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.cf-banner--red { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
+
+.cf-banner-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cf-banner-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cf-banner-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.cf-banner-ico--green { background: #dcfce7; color: #15803d; }
+.cf-banner-ico--blue { background: #dbeafe; color: #1d4ed8; }
+.cf-banner-ico--amber { background: #fef3c7; color: #b45309; }
+.cf-banner-ico--red { background: #fee2e2; color: #dc2626; }
+
+.cf-banner-title {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.cf-banner-desc {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
+.cf-banner-sub {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  opacity: 0.82;
+}
+
+/* Section Card & Student Info Grid */
+.cf-section-card {
+  background: #ffffff;
+  border: 1px solid #d5deee;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(15, 27, 61, 0.04);
+}
+
+.cf-section-head {
+  padding: 14px 18px;
+  background: #eef4ff;
+  border-bottom: 1px solid #d5deee;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cf-sec-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cf-sec-ico--gold {
+  background: #f5b700;
+  color: #1a1300;
+}
+
+.cf-sec-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.cf-section-head h3 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.cf-section-head p {
+  margin: 1px 0 0;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.cf-info-grid {
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .cf-info-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 900px) {
+  .cf-info-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.cf-summary-box {
+  background: #ffffff;
+  border: 1px solid #d5deee;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cf-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.cf-kv {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cf-kv--soft {
+  background: #eef4ff;
+  border-color: #c7d9f8;
+}
+
+.cf-kv--full {
+  grid-column: 1 / -1;
+}
+
+.cf-kv--checks {
+  justify-content: center;
+  gap: 6px;
+}
+
+.cf-kv-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+}
+
+.cf-kv-label--lock {
+  color: #1d4ed8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cf-kv-label--lock svg {
+  width: 11px;
+  height: 11px;
+}
+
+.cf-kv-val {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f1b3d;
+  word-break: break-word;
+}
+
+.cf-kv-val--brand {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.cf-kv-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.cf-kv-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-kv-empty {
+  font-size: 0.84rem;
+  color: #64748b;
+}
+
+.cf-platform-preview {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.cf-check-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.cf-mini-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1.5px solid #94a3b8;
+  background: #ffffff;
+  color: #1d4ed8;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.cf-mini-check--on {
+  border-color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.cf-mini-check svg {
+  width: 12px;
+  height: 12px;
+}
+
+.cf-lock-sm {
+  width: 12px;
+  height: 12px;
+  color: #64748b;
+}
+
+/* Pills & Notes */
+.cf-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid;
+}
+
+.cf-pill--green { background: #dcfce7; border-color: #86efac; color: #15803d; }
+.cf-pill--blue { background: #eef4ff; border-color: #c7d9f8; color: #1d4ed8; }
+.cf-pill--amber { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+.cf-pill--red { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+
+.cf-note-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.cf-note-box svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.cf-note-box p {
+  margin: 0;
+}
+
+.cf-note-box--blue { background: #eef4ff; border-color: #c7d9f8; color: #1e3a8a; }
+.cf-note-box--amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+
+/* Fields & Inputs */
+.cf-field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cf-field-heading {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.cf-field-heading svg {
+  width: 18px;
+  height: 18px;
+  color: #1d4ed8;
+  flex: none;
+}
+
+.cf-field-hint {
+  margin: 0 0 4px;
+  font-size: 0.84rem;
+  color: #475569;
+}
+
+.cf-input,
+.cf-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cf-textarea {
+  resize: vertical;
+}
+
+.cf-input:focus,
+.cf-textarea:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.cf-char-count {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+/* Eligibility Checks */
+.cf-req-heading {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.cf-req-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cf-req-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.cf-req-list svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.cf-req--ok { color: #15803d; }
+.cf-req--bad { color: #b91c1c; }
+.cf-req--muted { color: #475569; }
+
+.cf-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cf-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid;
+}
+
+.cf-check-item svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  margin-top: 1px;
+}
+
+.cf-check-item--ok { background: #f0fdf4; border-color: #86efac; color: #15803d; }
+.cf-check-item--bad { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+
+.cf-check-label {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cf-check-reason {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+}
+
+/* Party Choices */
+.cf-choice-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid;
+}
+
+.cf-choice-box--green { background: #f0fdf4; border-color: #86efac; color: #15803d; }
+.cf-choice-box--blue { background: #eef4ff; border-color: #c7d9f8; color: #1d4ed8; }
+.cf-choice-box--muted { background: #ffffff; border-color: #d5deee; color: #475569; }
+
+.cf-choice-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cf-choice-left svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.cf-choice-tag {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cf-choice-val {
+  margin: 1px 0 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.cf-choice-sub {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.cf-link-btn {
+  border: 0;
+  background: none;
+  padding: 4px 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: underline;
+  cursor: pointer;
+  flex: none;
+}
+
+.cf-link-btn:hover {
+  color: #dc2626;
+}
+
+.cf-choice-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .cf-choice-actions {
+    flex-direction: row;
+    align-items: stretch;
+  }
+}
+
+.cf-select-flex {
+  flex: 1;
+}
+
+.cf-create-party {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Question 2: Three Things Box */
+.cf-three-box {
+  background: #ffffff;
+  border: 1.5px solid #d5deee;
+  border-radius: 16px;
+  padding: 14px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cf-three-box:focus-within {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1);
+}
+
+.cf-three-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cf-three-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.cf-three-row:hover {
+  background: #f8fafc;
+}
+
+.cf-three-row--active {
+  background: #eef4ff;
+  border-color: #c7d9f8;
+}
+
+.cf-three-row--locked {
+  opacity: 0.6;
+}
+
+.cf-three-num {
+  width: 22px;
+  padding-top: 2px;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #64748b;
+  flex: none;
+}
+
+.cf-three-num--filled {
+  color: #1d4ed8;
+}
+
+.cf-three-input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #0f1b3d;
+  resize: none;
+  outline: none;
+}
+
+.cf-three-input:disabled {
+  cursor: not-allowed;
+}
+
+.cf-three-done {
+  color: #15803d;
+  padding-top: 2px;
+  flex: none;
+}
+
+.cf-three-done svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cf-three-foot {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+}
+
+.cf-three-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #b45309;
+  font-weight: 600;
+}
+
+.cf-three-warn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cf-three-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+}
+
+.cf-kbd {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  border: 1px solid #d5deee;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  color: #334155;
+}
+
+.cf-three-count {
+  font-weight: 700;
+  color: #64748b;
+}
+
+.cf-three-count--done {
+  color: #15803d;
+}
+
+/* Recommendations Box */
+.cf-rec-box {
+  background: #eef4ff;
+  border-color: #c7d9f8;
+}
+
+.cf-rec-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.cf-rec-head svg {
+  width: 17px;
+  height: 17px;
+  color: #1d4ed8;
+}
+
+.cf-rec-copy {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #334155;
+}
+
+.cf-rec-copy strong {
+  color: #1d4ed8;
+}
+
+.cf-rec-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.cf-rec-ok svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cf-rec-bad {
+  margin-left: 6px;
+  font-weight: 700;
+  color: #dc2626;
+}
+
+.cf-submit-wrap {
+  padding-top: 8px;
+  border-top: 1px solid #d5deee;
+}
+
+.cf-req-intro {
+  margin: 0;
+  text-align: center;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.cf-opt-tag {
+  font-weight: 500;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+/* Pill Buttons */
+.cf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.cf-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.cf-btn--lg {
+  min-height: 48px;
+  padding: 0 26px;
+  font-size: 0.94rem;
+}
+
+.cf-btn--flex {
+  flex: 1;
+}
+
+.cf-btn--full {
+  width: 100%;
+}
+
+.cf-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cf-btn--brand {
+  background: #1d4ed8;
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(15, 27, 61, 0.16);
+}
+
+.cf-btn--brand:hover:not(:disabled) {
+  background: #1741b8;
+  transform: translateY(-1px);
+}
+
+.cf-btn--green {
+  background: #15803d;
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(15, 27, 61, 0.14);
+}
+
+.cf-btn--green:hover:not(:disabled) {
+  background: #166534;
+}
+
+.cf-btn--danger {
+  background: #fef2f2;
+  border: 1.5px solid #fecaca;
+  color: #b91c1c;
+}
+
+.cf-btn--danger:hover:not(:disabled) {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.cf-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid #d5deee;
+  color: #0f1b3d;
+}
+
+.cf-btn--ghost:hover:not(:disabled) {
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+</style>

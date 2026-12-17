@@ -58,10 +58,10 @@ const displayTime = computed(() => {
     <PopoverTrigger asChild>
       <Button
         variant="outline"
-        class="w-full justify-start text-left h-10 bg-white border border-slate-300 hover:border-slate-400 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl flex items-center shadow-2xs transition-all text-xs sm:text-sm px-3"
+        class="w-full justify-start text-left h-10 bg-white border border-[#d5deee] hover:border-[#93c5fd] focus:ring-2 focus:ring-[#1d4ed8]/15 focus:border-[#1d4ed8] rounded-xl flex items-center transition-all text-xs sm:text-sm px-3"
         :disabled="disabled"
       >
-        <Clock class="mr-2 h-4 w-4 flex-shrink-0 text-[#003399]" />
+        <Clock class="mr-2 h-4 w-4 flex-shrink-0 text-[#1d4ed8]" />
         <span v-if="displayTime" class="text-slate-900 font-medium truncate">{{ displayTime }}</span>
         <span v-else class="text-slate-400 truncate">{{ placeholder }}</span>
       </Button>
@@ -74,7 +74,7 @@ const displayTime = computed(() => {
             <select
               :value="parseTime(modelValue).hour"
               @change="(e) => handleTimeChange(parseInt((e.target as HTMLSelectElement).value), parseTime(modelValue).minute, parseTime(modelValue).period)"
-              class="w-16 h-10 text-center border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] outline-none transition-all"
+              class="w-16 h-10 text-center border border-[#d5deee] rounded-xl text-[#0f1b3d] font-medium focus:ring-2 focus:ring-[#1d4ed8]/15 focus:border-[#1d4ed8] outline-none transition-all"
             >
               <option v-for="h in 12" :key="h" :value="h">{{ String(h).padStart(2, '0') }}</option>
             </select>
@@ -87,7 +87,7 @@ const displayTime = computed(() => {
             <select
               :value="parseTime(modelValue).minute"
               @change="(e) => handleTimeChange(parseTime(modelValue).hour, parseInt((e.target as HTMLSelectElement).value), parseTime(modelValue).period)"
-              class="w-16 h-10 text-center border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] outline-none transition-all"
+              class="w-16 h-10 text-center border border-[#d5deee] rounded-xl text-[#0f1b3d] font-medium focus:ring-2 focus:ring-[#1d4ed8]/15 focus:border-[#1d4ed8] outline-none transition-all"
             >
               <option v-for="m in 60" :key="m-1" :value="m-1">{{ String(m-1).padStart(2, '0') }}</option>
             </select>
@@ -98,7 +98,7 @@ const displayTime = computed(() => {
             <select
               :value="parseTime(modelValue).period"
               @change="(e) => handleTimeChange(parseTime(modelValue).hour, parseTime(modelValue).minute, (e.target as HTMLSelectElement).value)"
-              class="w-16 h-10 text-center border border-slate-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] outline-none transition-all"
+              class="w-16 h-10 text-center border border-[#d5deee] rounded-xl text-[#0f1b3d] font-medium focus:ring-2 focus:ring-[#1d4ed8]/15 focus:border-[#1d4ed8] outline-none transition-all"
             >
               <option value="AM">AM</option>
               <option value="PM">PM</option>
@@ -111,14 +111,14 @@ const displayTime = computed(() => {
             variant="outline"
             size="sm"
             @click="isOpen = false"
-            class="flex-1 border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg"
+            class="flex-1 border-[#d5deee] text-[#0f1b3d] hover:bg-[#eef4ff] rounded-full"
           >
             Cancel
           </Button>
           <Button
             size="sm"
             @click="isOpen = false"
-            class="flex-1 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white hover:from-[#002266] hover:to-[#003399]"
+            class="flex-1 bg-[#1d4ed8] text-white hover:bg-[#1741b8] rounded-full"
           >
             Done
           </Button>

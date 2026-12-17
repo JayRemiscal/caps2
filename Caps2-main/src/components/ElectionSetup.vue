@@ -434,7 +434,7 @@ const currentAcademicYear = computed(() =>
               <Label class="es-label">Election Title</Label>
               <Input
                 v-model="config.title"
-                class="es-title-input bg-white border border-slate-300 text-slate-900 h-10 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl transition-all text-sm"
+                class="es-title-input bg-white border border-[#d5deee] text-[#0f1b3d] h-10 focus:ring-2 focus:ring-[#1d4ed8]/15 focus:border-[#1d4ed8] rounded-xl transition-all text-sm"
                 :placeholder="`Enter election title (e.g. Student Council Election ${getAcademicYear()})`"
                 :disabled="isFormDisabled"
               />

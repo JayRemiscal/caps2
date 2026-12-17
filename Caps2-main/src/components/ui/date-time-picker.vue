@@ -104,9 +104,9 @@ const isDateDisabled = (date: DateValue): boolean => {
         <Button
           variant="outline"
           :disabled="disabled"
-          class="flex-1 justify-start text-left h-10 bg-white border border-slate-300 hover:border-slate-400 focus:ring-2 focus:ring-[#003399]/15 focus:border-[#003399] rounded-xl shadow-2xs transition-all text-xs sm:text-sm px-3"
+          class="flex-1 justify-start text-left h-10 bg-white border border-[#d5deee] hover:border-[#93c5fd] focus:ring-2 focus:ring-[#1d4ed8]/15 focus:border-[#1d4ed8] rounded-xl transition-all text-xs sm:text-sm px-3"
         >
-          <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0 text-[#003399]" />
+          <CalendarIcon class="mr-2 h-4 w-4 flex-shrink-0 text-[#1d4ed8]" />
           <span v-if="modelValue" class="text-slate-900 font-medium truncate">{{ displayValue }}</span>
           <span v-else class="text-slate-400 truncate">{{ placeholder }}</span>
         </Button>

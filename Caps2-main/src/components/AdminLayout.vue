@@ -40,6 +40,7 @@ import {
   Clock,
   Check
 } from 'lucide-vue-next';
+import mmaLogo from '../assets/logo.png';
 import BaseModal from './common/BaseModal.vue';
 import { getAcademicYear } from '../utils/academicYear';
 
@@ -504,6 +505,7 @@ onMounted(async () => {
   setAppHeight();
   window.addEventListener('resize', setAppHeight);
   window.addEventListener('orientationchange', setAppHeight);
+  loadPhoto();
   loadSubAdminDetails();
 
   // Load admin notification preferences from database across all devices
@@ -624,17 +626,17 @@ const teacherSectionName = computed(() => {
 const phaseColor = computed(() => {
   switch (props.electionPhase) {
     case 'Filing of Candidacy':
-      return 'bg-blue-500 text-white';
+      return 'al-phase--filing';
     case 'Voting':
-      return 'bg-green-500 text-white';
+      return 'al-phase--voting';
     case 'Result':
-      return 'bg-purple-500 text-white';
+      return 'al-phase--result';
     case 'Election Not Started':
-      return 'bg-gray-500 text-white';
+      return 'al-phase--idle';
     case 'Between Phases':
-      return 'bg-amber-500 text-white';
+      return 'al-phase--between';
     default:
-      return 'bg-red-500 text-white';
+      return 'al-phase--ended';
   }
 });
 
@@ -864,287 +866,291 @@ const changePassword = async () => {
 </script>
 
 <template>
-  <div class="flex overflow-hidden bg-gradient-to-br from-white to-[#F0F8FF]" style="height: var(--app-h, 100vh);">
-    
+  <div class="al-root" style="height: var(--app-h, 100vh);">
     <!-- Mobile Overlay -->
-    <div 
-      v-if="isMobileMenuOpen" 
+    <div
+      v-if="isMobileMenuOpen"
       @click="isMobileMenuOpen = false"
-      @touchstart="isMobileMenuOpen = false" 
-      class="fixed inset-0 bg-black/50 z-40 md:hidden cursor-pointer"
+      @touchstart="isMobileMenuOpen = false"
+      class="al-overlay md:hidden"
     ></div>
 
     <!-- Sidebar -->
     <aside
       :class="[
-        'app-sidebar fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 bg-gradient-to-b from-[#003399] to-[#0044CC] border-r-4 border-[#FFCC33] flex flex-col shadow-2xl overflow-hidden transition-transform duration-300 ease-in-out',
+        'app-sidebar al-sidebar fixed top-0 left-0 z-50 w-[240px] flex-shrink-0 flex flex-col overflow-hidden transition-transform duration-300 ease-in-out',
         isMobileMenuOpen ? 'translate-x-0' : 'mobile-sidebar-hide md:translate-x-0'
       ]"
       style="height: var(--app-h, 100vh);"
     >
-      <!-- Logo -->
-      <div class="h-20 flex items-center justify-between border-b-4 border-[#FFCC33] pl-3.5 pr-2 bg-white/10 flex-shrink-0 gap-2" style="padding-left: 14px; padding-right: 8px;">
-        <div class="flex items-center gap-2 min-w-0 flex-1">
-          <img src="../assets/logo.png" alt="MMA Logo" class="w-7.5 h-7.5 object-contain drop-shadow-md flex-shrink-0" style="width: 30px; height: 30px;" />
-          <h1 class="text-white font-bold text-sm leading-tight tracking-tight flex-1" style="font-size: 14px; line-height: 1.25;">Mindanao Mission Academy</h1>
+      <!-- Sidebar Brand Header -->
+      <div class="al-sidebar-head">
+        <div class="al-brand">
+          <img :src="mmaLogo" alt="MMA Logo" class="al-brand-logo" />
+          <div class="al-brand-text">
+            <h1>Mindanao Mission Academy</h1>
+            <span>CeSA Election System</span>
+          </div>
         </div>
-
       </div>
 
       <!-- Navigation -->
-      <nav class="flex-1 px-2 py-2 overflow-y-auto min-h-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-        <ul class="space-y-0.5">
-          <li v-for="(item, index) in menuItems" :key="item.id" :class="[item.isHeader && (index !== 0 ? 'mt-3 px-2 pt-1 pb-0.5' : 'mt-0 px-2 pt-1 pb-0.5')]">
-            <span v-if="item.isHeader" class="text-[10px] font-bold text-[#FFCC33] tracking-widest">{{ item.label }}</span>
+      <nav class="al-nav [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]" aria-label="Portal Navigation">
+        <ul class="al-nav-list">
+          <li
+            v-for="(item, index) in menuItems"
+            :key="item.id"
+            :class="[item.isHeader ? (index !== 0 ? 'al-nav-section al-nav-section--spaced' : 'al-nav-section') : 'al-nav-item']"
+          >
+            <span v-if="item.isHeader" class="al-nav-header">{{ item.label }}</span>
             <button
               v-else
+              type="button"
               @click="emit('moduleChange', item.id); isMobileMenuOpen = false"
-              :class="[
-                'w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all font-semibold text-sm',
-                activeModule === item.id 
-                  ? 'bg-white text-[#003399] shadow-lg' 
-                  : 'text-white hover:text-[#FFCC33] hover:bg-white/10'
-              ]"
+              :class="['al-nav-btn', { 'al-nav-btn--active': activeModule === item.id }]"
             >
-              <component :is="item.icon" class="w-4 h-4 flex-shrink-0" />
-              <span class="truncate">{{ item.label }}</span>
+              <component :is="item.icon" class="al-nav-ico" aria-hidden="true" />
+              <span class="al-nav-label">{{ item.label }}</span>
             </button>
           </li>
         </ul>
       </nav>
 
-      <!-- Account Section (always pinned to bottom) -->
-      <div class="px-3 py-2 border-t-2 border-white/20 flex-shrink-0">
+      <!-- Account Section (pinned to bottom) -->
+      <div class="al-account-wrap">
         <button
+          type="button"
           @click="openSettings()"
-          class="w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-white hover:bg-white/10 transition-all"
+          class="al-account-btn"
         >
-          <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center flex-shrink-0">
-            <User class="w-4 h-4" />
+          <div class="al-account-avatar">
+            <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" />
+            <User v-else aria-hidden="true" />
           </div>
-          <div class="flex-1 text-left">
-            <p class="text-sm font-semibold leading-tight">{{ displayName }}</p>
-            <p class="text-[11px] text-white/70 leading-tight">{{ getRoleDisplayName }}</p>
+          <div class="al-account-info">
+            <p class="al-account-name">{{ displayName }}</p>
+            <p class="al-account-role">{{ getRoleDisplayName }}</p>
           </div>
         </button>
       </div>
     </aside>
 
-    <!-- Main Content -->
-    <div class="flex-1 flex flex-col min-w-0 desktop-content-margin overflow-x-hidden">
-      <!-- Top Bar -->
-      <header class="app-topbar sticky top-0 z-30 h-20 bg-white border-b-4 border-[#FFCC33] shadow-md flex items-center justify-between px-4 md:px-8 flex-shrink-0">
-        <!-- Left: Mobile Menu + Header -->
-        <div class="topbar-left flex items-center gap-3 min-w-0 flex-1">
-          <button 
-            @click="isMobileMenuOpen = true" 
-            class="topbar-menu-btn hide-on-desktop p-2 -ml-2 text-[#003399] hover:bg-gray-100 rounded-lg transition-colors flex-shrink-0"
+    <!-- Main Content Column -->
+    <div class="al-main-col desktop-content-margin">
+      <!-- Top Bar matching LandingPage header -->
+      <header class="app-topbar al-topbar">
+        <!-- Left: Mobile Menu + Header Title -->
+        <div class="topbar-left al-topbar-left">
+          <button
+            type="button"
+            @click="isMobileMenuOpen = true"
+            class="topbar-menu-btn hide-on-desktop al-menu-btn"
             aria-label="Open navigation menu"
           >
-            <Menu class="w-6 h-6" />
+            <Menu aria-hidden="true" />
           </button>
 
           <slot name="header">
-            <!-- Dynamic Module Header in Top Bar (Title & Subtitle without icon) -->
-            <div class="min-w-0">
-              <h1 class="topbar-title text-[#003399] text-base sm:text-lg md:text-xl font-bold leading-tight truncate">
+            <div class="al-title-block">
+              <h1 class="topbar-title al-topbar-title">
                 {{ currentHeaderInfo.title }}
               </h1>
-              <p class="topbar-subtitle text-gray-500 font-medium text-xs sm:text-sm mt-0.5 leading-snug truncate">
+              <p class="topbar-subtitle al-topbar-subtitle">
                 {{ currentHeaderInfo.subtitle }}
               </p>
             </div>
           </slot>
         </div>
-        
-        <!-- Right: Phase Indicator near Notification Icon & Actions -->
-        <div class="topbar-actions flex items-center gap-2 sm:gap-3 flex-shrink-0 shrink-0 ml-3">
-          <!-- Phase Indicator badge moved near notification icon -->
-          <span 
+
+        <!-- Right: Phase Pill & Notification Bell -->
+        <div class="topbar-actions al-topbar-actions">
+          <span
             :class="[
-              'phase-indicator-badge inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap shrink-0 select-none shadow-xs',
+              'phase-indicator-badge al-phase',
               phaseColor
             ]"
           >
-            {{ electionPhase }}
+            <i aria-hidden="true"></i>
+            <span>{{ electionPhase }}</span>
           </span>
 
           <template v-if="isMainAdmin">
-            <div class="relative">
+            <div class="al-notif-wrap">
               <button
+                type="button"
                 @click="toggleNotificationsMenu"
-                class="topbar-bell relative p-2.5 sm:p-3 hover:bg-gray-100 rounded-full transition-colors"
+                class="topbar-bell al-bell"
+                :aria-label="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
                 :title="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
               >
-                <Bell class="w-5 h-5 sm:w-6 sm:h-6 text-[#003399]" />
+                <Bell aria-hidden="true" />
                 <span
                   v-if="unreadNotifCount > 0"
-                  class="topbar-bell-count absolute top-1 right-1 flex items-center justify-center w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full border-2 border-white"
+                  class="topbar-bell-count al-bell-count"
                 >{{ unreadNotifCount }}</span>
               </button>
 
               <!-- Notifications Dropdown -->
-              <div v-if="showNotificationsDropdown" class="notif-dropdown notif-dropdown--admin absolute top-12 right-0 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden flex flex-col">
-                <div class="bg-gradient-to-r from-[#003399] to-[#0044CC] px-4 py-3 flex justify-between items-center">
-                  <h3 class="text-white font-bold">Notifications</h3>
-                  <button @click="showNotificationsDropdown = false" class="text-white/80 hover:text-white transition-colors">
-                    <X class="w-4 h-4" />
+              <div v-if="showNotificationsDropdown" class="notif-dropdown notif-dropdown--admin al-notif-panel">
+                <div class="al-notif-head">
+                  <h3>Notifications</h3>
+                  <button type="button" @click="showNotificationsDropdown = false" aria-label="Close notifications" class="al-notif-close">
+                    <X aria-hidden="true" />
                   </button>
                 </div>
-                
-                <div class="p-4 max-h-[60vh] overflow-y-auto">
-                  <div v-if="!notificationPrefs.system" class="text-center py-6 text-gray-400">
-                    <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
-                    <p class="text-sm">System notifications disabled.</p>
-                    <button @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true" class="text-[#003399] hover:underline mt-2 text-xs">Enable in Settings</button>
+
+                <div class="al-notif-body">
+                  <div v-if="!notificationPrefs.system" class="al-notif-empty">
+                    <Bell class="al-notif-empty-ico" aria-hidden="true" />
+                    <p>System notifications disabled.</p>
+                    <button
+                      type="button"
+                      @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true"
+                      class="al-notif-enable"
+                    >
+                      Enable in Settings
+                    </button>
                   </div>
-                  <div v-else-if="allAdminNotifications.length === 0 && electionPhase === 'Election Not Started'" class="text-center py-8 text-gray-400">
-                    <Bell class="w-10 h-10 mx-auto mb-2 opacity-30" />
-                    <p class="text-sm">No new notifications</p>
+                  <div v-else-if="allAdminNotifications.length === 0 && electionPhase === 'Election Not Started'" class="al-notif-empty">
+                    <Bell class="al-notif-empty-ico" aria-hidden="true" />
+                    <p>No new notifications</p>
                   </div>
-                  <div v-else class="space-y-3">
+                  <div v-else class="al-notif-list">
                     <!-- Election Phase Notification -->
-                    <div v-if="electionPhase !== 'Election Not Started'" class="flex items-start gap-3 p-3 bg-orange-50 border border-orange-200 rounded-xl relative overflow-hidden">
-                      <div class="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Settings class="w-4 h-4 text-orange-600" />
+                    <div v-if="electionPhase !== 'Election Not Started'" class="al-notif-phase-card">
+                      <div class="al-notif-phase-ico" aria-hidden="true">
+                        <Settings />
                       </div>
-                      <div class="flex-1 min-w-0">
-                        <p class="text-sm font-bold text-gray-800 truncate">Election Status Update</p>
-                        <p class="text-xs text-gray-600 mt-0.5 break-words">The current election phase is <strong class="text-orange-700">{{ electionPhase }}</strong>.</p>
+                      <div class="al-notif-phase-copy">
+                        <p class="al-notif-phase-title">Election Status Update</p>
+                        <p class="al-notif-phase-desc">The current election phase is <strong>{{ electionPhase }}</strong>.</p>
                       </div>
                     </div>
 
                     <!-- Unified Notifications Sorted by Most Recent -->
                     <template v-for="item in allAdminNotifications" :key="item.id">
                       <!-- 1. Password Reset Request Card -->
-                      <div 
+                      <div
                         v-if="item.type === 'password_reset'"
-                        class="rounded-2xl p-4 transition-all duration-200 border"
-                        :class="item.data.isRead 
-                          ? 'bg-slate-50/70 border-slate-200 text-slate-600' 
-                          : 'bg-gradient-to-br from-amber-50/50 via-white to-white border-amber-200 shadow-sm'"
+                        class="al-pw-notif-card"
+                        :class="item.data.isRead ? 'al-pw-notif-card--read' : 'al-pw-notif-card--unread'"
                       >
-                        <!-- Header Row: Icon + Name + Role + Status + Date -->
-                        <div class="flex items-start justify-between gap-3">
-                          <div class="flex items-center gap-3 min-w-0">
-                            <div 
-                              class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 transition-transform duration-200"
-                              :class="item.data.isRead 
-                                ? 'bg-slate-100 text-slate-500 border border-slate-200' 
-                                : 'bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-xs'"
+                        <div class="al-pw-notif-top">
+                          <div class="al-pw-notif-user">
+                            <div
+                              class="al-pw-notif-ico"
+                              :class="item.data.isRead ? 'al-pw-notif-ico--read' : 'al-pw-notif-ico--unread'"
                             >
-                              <KeyRound class="w-5 h-5" />
+                              <KeyRound aria-hidden="true" />
                             </div>
                             <div class="min-w-0">
-                              <div class="flex items-center gap-2 flex-wrap">
-                                <p class="text-sm font-bold text-slate-900 leading-tight truncate">
+                              <div class="al-pw-notif-name-row">
+                                <p class="al-pw-notif-name">
                                   {{ getSubAdminInfo(item.data).name }}
                                 </p>
                                 <span
                                   v-if="item.data.requestCount > 1"
-                                  class="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full"
+                                  class="al-pw-count-pill"
                                 >
                                   {{ item.data.requestCount }} requests
                                 </span>
                               </div>
-                              <div class="flex items-center gap-2 mt-1">
+                              <div class="al-pw-notif-meta">
                                 <span :class="['inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border tracking-wide uppercase', getRoleBadgeClass(getSubAdminInfo(item.data).role)]">
                                   {{ getSubAdminInfo(item.data).roleLabel }}
                                 </span>
-                                <span class="text-xs text-slate-400 truncate max-w-[170px]" :title="getSubAdminInfo(item.data).email">
+                                <span class="al-pw-notif-email" :title="getSubAdminInfo(item.data).email">
                                   {{ getSubAdminInfo(item.data).email }}
                                 </span>
                               </div>
                             </div>
                           </div>
 
-                          <div class="text-right flex-shrink-0">
+                          <div class="al-pw-notif-status-col">
                             <span
-                              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-                              :class="item.data.isRead ? 'bg-slate-100 text-slate-600 border border-slate-200' : 'bg-amber-100 text-amber-800 border border-amber-200'"
+                              class="al-pw-status-pill"
+                              :class="item.data.isRead ? 'al-pw-status-pill--read' : 'al-pw-status-pill--unread'"
                             >
-                              <Check v-if="item.data.isRead" class="w-3 h-3" />
-                              <Clock v-else class="w-3 h-3" />
+                              <Check v-if="item.data.isRead" aria-hidden="true" />
+                              <Clock v-else aria-hidden="true" />
                               {{ item.data.isRead ? 'Resolved' : 'Pending' }}
                             </span>
-                            <p class="text-slate-400 text-[10px] font-medium mt-1">{{ formatNotifDate(item.data.createdAt) }}</p>
+                            <p class="al-pw-notif-date">{{ formatNotifDate(item.data.createdAt) }}</p>
                           </div>
                         </div>
 
-                        <!-- Context Message / Custom Notes -->
-                        <div v-if="getCustomNotes(item.data)" class="mt-3 bg-white/90 border border-amber-100 rounded-xl px-3 py-2 text-xs text-slate-700 italic">
+                        <div v-if="getCustomNotes(item.data)" class="al-pw-note-box">
                           "{{ getCustomNotes(item.data) }}"
                         </div>
-                        <p v-else class="mt-2.5 text-xs text-slate-500 leading-relaxed">
+                        <p v-else class="al-pw-note-muted">
                           Requested a password reset for administrative portal access.
                         </p>
 
-                        <!-- Action Button Area -->
-                        <div class="mt-3 pt-2.5 border-t border-slate-100">
+                        <div class="al-pw-notif-foot">
                           <template v-if="!item.data.isRead">
-                            <div class="space-y-1.5">
-                              <button
-                                @click="promptResetSubAdmin(item.data)"
-                                class="w-full py-2 px-3 text-xs font-bold text-white bg-[#003399] hover:bg-[#002266] active:bg-[#00194d] rounded-xl transition-all shadow-sm hover:shadow flex items-center justify-center gap-2 group cursor-pointer"
-                              >
-                                <KeyRound class="w-3.5 h-3.5 text-blue-200 group-hover:rotate-12 transition-transform" />
-                                <span>Reset Password</span>
-                              </button>
-                              <button
-                                @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
-                                class="w-full text-center py-1 text-[11px] font-semibold text-slate-400 hover:text-[#003399] transition-colors cursor-pointer"
-                              >
-                                Open in Password Management →
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              @click="promptResetSubAdmin(item.data)"
+                              class="al-btn al-btn--brand al-btn--sm al-btn--full"
+                            >
+                              <KeyRound aria-hidden="true" />
+                              <span>Reset Password</span>
+                            </button>
+                            <button
+                              type="button"
+                              @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
+                              class="al-pw-link-btn"
+                            >
+                              Open in Password Management
+                            </button>
                           </template>
-                          <div v-else class="w-full py-2 px-3 text-xs text-emerald-700 font-semibold flex items-center justify-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl">
-                            <CheckCircle class="w-4 h-4 text-emerald-600" />
+                          <div v-else class="al-pw-resolved-box">
+                            <CheckCircle aria-hidden="true" />
                             <span>Password reset completed &amp; notified</span>
                           </div>
                         </div>
                       </div>
 
                       <!-- 2. Candidate Application Card -->
-                      <div 
+                      <div
                         v-else-if="item.type === 'candidacy_application'"
-                        class="flex items-start gap-3 p-3 border rounded-xl relative overflow-hidden group cursor-pointer transition-colors"
-                        :class="readNotifs.includes(item.data.id) ? 'bg-white border-gray-200 hover:bg-gray-50' : 'bg-blue-50/70 border-blue-200 hover:bg-blue-100/70'"
+                        class="al-app-notif-card group"
+                        :class="readNotifs.includes(item.data.id) ? 'al-app-notif-card--read' : 'al-app-notif-card--unread'"
                         @click="markAsRead(item.data.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
                       >
-                        <div class="w-8 h-8 rounded-full bg-[#003399] text-white flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5 overflow-hidden shadow-xs">
-                          <img v-if="item.data.photoUrl" :src="item.data.photoUrl" class="w-full h-full object-cover" />
+                        <div class="al-app-notif-avatar">
+                          <img v-if="item.data.photoUrl" :src="item.data.photoUrl" alt="" />
                           <span v-else>{{ (item.data.fullName || '').split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || 'CA' }}</span>
                         </div>
-                        <div class="flex-1 min-w-0">
-                          <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                              <span v-if="!readNotifs.includes(item.data.id)" class="w-2 h-2 rounded-full bg-blue-600 inline-block flex-shrink-0"></span>
-                              <p class="text-xs font-bold text-slate-900 truncate">New Candidate Application</p>
+                        <div class="al-app-notif-body">
+                          <div class="al-app-notif-top">
+                            <div class="al-app-notif-title-wrap">
+                              <span v-if="!readNotifs.includes(item.data.id)" class="al-unread-dot" aria-hidden="true"></span>
+                              <p class="al-app-notif-title">New Candidate Application</p>
                             </div>
-                            <div class="flex items-center gap-1.5 flex-shrink-0">
-                              <span 
+                            <div class="al-app-notif-badges">
+                              <span
                                 v-if="item.data.status === 'approved'"
-                                class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                                class="al-status-badge al-status-badge--green"
                               >Approved</span>
-                              <span 
+                              <span
                                 v-else-if="item.data.status === 'rejected'"
-                                class="bg-red-100 text-red-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                                class="al-status-badge al-status-badge--red"
                               >Rejected</span>
-                              <span 
+                              <span
                                 v-else
-                                class="bg-blue-100 text-blue-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                                class="al-status-badge al-status-badge--blue"
                               >Pending</span>
-                              <span class="text-[10px] text-slate-400">
+                              <span class="al-app-notif-date">
                                 {{ formatNotifDate(item.data.submittedDate) }}
                               </span>
                             </div>
                           </div>
-                          <p class="text-xs text-slate-600 mt-0.5 break-words">
-                            <strong class="text-slate-800">{{ item.data.fullName }}</strong> applied for <strong class="text-[#003399]">{{ item.data.positionApplying }}</strong>.
+                          <p class="al-app-notif-msg">
+                            <strong>{{ item.data.fullName }}</strong> applied for <strong class="al-app-pos">{{ item.data.positionApplying }}</strong>.
                           </p>
                         </div>
-                        <ChevronRight class="w-4 h-4 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity absolute right-2 top-1/2 -translate-y-1/2 flex-shrink-0" />
+                        <ChevronRight class="al-app-arrow" aria-hidden="true" />
                       </div>
                     </template>
                   </div>
@@ -1159,103 +1165,96 @@ const changePassword = async () => {
       </header>
 
       <!-- Content Area -->
-      <main class="flex-1 overflow-auto">
+      <main class="al-main">
         <slot></slot>
       </main>
     </div>
 
     <!-- Account Settings Modal -->
-    <BaseModal v-model:open="showUserMenu" maxWidth="md" contentClass="border border-[#66CCFF]/30">
-        
-        <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-[#003399] to-[#0044CC]">
-          <div class="flex items-center gap-2">
-            <button v-if="activeSettingsView !== 'menu'" @click="goBack()" class="p-1.5 hover:bg-white/20 rounded-lg transition-colors mr-1">
-              <ArrowLeft class="w-4 h-4 text-white" />
-            </button>
-            <h3 class="text-white text-lg font-bold">
+    <BaseModal v-model:open="showUserMenu" maxWidth="md">
+      <header class="al-modal-head">
+        <div class="al-modal-head-left">
+          <button
+            v-if="activeSettingsView !== 'menu'"
+            type="button"
+            @click="goBack()"
+            aria-label="Back to settings menu"
+            class="al-modal-back"
+          >
+            <ArrowLeft aria-hidden="true" />
+          </button>
+          <span v-else class="al-modal-ico" aria-hidden="true"><User /></span>
+          <div>
+            <h2>
               {{ activeSettingsView === 'menu' ? 'Account Settings' :
                  activeSettingsView === 'profile' ? 'View Profile' :
                  activeSettingsView === 'edit-profile' ? 'Edit Profile' :
                  activeSettingsView === 'change-password' ? 'Change Password' :
                  activeSettingsView === 'notifications-list' ? 'Notifications' : 'Notification Settings' }}
-            </h3>
+            </h2>
+            <p>{{ displayName }} · {{ getRoleDisplayName }}</p>
           </div>
-          <button @click="closeSettings()" class="p-2 hover:bg-white/20 rounded-lg transition-colors">
-            <X class="w-5 h-5 text-white" />
-          </button>
         </div>
+        <button type="button" @click="closeSettings()" aria-label="Close modal" class="al-modal-close">
+          <X aria-hidden="true" />
+        </button>
+      </header>
 
-        <!-- Scrollable content wrapper -->
-        <div class="flex-1 overflow-y-auto">
-
+      <div class="al-modal-scroll">
         <!-- MAIN MENU -->
-        <div v-if="activeSettingsView === 'menu'" class="p-4">
-          <!-- Profile summary -->
-          <div class="flex items-center gap-4 px-3 py-4 mb-2">
-            <div class="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 border-2 border-[#66CCFF] shadow">
-              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
-                <User class="w-7 h-7 text-white" />
+        <div v-if="activeSettingsView === 'menu'" class="al-modal-body">
+          <div class="al-settings-profile-summary">
+            <div class="al-settings-avatar">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" />
+              <div v-else class="al-settings-avatar-fallback">
+                <User aria-hidden="true" />
               </div>
             </div>
             <div>
-              <p class="text-[#003399] font-bold text-base">{{ displayName }}</p>
-              <p class="text-sm text-gray-500">{{ getRoleDisplayName }}</p>
-              <p v-if="userEmail" class="text-xs text-gray-400">{{ userEmail }}</p>
+              <p class="al-settings-name">{{ displayName }}</p>
+              <p class="al-settings-role">{{ getRoleDisplayName }}</p>
+              <p v-if="userEmail" class="al-settings-email">{{ userEmail }}</p>
             </div>
           </div>
 
-          <!-- Menu items -->
-          <div class="space-y-1">
-            <button @click="activeSettingsView = 'profile'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-blue-50 rounded-lg flex items-center justify-center group-hover:bg-blue-100 transition-colors">
-                  <Eye class="w-4 h-4 text-[#003399]" />
-                </div>
-                <span class="text-gray-700 font-medium">View Profile</span>
+          <div class="al-settings-list">
+            <button type="button" @click="activeSettingsView = 'profile'" class="al-settings-row">
+              <div class="al-settings-row-left">
+                <span class="al-row-ico al-row-ico--blue" aria-hidden="true"><Eye /></span>
+                <span>View Profile</span>
               </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+              <ChevronRight class="al-row-chevron" aria-hidden="true" />
             </button>
 
-            <button @click="editName = displayName; activeSettingsView = 'edit-profile'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-green-50 rounded-lg flex items-center justify-center group-hover:bg-green-100 transition-colors">
-                  <Edit2 class="w-4 h-4 text-green-600" />
-                </div>
-                <span class="text-gray-700 font-medium">Edit Profile / Name</span>
+            <button type="button" @click="editName = displayName; activeSettingsView = 'edit-profile'" class="al-settings-row">
+              <div class="al-settings-row-left">
+                <span class="al-row-ico al-row-ico--green" aria-hidden="true"><Edit2 /></span>
+                <span>Edit Profile / Name</span>
               </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+              <ChevronRight class="al-row-chevron" aria-hidden="true" />
             </button>
 
-            <button @click="currentPassword = ''; newPassword = ''; confirmPassword = ''; activeSettingsView = 'change-password'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-yellow-50 rounded-lg flex items-center justify-center group-hover:bg-yellow-100 transition-colors">
-                  <Lock class="w-4 h-4 text-yellow-600" />
-                </div>
-                <span class="text-gray-700 font-medium">Change Password</span>
+            <button type="button" @click="currentPassword = ''; newPassword = ''; confirmPassword = ''; activeSettingsView = 'change-password'" class="al-settings-row">
+              <div class="al-settings-row-left">
+                <span class="al-row-ico al-row-ico--amber" aria-hidden="true"><Lock /></span>
+                <span>Change Password</span>
               </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+              <ChevronRight class="al-row-chevron" aria-hidden="true" />
             </button>
 
-
-            <button v-if="isMainAdmin" @click="activeSettingsView = 'notifications'" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-[#F0F8FF] transition-colors group">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-orange-50 rounded-lg flex items-center justify-center group-hover:bg-orange-100 transition-colors">
-                  <Bell class="w-4 h-4 text-orange-500" />
-                </div>
-                <span class="text-gray-700 font-medium">Notification Settings</span>
+            <button v-if="isMainAdmin" type="button" @click="activeSettingsView = 'notifications'" class="al-settings-row">
+              <div class="al-settings-row-left">
+                <span class="al-row-ico al-row-ico--gold" aria-hidden="true"><Bell /></span>
+                <span>Notification Settings</span>
               </div>
-              <ChevronRight class="w-4 h-4 text-gray-400" />
+              <ChevronRight class="al-row-chevron" aria-hidden="true" />
             </button>
 
-            <div class="pt-2 border-t border-gray-100 mt-2">
-              <button @click="emit('logout')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl hover:bg-red-50 transition-colors group">
-                <div class="flex items-center gap-3">
-                  <div class="w-9 h-9 bg-red-50 rounded-lg flex items-center justify-center group-hover:bg-red-100 transition-colors">
-                    <LogOut class="w-4 h-4 text-red-500" />
-                  </div>
-                  <span class="text-red-600 font-medium">Sign Out</span>
+            <div class="al-settings-divider">
+              <button type="button" @click="emit('logout')" class="al-settings-row al-settings-row--danger">
+                <div class="al-settings-row-left">
+                  <span class="al-row-ico al-row-ico--red" aria-hidden="true"><LogOut /></span>
+                  <span>Sign Out</span>
                 </div>
               </button>
             </div>
@@ -1263,238 +1262,257 @@ const changePassword = async () => {
         </div>
 
         <!-- VIEW PROFILE -->
-        <div v-else-if="activeSettingsView === 'profile'" class="p-6 space-y-4">
-          <div class="flex justify-center">
-            <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
-              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
-                <User class="w-12 h-12 text-white" />
+        <div v-else-if="activeSettingsView === 'profile'" class="al-modal-body">
+          <div class="al-profile-hero">
+            <div class="al-profile-avatar-lg">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" />
+              <div v-else class="al-settings-avatar-fallback">
+                <User aria-hidden="true" />
               </div>
             </div>
           </div>
-          <div class="space-y-3">
-            <div class="bg-gray-50 rounded-xl px-4 py-3">
-              <p class="text-xs text-gray-400 mb-1">Full Name</p>
-              <p class="text-gray-800 font-semibold">{{ displayName }}</p>
+
+          <div class="al-kv-list">
+            <div class="al-kv-item">
+              <span class="al-kv-label">Full Name</span>
+              <span class="al-kv-val">{{ displayName }}</span>
             </div>
-            <div class="bg-gray-50 rounded-xl px-4 py-3">
-              <p class="text-xs text-gray-400 mb-1">Role</p>
-              <p class="text-gray-800 font-semibold">{{ getRoleDisplayName }}</p>
+            <div class="al-kv-item">
+              <span class="al-kv-label">Role</span>
+              <span class="al-kv-val">{{ getRoleDisplayName }}</span>
             </div>
 
-            <!-- Teacher Position & Details -->
             <template v-if="userRole === 'teacher'">
-              <div class="bg-gray-50 rounded-xl px-4 py-3">
-                <p class="text-xs text-gray-400 mb-1">Teacher Position</p>
-                <p class="text-[#003399] font-bold">{{ teacherPositionLabel }}</p>
+              <div class="al-kv-item">
+                <span class="al-kv-label">Teacher Position</span>
+                <span class="al-kv-val al-kv-val--brand">{{ teacherPositionLabel }}</span>
               </div>
 
-              <!-- If Subject Teacher -->
-              <div v-if="teacherPositionLabel !== 'Adviser' && teacherSubject" class="bg-gray-50 rounded-xl px-4 py-3">
-                <p class="text-xs text-gray-400 mb-1">Subject Field</p>
-                <p class="text-gray-800 font-semibold">{{ teacherSubject }}</p>
+              <div v-if="teacherPositionLabel !== 'Adviser' && teacherSubject" class="al-kv-item">
+                <span class="al-kv-label">Subject Field</span>
+                <span class="al-kv-val">{{ teacherSubject }}</span>
               </div>
 
-              <!-- If Adviser -->
-              <div v-if="teacherGrade" class="bg-gray-50 rounded-xl px-4 py-3">
-                <p class="text-xs text-gray-400 mb-1">Advisory Grade Level</p>
-                <p class="text-gray-800 font-semibold">Grade {{ teacherGrade }}</p>
+              <div v-if="teacherGrade" class="al-kv-item">
+                <span class="al-kv-label">Advisory Grade Level</span>
+                <span class="al-kv-val">Grade {{ teacherGrade }}</span>
               </div>
 
-              <div v-if="teacherSectionName" class="bg-gray-50 rounded-xl px-4 py-3">
-                <p class="text-xs text-gray-400 mb-1">Advisory Section</p>
-                <p class="text-gray-800 font-semibold">{{ teacherSectionName }}</p>
+              <div v-if="teacherSectionName" class="al-kv-item">
+                <span class="al-kv-label">Advisory Section</span>
+                <span class="al-kv-val">{{ teacherSectionName }}</span>
               </div>
             </template>
 
-            <div v-if="userEmail" class="bg-gray-50 rounded-xl px-4 py-3">
-              <p class="text-xs text-gray-400 mb-1">Email Address</p>
-              <p class="text-gray-800 font-semibold">{{ userEmail }}</p>
+            <div v-if="userEmail" class="al-kv-item">
+              <span class="al-kv-label">Email Address</span>
+              <span class="al-kv-val">{{ userEmail }}</span>
             </div>
           </div>
         </div>
 
         <!-- EDIT PROFILE -->
-        <div v-else-if="activeSettingsView === 'edit-profile'" class="p-6 space-y-4">
-          <!-- Photo Upload -->
-          <div class="flex flex-col items-center gap-3">
-            <div class="relative w-24 h-24 rounded-full overflow-hidden border-4 border-[#66CCFF] shadow-lg">
-              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full bg-gradient-to-br from-[#003399] to-[#0044CC] flex items-center justify-center">
-                <User class="w-12 h-12 text-white" />
+        <div v-else-if="activeSettingsView === 'edit-profile'" class="al-modal-body">
+          <div class="al-edit-photo-wrap">
+            <div class="al-profile-avatar-lg al-profile-avatar-lg--interactive">
+              <img v-if="profilePhoto" :src="profilePhoto" alt="Profile" />
+              <div v-else class="al-settings-avatar-fallback">
+                <User aria-hidden="true" />
               </div>
               <button
+                type="button"
                 @click="photoInput?.click()"
-                class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity rounded-full"
+                aria-label="Upload new profile photo"
+                class="al-photo-overlay"
               >
-                <Camera class="w-7 h-7 text-white" />
+                <Camera aria-hidden="true" />
               </button>
             </div>
-            <input ref="photoInput" type="file" accept="image/*" class="hidden" @change="handlePhotoChange" />
+            <input ref="photoInput" type="file" accept="image/*" class="al-hidden-input" @change="handlePhotoChange" />
             <button
+              type="button"
               @click="photoInput?.click()"
-              class="flex items-center gap-2 px-4 py-2 text-sm bg-[#F0F8FF] text-[#003399] border-2 border-[#66CCFF] rounded-xl hover:bg-[#e0f0ff] transition-colors font-semibold"
+              class="al-btn al-btn--soft al-btn--sm"
             >
-              <Upload class="w-4 h-4" />
-              {{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}
+              <Upload aria-hidden="true" />
+              <span>{{ profilePhoto ? 'Change Photo' : 'Upload Photo' }}</span>
             </button>
-            <p class="text-xs text-gray-400">Max 2 MB · JPG, PNG, or WEBP</p>
+            <p class="al-hint">Max 2 MB · JPG, PNG, or WEBP</p>
           </div>
 
-          <div class="space-y-3">
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Display Name</label>
-              <input v-model="editName" type="text" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors" placeholder="Enter your name" />
+          <div class="al-form-stack">
+            <div class="al-field">
+              <label for="al-edit-name" class="al-label">Display Name</label>
+              <input id="al-edit-name" v-model="editName" type="text" class="al-input" placeholder="Enter your name" />
             </div>
-            <div v-if="userEmail">
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Email Address</label>
-              <input :value="userEmail" disabled type="text" class="w-full border-2 border-gray-200 rounded-xl px-4 py-3 outline-none bg-gray-50 text-gray-400 cursor-not-allowed" />
-              <p class="text-xs text-gray-400 mt-1">Email cannot be changed here</p>
+            <div v-if="userEmail" class="al-field">
+              <label for="al-edit-email" class="al-label">Email Address</label>
+              <input id="al-edit-email" :value="userEmail" disabled type="text" class="al-input al-input--disabled" />
+              <p class="al-hint">Email cannot be changed here</p>
             </div>
           </div>
+
           <button
+            type="button"
             @click="saveProfile"
             :disabled="isSavingName"
-            class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] disabled:opacity-60 disabled:cursor-not-allowed transition-colors font-semibold"
+            class="al-btn al-btn--brand al-btn--full"
           >
-            <Loader2 v-if="isSavingName" class="w-4 h-4 animate-spin" />
-            <Save v-else class="w-4 h-4" />
-            {{ isSavingName ? 'Saving...' : 'Save Changes' }}
+            <Loader2 v-if="isSavingName" class="al-spin" aria-hidden="true" />
+            <Save v-else aria-hidden="true" />
+            <span>{{ isSavingName ? 'Saving…' : 'Save Changes' }}</span>
           </button>
         </div>
 
         <!-- CHANGE PASSWORD -->
-        <div v-else-if="activeSettingsView === 'change-password'" class="p-6 space-y-4">
-          <div class="space-y-3">
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Current Password</label>
-              <div class="relative">
-                <input v-model="currentPassword" :type="showCurrentPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Enter current password" />
-                <button type="button" @click="showCurrentPw = !showCurrentPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showCurrentPw" class="w-4 h-4" />
-                  <Eye v-else class="w-4 h-4" />
+        <div v-else-if="activeSettingsView === 'change-password'" class="al-modal-body">
+          <div class="al-form-stack">
+            <div class="al-field">
+              <label for="al-curr-pw" class="al-label">Current Password</label>
+              <div class="al-pw-wrap">
+                <input
+                  id="al-curr-pw"
+                  v-model="currentPassword"
+                  :type="showCurrentPw ? 'text' : 'password'"
+                  class="al-input al-input--pw"
+                  placeholder="Enter current password"
+                />
+                <button type="button" @click="showCurrentPw = !showCurrentPw" aria-label="Toggle current password visibility" class="al-pw-toggle">
+                  <EyeOff v-if="showCurrentPw" aria-hidden="true" />
+                  <Eye v-else aria-hidden="true" />
                 </button>
               </div>
             </div>
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">New Password</label>
-              <div class="relative">
-                <input v-model="newPassword" :type="showNewPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Enter new password" />
-                <button type="button" @click="showNewPw = !showNewPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showNewPw" class="w-4 h-4" />
-                  <Eye v-else class="w-4 h-4" />
+
+            <div class="al-field">
+              <label for="al-new-pw" class="al-label">New Password</label>
+              <div class="al-pw-wrap">
+                <input
+                  id="al-new-pw"
+                  v-model="newPassword"
+                  :type="showNewPw ? 'text' : 'password'"
+                  class="al-input al-input--pw"
+                  placeholder="Enter new password"
+                />
+                <button type="button" @click="showNewPw = !showNewPw" aria-label="Toggle new password visibility" class="al-pw-toggle">
+                  <EyeOff v-if="showNewPw" aria-hidden="true" />
+                  <Eye v-else aria-hidden="true" />
                 </button>
               </div>
             </div>
-            <div>
-              <label class="text-sm font-medium text-gray-600 mb-1 block">Confirm New Password</label>
-              <div class="relative">
-                <input v-model="confirmPassword" :type="showConfirmPw ? 'text' : 'password'" class="w-full border-2 border-[#66CCFF] focus:border-[#003399] rounded-xl px-4 py-3 outline-none transition-colors pr-12" placeholder="Confirm new password" />
-                <button type="button" @click="showConfirmPw = !showConfirmPw" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                  <EyeOff v-if="showConfirmPw" class="w-4 h-4" />
-                  <Eye v-else class="w-4 h-4" />
+
+            <div class="al-field">
+              <label for="al-confirm-pw" class="al-label">Confirm New Password</label>
+              <div class="al-pw-wrap">
+                <input
+                  id="al-confirm-pw"
+                  v-model="confirmPassword"
+                  :type="showConfirmPw ? 'text' : 'password'"
+                  class="al-input al-input--pw"
+                  placeholder="Confirm new password"
+                />
+                <button type="button" @click="showConfirmPw = !showConfirmPw" aria-label="Toggle confirm password visibility" class="al-pw-toggle">
+                  <EyeOff v-if="showConfirmPw" aria-hidden="true" />
+                  <Eye v-else aria-hidden="true" />
                 </button>
               </div>
-              <p v-if="confirmPassword && newPassword !== confirmPassword" class="text-xs text-red-500 mt-1">Passwords do not match</p>
-              <p v-else-if="confirmPassword && newPassword === confirmPassword" class="text-xs text-green-600 mt-1 flex items-center gap-1"><CheckCircle class="w-3 h-3" /> Passwords match</p>
+              <p v-if="confirmPassword && newPassword !== confirmPassword" class="al-pw-mismatch">Passwords do not match</p>
+              <p v-else-if="confirmPassword && newPassword === confirmPassword" class="al-pw-match">
+                <CheckCircle aria-hidden="true" /> Passwords match
+              </p>
             </div>
           </div>
+
           <button
+            type="button"
             @click="changePassword"
             :disabled="isSavingPassword"
-            class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#003399] text-white rounded-xl hover:bg-[#002266] disabled:opacity-60 disabled:cursor-not-allowed transition-colors font-semibold"
+            class="al-btn al-btn--brand al-btn--full"
           >
-            <Loader2 v-if="isSavingPassword" class="w-4 h-4 animate-spin" />
-            <Lock v-else class="w-4 h-4" />
-            {{ isSavingPassword ? 'Updating...' : 'Update Password' }}
+            <Loader2 v-if="isSavingPassword" class="al-spin" aria-hidden="true" />
+            <Lock v-else aria-hidden="true" />
+            <span>{{ isSavingPassword ? 'Updating…' : 'Update Password' }}</span>
           </button>
         </div>
 
-
-        <div v-else-if="activeSettingsView === 'notifications'" class="p-6 space-y-3">
-          <p class="text-xs text-gray-400 mb-1">Select notification types to enable or disable</p>
+        <!-- NOTIFICATION SETTINGS -->
+        <div v-else-if="activeSettingsView === 'notifications'" class="al-modal-body">
+          <p class="al-hint">Select notification types to enable or disable</p>
 
           <button
             type="button"
             @click="toggleNotif('system')"
-            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', notificationPrefs.system ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
+            :class="['al-toggle-card', { 'al-toggle-card--on': notificationPrefs.system }]"
           >
             <div>
-              <p :class="['text-sm font-medium', notificationPrefs.system ? 'text-[#003399]' : 'text-gray-700']">System & Candidacy Alerts</p>
-              <p class="text-xs text-gray-400">Election updates, alerts, and new applications</p>
+              <p class="al-toggle-title">System &amp; Candidacy Alerts</p>
+              <p class="al-toggle-sub">Election updates, alerts, and new applications</p>
             </div>
-            <div :class="['w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all', notificationPrefs.system ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
-            >
-              <CheckCircle v-if="notificationPrefs.system" class="w-3 h-3 text-white" />
+            <div :class="['al-toggle-check', { 'al-toggle-check--on': notificationPrefs.system }]">
+              <CheckCircle v-if="notificationPrefs.system" aria-hidden="true" />
             </div>
           </button>
 
           <button
             type="button"
             @click="toggleNotif('email')"
-            :class="['w-full flex items-center justify-between p-4 rounded-xl border-2 transition-all text-left', notificationPrefs.email ? 'bg-[#F0F8FF] border-[#003399]' : 'bg-gray-50 border-transparent hover:border-gray-200']"
+            :class="['al-toggle-card', { 'al-toggle-card--on': notificationPrefs.email }]"
           >
             <div>
-              <p :class="['text-sm font-medium', notificationPrefs.email ? 'text-[#003399]' : 'text-gray-700']">Email Notifications</p>
-              <p class="text-xs text-gray-400">Get notified via email</p>
+              <p class="al-toggle-title">Email Notifications</p>
+              <p class="al-toggle-sub">Get notified via email</p>
             </div>
-            <div :class="['w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all', notificationPrefs.email ? 'border-[#003399] bg-[#003399]' : 'border-gray-300 bg-white']"
-            >
-              <CheckCircle v-if="notificationPrefs.email" class="w-3 h-3 text-white" />
+            <div :class="['al-toggle-check', { 'al-toggle-check--on': notificationPrefs.email }]">
+              <CheckCircle v-if="notificationPrefs.email" aria-hidden="true" />
             </div>
           </button>
-        </div><!-- end notifications settings -->
-
-        </div><!-- end scrollable content wrapper -->
-
-      </BaseModal><!-- end Account Settings Modal -->
+        </div>
+      </div>
+    </BaseModal>
 
     <!-- Reset Sub-Admin Password Modal -->
     <BaseModal :open="!!resetTarget" @update:open="!$event && (resetTarget = null)" maxWidth="md">
       <template #header>
-        <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] px-6 py-4 flex items-center justify-between rounded-t-2xl text-white">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-              <KeyRound class="w-5 h-5 text-white" />
-            </div>
+        <div class="al-modal-head">
+          <div class="al-modal-head-left">
+            <span class="al-modal-ico" aria-hidden="true"><KeyRound /></span>
             <div>
-              <h2 class="text-white font-bold text-lg leading-tight">Reset Sub-Admin Password</h2>
-              <p class="text-blue-200 text-xs mt-0.5">Reset to default password</p>
+              <h2>Reset Sub-Admin Password</h2>
+              <p>Reset to default password</p>
             </div>
           </div>
-          <button @click="resetTarget = null" class="p-1.5 hover:bg-white/20 rounded-lg text-white transition-colors">
-            <X class="w-5 h-5" />
+          <button type="button" @click="resetTarget = null" aria-label="Close modal" class="al-modal-close">
+            <X aria-hidden="true" />
           </button>
         </div>
       </template>
 
-      <div v-if="resetTarget" class="p-6 space-y-4">
-        <!-- Target Info Summary Box -->
-        <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-4 flex items-center justify-between">
+      <div v-if="resetTarget" class="al-modal-body">
+        <div class="al-reset-target-box">
           <div>
-            <p class="text-[11px] text-blue-800 font-semibold uppercase tracking-wider mb-0.5">Administrator Account</p>
-            <p class="text-base font-bold text-slate-900">{{ resetTarget.name }}</p>
-            <p class="text-xs text-gray-500 mt-0.5">{{ resetTarget.email }}</p>
+            <p class="al-reset-target-sub">Administrator Account</p>
+            <p class="al-reset-target-name">{{ resetTarget.name }}</p>
+            <p class="al-reset-target-email">{{ resetTarget.email }}</p>
           </div>
           <span :class="['px-2.5 py-1 rounded-full text-xs font-bold border shadow-xs', getRoleBadgeClass(resetTarget.role)]">
             {{ rbacService.getRoleLabel(resetTarget.role as any) || resetTarget.role || 'Sub-Admin' }}
           </span>
         </div>
 
-        <p class="text-xs text-slate-600 leading-relaxed">
-          The administrator's password will be reset to their default password (<code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono font-bold text-[#003399]">{{ targetDefaultPassword }}</code>). An automated confirmation email containing their updated credentials will be securely dispatched to <strong>{{ resetTarget.email }}</strong>.
+        <p class="al-reset-copy">
+          The administrator's password will be reset to their default password (<code class="al-code-pill">{{ targetDefaultPassword }}</code>). An automated confirmation email containing their updated credentials will be securely dispatched to <strong>{{ resetTarget.email }}</strong>.
         </p>
 
-        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex items-start gap-2">
-          <Shield class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+        <div class="al-warn-box">
+          <Shield aria-hidden="true" />
           <span>The sub-administrator will immediately use this default password to log in and can update it in their profile settings.</span>
         </div>
 
-        <div class="flex items-center gap-2 pt-2">
+        <div class="al-modal-actions">
           <button
             type="button"
             @click="resetTarget = null"
-            class="flex-1 py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-xl text-sm transition-all"
+            class="al-btn al-btn--ghost al-btn--flex"
             :disabled="isResetting"
           >
             Cancel
@@ -1503,44 +1521,1564 @@ const changePassword = async () => {
             type="button"
             @click="handleForceReset"
             :disabled="isResetting"
-            class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 bg-[#003399] hover:bg-[#002266] text-white font-bold rounded-xl text-sm transition-all shadow-sm disabled:opacity-50"
+            class="al-btn al-btn--brand al-btn--flex"
           >
-            <Loader2 v-if="isResetting" class="w-4 h-4 animate-spin" />
-            <KeyRound v-else class="w-4 h-4" />
+            <Loader2 v-if="isResetting" class="al-spin" aria-hidden="true" />
+            <KeyRound v-else aria-hidden="true" />
             <span>{{ isResetting ? 'Resetting…' : 'Confirm Reset' }}</span>
           </button>
         </div>
       </div>
     </BaseModal>
-  </div><!-- end root -->
+  </div>
 </template>
 
 <style scoped>
-.phase-indicator-badge {
+.al-root {
+  --bg: #ffffff;
+  --soft: #eef4ff;
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  overflow: hidden;
+  font-family: var(--body);
+  color: var(--fg);
+  background: #f8fafc;
+}
+
+.al-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 27, 61, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 40;
+  cursor: pointer;
+}
+
+/* Sidebar matching LandingPage */
+.al-sidebar {
+  background: #ffffff;
+  border-right: 1px solid var(--line);
+  box-shadow: 4px 0 24px rgba(15, 27, 61, 0.05);
+}
+
+.al-sidebar-head {
+  height: 76px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 3px solid var(--gold);
+}
+
+.al-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.al-brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.al-brand-text {
+  min-width: 0;
+}
+
+.al-brand-text h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--fg);
+}
+
+.al-brand-text span {
+  display: block;
+  margin-top: 1px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* Sidebar Nav */
+.al-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 10px;
+}
+
+.al-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.al-nav-section {
+  padding: 4px 10px;
+}
+
+.al-nav-section--spaced {
+  margin-top: 10px;
+}
+
+.al-nav-header {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+}
+
+.al-nav-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font-family: var(--body);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.al-nav-btn:hover {
+  background: var(--soft);
+  color: var(--brand);
+}
+
+.al-nav-btn--active {
+  background: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.al-nav-btn--active:hover {
+  background: var(--brand-h);
+  color: #ffffff;
+}
+
+.al-nav-ico {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+
+.al-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sidebar Bottom Account Card */
+.al-account-wrap {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+  background: #ffffff;
+}
+
+.al-account-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.al-account-btn:hover {
+  background: #e0ecff;
+  border-color: var(--brand);
+}
+
+.al-account-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+
+.al-account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.al-account-avatar svg {
+  width: 17px;
+  height: 17px;
+}
+
+.al-account-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.al-account-name {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-account-role {
+  margin: 1px 0 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--brand);
+  line-height: 1.2;
+}
+
+/* Main Content Area & Top Bar matching LandingPage Header */
+.al-main-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.al-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 76px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 3px solid var(--gold);
+  box-shadow: 0 4px 18px rgba(15, 27, 61, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  gap: 12px;
+}
+
+.al-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.al-menu-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex: none;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.al-menu-btn:hover {
+  background: var(--soft);
+  border-color: var(--brand);
+}
+
+.al-menu-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.al-title-block {
+  min-width: 0;
+}
+
+.al-topbar-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: #0b2a8a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-topbar-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Phase Pill matching LandingPage .eyebrow */
+.phase-indicator-badge.al-phase {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 72px;
-  padding: 4px 16px;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.25rem;
+  gap: 7px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
   white-space: nowrap;
   flex-shrink: 0;
   user-select: none;
 }
+
+.al-phase i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.al-phase--filing { background: #eef4ff; border-color: #c7d9f8; color: #1d4ed8; }
+.al-phase--filing i { background: #f5b700; }
+.al-phase--voting { background: #dcfce7; border-color: #86efac; color: #15803d; }
+.al-phase--voting i { background: #16a34a; }
+.al-phase--result { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+.al-phase--result i { background: #f5b700; }
+.al-phase--between { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+.al-phase--between i { background: #d97706; }
+.al-phase--idle { background: #f1f5f9; border-color: #d5deee; color: #475569; }
+.al-phase--idle i { background: #94a3b8; }
+.al-phase--ended { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.al-phase--ended i { background: #dc2626; }
+
+/* Notification Bell */
+.al-notif-wrap {
+  position: relative;
+}
+
+/* Notifications Dropdown Panel */
+.al-notif-panel {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 22px 48px rgba(15, 27, 61, 0.16);
+  z-index: 50;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.al-notif-head {
+  background: var(--brand);
+  border-bottom: 3px solid var(--gold);
+  padding: 13px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.al-notif-head h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.al-notif-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.al-notif-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.al-notif-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.al-notif-body {
+  padding: 14px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.al-notif-empty {
+  text-align: center;
+  padding: 28px 14px;
+  color: var(--muted);
+}
+
+.al-notif-empty p {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.al-notif-empty-ico {
+  width: 36px;
+  height: 36px;
+  margin: 0 auto 8px;
+  color: #94a3b8;
+}
+
+.al-notif-enable {
+  margin-top: 8px;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.al-notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.al-notif-phase-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+
+.al-notif-phase-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #b45309;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.al-notif-phase-ico svg {
+  width: 16px;
+  height: 16px;
+}
+
+.al-notif-phase-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.al-notif-phase-title {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.al-notif-phase-desc {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #78350f;
+}
+
+/* Password Reset Notification Card */
+.al-pw-notif-card {
+  border-radius: 16px;
+  padding: 13px 14px;
+  border: 1px solid;
+}
+
+.al-pw-notif-card--read {
+  background: #f8fafc;
+  border-color: var(--line);
+}
+
+.al-pw-notif-card--unread {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.al-pw-notif-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.al-pw-notif-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.al-pw-notif-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid;
+}
+
+.al-pw-notif-ico svg {
+  width: 17px;
+  height: 17px;
+}
+
+.al-pw-notif-ico--read { background: #f1f5f9; border-color: var(--line); color: var(--muted); }
+.al-pw-notif-ico--unread { background: #fef3c7; border-color: #fde68a; color: #b45309; }
+
+.al-pw-notif-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.al-pw-notif-name {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.al-pw-count-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.al-pw-notif-meta {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.al-pw-notif-email {
+  font-size: 0.72rem;
+  color: var(--muted);
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-pw-notif-status-col {
+  text-align: right;
+  flex: none;
+}
+
+.al-pw-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  border: 1px solid;
+}
+
+.al-pw-status-pill svg {
+  width: 11px;
+  height: 11px;
+}
+
+.al-pw-status-pill--read { background: #f1f5f9; border-color: var(--line); color: var(--muted); }
+.al-pw-status-pill--unread { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+
+.al-pw-notif-date {
+  margin: 3px 0 0;
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.al-pw-note-box {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #fde68a;
+  font-size: 0.76rem;
+  font-style: italic;
+  color: #334155;
+}
+
+.al-pw-note-muted {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.al-pw-notif-foot {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(213, 222, 238, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.al-pw-link-btn {
+  border: 0;
+  background: none;
+  padding: 3px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.al-pw-link-btn:hover {
+  color: var(--brand);
+}
+
+.al-pw-resolved-box {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #15803d;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.al-pw-resolved-box svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Candidate App Notification Card */
+.al-app-notif-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 28px 11px 12px;
+  border-radius: 14px;
+  border: 1px solid;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.al-app-notif-card--read {
+  background: #ffffff;
+  border-color: var(--line);
+}
+
+.al-app-notif-card--read:hover {
+  background: #f8fafc;
+}
+
+.al-app-notif-card--unread {
+  background: var(--soft);
+  border-color: #c7d9f8;
+}
+
+.al-app-notif-card--unread:hover {
+  background: #e0ecff;
+}
+
+.al-app-notif-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #ffffff;
+  font-family: var(--head);
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+
+.al-app-notif-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.al-app-notif-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.al-app-notif-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.al-app-notif-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.al-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+  flex: none;
+}
+
+.al-app-notif-title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.al-app-notif-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.al-status-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.al-status-badge--green { background: #dcfce7; color: #15803d; }
+.al-status-badge--red { background: #fee2e2; color: #b91c1c; }
+.al-status-badge--blue { background: #eef4ff; color: #1d4ed8; }
+
+.al-app-notif-date {
+  font-size: 0.68rem;
+  color: #64748b;
+}
+
+.al-app-notif-msg {
+  margin: 3px 0 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.al-app-pos {
+  color: var(--brand);
+}
+
+.al-app-arrow {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--brand);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.al-app-notif-card:hover .al-app-arrow {
+  opacity: 1;
+}
+
+.al-main {
+  flex: 1;
+  overflow: auto;
+}
+
 @media (max-width: 767px) {
   .mobile-sidebar-hide {
     transform: translateX(-100%) !important;
   }
 }
+
 @media (min-width: 768px) {
   .desktop-content-margin {
     margin-left: 240px !important;
   }
   .hide-on-desktop {
     display: none !important;
+  }
+  .al-topbar {
+    padding: 0 28px;
+  }
+}
+</style>
+
+<style>
+/* Shared Topbar Bell & Teleported Modals */
+.al-bell {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: #eef4ff;
+  border: 1px solid #c7d9f8;
+  color: #1d4ed8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.al-bell:hover {
+  background: #dce8ff;
+  border-color: #1d4ed8;
+}
+
+.al-bell svg {
+  width: 20px;
+  height: 20px;
+}
+
+.al-bell-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  border: 2px solid #ffffff;
+}
+
+.al-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.al-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.al-btn--sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.8rem;
+}
+
+.al-btn--full {
+  width: 100%;
+}
+
+.al-btn--flex {
+  flex: 1;
+}
+
+.al-btn--brand {
+  background: #1d4ed8;
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.al-btn--brand:hover:not(:disabled) {
+  background: #1741b8;
+  transform: translateY(-1px);
+}
+
+.al-btn--soft {
+  background: #eef4ff;
+  border: 1.5px solid #c7d9f8;
+  color: #1d4ed8;
+}
+
+.al-btn--soft:hover:not(:disabled) {
+  background: #dce8ff;
+  border-color: #93c5fd;
+}
+
+.al-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid #d5deee;
+  color: #0f1b3d;
+}
+
+.al-btn--ghost:hover:not(:disabled) {
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+.al-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.al-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 16px 22px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.al-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.al-modal-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.al-modal-ico svg {
+  width: 19px;
+  height: 19px;
+}
+
+.al-modal-back {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.al-modal-back:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.al-modal-back svg {
+  width: 17px;
+  height: 17px;
+}
+
+.al-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.al-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #dbeafe;
+}
+
+.al-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.al-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.al-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.al-modal-scroll {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.al-modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.al-settings-profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #eef4ff;
+  border: 1px solid #c7d9f8;
+}
+
+.al-settings-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.18);
+  flex: none;
+}
+
+.al-settings-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.al-settings-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  background: #1d4ed8;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.al-settings-avatar-fallback svg {
+  width: 24px;
+  height: 24px;
+}
+
+.al-settings-name {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.al-settings-role {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1d4ed8;
+}
+
+.al-settings-email {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: #475569;
+}
+
+.al-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.al-settings-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #0f1b3d;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.al-settings-row:hover {
+  background: #eef4ff;
+  border-color: #c7d9f8;
+}
+
+.al-settings-row--danger {
+  color: #dc2626;
+}
+
+.al-settings-row--danger:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.al-settings-row-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.al-row-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.al-row-ico svg {
+  width: 17px;
+  height: 17px;
+}
+
+.al-row-ico--blue { background: #eef4ff; color: #1d4ed8; }
+.al-row-ico--green { background: #dcfce7; color: #15803d; }
+.al-row-ico--amber { background: #fef3c7; color: #b45309; }
+.al-row-ico--gold { background: #fef3c7; color: #92400e; }
+.al-row-ico--red { background: #fee2e2; color: #dc2626; }
+
+.al-row-chevron {
+  width: 16px;
+  height: 16px;
+  color: #64748b;
+}
+
+.al-settings-divider {
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid #d5deee;
+}
+
+.al-profile-hero {
+  display: flex;
+  justify-content: center;
+}
+
+.al-profile-avatar-lg {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #c7d9f8;
+  box-shadow: 0 8px 20px rgba(29, 78, 216, 0.16);
+}
+
+.al-profile-avatar-lg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.al-profile-avatar-lg .al-settings-avatar-fallback svg {
+  width: 40px;
+  height: 40px;
+}
+
+.al-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.al-kv-item {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #d5deee;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.al-kv-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+}
+
+.al-kv-val {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.al-kv-val--brand {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.al-edit-photo-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.al-photo-overlay {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(15, 27, 61, 0.45);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.al-profile-avatar-lg--interactive:hover .al-photo-overlay {
+  opacity: 1;
+}
+
+.al-photo-overlay svg {
+  width: 24px;
+  height: 24px;
+}
+
+.al-hidden-input {
+  display: none;
+}
+
+.al-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.al-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.al-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.al-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.al-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.al-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.al-input--disabled {
+  background: #f1f5f9;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.al-input--pw {
+  padding-right: 42px;
+}
+
+.al-pw-wrap {
+  position: relative;
+}
+
+.al-pw-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.al-pw-toggle:hover {
+  color: #1d4ed8;
+  background: #eef4ff;
+}
+
+.al-pw-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.al-pw-mismatch {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #dc2626;
+}
+
+.al-pw-match {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #15803d;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.al-pw-match svg {
+  width: 13px;
+  height: 13px;
+}
+
+.al-toggle-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid #d5deee;
+  background: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.al-toggle-card--on {
+  background: #eef4ff;
+  border-color: #1d4ed8;
+}
+
+.al-toggle-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.al-toggle-sub {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.al-toggle-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.al-toggle-check--on {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+}
+
+.al-toggle-check svg {
+  width: 13px;
+  height: 13px;
+}
+
+.al-reset-target-box {
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: #eef4ff;
+  border: 1px solid #c7d9f8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.al-reset-target-sub {
+  margin: 0 0 2px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #1d4ed8;
+}
+
+.al-reset-target-name {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.al-reset-target-email {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.al-reset-copy {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.al-code-pill {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eef4ff;
+  color: #1d4ed8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+}
+
+.al-warn-box {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.78rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.al-warn-box svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+}
+
+.al-modal-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.al-spin {
+  animation: alSpin 0.8s linear infinite;
+}
+
+@keyframes alSpin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

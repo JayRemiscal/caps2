@@ -509,25 +509,6 @@ const handleSubmit = async (e: Event) => {
 
     <footer>
       <div class="wrap">
-        <a
-          v-if="props.onBack"
-          href="#home"
-          class="brand"
-          @click.prevent="props.onBack()"
-        >
-          <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
-          <div>
-            <b>Mindanao Mission Academy</b>
-            <span>Central Student Assembly</span>
-          </div>
-        </a>
-        <div v-else class="brand">
-          <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
-          <div>
-            <b>Mindanao Mission Academy</b>
-            <span>Central Student Assembly</span>
-          </div>
-        </div>
         <span>{{ copyrightNotice }}</span>
       </div>
     </footer>
@@ -1280,24 +1261,7 @@ footer .wrap {
   flex-wrap: wrap;
   gap: 8px 24px;
   align-items: center;
-  justify-content: space-between;
-}
-
-footer .brand {
-  flex: 0 1 auto;
-}
-
-footer .brand img {
-  width: 34px;
-  height: 34px;
-}
-
-footer .brand b {
-  font-size: 0.95rem;
-}
-
-footer .brand span {
-  display: block;
+  justify-content: center;
 }
 
 @media (min-width: 640px) {

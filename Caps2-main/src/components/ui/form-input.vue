@@ -38,14 +38,14 @@ const updateValue = (e: Event) => {
 </script>
 
 <template>
-  <div class="space-y-2">
-    <label v-if="label" :for="inputId" class="block text-gray-700">
+  <div class="fi-field">
+    <label v-if="label" :for="inputId" class="fi-label">
       {{ label }}
-      <span v-if="required" class="text-red-500 ml-1">*</span>
+      <span v-if="required" class="fi-req">*</span>
     </label>
-    <div class="relative">
-      <div v-if="icon" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-        <component :is="icon" class="w-5 h-5" />
+    <div class="fi-wrap">
+      <div v-if="icon" class="fi-ico">
+        <component :is="icon" aria-hidden="true" />
       </div>
       <input
         :id="inputId"
@@ -56,21 +56,117 @@ const updateValue = (e: Event) => {
         :disabled="disabled"
         :placeholder="placeholder"
         :class="[
-          'w-full px-4 py-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#003399] focus:border-transparent transition-all border-2',
-          icon ? 'pl-11' : '',
-          $slots.rightElement ? 'pr-11' : '',
-          error ? 'border-red-500' : 'border-gray-200',
+          'fi-input',
+          icon ? 'fi-input--icon' : '',
+          $slots.rightElement ? 'fi-input--right' : '',
+          error ? 'fi-input--err' : '',
           className
         ]"
         v-bind="$attrs"
       />
-      <div v-if="$slots.rightElement" class="absolute right-3 top-1/2 -translate-y-1/2">
+      <div v-if="$slots.rightElement" class="fi-right">
         <slot name="rightElement"></slot>
       </div>
     </div>
-    <p v-if="error" class="text-sm text-red-500 flex items-center gap-1">
-      <span>⚠</span> {{ error }}
-    </p>
-    <p v-if="helpText && !error" class="text-sm text-gray-500">{{ helpText }}</p>
+    <p v-if="error" class="fi-err">{{ error }}</p>
+    <p v-if="helpText && !error" class="fi-help">{{ helpText }}</p>
   </div>
 </template>
+
+<style scoped>
+.fi-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.fi-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.fi-req {
+  color: #dc2626;
+  margin-left: 2px;
+}
+
+.fi-wrap {
+  position: relative;
+}
+
+.fi-ico {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #64748b;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.fi-ico svg {
+  width: 17px;
+  height: 17px;
+}
+
+.fi-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f1b3d;
+  font-family: inherit;
+  font-size: 0.88rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.fi-input--icon {
+  padding-left: 40px;
+}
+
+.fi-input--right {
+  padding-right: 40px;
+}
+
+.fi-input:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.fi-input:disabled {
+  background: #f1f5f9;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.fi-input--err {
+  border-color: #dc2626;
+}
+
+.fi-right {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fi-err {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #dc2626;
+}
+
+.fi-help {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #475569;
+}
+</style>

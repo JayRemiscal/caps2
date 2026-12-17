@@ -135,28 +135,27 @@ watch(() => props.disabled, (newVal) => {
 </script>
 
 <template>
-  <div class="relative w-full" ref="dropdownRef">
+  <div class="bs-root" ref="dropdownRef">
     <!-- Trigger Button -->
     <button
       type="button"
       @click="toggleOpen"
       :disabled="disabled"
-      class="w-full flex items-center justify-between px-3 py-2 text-sm bg-white text-left transition-all outline-none"
       :class="[
+        'bs-trigger',
+        variant === 'gray' ? 'bs-trigger--gray' : 'bs-trigger--blue',
         rounded,
-        variant === 'blue'
-          ? 'border-2 border-[#66CCFF] focus:border-[#003399]'
-          : 'border border-gray-200 focus:border-[#003399]',
-        disabled ? 'opacity-60 bg-gray-100 cursor-not-allowed' : 'cursor-pointer hover:border-[#003399]/70',
+        { 'bs-trigger--open': isOpen, 'bs-trigger--disabled': disabled },
         className
       ]"
     >
-      <span :class="selectedLabel ? 'text-gray-900 font-medium truncate' : 'text-gray-400 truncate'">
+      <span :class="selectedLabel ? 'bs-val' : 'bs-placeholder'">
         {{ selectedLabel || placeholder }}
       </span>
       <ChevronDown
-        class="w-4 h-4 text-gray-500 transition-transform duration-200 flex-shrink-0 ml-2"
-        :class="{ 'rotate-180': isOpen }"
+        class="bs-chevron"
+        :class="{ 'bs-chevron--open': isOpen }"
+        aria-hidden="true"
       />
     </button>
 
@@ -171,52 +170,53 @@ watch(() => props.disabled, (newVal) => {
     >
       <div
         v-if="isOpen"
-        class="absolute top-full mt-1.5 bg-white border-2 border-[#66CCFF] rounded-xl shadow-2xl z-50 overflow-hidden flex flex-col w-full"
-        :style="{ left: 0, width: '100%', maxHeight: menuMaxHeight }"
+        class="bs-menu"
+        :style="{ maxHeight: menuMaxHeight }"
       >
         <!-- Search bar inside dropdown if searchable -->
-        <div v-if="searchable" class="p-2 border-b border-gray-100 bg-gray-50/90 sticky top-0 z-10">
-          <div class="relative flex items-center">
-            <Search class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+        <div v-if="searchable" class="bs-search-wrap">
+          <div class="bs-search-inner">
+            <Search class="bs-search-ico" aria-hidden="true" />
             <input
               v-model="searchQuery"
               type="text"
               :placeholder="searchPlaceholder"
-              class="w-full py-1.5 pr-8 text-xs bg-white border border-gray-200 focus:border-[#003399] rounded-lg outline-none transition-colors"
-              style="padding-left: 2rem;"
+              class="bs-search-input"
               @click.stop
             />
             <button
               v-if="searchQuery"
               type="button"
               @click.stop="searchQuery = ''"
-              class="text-gray-400 hover:text-gray-600 p-0.5 cursor-pointer z-10"
-              style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%);"
+              aria-label="Clear search"
+              class="bs-search-clear"
             >
-              <X class="w-3.5 h-3.5" />
+              <X aria-hidden="true" />
             </button>
           </div>
         </div>
 
         <!-- Scrollable list of options -->
-        <div class="overflow-y-auto flex-1 divide-y divide-gray-50 py-1">
+        <div class="bs-list">
           <button
             v-for="opt in filteredOptions"
             :key="String(opt.value)"
             type="button"
             :disabled="opt.disabled"
             @click="selectOption(opt)"
-            class="w-full text-left px-3.5 py-2 text-xs transition-colors flex items-center justify-between"
             :class="[
-              opt.disabled ? 'opacity-40 cursor-not-allowed text-gray-400' : 'cursor-pointer hover:bg-[#F0F8FF]',
-              String(modelValue) === String(opt.value) ? 'bg-[#F0F8FF] text-[#003399] font-bold' : 'text-gray-700'
+              'bs-option',
+              {
+                'bs-option--disabled': opt.disabled,
+                'bs-option--selected': String(modelValue) === String(opt.value)
+              }
             ]"
           >
-            <span class="truncate">{{ opt.label }}</span>
-            <Check v-if="String(modelValue) === String(opt.value)" class="w-3.5 h-3.5 text-[#003399] flex-shrink-0 ml-2" />
+            <span class="bs-option-label">{{ opt.label }}</span>
+            <Check v-if="String(modelValue) === String(opt.value)" class="bs-option-check" aria-hidden="true" />
           </button>
 
-          <div v-if="filteredOptions.length === 0" class="p-4 text-center text-xs text-gray-400">
+          <div v-if="filteredOptions.length === 0" class="bs-empty">
             No options found{{ searchQuery ? ` for "${searchQuery}"` : '' }}
           </div>
         </div>
@@ -224,4 +224,215 @@ watch(() => props.disabled, (newVal) => {
     </transition>
   </div>
 </template>
+
+<style scoped>
+.bs-root {
+  position: relative;
+  width: 100%;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.bs-trigger {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.bs-trigger--blue,
+.bs-trigger--gray {
+  border: 1.5px solid #d5deee;
+}
+
+.bs-trigger:hover:not(:disabled) {
+  border-color: #93c5fd;
+}
+
+.bs-trigger:focus,
+.bs-trigger--open {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.bs-trigger--disabled {
+  opacity: 0.65;
+  background: #f1f5f9;
+  cursor: not-allowed;
+}
+
+.bs-val {
+  color: #0f1b3d;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bs-placeholder {
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bs-chevron {
+  width: 16px;
+  height: 16px;
+  color: #475569;
+  flex: none;
+  margin-left: 8px;
+  transition: transform 0.2s ease;
+}
+
+.bs-chevron--open {
+  transform: rotate(180deg);
+  color: #1d4ed8;
+}
+
+.bs-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  margin-top: 6px;
+  background: #ffffff;
+  border: 1.5px solid #c7d9f8;
+  border-radius: 14px;
+  box-shadow: 0 18px 36px rgba(15, 27, 61, 0.14);
+  z-index: 50;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.bs-search-wrap {
+  padding: 8px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.bs-search-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.bs-search-ico {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.bs-search-input {
+  width: 100%;
+  padding: 6px 28px 6px 32px;
+  font-size: 0.8rem;
+  color: #0f1b3d;
+  background: #ffffff;
+  border: 1px solid #d5deee;
+  border-radius: 9px;
+  outline: none;
+}
+
+.bs-search-input:focus {
+  border-color: #1d4ed8;
+}
+
+.bs-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  padding: 2px;
+  color: #64748b;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.bs-search-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
+.bs-list {
+  overflow-y: auto;
+  flex: 1;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bs-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  font-size: 0.82rem;
+  color: #0f1b3d;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.bs-option:hover:not(:disabled) {
+  background: #eef4ff;
+  color: #1d4ed8;
+}
+
+.bs-option--selected {
+  background: #eef4ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.bs-option--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bs-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bs-option-check {
+  width: 15px;
+  height: 15px;
+  color: #1d4ed8;
+  flex: none;
+  margin-left: 8px;
+}
+
+.bs-empty {
+  padding: 14px 12px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+</style>
 

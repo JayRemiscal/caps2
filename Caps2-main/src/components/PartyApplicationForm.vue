@@ -135,155 +135,516 @@ const handleSubmit = async () => {
 
 <template>
   <BaseModal :open="true" @update:open="!$event && $emit('close')" maxWidth="2xl" :maxHeight="true">
-      <!-- Header -->
-      <div class="sticky top-0 bg-gradient-to-r from-[#003399] to-[#0044CC] text-white px-4 py-4 sm:px-8 sm:py-6 rounded-t-3xl flex items-center justify-between gap-2">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 sm:w-12 sm:h-12 bg-white/20 rounded-xl flex-shrink-0 flex items-center justify-center">
-            <Users class="w-5 h-5 sm:w-7 sm:h-7" />
-          </div>
-          <div class="min-w-0">
-            <h2 class="text-lg sm:text-2xl font-bold leading-tight">Apply to Join a Party</h2>
-            <p class="text-blue-100 text-xs sm:text-sm">Step 1: Join a party before running for office</p>
+    <template #header>
+      <div class="paf-modal-head">
+        <div class="paf-modal-head-left">
+          <span class="paf-modal-ico" aria-hidden="true"><Users /></span>
+          <div>
+            <h2>Apply to Join a Party</h2>
+            <p>Step 1: Join a party before running for office</p>
           </div>
         </div>
-        <button
-          @click="$emit('close')"
-          class="p-2 hover:bg-white/20 rounded-lg transition-colors"
-        >
-          <X class="w-6 h-6" />
+        <button type="button" @click="$emit('close')" aria-label="Close modal" class="paf-modal-close">
+          <X aria-hidden="true" />
         </button>
       </div>
+    </template>
 
-      <div class="p-4 sm:p-8">
-        <!-- Info Banner -->
-        <div class="mb-6 bg-[#FFCC33]/10 border-2 border-[#FFCC33] rounded-2xl p-4">
-          <div class="flex items-start gap-3">
-            <AlertTriangle class="w-6 h-6 text-[#FFCC33] flex-shrink-0 mt-0.5" />
-            <div>
-              <p class="text-gray-800 font-semibold mb-1">Party Membership Required</p>
-              <p class="text-gray-700 text-sm">
-                You must be approved by a party president before you can run for student council positions. 
-                Choose a party that aligns with your values and vision for the student body.
-              </p>
-            </div>
+    <div class="paf-modal-body">
+      <!-- Info Banner -->
+      <div class="paf-banner paf-banner--amber">
+        <span class="paf-banner-ico paf-banner-ico--amber" aria-hidden="true"><AlertTriangle /></span>
+        <div>
+          <p class="paf-banner-title">Party Membership Required</p>
+          <p class="paf-banner-desc">
+            You must be approved by a party president before you can run for student council positions.
+            Choose a party that aligns with your values and vision for the student body.
+          </p>
+        </div>
+      </div>
+
+      <!-- Student Information -->
+      <section class="paf-info-card" aria-labelledby="paf-info-heading">
+        <h3 id="paf-info-heading" class="paf-info-title">Your Information</h3>
+        <div class="paf-kv-grid">
+          <div class="paf-kv">
+            <span class="paf-kv-label">Student ID</span>
+            <span class="paf-kv-val paf-kv-mono">{{ currentStudent.studentId }}</span>
+          </div>
+          <div class="paf-kv">
+            <span class="paf-kv-label">Name</span>
+            <span class="paf-kv-val">{{ currentStudent.fullName }}</span>
+          </div>
+          <div class="paf-kv">
+            <span class="paf-kv-label">Grade Level</span>
+            <span class="paf-kv-val">{{ currentStudent.gradeLevel }}</span>
+          </div>
+          <div class="paf-kv">
+            <span class="paf-kv-label">Section</span>
+            <span class="paf-kv-val">{{ currentStudent.section }}</span>
           </div>
         </div>
+      </section>
 
-        <!-- Student Information -->
-        <div class="mb-6 bg-gradient-to-br from-[#F0F8FF] to-white border-2 border-[#66CCFF] rounded-2xl p-5">
-          <p class="text-[#003399] font-bold mb-3">Your Information</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-            <div>
-              <span class="text-gray-600">Student ID:</span>
-              <p class="font-semibold text-[#003399]">{{ currentStudent.studentId }}</p>
-            </div>
-            <div>
-              <span class="text-gray-600">Name:</span>
-              <p class="font-semibold text-[#003399]">{{ currentStudent.fullName }}</p>
-            </div>
-            <div>
-              <span class="text-gray-600">Grade Level:</span>
-              <p class="font-semibold text-[#003399]">{{ currentStudent.gradeLevel }}</p>
-            </div>
-            <div>
-              <span class="text-gray-600">Section:</span>
-              <p class="font-semibold text-[#003399]">{{ currentStudent.section }}</p>
-            </div>
-          </div>
-        </div>
+      <!-- Party Selection -->
+      <div class="paf-field-block">
+        <label class="paf-field-label">Select Party to Join *</label>
 
-        <!-- Party Selection -->
-        <div class="mb-6">
-          <label class="block text-[#003399] font-bold mb-2">
-            Select Party to Join *
-          </label>
-          <div v-if="availableParties.length === 0" class="bg-gray-50 border-2 border-gray-200 rounded-xl p-6 text-center">
-            <Users class="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p class="text-gray-600 font-semibold mb-1">No Parties Available Yet</p>
-            <p class="text-gray-500 text-sm">
-              Parties will be available once presidential candidates are approved. 
-              Please check back later.
-            </p>
-          </div>
-          <div v-else class="space-y-3">
-            <label
-              v-for="party in availableParties"
-              :key="party.name"
-              :class="[
-                'block border-2 rounded-xl p-4 cursor-pointer transition-all',
-                selectedParty === party.name
-                  ? 'border-[#003399] bg-[#F0F8FF]'
-                  : 'border-[#66CCFF]/50 hover:border-[#66CCFF] bg-white'
-              ]"
-            >
-              <div class="flex items-center gap-3">
-                <input
-                  type="radio"
-                  name="party"
-                  :value="party.name"
-                  v-model="selectedParty"
-                  class="w-5 h-5 text-[#003399]"
-                />
-                <div class="flex-1 min-w-0">
-                  <p class="font-bold text-[#003399] text-base sm:text-lg break-words">{{ party.name }}</p>
-                  <p class="text-sm text-gray-600 break-words">
-                    Led by: <span class="font-semibold">{{ party.presidentName }}</span>
-                  </p>
-                </div>
-                <CheckCircle2 v-if="selectedParty === party.name" class="w-6 h-6 text-[#003399]" />
-              </div>
-            </label>
-          </div>
-        </div>
-
-        <!-- Reason for Joining -->
-        <div v-if="selectedParty" class="mb-6">
-          <label class="block text-[#003399] font-bold mb-2">
-            Why do you want to join {{ selectedParty }}? * (Minimum 30 characters)
-          </label>
-          <textarea
-            v-model="reasonForJoining"
-            placeholder="Explain why you want to join this party and how you align with their values and vision..."
-            rows="5"
-            class="w-full border-2 border-[#66CCFF] rounded-xl px-4 py-3 focus:outline-none focus:border-[#003399] transition-colors resize-none"
-          />
-          <p class="text-gray-500 text-sm mt-1">
-            {{ reasonForJoining.length }} / 30 characters minimum
+        <div v-if="availableParties.length === 0" class="paf-empty">
+          <Users class="paf-empty-ico" aria-hidden="true" />
+          <p class="paf-empty-title">No Parties Available Yet</p>
+          <p class="paf-empty-desc">
+            Parties will be available once presidential candidates are approved.
+            Please check back later.
           </p>
         </div>
 
-        <!-- Action Buttons -->
-        <div class="flex flex-col sm:flex-row gap-3">
-          <button
-            @click="$emit('close')"
-            class="w-full sm:flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 sm:py-4 px-6 rounded-xl transition-all"
+        <div v-else class="paf-party-list">
+          <label
+            v-for="party in availableParties"
+            :key="party.name"
+            :class="['paf-party-option', { 'paf-party-option--selected': selectedParty === party.name }]"
           >
-            Cancel
-          </button>
-          <button
-            @click="handleSubmit"
-            :disabled="!selectedParty || reasonForJoining.length < 30 || isSubmitting || availableParties.length === 0"
-            class="w-full sm:flex-1 bg-gradient-to-r from-[#003399] to-[#0044CC] hover:from-[#002266] hover:to-[#003399] text-white font-bold py-3 sm:py-4 px-6 rounded-xl transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            <Send class="w-5 h-5" />
-            Submit Application
-          </button>
-        </div>
-
-        <!-- Additional Info -->
-        <div class="mt-6 bg-blue-50 border-2 border-blue-200 rounded-2xl p-4">
-          <div class="flex items-start gap-3">
-            <AlertTriangle class="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <p class="text-gray-800 font-semibold mb-1">Application Review Process</p>
-              <p class="text-gray-700 text-sm">
-                Your application will be reviewed by the party president. Once approved, you can proceed to apply for a student council position. 
-                You will receive a notification about your application status.
+            <input
+              type="radio"
+              name="party"
+              :value="party.name"
+              v-model="selectedParty"
+              class="paf-radio"
+            />
+            <div class="paf-party-copy">
+              <p class="paf-party-name">{{ party.name }}</p>
+              <p class="paf-party-lead">
+                Led by: <strong>{{ party.presidentName }}</strong>
               </p>
             </div>
-          </div>
+            <CheckCircle2 v-if="selectedParty === party.name" class="paf-party-check" aria-hidden="true" />
+          </label>
         </div>
       </div>
+
+      <!-- Reason for Joining -->
+      <div v-if="selectedParty" class="paf-field-block">
+        <label for="paf-reason" class="paf-field-label">
+          Why do you want to join {{ selectedParty }}? * (Minimum 30 characters)
+        </label>
+        <textarea
+          id="paf-reason"
+          v-model="reasonForJoining"
+          placeholder="Explain why you want to join this party and how you align with their values and vision…"
+          rows="5"
+          class="paf-textarea"
+        />
+        <p class="paf-char-count paf-num">
+          {{ reasonForJoining.length }} / 30 characters minimum
+        </p>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="paf-actions">
+        <button type="button" @click="$emit('close')" class="paf-btn paf-btn--ghost paf-btn--flex">
+          Cancel
+        </button>
+        <button
+          type="button"
+          @click="handleSubmit"
+          :disabled="!selectedParty || reasonForJoining.length < 30 || isSubmitting || availableParties.length === 0"
+          class="paf-btn paf-btn--brand paf-btn--flex"
+        >
+          <Send aria-hidden="true" />
+          <span>{{ isSubmitting ? 'Submitting…' : 'Submit Application' }}</span>
+        </button>
+      </div>
+
+      <!-- Additional Info -->
+      <div class="paf-banner paf-banner--blue">
+        <span class="paf-banner-ico paf-banner-ico--blue" aria-hidden="true"><AlertTriangle /></span>
+        <div>
+          <p class="paf-banner-title">Application Review Process</p>
+          <p class="paf-banner-desc">
+            Your application will be reviewed by the party president. Once approved, you can proceed to apply for a student council position.
+            You will receive a notification about your application status.
+          </p>
+        </div>
+      </div>
+    </div>
   </BaseModal>
 </template>
+
+<style>
+.paf-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.paf-modal-head {
+  background: #1d4ed8;
+  color: #ffffff;
+  padding: 16px 22px;
+  border-bottom: 3px solid #f5b700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+.paf-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.paf-modal-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.paf-modal-ico svg {
+  width: 20px;
+  height: 20px;
+}
+
+.paf-modal-head h2 {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.paf-modal-head p {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: #dbeafe;
+}
+
+.paf-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.paf-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.paf-modal-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.paf-modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  color: #0f1b3d;
+}
+
+.paf-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  border: 1px solid;
+}
+
+.paf-banner--amber { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.paf-banner--blue { background: #eef4ff; border-color: #c7d9f8; color: #1e3a8a; }
+
+.paf-banner-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.paf-banner-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.paf-banner-ico--amber { background: #fef3c7; color: #b45309; }
+.paf-banner-ico--blue { background: #dbeafe; color: #1d4ed8; }
+
+.paf-banner-title {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.paf-banner-desc {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
+.paf-info-card {
+  background: #eef4ff;
+  border: 1px solid #c7d9f8;
+  border-radius: 16px;
+  padding: 15px 16px;
+}
+
+.paf-info-title {
+  margin: 0 0 10px;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.paf-kv-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .paf-kv-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.paf-kv {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #d5deee;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.paf-kv-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+}
+
+.paf-kv-val {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f1b3d;
+}
+
+.paf-kv-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.paf-field-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paf-field-label {
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.paf-empty {
+  padding: 28px 16px;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 1px solid #d5deee;
+  text-align: center;
+}
+
+.paf-empty-ico {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 8px;
+  color: #94a3b8;
+}
+
+.paf-empty-title {
+  margin: 0;
+  font-weight: 700;
+  color: #0f1b3d;
+  font-size: 0.94rem;
+}
+
+.paf-empty-desc {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+.paf-party-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paf-party-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1.5px solid #d5deee;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.paf-party-option:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.paf-party-option--selected {
+  border-color: #1d4ed8;
+  background: #eef4ff;
+}
+
+.paf-radio {
+  width: 18px;
+  height: 18px;
+  accent-color: #1d4ed8;
+  flex: none;
+}
+
+.paf-party-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.paf-party-name {
+  margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #0f1b3d;
+}
+
+.paf-party-lead {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.paf-party-check {
+  width: 22px;
+  height: 22px;
+  color: #1d4ed8;
+  flex: none;
+}
+
+.paf-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid #d5deee;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0f1b3d;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.paf-textarea:focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.paf-char-count {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.paf-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .paf-actions {
+    flex-direction: row;
+  }
+}
+
+.paf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.paf-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.paf-btn--flex {
+  flex: 1;
+}
+
+.paf-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.paf-btn--brand {
+  background: #1d4ed8;
+  border: 0;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+}
+
+.paf-btn--brand:hover:not(:disabled) {
+  background: #1741b8;
+  transform: translateY(-1px);
+}
+
+.paf-btn--ghost {
+  background: #ffffff;
+  border: 1.5px solid #d5deee;
+  color: #0f1b3d;
+}
+
+.paf-btn--ghost:hover:not(:disabled) {
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+</style>
 

@@ -10,7 +10,7 @@
     >
       <div
         v-if="open"
-        class="base-modal-backdrop fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+        class="base-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         @click.self="close"
       >
         <Transition
@@ -23,7 +23,7 @@
           appear
         >
           <div 
-            class="base-modal-panel bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
+            class="base-modal-panel bg-white w-full max-h-[90vh] overflow-hidden flex flex-col"
             :class="[maxWidthClass, contentClass]"
             :style="maxWidthStyle"
           >
@@ -115,6 +115,17 @@ const maxWidthClass = computed(() => {
 </script>
 
 <style scoped>
+.base-modal-backdrop {
+  background: rgba(15, 27, 61, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.base-modal-panel {
+  border-radius: 22px;
+  border: 1px solid #d5deee;
+  box-shadow: 0 24px 60px rgba(15, 27, 61, 0.24);
+  font-family: "Work Sans", "Segoe UI", system-ui, sans-serif;
+}
 
 .modal-scroll-body::-webkit-scrollbar {
   width: 14px; /* Width including the transparent border gap */

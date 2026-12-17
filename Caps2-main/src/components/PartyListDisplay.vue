@@ -229,248 +229,129 @@ const sortMembers = (members: Candidate[]) => {
 </script>
 
 <template>
-  <div class="space-y-8 pb-4">
-    <div v-if="parties.length === 0 && independentCandidates.length === 0" class="bg-gradient-to-br from-white to-[#F0F8FF] border-2 border-[#66CCFF]/30 p-8 rounded-xl shadow-md">
-      <div class="text-center py-8">
-      <Users class="w-16 h-16 text-gray-300 mx-auto mb-4" />
-      <p class="text-gray-500 text-lg">No candidates or parties created yet</p>
-      <p class="text-gray-400 text-sm mt-2">
-        {{ showOnlyApproved 
+  <div class="pld-root">
+    <!-- Empty State -->
+    <div v-if="parties.length === 0 && independentCandidates.length === 0" class="pld-empty">
+      <div class="pld-empty-ico" aria-hidden="true">
+        <Users />
+      </div>
+      <h3>No candidates or parties created yet</h3>
+      <p>
+        {{ showOnlyApproved
           ? 'Parties will appear here once candidates are approved'
           : 'Presidential candidates can create parties during candidacy application' }}
       </p>
     </div>
-  </div>
 
-  <div v-else class="space-y-4">
-    <div 
-      v-for="party in parties" 
-      :key="party.name"
-      class="bg-white border-2 border-[#66CCFF]/30 overflow-hidden shadow-md hover:shadow-xl transition-all rounded-xl"
-    >
-      <!-- Party Header -->
-      <button
-        @click="toggleParty(party.name)"
-        class="w-full p-4 sm:p-6 flex items-center justify-between hover:bg-[#F0F8FF] transition-colors focus:outline-none gap-3"
+    <div v-else class="pld-stack">
+      <!-- Official Party Cards -->
+      <article
+        v-for="party in parties"
+        :key="party.name"
+        class="pld-card"
       >
-        <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-          <div class="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-[#003399] to-[#0044CC] rounded-lg flex-shrink-0 flex items-center justify-center shadow-md">
-            <Users class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+        <button
+          type="button"
+          @click="toggleParty(party.name)"
+          :aria-expanded="expandedParty === party.name"
+          class="pld-card-head"
+        >
+          <div class="pld-head-left">
+            <span class="pld-ico pld-ico--blue" aria-hidden="true">
+              <Users />
+            </span>
+            <div class="pld-head-copy">
+              <h3>{{ party.name }}</h3>
+              <div class="pld-head-meta">
+                <span class="pld-pill pld-pill--blue pld-num">
+                  {{ party.members.length }} {{ party.members.length === 1 ? 'member' : 'members' }}
+                </span>
+                <span v-if="party.presidentCandidate" class="pld-lead-text">
+                  Led by <strong>{{ party.presidentCandidate.fullName }}</strong>
+                </span>
+              </div>
+            </div>
           </div>
-          <div class="text-left min-w-0">
-            <h3 class="text-base sm:text-xl font-bold text-[#003399] break-words">{{ party.name }}</h3>
-            <p class="text-xs sm:text-sm text-gray-600">
-              {{ party.members.length }} {{ party.members.length === 1 ? 'member' : 'members' }}
-              <span v-if="party.presidentCandidate" class="ml-2 text-purple-600 font-semibold">
-                • Led by {{ party.presidentCandidate.fullName }}
-              </span>
-            </p>
+
+          <div class="pld-head-right">
+            <span class="pld-toggle-label">
+              {{ expandedParty === party.name ? 'Hide Members' : 'Show Members' }}
+            </span>
+            <span class="pld-chevron-wrap" aria-hidden="true">
+              <ChevronUp v-if="expandedParty === party.name" />
+              <ChevronDown v-else />
+            </span>
           </div>
-        </div>
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="text-xs sm:text-sm text-gray-500 hidden sm:block">
-            {{ expandedParty === party.name ? 'Hide Members' : 'Show Members' }}
-          </span>
-          <ChevronUp v-if="expandedParty === party.name" class="w-5 h-5 text-[#003399]" />
-          <ChevronDown v-else class="w-5 h-5 text-[#003399]" />
-        </div>
-      </button>
+        </button>
 
-      <!-- Party Members List -->
-      <div class="grid transition-all duration-500 ease-in-out" :style="{ gridTemplateRows: expandedParty === party.name ? '1fr' : '0fr', opacity: expandedParty === party.name ? 1 : 0 }">
-        <div class="overflow-hidden min-h-0">
-          <div class="border-t-2 border-[#66CCFF]/30 bg-gradient-to-br from-[#F0F8FF] to-white p-6">
-            <div class="mb-4">
-              <h4 class="text-[#003399] font-bold flex items-center gap-2 mb-4">
-            <Award class="w-5 h-5" />
-            Party Members ({{ party.members.length }})
-          </h4>
-        </div>
-
-        <!-- Sort members by position priority -->
-        <div class="grid gap-4">
-          <div
-            v-for="member in sortMembers(party.members)"
-            :key="member.id"
-            class="bg-white border-2 border-[#66CCFF]/20 rounded-lg p-4 hover:border-[#003399] transition-all"
-          >
-            <div class="flex items-start gap-3 sm:gap-4">
-              <!-- Photo -->
-              <div class="flex-shrink-0">
-                <img
-                  v-if="member.photoUrl"
-                  :src="member.photoUrl"
-                  :alt="member.fullName"
-                  class="w-12 h-12 sm:w-16 sm:h-16 rounded-lg object-cover border-2 border-[#66CCFF]"
-                />
-                <div v-else class="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-[#66CCFF] to-[#003399] rounded-lg flex items-center justify-center">
-                  <span class="text-white text-base sm:text-xl font-bold">
-                    {{ member.fullName.charAt(0) }}
-                  </span>
-                </div>
+        <!-- Accordion Content -->
+        <div
+          class="pld-collapse"
+          :class="{ 'pld-collapse--open': expandedParty === party.name }"
+        >
+          <div class="pld-collapse-inner">
+            <div class="pld-panel">
+              <div class="pld-panel-title">
+                <Award aria-hidden="true" />
+                <span>Party Members (<span class="pld-num">{{ party.members.length }}</span>)</span>
               </div>
 
-              <!-- Member Info -->
-              <div class="flex-1 min-w-0 overflow-hidden">
-                <!-- Clickable header row -->
-                <button
-                  @click="toggleMember(member.id)"
-                  class="w-full text-left focus:outline-none"
-                >
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <h5 class="text-[#003399] font-bold text-sm sm:text-base break-words leading-snug">{{ member.fullName }}</h5>
-                      <p class="text-gray-500 text-xs mt-0.5">{{ member.position }}</p>
-                    </div>
-                    <ChevronDown
-                      :class="['w-4 h-4 text-[#003399] flex-shrink-0 mt-1 transition-transform duration-300', expandedMember === member.id ? 'rotate-180' : '']"
-                    />
-                  </div>
-                  <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                    <span>ID: {{ member.studentId }}</span>
-                    <span>•</span>
-                    <span>{{ member.gradeLevel }}</span>
-                  </div>
-                </button>
-
-                <!-- Platform dropdown -->
+              <div class="pld-member-list">
                 <div
-                  v-if="!hidePlatform && member.platform"
-                  class="grid transition-all duration-300 ease-in-out"
-                  :style="{ gridTemplateRows: expandedMember === member.id ? '1fr' : '0fr', opacity: expandedMember === member.id ? 1 : 0 }"
+                  v-for="member in sortMembers(party.members)"
+                  :key="member.id"
+                  class="pld-member-card"
                 >
-                  <div class="overflow-hidden min-h-0">
-                    <div class="mt-3 rounded-xl overflow-hidden border border-[#66CCFF]/40">
-                      <div class="px-3 py-1.5 flex items-center gap-2 border-b border-[#66CCFF]/30 bg-[#F0F8FF]">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-[#003399] flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                        <p class="text-[10px] text-[#003399] uppercase font-bold tracking-widest">Platform</p>
-                      </div>
-                      <div class="bg-[#F8FBFF] px-3 py-2.5">
-                        <p class="text-sm text-gray-700 break-words leading-relaxed">{{ member.platform }}</p>
-                      </div>
+                  <div class="pld-member-row">
+                    <div class="pld-avatar">
+                      <img
+                        v-if="member.photoUrl"
+                        :src="member.photoUrl"
+                        :alt="member.fullName"
+                      />
+                      <span v-else>{{ member.fullName.charAt(0) }}</span>
                     </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
 
-    <!-- ── Independent Faction Card ── -->
-    <div
-      v-if="independentCandidates.length > 0"
-      class="bg-white border-2 border-amber-300/60 overflow-hidden shadow-md hover:shadow-xl transition-all rounded-xl"
-    >
-      <!-- Independent Header -->
-      <button
-        @click="toggleParty('Independent')"
-        class="w-full p-4 sm:p-6 flex items-center justify-between hover:bg-amber-50/50 transition-colors focus:outline-none gap-3"
-      >
-        <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
-          <div class="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-br from-amber-500 to-amber-600 rounded-lg flex-shrink-0 flex items-center justify-center shadow-md">
-            <User class="w-5 h-5 sm:w-6 sm:h-6 text-white" />
-          </div>
-          <div class="text-left min-w-0">
-            <h3 class="text-base sm:text-xl font-bold text-amber-900 break-words">Independent</h3>
-            <p class="text-xs sm:text-sm text-gray-600 mt-0.5">
-              {{ independentCandidates.length }} {{ independentCandidates.length === 1 ? 'candidate' : 'candidates' }}
-              <span class="ml-1 text-amber-700 font-medium">• Individual Candidates</span>
-            </p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="text-xs sm:text-sm text-gray-500 hidden sm:block">
-            {{ expandedParty === 'Independent' ? 'Hide Candidates' : 'Show Candidates' }}
-          </span>
-          <ChevronUp v-if="expandedParty === 'Independent'" class="w-5 h-5 text-amber-700" />
-          <ChevronDown v-else class="w-5 h-5 text-amber-700" />
-        </div>
-      </button>
-
-      <!-- Independent Members List -->
-      <div
-        class="grid transition-all duration-500 ease-in-out"
-        :style="{ gridTemplateRows: expandedParty === 'Independent' ? '1fr' : '0fr', opacity: expandedParty === 'Independent' ? 1 : 0 }"
-      >
-        <div class="overflow-hidden min-h-0">
-          <div class="border-t-2 border-amber-200/60 bg-gradient-to-br from-amber-50/40 to-white p-6">
-            <div class="mb-4">
-              <h4 class="text-amber-900 font-bold flex items-center gap-2 mb-4">
-                <User class="w-5 h-5 text-amber-600" />
-                Independent Candidates ({{ independentCandidates.length }})
-              </h4>
-            </div>
-
-            <!-- Sort members by position priority -->
-            <div class="grid gap-4">
-              <div
-                v-for="member in sortMembers(independentCandidates)"
-                :key="member.id"
-                class="bg-white border-2 border-amber-200/60 rounded-lg p-4 hover:border-amber-400 transition-all shadow-xs"
-              >
-                <div class="flex items-start gap-3 sm:gap-4">
-                  <!-- Photo -->
-                  <div class="flex-shrink-0">
-                    <img
-                      v-if="member.photoUrl"
-                      :src="member.photoUrl"
-                      :alt="member.fullName"
-                      class="w-12 h-12 sm:w-16 sm:h-16 rounded-lg object-cover border-2 border-amber-300"
-                    />
-                    <div v-else class="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-amber-400 to-amber-600 rounded-lg flex items-center justify-center">
-                      <span class="text-white text-base sm:text-xl font-bold">
-                        {{ member.fullName.charAt(0) }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- Member Info -->
-                  <div class="flex-1 min-w-0 overflow-hidden">
-                    <button
-                      @click="toggleMember(member.id)"
-                      class="w-full text-left focus:outline-none"
-                    >
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                          <h5 class="text-[#003399] font-bold text-sm sm:text-base break-words leading-snug">{{ member.fullName }}</h5>
-                          <div class="flex items-center gap-2 mt-0.5">
-                            <span class="text-xs font-semibold px-2 py-0.5 bg-blue-50 text-[#003399] rounded border border-blue-200">
-                              {{ member.position }}
-                            </span>
-                            <span class="text-[10px] text-amber-800 font-medium px-1.5 py-0.5 bg-amber-50 rounded border border-amber-200">
-                              Independent
-                            </span>
+                    <div class="pld-member-main">
+                      <button
+                        type="button"
+                        @click="toggleMember(member.id)"
+                        :aria-expanded="expandedMember === member.id"
+                        class="pld-member-trigger"
+                      >
+                        <div class="pld-member-top">
+                          <div class="pld-member-title-wrap">
+                            <h5>{{ member.fullName }}</h5>
+                            <div class="pld-member-sub">
+                              <span class="pld-pill pld-pill--blue">{{ member.position }}</span>
+                              <span class="pld-meta-text pld-num">ID: {{ member.studentId }}</span>
+                              <span class="pld-dot-sep" aria-hidden="true">•</span>
+                              <span class="pld-meta-text">{{ member.gradeLevel }}</span>
+                            </div>
                           </div>
+                          <ChevronDown
+                            v-if="!hidePlatform && member.platform"
+                            :class="['pld-member-chev', { 'pld-member-chev--open': expandedMember === member.id }]"
+                            aria-hidden="true"
+                          />
                         </div>
-                        <ChevronDown
-                          :class="['w-4 h-4 text-[#003399] flex-shrink-0 mt-1 transition-transform duration-300', expandedMember === member.id ? 'rotate-180' : '']"
-                        />
-                      </div>
-                      <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
-                        <span>ID: {{ member.studentId }}</span>
-                        <span>•</span>
-                        <span>{{ member.gradeLevel }}</span>
-                      </div>
-                    </button>
+                      </button>
 
-                    <!-- Platform dropdown -->
-                    <div
-                      v-if="!hidePlatform && member.platform"
-                      class="grid transition-all duration-300 ease-in-out"
-                      :style="{ gridTemplateRows: expandedMember === member.id ? '1fr' : '0fr', opacity: expandedMember === member.id ? 1 : 0 }"
-                    >
-                      <div class="overflow-hidden min-h-0">
-                        <div class="mt-3 rounded-xl overflow-hidden border border-amber-200">
-                          <div class="px-3 py-1.5 flex items-center gap-2 border-b border-amber-200/60 bg-amber-50/60">
-                            <BookOpen class="w-3.5 h-3.5 text-amber-700 flex-shrink-0" />
-                            <p class="text-[10px] text-amber-800 uppercase font-bold tracking-widest">Platform</p>
-                          </div>
-                          <div class="bg-amber-50/20 px-3 py-2.5">
-                            <p class="text-sm text-gray-700 break-words leading-relaxed whitespace-pre-wrap">{{ member.platform }}</p>
+                      <!-- Platform Expandable Drawer -->
+                      <div
+                        v-if="!hidePlatform && member.platform"
+                        class="pld-collapse"
+                        :class="{ 'pld-collapse--open': expandedMember === member.id }"
+                      >
+                        <div class="pld-collapse-inner">
+                          <div class="pld-platform-box">
+                            <div class="pld-platform-head">
+                              <BookOpen aria-hidden="true" />
+                              <span>Platform</span>
+                            </div>
+                            <div class="pld-platform-body">
+                              <p>{{ member.platform }}</p>
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -481,8 +362,586 @@ const sortMembers = (members: Candidate[]) => {
             </div>
           </div>
         </div>
-      </div>
+      </article>
+
+      <!-- Independent Faction Card -->
+      <article
+        v-if="independentCandidates.length > 0"
+        class="pld-card pld-card--gold"
+      >
+        <button
+          type="button"
+          @click="toggleParty('Independent')"
+          :aria-expanded="expandedParty === 'Independent'"
+          class="pld-card-head pld-card-head--amber"
+        >
+          <div class="pld-head-left">
+            <span class="pld-ico pld-ico--gold" aria-hidden="true">
+              <User />
+            </span>
+            <div class="pld-head-copy">
+              <h3>Independent</h3>
+              <div class="pld-head-meta">
+                <span class="pld-pill pld-pill--amber pld-num">
+                  {{ independentCandidates.length }} {{ independentCandidates.length === 1 ? 'candidate' : 'candidates' }}
+                </span>
+                <span class="pld-lead-text">Individual Candidates</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pld-head-right">
+            <span class="pld-toggle-label">
+              {{ expandedParty === 'Independent' ? 'Hide Candidates' : 'Show Candidates' }}
+            </span>
+            <span class="pld-chevron-wrap pld-chevron-wrap--amber" aria-hidden="true">
+              <ChevronUp v-if="expandedParty === 'Independent'" />
+              <ChevronDown v-else />
+            </span>
+          </div>
+        </button>
+
+        <div
+          class="pld-collapse"
+          :class="{ 'pld-collapse--open': expandedParty === 'Independent' }"
+        >
+          <div class="pld-collapse-inner">
+            <div class="pld-panel pld-panel--amber">
+              <div class="pld-panel-title pld-panel-title--amber">
+                <User aria-hidden="true" />
+                <span>Independent Candidates (<span class="pld-num">{{ independentCandidates.length }}</span>)</span>
+              </div>
+
+              <div class="pld-member-list">
+                <div
+                  v-for="member in sortMembers(independentCandidates)"
+                  :key="member.id"
+                  class="pld-member-card"
+                >
+                  <div class="pld-member-row">
+                    <div class="pld-avatar pld-avatar--gold">
+                      <img
+                        v-if="member.photoUrl"
+                        :src="member.photoUrl"
+                        :alt="member.fullName"
+                      />
+                      <span v-else>{{ member.fullName.charAt(0) }}</span>
+                    </div>
+
+                    <div class="pld-member-main">
+                      <button
+                        type="button"
+                        @click="toggleMember(member.id)"
+                        :aria-expanded="expandedMember === member.id"
+                        class="pld-member-trigger"
+                      >
+                        <div class="pld-member-top">
+                          <div class="pld-member-title-wrap">
+                            <h5>{{ member.fullName }}</h5>
+                            <div class="pld-member-sub">
+                              <span class="pld-pill pld-pill--blue">{{ member.position }}</span>
+                              <span class="pld-pill pld-pill--amber">Independent</span>
+                              <span class="pld-meta-text pld-num">ID: {{ member.studentId }}</span>
+                              <span class="pld-dot-sep" aria-hidden="true">•</span>
+                              <span class="pld-meta-text">{{ member.gradeLevel }}</span>
+                            </div>
+                          </div>
+                          <ChevronDown
+                            v-if="!hidePlatform && member.platform"
+                            :class="['pld-member-chev', { 'pld-member-chev--open': expandedMember === member.id }]"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </button>
+
+                      <!-- Platform Expandable Drawer -->
+                      <div
+                        v-if="!hidePlatform && member.platform"
+                        class="pld-collapse"
+                        :class="{ 'pld-collapse--open': expandedMember === member.id }"
+                      >
+                        <div class="pld-collapse-inner">
+                          <div class="pld-platform-box pld-platform-box--amber">
+                            <div class="pld-platform-head pld-platform-head--amber">
+                              <BookOpen aria-hidden="true" />
+                              <span>Platform</span>
+                            </div>
+                            <div class="pld-platform-body">
+                              <p>{{ member.platform }}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
     </div>
   </div>
-</div>
 </template>
+
+<style scoped>
+.pld-root {
+  --fg: #0f1b3d;
+  --muted: #475569;
+  --line: #d5deee;
+  --soft: #eef4ff;
+  --brand: #1d4ed8;
+  --brand-h: #1741b8;
+  --gold: #f5b700;
+  --head: "Outfit", "Segoe UI", system-ui, sans-serif;
+  --body: "Work Sans", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--body);
+  color: var(--fg);
+}
+
+.pld-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.pld-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Empty State */
+.pld-empty {
+  padding: 40px 20px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.pld-empty-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.pld-empty-ico svg {
+  width: 24px;
+  height: 24px;
+}
+
+.pld-empty h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pld-empty p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Party Card */
+.pld-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 22px rgba(15, 27, 61, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pld-card:hover {
+  border-color: #b7c9ee;
+  box-shadow: 0 12px 28px rgba(29, 78, 216, 0.08);
+}
+
+.pld-card--gold {
+  border-color: #fde68a;
+}
+
+.pld-card--gold:hover {
+  border-color: #f5b700;
+}
+
+.pld-card-head {
+  width: 100%;
+  padding: 16px 20px;
+  border: 0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.pld-card-head:hover {
+  background: var(--soft);
+}
+
+.pld-card-head--amber:hover {
+  background: #fffbeb;
+}
+
+.pld-head-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pld-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.pld-ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.pld-ico--blue {
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+}
+
+.pld-ico--gold {
+  background: var(--gold);
+  color: #1a1300;
+}
+
+.pld-head-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.pld-head-copy h3 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.2;
+}
+
+.pld-head-meta {
+  margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pld-lead-text {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.pld-lead-text strong {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.pld-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.pld-toggle-label {
+  display: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+@media (min-width: 640px) {
+  .pld-toggle-label {
+    display: inline;
+  }
+}
+
+.pld-chevron-wrap {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+}
+
+.pld-chevron-wrap--amber {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.pld-chevron-wrap svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Collapse animation */
+.pld-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.35s ease, opacity 0.28s ease;
+}
+
+.pld-collapse--open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.pld-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.pld-panel {
+  border-top: 1px solid var(--line);
+  background: #f8fafc;
+  padding: 16px 20px;
+}
+
+.pld-panel--amber {
+  border-top-color: #fde68a;
+  background: #fffdf5;
+}
+
+.pld-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-family: var(--head);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.pld-panel-title svg {
+  width: 16px;
+  height: 16px;
+  color: var(--brand);
+}
+
+.pld-panel-title--amber svg {
+  color: #b45309;
+}
+
+.pld-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pld-member-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 13px 15px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pld-member-card:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 16px rgba(15, 27, 61, 0.04);
+}
+
+.pld-member-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pld-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  background: var(--brand);
+  color: #ffffff;
+  font-family: var(--head);
+  font-size: 1.08rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1.5px solid #c7d9f8;
+  flex: none;
+}
+
+.pld-avatar--gold {
+  background: var(--gold);
+  color: #1a1300;
+  border-color: #fde68a;
+}
+
+.pld-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pld-member-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.pld-member-trigger {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pld-member-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pld-member-title-wrap {
+  min-width: 0;
+}
+
+.pld-member-title-wrap h5 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.25;
+}
+
+.pld-member-sub {
+  margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pld-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid;
+  white-space: nowrap;
+}
+
+.pld-pill--blue {
+  background: var(--soft);
+  border-color: #c7d9f8;
+  color: var(--brand);
+}
+
+.pld-pill--amber {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.pld-meta-text {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.pld-dot-sep {
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.pld-member-chev {
+  width: 17px;
+  height: 17px;
+  color: var(--brand);
+  flex: none;
+  margin-top: 2px;
+  transition: transform 0.25s ease;
+}
+
+.pld-member-chev--open {
+  transform: rotate(180deg);
+}
+
+/* Platform Box */
+.pld-platform-box {
+  margin-top: 11px;
+  border-radius: 12px;
+  border: 1px solid #c7d9f8;
+  overflow: hidden;
+}
+
+.pld-platform-box--amber {
+  border-color: #fde68a;
+}
+
+.pld-platform-head {
+  padding: 7px 12px;
+  background: var(--soft);
+  border-bottom: 1px solid #c7d9f8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--brand);
+}
+
+.pld-platform-head--amber {
+  background: #fffbeb;
+  border-bottom-color: #fde68a;
+  color: #92400e;
+}
+
+.pld-platform-head svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.pld-platform-body {
+  padding: 10px 12px;
+  background: #ffffff;
+}
+
+.pld-platform-body p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #334155;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+</style>
