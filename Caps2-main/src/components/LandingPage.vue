@@ -214,7 +214,7 @@ onUnmounted(() => {
         <a class="brand" href="#top" aria-label="CeSA Election System, home" @click.prevent="scrollToTop">
           <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
           <div>
-            <b>CeSA Election System</b>
+            <b>CeSA Election Management System</b>
             <span>Mindanao Mission Academy</span>
           </div>
         </a>
@@ -255,7 +255,7 @@ onUnmounted(() => {
               <button type="button" class="btn" @click="emit('sign-in')">Sign in to vote</button>
               <a class="btn ghost" href="#how" @click.prevent="scrollToSection(1, 'how')">See how it works</a>
             </div>
-            <p class="note">Students sign in with their email or Student ID.</p>
+            <p class="note">Students sign in with their Student ID.</p>
           </div>
 
           <div>
@@ -333,7 +333,7 @@ onUnmounted(() => {
             <div class="card step">
               <span class="num">1</span>
               <h3>Sign in</h3>
-              <p>Use your email or Student ID and your password.</p>
+              <p>Use your Student ID and your password.</p>
             </div>
             <div class="card step">
               <span class="num">2</span>
@@ -445,21 +445,21 @@ onUnmounted(() => {
                   <span class="dev-avatar">IG</span>
                   <div>
                     <b>Ivan Carl M. Graciano</b>
-                    <span>BSIT 4-A · MSU at Naawan</span>
+                    <span>MSU at Naawan</span>
                   </div>
                 </li>
                 <li>
                   <span class="dev-avatar">JR</span>
                   <div>
                     <b>Jay A. Remiscal</b>
-                    <span>BSIT 4-A · MSU at Naawan</span>
+                    <span>MSU at Naawan</span>
                   </div>
                 </li>
                 <li>
                   <span class="dev-avatar">PS</span>
                   <div>
                     <b>Pya Sue M. Sacay</b>
-                    <span>BSIT 4-A · MSU at Naawan</span>
+                    <span>MSU at Naawan</span>
                   </div>
                 </li>
               </ul>

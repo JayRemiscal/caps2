@@ -340,7 +340,7 @@ const handleSubmit = async (e: Event) => {
         >
           <img :src="mmaLogo" alt="Mindanao Mission Academy Logo" width="44" height="44" />
           <div>
-            <b>CeSA Election System</b>
+            <b>CeSA Election Management System</b>
             <span>Mindanao Mission Academy</span>
           </div>
         </a>

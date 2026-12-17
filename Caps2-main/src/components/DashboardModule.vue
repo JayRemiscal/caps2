@@ -7,37 +7,28 @@ import Skeleton from './ui/skeleton.vue';
 import { studentService } from '../services/studentService';
 import { candidateService } from '../services/candidateService';
 import { electionService } from '../services/electionService';
-import { getAcademicYear } from '../utils/academicYear';
 
 const students = ref<any[]>([]);
 const candidates = ref<any[]>([]);
 const positions = ref<string[]>([]);
-const academicYear = ref(getAcademicYear());
 const isLoading = ref(true);
 
 const loadData = async () => {
   try {
-    const allStudents = await studentService.getAll();
-    students.value = allStudents.filter((s: any) => s.status === 'active');
-  } catch (e) { console.error('Failed to load students:', e); }
+    try {
+      const allStudents = await studentService.getAll();
+      students.value = allStudents.filter((s: any) => s.status === 'active');
+    } catch (e) { console.error('Failed to load students:', e); }
 
-  try {
-    const allCandidates = await candidateService.getAllCandidates();
-    candidates.value = allCandidates;
-  } catch (e) { console.error('Failed to load candidates:', e); }
+    try {
+      const allCandidates = await candidateService.getAllCandidates();
+      candidates.value = allCandidates;
+    } catch (e) { console.error('Failed to load candidates:', e); }
 
-  try {
-    const dbPositions = await electionService.getPositions();
-    positions.value = dbPositions.map(p => p.title).filter(Boolean);
-  } catch (e) { console.error('Failed to load positions:', e); }
-
-  try {
-    const config = await electionService.getConfig();
-    if (config?.electionName) {
-      academicYear.value = getAcademicYear(new Date(), config.electionName);
-    }
-  } catch (e) {
-    console.error('Failed to load election config:', e);
+    try {
+      const dbPositions = await electionService.getPositions();
+      positions.value = dbPositions.map(p => p.title).filter(Boolean);
+    } catch (e) { console.error('Failed to load positions:', e); }
   } finally {
     isLoading.value = false;
   }
@@ -107,9 +98,6 @@ const positionCounts = computed(() => {
             <div>
               <h2 id="dash-stats-heading">Voting Statistics</h2>
               <p class="dash-sub">Live voter turnout and ballot activity across registered students.</p>
-            </div>
-            <div class="dash-pills">
-              <span class="ay-pill"><i aria-hidden="true"></i>AY {{ academicYear }}</span>
             </div>
           </div>
 
@@ -312,34 +300,6 @@ const positionCounts = computed(() => {
   margin: 4px 0 0;
   font-size: 0.9rem;
   color: var(--muted);
-}
-
-.dash-pills {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.ay-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 13px;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid var(--line);
-  color: var(--brand);
-  font-weight: 600;
-  font-size: 0.82rem;
-}
-
-.ay-pill i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--gold);
-  display: inline-block;
 }
 
 /* Stat Cards matching LandingPage .card + .ico */

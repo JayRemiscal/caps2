@@ -384,7 +384,7 @@ const currentAcademicYear = computed(() =>
         </div>
 
         <section class="es-card">
-          <!-- Header with Segmented Controls & Header Save -->
+          <!-- Header with Segmented Controls -->
           <header class="es-card-head">
             <div class="es-head-left">
               <span class="ico ico--gold" aria-hidden="true"><Settings /></span>
@@ -424,17 +424,6 @@ const currentAcademicYear = computed(() =>
                   <span>Timeline &amp; Controls</span>
                 </button>
               </div>
-
-              <button
-                v-if="!isFormDisabled && currentTab === 'setup'"
-                type="button"
-                @click="handleSave"
-                :disabled="isSaving"
-                class="es-btn es-btn-primary es-btn-sm es-desktop-save"
-              >
-                <Save aria-hidden="true" />
-                <span>{{ isSaving ? 'Saving…' : 'Save' }}</span>
-              </button>
             </div>
           </header>
 
@@ -1115,10 +1104,6 @@ const currentAcademicYear = computed(() =>
   transform: translateY(-1px);
 }
 
-.es-desktop-save {
-  display: none;
-}
-
 /* Panel Body */
 .es-panel {
   padding: 24px 22px;
@@ -1426,9 +1411,6 @@ const currentAcademicYear = computed(() =>
   }
   .es-panel {
     padding: 26px 26px;
-  }
-  .es-desktop-save {
-    display: inline-flex;
   }
 }
 
