@@ -1160,8 +1160,16 @@ footer .wrap {
   justify-content: space-between;
 }
 
+footer .brand {
+  flex: 0 1 auto;
+}
+
 footer .brand b {
   font-size: 1rem;
+}
+
+footer .brand span {
+  display: block;
 }
 
 @media (min-width: 640px) {
