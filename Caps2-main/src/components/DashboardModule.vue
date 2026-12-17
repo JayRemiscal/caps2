@@ -12,7 +12,6 @@ import { getAcademicYear } from '../utils/academicYear';
 const students = ref<any[]>([]);
 const candidates = ref<any[]>([]);
 const positions = ref<string[]>([]);
-const currentPhase = ref<'none' | 'pre-election' | 'voting' | 'post-election'>('none');
 const academicYear = ref(getAcademicYear());
 const isLoading = ref(true);
 
@@ -34,34 +33,11 @@ const loadData = async () => {
 
   try {
     const config = await electionService.getConfig();
-    if (!config) {
-      currentPhase.value = 'none';
-      isLoading.value = false;
-      return;
-    }
-
-    if (config.electionName) {
+    if (config?.electionName) {
       academicYear.value = getAcademicYear(new Date(), config.electionName);
     }
-
-    const now = new Date();
-    const preStart = new Date(config.preElectionStart);
-    const preEnd = new Date(config.preElectionEnd);
-    const votingStart = new Date(config.votingStart);
-    const votingEnd = new Date(config.votingEnd);
-
-    if (now >= preStart && now <= preEnd) {
-      currentPhase.value = 'pre-election';
-    } else if (now >= votingStart && now <= votingEnd) {
-      currentPhase.value = 'voting';
-    } else if (now > votingEnd) {
-      currentPhase.value = 'post-election';
-    } else {
-      currentPhase.value = 'none';
-    }
   } catch (e) {
-    console.error('Failed to determine election phase:', e);
-    currentPhase.value = 'none';
+    console.error('Failed to load election config:', e);
   } finally {
     isLoading.value = false;
   }
@@ -89,15 +65,6 @@ const approvedCandidatesCount = computed(() => candidates.value.filter(c => c.st
 const studentsWhoVoted = computed(() => students.value.filter(s => s.hasVoted).length);
 const studentsNotVoted = computed(() => students.value.filter(s => !s.hasVoted).length);
 const votingRate = computed(() => activeStudents.value > 0 ? Math.round((studentsWhoVoted.value / activeStudents.value) * 100) : 0);
-
-const phaseLabel = computed(() => {
-  switch (currentPhase.value) {
-    case 'pre-election': return 'Filing of Candidacy';
-    case 'voting': return 'Voting Active';
-    case 'post-election': return 'Results Available';
-    default: return 'No Active Phase';
-  }
-});
 
 const positionCounts = computed(() => {
   return positions.value.map(position => ({
@@ -143,7 +110,6 @@ const positionCounts = computed(() => {
             </div>
             <div class="dash-pills">
               <span class="ay-pill"><i aria-hidden="true"></i>AY {{ academicYear }}</span>
-              <span :class="['phase-chip', `phase-chip--${currentPhase}`]">{{ phaseLabel }}</span>
             </div>
           </div>
 
@@ -374,36 +340,6 @@ const positionCounts = computed(() => {
   border-radius: 50%;
   background: var(--gold);
   display: inline-block;
-}
-
-.phase-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 13px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  background: var(--soft);
-  color: var(--brand);
-  border: 1px solid var(--line);
-}
-
-.phase-chip--voting {
-  background: #dcfce7;
-  color: #15803d;
-  border-color: #bbf7d0;
-}
-
-.phase-chip--pre-election {
-  background: var(--soft);
-  color: var(--brand);
-  border-color: var(--line);
-}
-
-.phase-chip--post-election {
-  background: #fef3c7;
-  color: #92400e;
-  border-color: #fde68a;
 }
 
 /* Stat Cards matching LandingPage .card + .ico */
