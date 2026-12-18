@@ -40,7 +40,8 @@ import {
   Clock,
   Check,
   CheckCircle2,
-  XCircle
+  XCircle,
+  FileSignature
 } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import BaseModal from './common/BaseModal.vue';
@@ -735,6 +736,7 @@ const ALL_MENU_ITEMS = [
   { id: 'student-management',       label: 'Students',              icon: UserCheck },
   { id: 'management-header',        label: 'MANAGEMENT', isHeader: true },
   { id: 'sub-admin-management',     label: 'Sub-Admins',            icon: Shield },
+  { id: 'form-officials',           label: 'Form Officials',        icon: FileSignature },
   { id: 'password-management',      label: 'Passwords',             icon: Lock },
   { id: 'monitoring-header',        label: 'MONITORING', isHeader: true },
   { id: 'monitoring',               label: 'Live Dashboard',        icon: BarChart3 },
@@ -816,6 +818,12 @@ const currentHeaderInfo = computed(() => {
         title: 'Sub-Admin Management',
         subtitle: 'Manage staff accounts, assign roles, and configure system permissions',
         icon: Shield
+      };
+    case 'form-officials':
+      return {
+        title: 'Candidacy Form Officials',
+        subtitle: 'Edit registrars, certifying officers, CeSA sponsors, and COMELEC signatories',
+        icon: FileSignature
       };
     case 'password-management':
       return {

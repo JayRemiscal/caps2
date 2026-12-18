@@ -23,6 +23,7 @@ export type Permission =
   | 'view:candidates'
   | 'view:students'
   | 'view:sub-admins'
+  | 'view:form-officials'
   | 'view:ballot-setup'
   | 'view:monitoring'
   | 'view:results'
@@ -38,6 +39,7 @@ export type Permission =
   | 'edit:students'
   | 'approve:candidates'
   | 'manage:sub-admins'
+  | 'manage:form-officials'
   | 'manage:passwords'
   // Student-specific
   | 'vote'
@@ -47,10 +49,10 @@ export type Permission =
 const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   admin: [
     'view:dashboard', 'view:election-setup', 'view:positions',
-    'view:candidates', 'view:students', 'view:sub-admins',
+    'view:candidates', 'view:students', 'view:sub-admins', 'view:form-officials',
     'view:ballot-setup', 'view:monitoring', 'view:results', 'view:activity-logs',
     'edit:election', 'edit:positions', 'edit:candidates', 'edit:students',
-    'approve:candidates', 'manage:sub-admins', 'manage:passwords',
+    'approve:candidates', 'manage:sub-admins', 'manage:form-officials', 'manage:passwords',
   ],
   principal: [
     'view:dashboard', 'view:election-setup', 'view:positions',
@@ -81,6 +83,7 @@ const MODULE_PERMISSION: Record<string, Permission> = {
   'candidate-management':    'view:candidates',
   'student-management':      'view:students',
   'sub-admin-management':    'view:sub-admins',
+  'form-officials':          'view:form-officials',
   'password-management':     'manage:passwords',
   'approval':                'view:ballot-setup',
   'monitoring':              'view:monitoring',

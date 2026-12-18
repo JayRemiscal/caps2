@@ -35,6 +35,7 @@ import AdminLayout from './components/AdminLayout.vue';
 import LandingPage from './components/LandingPage.vue';
 import LoginPage from './components/LoginPage.vue';
 import SubAdminManagement from './components/SubAdminManagement.vue';
+import CandidacyOfficialsManagement from './components/CandidacyOfficialsManagement.vue';
 import PasswordManagement from './components/PasswordManagement.vue';
 import StudentProfile from './components/StudentProfile.vue';
 import DashboardModule from './components/DashboardModule.vue';
@@ -54,7 +55,7 @@ import ActivityLogs from './components/ActivityLogs.vue';
 import MaintenancePage from './components/MaintenancePage.vue';
 import { isMaintenanceActive } from './config/maintenance';
 
-type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'password-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'info-requests' | 'studentaffair-dashboard' | 'activity-logs';
+type Module = 'home' | 'dashboard' | 'pre-election' | 'approval' | 'voting' | 'monitoring' | 'post-election' | 'candidate-management' | 'student-management' | 'sub-admin-management' | 'form-officials' | 'password-management' | 'election' | 'positions' | 'profile' | 'teacher-dashboard' | 'registrar-dashboard' | 'info-requests' | 'studentaffair-dashboard' | 'activity-logs';
 type UserRole = 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair' | null;
 
 export type ApprovalHistoryEntry = {
@@ -911,6 +912,12 @@ const shouldShowMaintenance = computed(() => {
         v-if="activeModule === 'sub-admin-management' && rbacService.canAccessModule(userRole, 'sub-admin-management')"
         :adminEmail="currentStudentEmail" 
         :userRole="(userRole as any)" 
+      />
+
+      <CandidacyOfficialsManagement
+        v-if="activeModule === 'form-officials' && rbacService.canAccessModule(userRole, 'form-officials')"
+        :adminEmail="currentStudentEmail"
+        :adminName="userName"
       />
 
       <PasswordManagement 

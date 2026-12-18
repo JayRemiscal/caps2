@@ -27,6 +27,7 @@ export type ActivityAction =
   // Election
   | 'CONFIGURE_ELECTION'
   | 'CANCEL_ELECTION'
+  | 'UPDATE_FORM_OFFICIALS'
   // Results
   | 'PUBLISH_RESULTS'
   | 'ARCHIVE_ELECTION'

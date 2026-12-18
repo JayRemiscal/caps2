@@ -62,6 +62,7 @@ const actionMeta: Record<ActivityAction, { label: string; color: string; icon: a
   // Election
   CONFIGURE_ELECTION:     { label: 'Configure Election',  color: 'bg-amber-100 text-amber-700 border-amber-300',    icon: Settings },
   CANCEL_ELECTION:        { label: 'Cancel Election',     color: 'bg-red-100 text-red-700 border-red-300',          icon: XCircle },
+  UPDATE_FORM_OFFICIALS:  { label: 'Form Officials',      color: 'bg-sky-100 text-sky-700 border-sky-300',          icon: Settings },
   // Results
   PUBLISH_RESULTS:        { label: 'Publish Results',     color: 'bg-purple-100 text-purple-700 border-purple-300', icon: Trophy },
   ARCHIVE_ELECTION:       { label: 'Archive Election',    color: 'bg-slate-100 text-slate-700 border-slate-300',    icon: Archive },
