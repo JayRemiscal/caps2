@@ -477,6 +477,12 @@ const handleStudentNotifClickOutside = (e: MouseEvent) => {
   }
 };
 
+const handleStudentNotifEscape = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && showStudentNotifications.value) {
+    showStudentNotifications.value = false;
+  }
+};
+
 watch([currentStudentId, userRole], () => {
   if (currentStudentId.value && userRole.value === 'voter') {
     loadStudentNotifications();
@@ -487,12 +493,14 @@ onMounted(() => {
   window.addEventListener('notificationsUpdated', loadStudentNotifications);
   window.addEventListener('recommendationsUpdated', loadStudentNotifications);
   document.addEventListener('mousedown', handleStudentNotifClickOutside);
+  document.addEventListener('keydown', handleStudentNotifEscape);
 });
 
 onUnmounted(() => {
   window.removeEventListener('notificationsUpdated', loadStudentNotifications);
   window.removeEventListener('recommendationsUpdated', loadStudentNotifications);
   document.removeEventListener('mousedown', handleStudentNotifClickOutside);
+  document.removeEventListener('keydown', handleStudentNotifEscape);
 });
 
 const calculateElectionPhase = async (): Promise<string> => {
@@ -1048,6 +1056,7 @@ const shouldShowMaintenance = computed(() => {
                 type="button"
                 @click="showStudentNotifications = !showStudentNotifications"
                 class="topbar-bell st-bell"
+                :aria-expanded="showStudentNotifications"
                 :aria-label="`${unreadStudentNotifCount} unread notification${unreadStudentNotifCount !== 1 ? 's' : ''}`"
                 :title="`${unreadStudentNotifCount} unread notification${unreadStudentNotifCount !== 1 ? 's' : ''}`"
               >
@@ -1058,114 +1067,127 @@ const shouldShowMaintenance = computed(() => {
                 >{{ unreadStudentNotifCount }}</span>
               </button>
 
-              <!-- Notifications Dropdown -->
-              <div
-                v-if="showStudentNotifications"
-                class="notif-dropdown st-notif-panel"
-              >
-                <div class="st-notif-head">
-                  <div class="st-notif-head-left">
-                    <Bell class="st-notif-head-ico" aria-hidden="true" />
-                    <h3>Notifications</h3>
-                    <span v-if="unreadStudentNotifCount > 0" class="st-notif-new-pill">
-                      {{ unreadStudentNotifCount }} new
-                    </span>
+              <!-- Notifications Dropdown (LandingPage Ballot / Card Aesthetic) -->
+              <Transition name="st-notif-pop">
+                <div
+                  v-if="showStudentNotifications"
+                  class="notif-dropdown st-notif-panel"
+                  role="dialog"
+                  aria-label="Notifications"
+                >
+                  <div class="st-notif-head">
+                    <div class="st-notif-head-left">
+                      <span class="st-notif-head-ico" aria-hidden="true">
+                        <Bell />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="st-notif-head-title-row">
+                          <h3>Notifications</h3>
+                          <span class="st-notif-new-pill">
+                            {{ unreadStudentNotifCount > 0 ? `${unreadStudentNotifCount} new` : 'Up to date' }}
+                          </span>
+                        </div>
+                        <p class="st-notif-head-sub">Election updates &amp; personal alerts</p>
+                      </div>
+                    </div>
+                    <div class="st-notif-head-actions">
+                      <button
+                        v-if="unreadStudentNotifCount > 0"
+                        type="button"
+                        @click="handleMarkAllStudentNotifsRead"
+                        class="st-notif-mark-all"
+                      >
+                        Mark all read
+                      </button>
+                      <button
+                        type="button"
+                        @click="showStudentNotifications = false"
+                        aria-label="Close notifications"
+                        class="st-notif-close"
+                      >
+                        <X aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div class="st-notif-head-actions">
-                    <button
-                      v-if="unreadStudentNotifCount > 0"
-                      type="button"
-                      @click="handleMarkAllStudentNotifsRead"
-                      class="st-notif-mark-all"
-                    >
-                      Mark all read
-                    </button>
-                    <button
-                      type="button"
-                      @click="showStudentNotifications = false"
-                      aria-label="Close notifications"
-                      class="st-notif-close"
-                    >
-                      <X aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
 
-                <div class="st-notif-body">
-                  <div v-if="studentNotifications.length === 0" class="st-notif-empty">
-                    <Bell class="st-notif-empty-ico" aria-hidden="true" />
-                    <p class="st-notif-empty-title">All caught up!</p>
-                    <p class="st-notif-empty-sub">No notifications right now.</p>
-                  </div>
+                  <div class="st-notif-body">
+                    <div v-if="studentNotifications.length === 0" class="st-notif-empty">
+                      <span class="st-notif-empty-badge" aria-hidden="true">
+                        <Bell />
+                      </span>
+                      <p class="st-notif-empty-title">All caught up</p>
+                      <p class="st-notif-empty-sub">No notifications right now.</p>
+                    </div>
 
-                  <div
-                    v-for="notif in studentNotifications"
-                    :key="notif.id"
-                    :class="[
-                      'st-notif-card group',
-                      !notif.read ? 'st-notif-card--unread' : 'st-notif-card--read'
-                    ]"
-                  >
                     <div
+                      v-for="notif in studentNotifications"
+                      :key="notif.id"
                       :class="[
-                        'st-notif-avatar',
-                        !notif.read ? 'st-notif-avatar--unread' : 'st-notif-avatar--read'
+                        'st-notif-card group',
+                        !notif.read ? 'st-notif-card--unread' : 'st-notif-card--read'
                       ]"
                     >
-                      <GraduationCap v-if="notif.from === 'Recommendation' || (notif.title || '').includes('Recommendation')" aria-hidden="true" />
-                      <Bell v-else aria-hidden="true" />
-                    </div>
-
-                    <div class="st-notif-content">
-                      <div class="st-notif-title-row">
-                        <div class="st-notif-title-wrap">
-                          <span v-if="!notif.read" class="st-unread-dot" aria-hidden="true"></span>
-                          <p class="st-notif-title">{{ notif.title }}</p>
-                        </div>
-                        <button
-                          type="button"
-                          @click.stop="handleDismissStudentNotif(notif.id)"
-                          class="st-notif-dismiss"
-                          title="Dismiss"
-                          aria-label="Dismiss notification"
-                        >
-                          <X aria-hidden="true" />
-                        </button>
+                      <div
+                        :class="[
+                          'st-notif-avatar',
+                          !notif.read ? 'st-notif-avatar--unread' : 'st-notif-avatar--read'
+                        ]"
+                      >
+                        <GraduationCap v-if="notif.from === 'Recommendation' || (notif.title || '').includes('Recommendation')" aria-hidden="true" />
+                        <Bell v-else aria-hidden="true" />
                       </div>
-                      <p class="st-notif-msg">{{ notif.message }}</p>
 
-                      <div class="st-notif-foot">
-                        <span class="st-notif-time">
-                          {{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
-                        </span>
+                      <div class="st-notif-content">
+                        <div class="st-notif-title-row">
+                          <div class="st-notif-title-wrap">
+                            <span v-if="!notif.read" class="st-unread-dot" aria-hidden="true"></span>
+                            <p class="st-notif-title">{{ notif.title }}</p>
+                          </div>
+                          <button
+                            type="button"
+                            @click.stop="handleDismissStudentNotif(notif.id)"
+                            class="st-notif-dismiss"
+                            title="Dismiss"
+                            aria-label="Dismiss notification"
+                          >
+                            <X aria-hidden="true" />
+                          </button>
+                        </div>
+                        <p class="st-notif-msg">{{ notif.message }}</p>
 
-                        <button
-                          v-if="!notif.read"
-                          type="button"
-                          @click.stop="handleMarkStudentNotifRead(notif.id)"
-                          class="st-notif-read-btn"
-                        >
-                          Mark read
-                        </button>
+                        <div class="st-notif-foot">
+                          <span class="st-notif-time">
+                            {{ new Date(notif.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }}
+                          </span>
+
+                          <button
+                            v-if="!notif.read"
+                            type="button"
+                            @click.stop="handleMarkStudentNotifRead(notif.id)"
+                            class="st-notif-read-btn"
+                          >
+                            Mark read
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div v-if="studentNotifications.length > 0" class="st-notif-footer">
-                  <span class="st-notif-total">
-                    {{ studentNotifications.length }} total notification{{ studentNotifications.length !== 1 ? 's' : '' }}
-                  </span>
-                  <button
-                    v-if="studentNotifications.some(n => n.read)"
-                    type="button"
-                    @click="handleClearReadStudentNotifs"
-                    class="st-notif-clear-btn"
-                  >
-                    Clear read
-                  </button>
+                  <div v-if="studentNotifications.length > 0" class="st-notif-footer">
+                    <span class="st-notif-total">
+                      {{ studentNotifications.length }} total notification{{ studentNotifications.length !== 1 ? 's' : '' }}
+                    </span>
+                    <button
+                      v-if="studentNotifications.some(n => n.read)"
+                      type="button"
+                      @click="handleClearReadStudentNotifs"
+                      class="st-notif-clear-btn"
+                    >
+                      Clear read
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </Transition>
             </div>
 
             <button
@@ -1674,148 +1696,235 @@ const shouldShowMaintenance = computed(() => {
   border: 2px solid #ffffff;
 }
 
-/* Notifications Dropdown Panel */
+/* Notifications Dropdown Panel — matches LandingPage .ballot & .card */
 .st-notif-panel {
   position: absolute;
-  top: 52px;
+  top: 54px;
   right: 0;
   background: #ffffff;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 22px 48px rgba(15, 27, 61, 0.16);
+  border: 1.5px solid #c7d9f8;
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(29, 78, 216, 0.16);
   z-index: 50;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
+.st-notif-pop-enter-active,
+.st-notif-pop-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-origin: top right;
+}
+
+.st-notif-pop-enter-from,
+.st-notif-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+
 .st-notif-head {
-  background: var(--brand);
-  border-bottom: 3px solid var(--gold);
-  padding: 13px 16px;
+  background: linear-gradient(180deg, #eef4ff 0%, #f6f9ff 100%);
+  border-bottom: 1px solid var(--line);
+  padding: 14px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
 }
 
 .st-notif-head-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
 }
 
 .st-notif-head-ico {
-  width: 16px;
-  height: 16px;
-  color: var(--gold);
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: 0 4px 12px rgba(245, 183, 0, 0.26);
+}
+
+.st-notif-head-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.st-notif-head-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .st-notif-head h3 {
   margin: 0;
   font-family: var(--head);
-  font-size: 0.96rem;
+  font-size: 1rem;
   font-weight: 700;
-  color: #ffffff;
+  letter-spacing: -0.015em;
+  color: #0b2a8a;
+  line-height: 1.15;
 }
 
 .st-notif-new-pill {
-  padding: 1px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-  font-size: 0.68rem;
-  font-weight: 700;
+  background: #ffffff;
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-notif-head-sub {
+  margin: 2px 0 0;
+  font-size: 0.73rem;
+  color: var(--muted);
+  line-height: 1.25;
 }
 
 .st-notif-head-actions {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex: none;
 }
 
 .st-notif-mark-all {
-  border: 0;
-  background: none;
-  color: #dbeafe;
-  font-size: 0.74rem;
+  border: 1px solid #c7d9f8;
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--brand);
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .st-notif-mark-all:hover {
-  color: #ffffff;
-  text-decoration: underline;
+  background: var(--soft);
+  border-color: var(--brand);
 }
 
 .st-notif-close {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
-  border: 0;
-  background: transparent;
-  color: #ffffff;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--muted);
   display: grid;
   place-items: center;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .st-notif-close:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--soft);
+  border-color: #93c5fd;
+  color: var(--brand);
+}
+
+.st-notif-close:focus-visible {
+  outline: 2.5px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .st-notif-close svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .st-notif-body {
-  padding: 12px;
-  max-height: 60vh;
+  padding: 14px;
+  max-height: min(62vh, 480px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  background: #ffffff;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d9f8 transparent;
+}
+
+.st-notif-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.st-notif-body::-webkit-scrollbar-thumb {
+  background: #c7d9f8;
+  border-radius: 999px;
 }
 
 .st-notif-empty {
   text-align: center;
-  padding: 32px 14px;
+  padding: 28px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }
 
-.st-notif-empty-ico {
-  width: 36px;
-  height: 36px;
-  margin: 0 auto 8px;
-  color: #94a3b8;
+.st-notif-empty-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 4px;
+}
+
+.st-notif-empty-badge svg {
+  width: 22px;
+  height: 22px;
 }
 
 .st-notif-empty-title {
   margin: 0;
-  font-size: 0.88rem;
+  font-family: var(--head);
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--fg);
 }
 
 .st-notif-empty-sub {
-  margin: 2px 0 0;
-  font-size: 0.76rem;
+  margin: 0;
+  font-size: 0.78rem;
   color: var(--muted);
 }
 
 .st-notif-card {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 11px 12px;
-  border-radius: 14px;
-  border: 1px solid;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1.5px solid;
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .st-notif-card--unread {
   background: var(--soft);
-  border-color: #c7d9f8;
+  border-color: #93c5fd;
+}
+
+.st-notif-card--unread:hover {
+  background: #e4eeff;
+  border-color: var(--brand);
 }
 
 .st-notif-card--read {
@@ -1824,31 +1933,32 @@ const shouldShowMaintenance = computed(() => {
 }
 
 .st-notif-card--read:hover {
-  background: #f8fafc;
+  background: #f8fbff;
+  border-color: #c7d9f8;
 }
 
 .st-notif-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   flex: none;
 }
 
 .st-notif-avatar svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
 }
 
 .st-notif-avatar--unread {
-  background: var(--brand);
-  color: #ffffff;
+  background: var(--gold);
+  color: #1a1300;
 }
 
 .st-notif-avatar--read {
-  background: #f1f5f9;
-  color: var(--muted);
+  background: var(--soft);
+  color: var(--brand);
 }
 
 .st-notif-content {
@@ -1881,7 +1991,7 @@ const shouldShowMaintenance = computed(() => {
 .st-notif-title {
   margin: 0;
   font-family: var(--head);
-  font-size: 0.84rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--fg);
   overflow: hidden;
@@ -1892,7 +2002,7 @@ const shouldShowMaintenance = computed(() => {
 .st-notif-dismiss {
   width: 24px;
   height: 24px;
-  border-radius: 8px;
+  border-radius: 999px;
   border: 0;
   background: transparent;
   color: #94a3b8;
@@ -1903,7 +2013,8 @@ const shouldShowMaintenance = computed(() => {
   transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
-.st-notif-card:hover .st-notif-dismiss {
+.st-notif-card:hover .st-notif-dismiss,
+.st-notif-dismiss:focus-visible {
   opacity: 1;
 }
 
@@ -1919,15 +2030,15 @@ const shouldShowMaintenance = computed(() => {
 
 .st-notif-msg {
   margin: 3px 0 0;
-  font-size: 0.78rem;
-  color: #334155;
-  line-height: 1.4;
+  font-size: 0.79rem;
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 .st-notif-foot {
   margin-top: 8px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(213, 222, 238, 0.7);
+  padding-top: 7px;
+  border-top: 1px solid rgba(213, 222, 238, 0.75);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1935,28 +2046,33 @@ const shouldShowMaintenance = computed(() => {
 }
 
 .st-notif-time {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: #64748b;
+  font-variant-numeric: tabular-nums;
 }
 
 .st-notif-read-btn {
-  border: 0;
-  background: none;
-  padding: 0;
-  font-size: 0.72rem;
+  border: 1px solid #c7d9f8;
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.7rem;
   font-weight: 700;
   color: var(--brand);
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .st-notif-read-btn:hover {
-  text-decoration: underline;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
 }
 
 .st-notif-footer {
-  padding: 10px 14px;
-  background: #f8fafc;
+  padding: 11px 16px;
+  background: linear-gradient(180deg, #f8fafc 0%, #eef4ff 100%);
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -1966,19 +2082,24 @@ const shouldShowMaintenance = computed(() => {
 
 .st-notif-total {
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .st-notif-clear-btn {
-  border: 0;
-  background: none;
+  border: 1px solid #fecaca;
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 3px 10px;
   color: #dc2626;
+  font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
 .st-notif-clear-btn:hover {
-  text-decoration: underline;
+  background: #fef2f2;
 }
 
 /* Logout Pill Button */

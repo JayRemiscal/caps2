@@ -625,7 +625,16 @@ onMounted(async () => {
     }
   };
   window.addEventListener('openRegistrarRequests', openPanel);
-  onUnmounted(() => window.removeEventListener('openRegistrarRequests', openPanel));
+  const handleEscape = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && showRequestsPanel.value) {
+      showRequestsPanel.value = false;
+    }
+  };
+  document.addEventListener('keydown', handleEscape);
+  onUnmounted(() => {
+    window.removeEventListener('openRegistrarRequests', openPanel);
+    document.removeEventListener('keydown', handleEscape);
+  });
 
   // Poll for new requests every 30 seconds
   const reqInterval = setInterval(() => {
@@ -2005,16 +2014,25 @@ const handleSyncConnections = async () => {
     </template>
   </BaseModal>
 
-  <!-- ── Info Requests Notification Dropdown ─────────────────────────── -->
+  <!-- ── Info Requests Notification Dropdown (LandingPage Ballot / Card Aesthetic) ─────────────────────────── -->
   <Teleport to="body">
     <div v-if="showRequestsPanel" class="fixed inset-0 z-40" @click="showRequestsPanel = false" />
-    <Transition name="fade">
-      <div v-if="showRequestsPanel" class="notif-dropdown notif-dropdown--admin rg-drawer">
+    <Transition name="rg-drawer-pop">
+      <div v-if="showRequestsPanel" class="notif-dropdown notif-dropdown--admin rg-drawer" role="dialog" aria-label="Notifications and Requests">
         <div class="rg-drawer-head">
           <div class="rg-drawer-title">
-            <Bell class="rg-drawer-bell" aria-hidden="true" />
-            <h3>Notifications &amp; Requests</h3>
-            <span v-if="totalNotificationsCount > 0" class="rg-drawer-count">{{ totalNotificationsCount }} pending</span>
+            <span class="rg-drawer-bell" aria-hidden="true">
+              <Bell />
+            </span>
+            <div class="min-w-0">
+              <div class="rg-drawer-title-row">
+                <h3>Notifications &amp; Requests</h3>
+                <span class="rg-drawer-count">
+                  {{ totalNotificationsCount > 0 ? `${totalNotificationsCount} pending` : 'Up to date' }}
+                </span>
+              </div>
+              <p class="rg-drawer-sub">Student password resets &amp; info requests</p>
+            </div>
           </div>
           <button type="button" @click="showRequestsPanel = false" aria-label="Close notifications" class="rg-drawer-close">
             <X aria-hidden="true" />
@@ -2065,7 +2083,7 @@ const handleSyncConnections = async () => {
                   <p class="rg-drawer-item-id">Student ID: #{{ req.relatedId }}</p>
                 </div>
                 <div class="text-right">
-                  <span :class="['rg-pill', req.isRead ? 'rg-pill--muted' : 'rg-pill--amber']">
+                  <span :class="['rg-pill', req.isRead ? 'rg-pill--green' : 'rg-pill--amber']">
                     <Check v-if="req.isRead" aria-hidden="true" />
                     <Clock v-else aria-hidden="true" />
                     {{ req.isRead ? 'Resolved' : 'Pending' }}
@@ -3563,16 +3581,16 @@ const handleSyncConnections = async () => {
 .rg-modal-btn--ghost { background: #ffffff; color: #0f1b3d; border: 1.5px solid #d5deee; }
 .rg-modal-btn--danger { background: #dc2626; color: #ffffff; border: 0; }
 
-/* Notification & Requests Drawer */
+/* Notification & Requests Drawer — matches LandingPage .ballot & .card */
 .rg-drawer {
   position: fixed;
-  top: 68px;
+  top: 72px;
   right: 16px;
   z-index: 50;
   background: #ffffff;
-  border-radius: 20px;
-  border: 1px solid #d5deee;
-  box-shadow: 0 20px 44px rgba(15, 27, 61, 0.16);
+  border-radius: 24px;
+  border: 1.5px solid #c7d9f8;
+  box-shadow: 0 24px 60px rgba(29, 78, 216, 0.16);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -3580,11 +3598,23 @@ const handleSyncConnections = async () => {
   color: #0f1b3d;
 }
 
+.rg-drawer-pop-enter-active,
+.rg-drawer-pop-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-origin: top right;
+}
+
+.rg-drawer-pop-enter-from,
+.rg-drawer-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+
 .rg-drawer-head {
-  padding: 13px 16px;
-  background: #1d4ed8;
-  border-bottom: 3px solid #f5b700;
-  color: #ffffff;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #eef4ff 0%, #f6f9ff 100%);
+  border-bottom: 1px solid #d5deee;
+  color: #0f1b3d;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3594,48 +3624,91 @@ const handleSyncConnections = async () => {
 .rg-drawer-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 11px;
   min-width: 0;
+  flex: 1;
 }
 
 .rg-drawer-bell {
-  width: 16px;
-  height: 16px;
-  color: #f5b700;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #f5b700;
+  color: #1a1300;
+  display: grid;
+  place-items: center;
   flex: none;
+  box-shadow: 0 4px 12px rgba(245, 183, 0, 0.26);
+}
+
+.rg-drawer-bell svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rg-drawer-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .rg-drawer-head h3 {
   margin: 0;
   font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
-  font-size: 0.92rem;
+  font-size: 0.98rem;
   font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #0b2a8a;
+  line-height: 1.15;
 }
 
 .rg-drawer-count {
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: #ffffff;
+  border: 1px solid #c7d9f8;
+  color: #1d4ed8;
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-drawer-sub {
+  margin: 2px 0 0;
+  font-size: 0.73rem;
+  color: #475569;
+  line-height: 1.25;
 }
 
 .rg-drawer-close {
-  border: 0;
-  background: transparent;
-  color: #ffffff;
-  padding: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid #d5deee;
+  background: #ffffff;
+  color: #475569;
+  display: grid;
+  place-items: center;
+  flex: none;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.rg-drawer-close:hover {
+  background: #eef4ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
 }
 
 .rg-drawer-close svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .rg-drawer-tabs {
-  padding: 8px;
-  background: #eef4ff;
+  padding: 8px 12px;
+  background: #f8fafc;
   border-bottom: 1px solid #d5deee;
   display: flex;
   gap: 6px;
@@ -3644,17 +3717,18 @@ const handleSyncConnections = async () => {
 .rg-drawer-tab {
   flex: 1;
   padding: 7px 10px;
-  border-radius: 10px;
-  border: 0;
+  border-radius: 999px;
+  border: 1px solid transparent;
   background: transparent;
   color: #475569;
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .rg-drawer-tab svg {
@@ -3664,14 +3738,16 @@ const handleSyncConnections = async () => {
 
 .rg-drawer-tab--active {
   background: #ffffff;
+  border-color: #c7d9f8;
   color: #1d4ed8;
-  box-shadow: 0 2px 6px rgba(15, 27, 61, 0.08);
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.08);
 }
 
 .rg-drawer-badge {
   padding: 1px 6px;
   border-radius: 999px;
   font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
   color: #ffffff;
 }
 
@@ -3679,12 +3755,24 @@ const handleSyncConnections = async () => {
 .rg-drawer-badge--amber { background: #d97706; }
 
 .rg-drawer-body {
-  padding: 12px;
-  max-height: 60vh;
+  padding: 14px;
+  max-height: min(62vh, 500px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  background: #ffffff;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d9f8 transparent;
+}
+
+.rg-drawer-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.rg-drawer-body::-webkit-scrollbar-thumb {
+  background: #c7d9f8;
+  border-radius: 999px;
 }
 
 .rg-drawer-empty {
@@ -3694,37 +3782,39 @@ const handleSyncConnections = async () => {
 }
 
 .rg-drawer-empty svg {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   margin: 0 auto 8px;
-  color: #93c5fd;
+  color: #1d4ed8;
 }
 
 .rg-drawer-empty-t {
   margin: 0;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   color: #0f1b3d;
 }
 
 .rg-drawer-empty-s {
   margin: 4px 0 0;
-  font-size: 0.76rem;
+  font-size: 0.77rem;
 }
 
 .rg-drawer-item {
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid #d5deee;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1.5px solid #d5deee;
   background: #ffffff;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .rg-drawer-item--pending {
-  border-color: #fde68a;
-  background: #fffdf5;
+  border-color: #93c5fd;
+  background: #eef4ff;
 }
 
 .rg-drawer-item--green {
@@ -3734,6 +3824,11 @@ const handleSyncConnections = async () => {
 
 .rg-drawer-item--click {
   cursor: pointer;
+}
+
+.rg-drawer-item--click:hover {
+  border-color: #1d4ed8;
+  box-shadow: 0 10px 24px rgba(29, 78, 216, 0.1);
 }
 
 .rg-drawer-item-top {
@@ -3746,7 +3841,7 @@ const handleSyncConnections = async () => {
 .rg-drawer-item-name {
   margin: 0;
   font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: #0f1b3d;
 }
@@ -3756,50 +3851,66 @@ const handleSyncConnections = async () => {
   margin: 2px 0 0;
   font-size: 0.72rem;
   color: #64748b;
+  font-variant-numeric: tabular-nums;
 }
 
 .rg-drawer-note {
   margin: 0;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: #f8fafc;
-  border: 1px solid #e7edf7;
-  font-size: 0.76rem;
-  color: #475569;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #c7d9f8;
+  font-size: 0.77rem;
+  color: #334155;
+  line-height: 1.45;
 }
 
 .rg-drawer-action {
   width: 100%;
-  min-height: 34px;
+  min-height: 36px;
   border-radius: 999px;
   border: 0;
   background: #1d4ed8;
   color: #ffffff;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-family: "Outfit", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   cursor: pointer;
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.22);
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.rg-drawer-action:hover:not(:disabled) {
+  background: #1741b8;
+  transform: translateY(-1px);
 }
 
 .rg-drawer-action--green {
   background: #16a34a;
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.2);
+}
+
+.rg-drawer-action--green:hover:not(:disabled) {
+  background: #15803d;
 }
 
 .rg-drawer-action svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
 }
 
 .rg-drawer-done {
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: #dcfce7;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
   color: #15803d;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;

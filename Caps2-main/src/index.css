@@ -4902,11 +4902,11 @@ table { max-width: 100%; }
 
 /* Notification dropdowns: never wider than the screen */
 .notif-dropdown {
-  width: 380px;
+  width: 396px;
   max-width: calc(100vw - 16px);
 }
 .notif-dropdown--admin {
-  width: 400px;
+  width: 416px;
   max-width: calc(100vw - 20px);
 }
 

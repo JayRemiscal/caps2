@@ -38,7 +38,9 @@ import {
   KeyRound,
   Key,
   Clock,
-  Check
+  Check,
+  CheckCircle2,
+  XCircle
 } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import BaseModal from './common/BaseModal.vue';
@@ -72,6 +74,7 @@ const emit = defineEmits<{
 const showUserMenu = ref(false);
 const isMobileMenuOpen = ref(false);
 const showNotificationsDropdown = ref(false);
+const adminNotifDropdownRef = ref<HTMLElement | null>(null);
 const activeSettingsView = ref<'menu' | 'profile' | 'edit-profile' | 'change-password' | 'notifications' | 'notifications-list'>('menu');
 
 // Local override for display name — updates immediately after save without waiting for prop cycle
@@ -436,15 +439,35 @@ const formatNotifDate = (dateStr?: string) => {
 const unreadNotifCount = computed(() => {
   if (!notificationPrefs.value.system) return 0;
   let count = 0;
-  if (props.electionPhase && props.electionPhase !== 'Election Not Started' && props.electionPhase !== lastSeenPhase.value) {
+  if (
+    props.electionPhase &&
+    props.electionPhase !== 'Election Not Started' &&
+    props.electionPhase !== 'No Active Election' &&
+    props.electionPhase !== lastSeenPhase.value
+  ) {
     count += 1;
   }
-  count += pendingApps.value.filter(app => !readNotifs.value.includes(app.id)).length;
+  count += pendingApps.value.filter(
+    app => app.resolvedStatus === 'pending' && !readNotifs.value.includes(app.id)
+  ).length;
   count += uniqueAdminPasswordResetRequests.value.filter(r => !r.isRead).length;
   return count;
 });
 
 const hasUnreadNotifications = computed(() => unreadNotifCount.value > 0);
+
+const getAppNotifStatusMeta = (status?: string) => {
+  switch (status) {
+    case 'approved':
+      return { label: 'Approved', badgeClass: 'al-status-badge--green', icon: CheckCircle2 };
+    case 'waiting_president':
+      return { label: 'Awaiting President', badgeClass: 'al-status-badge--blue', icon: Clock };
+    case 'rejected':
+      return { label: 'Rejected', badgeClass: 'al-status-badge--red', icon: XCircle };
+    default:
+      return { label: 'Pending', badgeClass: 'al-status-badge--amber', icon: Clock };
+  }
+};
 
 const toggleNotificationsMenu = () => {
   showNotificationsDropdown.value = !showNotificationsDropdown.value;
@@ -459,17 +482,70 @@ const toggleNotificationsMenu = () => {
       lastSeenPhase.value = props.electionPhase;
       localStorage.setItem('admin_last_seen_phase', props.electionPhase);
     }
-    // Mark all pending apps as seen — mirrors student profile red-dot behavior
-    // where opening the notification panel clears the unread indicator
+    // Mark all currently listed candidate applications as seen
     pendingApps.value.forEach(app => markAsRead(app.id));
+  }
+};
+
+const handleAdminNotifClickOutside = (e: MouseEvent) => {
+  if (
+    showNotificationsDropdown.value &&
+    adminNotifDropdownRef.value &&
+    !adminNotifDropdownRef.value.contains(e.target as Node)
+  ) {
+    showNotificationsDropdown.value = false;
+  }
+};
+
+const handleAdminNotifEscape = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && showNotificationsDropdown.value) {
+    showNotificationsDropdown.value = false;
   }
 };
 
 const checkPendingApplications = async () => {
   try {
-    const apps = await candidateService.getAllApplications(true);
-    // Include pending and recent applications sorted newest first
+    const [apps, allCandidates] = await Promise.all([
+      candidateService.getAllApplications(true),
+      candidateService.getAllCandidates(true),
+    ]);
+
+    // Cross-reference live candidate statuses so approved/rejected candidates never display as Pending
     pendingApps.value = apps
+      .filter(app => app.status !== 'draft')
+      .map(app => {
+        const candidateMatches = allCandidates.filter(
+          c => c.id === app.id || c.studentId === app.studentId
+        );
+        const matchedCandidate =
+          candidateMatches.find(c => c.id === app.id) ||
+          candidateMatches.find(c => c.status === 'approved') ||
+          candidateMatches.find(c => c.status === 'rejected') ||
+          candidateMatches.find(c => c.status === 'pending_president_approval') ||
+          candidateMatches[0];
+        const isIndependent = !app.partyAffiliation || app.partyAffiliation.trim().toLowerCase() === 'independent';
+        const isPresident = app.positionApplying === 'President';
+
+        let resolvedStatus: 'approved' | 'rejected' | 'waiting_president' | 'pending' = 'pending';
+        if (matchedCandidate?.status === 'approved') {
+          resolvedStatus = 'approved';
+        } else if (matchedCandidate?.status === 'rejected' || app.status === 'rejected') {
+          resolvedStatus = 'rejected';
+        } else if (
+          matchedCandidate?.status === 'pending_president_approval' ||
+          (app.status === 'approved' && !isIndependent && !isPresident)
+        ) {
+          resolvedStatus = 'waiting_president';
+        } else if (app.status === 'approved' && (isIndependent || isPresident) && !matchedCandidate) {
+          resolvedStatus = 'approved';
+        }
+
+        return {
+          ...app,
+          photoUrl: app.photoUrl || matchedCandidate?.photoUrl || matchedCandidate?.photo,
+          resolvedStatus,
+        };
+      })
       .sort((a, b) => new Date(b.submittedDate || 0).getTime() - new Date(a.submittedDate || 0).getTime());
   } catch (e) {
     console.error('Failed to check pending applications:', e);
@@ -556,6 +632,8 @@ onMounted(async () => {
     window.addEventListener('partyApplicationsUpdated', checkPendingApplications);
     window.addEventListener('candidatesUpdated', checkPendingApplications);
     window.addEventListener('registrarPendingUpdated', loadAdminPasswordResets);
+    document.addEventListener('mousedown', handleAdminNotifClickOutside);
+    document.addEventListener('keydown', handleAdminNotifEscape);
 
     // Auto-refresh applications and resets every 10 seconds for real-time notification badge
     adminPollTimer = setInterval(() => {
@@ -578,6 +656,8 @@ onUnmounted(() => {
   window.removeEventListener('partyApplicationsUpdated', checkPendingApplications);
   window.removeEventListener('candidatesUpdated', checkPendingApplications);
   window.removeEventListener('registrarPendingUpdated', loadAdminPasswordResets);
+  document.removeEventListener('mousedown', handleAdminNotifClickOutside);
+  document.removeEventListener('keydown', handleAdminNotifEscape);
 });
 
 const openSettings = () => {
@@ -975,11 +1055,12 @@ const changePassword = async () => {
           </span>
 
           <template v-if="isMainAdmin">
-            <div class="al-notif-wrap">
+            <div class="al-notif-wrap" ref="adminNotifDropdownRef">
               <button
                 type="button"
                 @click="toggleNotificationsMenu"
                 class="topbar-bell al-bell"
+                :aria-expanded="showNotificationsDropdown"
                 :aria-label="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
                 :title="`${unreadNotifCount} unread notification${unreadNotifCount !== 1 ? 's' : ''}`"
               >
@@ -990,172 +1071,200 @@ const changePassword = async () => {
                 >{{ unreadNotifCount }}</span>
               </button>
 
-              <!-- Notifications Dropdown -->
-              <div v-if="showNotificationsDropdown" class="notif-dropdown notif-dropdown--admin al-notif-panel">
-                <div class="al-notif-head">
-                  <h3>Notifications</h3>
-                  <button type="button" @click="showNotificationsDropdown = false" aria-label="Close notifications" class="al-notif-close">
-                    <X aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div class="al-notif-body">
-                  <div v-if="!notificationPrefs.system" class="al-notif-empty">
-                    <Bell class="al-notif-empty-ico" aria-hidden="true" />
-                    <p>System notifications disabled.</p>
-                    <button
-                      type="button"
-                      @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true"
-                      class="al-notif-enable"
-                    >
-                      Enable in Settings
-                    </button>
-                  </div>
-                  <div v-else-if="allAdminNotifications.length === 0 && electionPhase === 'Election Not Started'" class="al-notif-empty">
-                    <Bell class="al-notif-empty-ico" aria-hidden="true" />
-                    <p>No new notifications</p>
-                  </div>
-                  <div v-else class="al-notif-list">
-                    <!-- Election Phase Notification -->
-                    <div v-if="electionPhase !== 'Election Not Started'" class="al-notif-phase-card">
-                      <div class="al-notif-phase-ico" aria-hidden="true">
-                        <Settings />
-                      </div>
-                      <div class="al-notif-phase-copy">
-                        <p class="al-notif-phase-title">Election Status Update</p>
-                        <p class="al-notif-phase-desc">The current election phase is <strong>{{ electionPhase }}</strong>.</p>
+              <!-- Notifications Dropdown (LandingPage Ballot / Card Aesthetic) -->
+              <Transition name="al-notif-pop">
+                <div v-if="showNotificationsDropdown" class="notif-dropdown notif-dropdown--admin al-notif-panel" role="dialog" aria-label="Notifications">
+                  <div class="al-notif-head">
+                    <div class="al-notif-head-left">
+                      <span class="al-notif-head-ico" aria-hidden="true">
+                        <Bell />
+                      </span>
+                      <div class="min-w-0">
+                        <div class="al-notif-title-row">
+                          <h3>Notifications</h3>
+                          <span class="al-notif-chip">
+                            {{ unreadNotifCount > 0 ? `${unreadNotifCount} new` : 'Up to date' }}
+                          </span>
+                        </div>
+                        <p class="al-notif-head-sub">Election alerts, applications &amp; resets</p>
                       </div>
                     </div>
+                    <button type="button" @click="showNotificationsDropdown = false" aria-label="Close notifications" class="al-notif-close">
+                      <X aria-hidden="true" />
+                    </button>
+                  </div>
 
-                    <!-- Unified Notifications Sorted by Most Recent -->
-                    <template v-for="item in allAdminNotifications" :key="item.id">
-                      <!-- 1. Password Reset Request Card -->
-                      <div
-                        v-if="item.type === 'password_reset'"
-                        class="al-pw-notif-card"
-                        :class="item.data.isRead ? 'al-pw-notif-card--read' : 'al-pw-notif-card--unread'"
+                  <div class="al-notif-body">
+                    <div v-if="!notificationPrefs.system" class="al-notif-empty">
+                      <span class="al-notif-empty-badge" aria-hidden="true">
+                        <Bell />
+                      </span>
+                      <p class="al-notif-empty-title">Notifications are paused</p>
+                      <p class="al-notif-empty-sub">System alerts are currently disabled in your preferences.</p>
+                      <button
+                        type="button"
+                        @click="showNotificationsDropdown = false; activeSettingsView = 'notifications'; showUserMenu = true"
+                        class="al-btn al-btn--soft al-btn--sm"
                       >
-                        <div class="al-pw-notif-top">
-                          <div class="al-pw-notif-user">
-                            <div
-                              class="al-pw-notif-ico"
-                              :class="item.data.isRead ? 'al-pw-notif-ico--read' : 'al-pw-notif-ico--unread'"
-                            >
-                              <KeyRound aria-hidden="true" />
-                            </div>
-                            <div class="min-w-0">
-                              <div class="al-pw-notif-name-row">
-                                <p class="al-pw-notif-name">
-                                  {{ getSubAdminInfo(item.data).name }}
-                                </p>
-                                <span
-                                  v-if="item.data.requestCount > 1"
-                                  class="al-pw-count-pill"
-                                >
-                                  {{ item.data.requestCount }} requests
-                                </span>
-                              </div>
-                              <div class="al-pw-notif-meta">
-                                <span :class="['inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border tracking-wide uppercase', getRoleBadgeClass(getSubAdminInfo(item.data).role)]">
-                                  {{ getSubAdminInfo(item.data).roleLabel }}
-                                </span>
-                                <span class="al-pw-notif-email" :title="getSubAdminInfo(item.data).email">
-                                  {{ getSubAdminInfo(item.data).email }}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div class="al-pw-notif-status-col">
-                            <span
-                              class="al-pw-status-pill"
-                              :class="item.data.isRead ? 'al-pw-status-pill--read' : 'al-pw-status-pill--unread'"
-                            >
-                              <Check v-if="item.data.isRead" aria-hidden="true" />
-                              <Clock v-else aria-hidden="true" />
-                              {{ item.data.isRead ? 'Resolved' : 'Pending' }}
+                        Enable in Settings
+                      </button>
+                    </div>
+                    <div
+                      v-else-if="allAdminNotifications.length === 0 && (electionPhase === 'Election Not Started' || electionPhase === 'No Active Election')"
+                      class="al-notif-empty"
+                    >
+                      <span class="al-notif-empty-badge" aria-hidden="true">
+                        <Bell />
+                      </span>
+                      <p class="al-notif-empty-title">All caught up</p>
+                      <p class="al-notif-empty-sub">New applications and reset requests will appear here.</p>
+                    </div>
+                    <div v-else class="al-notif-list">
+                      <!-- Election Phase Notification -->
+                      <div
+                        v-if="electionPhase !== 'Election Not Started' && electionPhase !== 'No Active Election'"
+                        class="al-notif-phase-card"
+                      >
+                        <div class="al-notif-phase-ico" aria-hidden="true">
+                          <Settings />
+                        </div>
+                        <div class="al-notif-phase-copy">
+                          <div class="al-notif-phase-top">
+                            <p class="al-notif-phase-title">Election Status Update</p>
+                            <span :class="['al-notif-phase-pill', phaseColor]">
+                              <i aria-hidden="true"></i>
+                              <span>{{ electionPhase }}</span>
                             </span>
-                            <p class="al-pw-notif-date">{{ formatNotifDate(item.data.createdAt) }}</p>
                           </div>
-                        </div>
-
-                        <div v-if="getCustomNotes(item.data)" class="al-pw-note-box">
-                          "{{ getCustomNotes(item.data) }}"
-                        </div>
-                        <p v-else class="al-pw-note-muted">
-                          Requested a password reset for administrative portal access.
-                        </p>
-
-                        <div class="al-pw-notif-foot">
-                          <template v-if="!item.data.isRead">
-                            <button
-                              type="button"
-                              @click="promptResetSubAdmin(item.data)"
-                              class="al-btn al-btn--brand al-btn--sm al-btn--full"
-                            >
-                              <KeyRound aria-hidden="true" />
-                              <span>Reset Password</span>
-                            </button>
-                            <button
-                              type="button"
-                              @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
-                              class="al-pw-link-btn"
-                            >
-                              Open in Password Management
-                            </button>
-                          </template>
-                          <div v-else class="al-pw-resolved-box">
-                            <CheckCircle aria-hidden="true" />
-                            <span>Password reset completed &amp; notified</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- 2. Candidate Application Card -->
-                      <div
-                        v-else-if="item.type === 'candidacy_application'"
-                        class="al-app-notif-card group"
-                        :class="readNotifs.includes(item.data.id) ? 'al-app-notif-card--read' : 'al-app-notif-card--unread'"
-                        @click="markAsRead(item.data.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
-                      >
-                        <div class="al-app-notif-avatar">
-                          <img v-if="item.data.photoUrl" :src="item.data.photoUrl" alt="" />
-                          <span v-else>{{ (item.data.fullName || '').split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || 'CA' }}</span>
-                        </div>
-                        <div class="al-app-notif-body">
-                          <div class="al-app-notif-top">
-                            <div class="al-app-notif-title-wrap">
-                              <span v-if="!readNotifs.includes(item.data.id)" class="al-unread-dot" aria-hidden="true"></span>
-                              <p class="al-app-notif-title">New Candidate Application</p>
-                            </div>
-                            <div class="al-app-notif-badges">
-                              <span
-                                v-if="item.data.status === 'approved'"
-                                class="al-status-badge al-status-badge--green"
-                              >Approved</span>
-                              <span
-                                v-else-if="item.data.status === 'rejected'"
-                                class="al-status-badge al-status-badge--red"
-                              >Rejected</span>
-                              <span
-                                v-else
-                                class="al-status-badge al-status-badge--blue"
-                              >Pending</span>
-                              <span class="al-app-notif-date">
-                                {{ formatNotifDate(item.data.submittedDate) }}
-                              </span>
-                            </div>
-                          </div>
-                          <p class="al-app-notif-msg">
-                            <strong>{{ item.data.fullName }}</strong> applied for <strong class="al-app-pos">{{ item.data.positionApplying }}</strong>.
+                          <p class="al-notif-phase-desc">
+                            The current election phase is <strong>{{ electionPhase }}</strong>.
                           </p>
                         </div>
-                        <ChevronRight class="al-app-arrow" aria-hidden="true" />
                       </div>
-                    </template>
+
+                      <!-- Unified Notifications Sorted by Most Recent -->
+                      <template v-for="item in allAdminNotifications" :key="item.id">
+                        <!-- 1. Password Reset Request Card -->
+                        <div
+                          v-if="item.type === 'password_reset'"
+                          class="al-pw-notif-card"
+                          :class="item.data.isRead ? 'al-pw-notif-card--read' : 'al-pw-notif-card--unread'"
+                        >
+                          <div class="al-pw-notif-top">
+                            <div class="al-pw-notif-user">
+                              <div
+                                class="al-pw-notif-ico"
+                                :class="item.data.isRead ? 'al-pw-notif-ico--read' : 'al-pw-notif-ico--unread'"
+                              >
+                                <KeyRound aria-hidden="true" />
+                              </div>
+                              <div class="min-w-0 flex-1">
+                                <div class="al-pw-notif-name-row">
+                                  <span v-if="!item.data.isRead" class="al-unread-dot" aria-hidden="true"></span>
+                                  <p class="al-pw-notif-name">
+                                    {{ getSubAdminInfo(item.data).name }}
+                                  </p>
+                                </div>
+                                <p class="al-pw-notif-sub">Sub-Admin Password Reset Request</p>
+                              </div>
+                            </div>
+
+                            <div class="al-pw-notif-status-col">
+                              <span
+                                class="al-pw-status-pill"
+                                :class="item.data.isRead ? 'al-pw-status-pill--read' : 'al-pw-status-pill--unread'"
+                              >
+                                <Check v-if="item.data.isRead" aria-hidden="true" />
+                                <Clock v-else aria-hidden="true" />
+                                {{ item.data.isRead ? 'Resolved' : 'Pending' }}
+                              </span>
+                              <p class="al-pw-notif-date">{{ formatNotifDate(item.data.createdAt) }}</p>
+                            </div>
+                          </div>
+
+                          <div class="al-pw-notif-meta">
+                            <span :class="['al-pw-role-pill', getRoleBadgeClass(getSubAdminInfo(item.data).role)]">
+                              {{ getSubAdminInfo(item.data).roleLabel }}
+                            </span>
+                            <span v-if="item.data.requestCount > 1" class="al-pw-count-pill">
+                              {{ item.data.requestCount }} requests
+                            </span>
+                            <span v-if="getSubAdminInfo(item.data).email" class="al-pw-notif-email" :title="getSubAdminInfo(item.data).email">
+                              {{ getSubAdminInfo(item.data).email }}
+                            </span>
+                          </div>
+
+                          <div v-if="getCustomNotes(item.data)" class="al-pw-note-box">
+                            "{{ getCustomNotes(item.data) }}"
+                          </div>
+                          <p v-else class="al-pw-note-muted">
+                            Requested a password reset for administrative portal access.
+                          </p>
+
+                          <div class="al-pw-notif-foot">
+                            <template v-if="!item.data.isRead">
+                              <button
+                                type="button"
+                                @click="promptResetSubAdmin(item.data)"
+                                class="al-btn al-btn--brand al-btn--sm al-btn--full"
+                              >
+                                <KeyRound aria-hidden="true" />
+                                <span>Reset Password</span>
+                              </button>
+                              <button
+                                type="button"
+                                @click="showNotificationsDropdown = false; emit('moduleChange', 'password-management')"
+                                class="al-pw-link-btn"
+                              >
+                                Open in Password Management
+                              </button>
+                            </template>
+                            <div v-else class="al-pw-resolved-box">
+                              <CheckCircle aria-hidden="true" />
+                              <span>Password reset completed &amp; notified</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- 2. Candidate Application Card -->
+                        <button
+                          v-else-if="item.type === 'candidacy_application'"
+                          type="button"
+                          class="al-app-notif-card group"
+                          :class="readNotifs.includes(item.data.id) ? 'al-app-notif-card--read' : 'al-app-notif-card--unread'"
+                          @click="markAsRead(item.data.id); showNotificationsDropdown = false; emit('moduleChange', 'candidate-management')"
+                        >
+                          <div class="al-app-notif-avatar">
+                            <img v-if="item.data.photoUrl" :src="item.data.photoUrl" alt="" />
+                            <span v-else>{{ (item.data.fullName || '').split(' ').filter(Boolean).map((n: string) => n[0]).slice(0, 2).join('').toUpperCase() || 'CA' }}</span>
+                          </div>
+                          <div class="al-app-notif-body">
+                            <div class="al-app-notif-top">
+                              <div class="al-app-notif-title-wrap">
+                                <span v-if="!readNotifs.includes(item.data.id)" class="al-unread-dot" aria-hidden="true"></span>
+                                <p class="al-app-notif-title">{{ item.data.fullName }}</p>
+                              </div>
+                              <span :class="['al-status-badge', getAppNotifStatusMeta(item.data.resolvedStatus).badgeClass]">
+                                <component :is="getAppNotifStatusMeta(item.data.resolvedStatus).icon" aria-hidden="true" />
+                                <span>{{ getAppNotifStatusMeta(item.data.resolvedStatus).label }}</span>
+                              </span>
+                            </div>
+                            <p class="al-app-notif-msg">
+                              Applied for <strong class="al-app-pos">{{ item.data.positionApplying }}</strong><template v-if="item.data.partyAffiliation"> · {{ item.data.partyAffiliation }}</template>
+                            </p>
+                            <div class="al-app-notif-meta">
+                              <span>Candidate Application</span>
+                              <span v-if="formatNotifDate(item.data.submittedDate)" aria-hidden="true">·</span>
+                              <span v-if="formatNotifDate(item.data.submittedDate)">{{ formatNotifDate(item.data.submittedDate) }}</span>
+                            </div>
+                          </div>
+                          <ChevronRight class="al-app-arrow" aria-hidden="true" />
+                        </button>
+                      </template>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Transition>
             </div>
           </template>
           <template v-else>
@@ -1903,92 +2012,196 @@ const changePassword = async () => {
   position: relative;
 }
 
-/* Notifications Dropdown Panel */
+/* Notifications Dropdown Panel — matches LandingPage .ballot & .card */
 .al-notif-panel {
   position: absolute;
-  top: 52px;
+  top: 54px;
   right: 0;
   background: #ffffff;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 22px 48px rgba(15, 27, 61, 0.16);
+  border: 1.5px solid #c7d9f8;
+  border-radius: 24px;
+  box-shadow: 0 24px 60px rgba(29, 78, 216, 0.16);
   z-index: 50;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
+.al-notif-pop-enter-active,
+.al-notif-pop-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-origin: top right;
+}
+
+.al-notif-pop-enter-from,
+.al-notif-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+
 .al-notif-head {
-  background: var(--brand);
-  border-bottom: 3px solid var(--gold);
-  padding: 13px 18px;
+  background: linear-gradient(180deg, #eef4ff 0%, #f6f9ff 100%);
+  border-bottom: 1px solid var(--line);
+  padding: 14px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+}
+
+.al-notif-head-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.al-notif-head-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #1a1300;
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-shadow: 0 4px 12px rgba(245, 183, 0, 0.26);
+}
+
+.al-notif-head-ico svg {
+  width: 18px;
+  height: 18px;
+}
+
+.al-notif-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .al-notif-head h3 {
   margin: 0;
   font-family: var(--head);
-  font-size: 0.98rem;
+  font-size: 1.02rem;
   font-weight: 700;
-  color: #ffffff;
+  letter-spacing: -0.015em;
+  color: #0b2a8a;
+  line-height: 1.15;
+}
+
+.al-notif-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #c7d9f8;
+  color: var(--brand);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.al-notif-head-sub {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+  line-height: 1.25;
 }
 
 .al-notif-close {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
-  border: 0;
-  background: transparent;
-  color: #ffffff;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--muted);
   display: grid;
   place-items: center;
+  flex: none;
   cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .al-notif-close:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--soft);
+  border-color: #93c5fd;
+  color: var(--brand);
+}
+
+.al-notif-close:focus-visible {
+  outline: 2.5px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .al-notif-close svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .al-notif-body {
   padding: 14px;
-  max-height: 60vh;
+  max-height: min(64vh, 520px);
   overflow-y: auto;
+  background: #ffffff;
+  scrollbar-width: thin;
+  scrollbar-color: #c7d9f8 transparent;
+}
+
+.al-notif-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.al-notif-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.al-notif-body::-webkit-scrollbar-thumb {
+  background: #c7d9f8;
+  border-radius: 999px;
 }
 
 .al-notif-empty {
   text-align: center;
-  padding: 28px 14px;
-  color: var(--muted);
+  padding: 28px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
-.al-notif-empty p {
-  margin: 0;
-  font-size: 0.84rem;
-}
-
-.al-notif-empty-ico {
-  width: 36px;
-  height: 36px;
-  margin: 0 auto 8px;
-  color: #94a3b8;
-}
-
-.al-notif-enable {
-  margin-top: 8px;
-  border: 0;
-  background: none;
+.al-notif-empty-badge {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--soft);
+  border: 1px solid #c7d9f8;
   color: var(--brand);
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+}
+
+.al-notif-empty-badge svg {
+  width: 22px;
+  height: 22px;
+}
+
+.al-notif-empty-title {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.al-notif-empty-sub {
+  margin: 0 0 4px;
   font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
+  color: var(--muted);
+  max-width: 26ch;
+  line-height: 1.45;
 }
 
 .al-notif-list {
@@ -1997,30 +2210,31 @@ const changePassword = async () => {
   gap: 10px;
 }
 
+/* Election Phase Banner matching LandingPage .eyebrow + .opt.on */
 .al-notif-phase-card {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 11px 13px;
-  border-radius: 14px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--soft);
+  border: 1.5px solid #c7d9f8;
 }
 
 .al-notif-phase-ico {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: #fef3c7;
-  color: #b45309;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #1a1300;
   display: grid;
   place-items: center;
   flex: none;
 }
 
 .al-notif-phase-ico svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 .al-notif-phase-copy {
@@ -2028,34 +2242,74 @@ const changePassword = async () => {
   flex: 1;
 }
 
+.al-notif-phase-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .al-notif-phase-title {
   margin: 0;
-  font-size: 0.82rem;
+  font-family: var(--head);
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--fg);
 }
 
-.al-notif-phase-desc {
-  margin: 2px 0 0;
-  font-size: 0.76rem;
-  color: #78350f;
+.al-notif-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
-/* Password Reset Notification Card */
+.al-notif-phase-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.al-notif-phase-pill.al-phase--filing {
+  background: #ffffff;
+}
+
+.al-notif-phase-desc {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.al-notif-phase-desc strong {
+  color: #0b2a8a;
+  font-weight: 600;
+}
+
+/* Password Reset Notification Card — LandingPage .opt / .card language */
 .al-pw-notif-card {
   border-radius: 16px;
   padding: 13px 14px;
-  border: 1px solid;
+  border: 1.5px solid;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .al-pw-notif-card--read {
-  background: #f8fafc;
+  background: #ffffff;
   border-color: var(--line);
 }
 
 .al-pw-notif-card--unread {
-  background: #fffbeb;
-  border-color: #fde68a;
+  background: var(--soft);
+  border-color: #93c5fd;
 }
 
 .al-pw-notif-top {
@@ -2070,12 +2324,13 @@ const changePassword = async () => {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1;
 }
 
 .al-pw-notif-ico {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
   flex: none;
@@ -2087,44 +2342,85 @@ const changePassword = async () => {
   height: 17px;
 }
 
-.al-pw-notif-ico--read { background: #f1f5f9; border-color: var(--line); color: var(--muted); }
-.al-pw-notif-ico--unread { background: #fef3c7; border-color: #fde68a; color: #b45309; }
+.al-pw-notif-ico--read {
+  background: var(--soft);
+  border-color: #c7d9f8;
+  color: var(--brand);
+}
+
+.al-pw-notif-ico--unread {
+  background: var(--gold);
+  border-color: #eab308;
+  color: #1a1300;
+}
 
 .al-pw-notif-name-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .al-pw-notif-name {
   margin: 0;
   font-family: var(--head);
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--fg);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.al-pw-count-pill {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 0.65rem;
-  font-weight: 700;
+.al-pw-notif-sub {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.25;
 }
 
 .al-pw-notif-meta {
-  margin-top: 3px;
+  margin-top: 10px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.al-pw-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.al-pw-count-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .al-pw-notif-email {
   font-size: 0.72rem;
   color: var(--muted);
-  max-width: 165px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2133,17 +2429,22 @@ const changePassword = async () => {
 .al-pw-notif-status-col {
   text-align: right;
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
 }
 
 .al-pw-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
   font-size: 0.68rem;
   font-weight: 700;
   border: 1px solid;
+  white-space: nowrap;
 }
 
 .al-pw-status-pill svg {
@@ -2151,36 +2452,54 @@ const changePassword = async () => {
   height: 11px;
 }
 
-.al-pw-status-pill--read { background: #f1f5f9; border-color: var(--line); color: var(--muted); }
-.al-pw-status-pill--unread { background: #fef3c7; border-color: #fde68a; color: #92400e; }
+.al-pw-status-pill--read {
+  background: #dcfce7;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+
+.al-pw-status-pill--unread {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #92400e;
+}
 
 .al-pw-notif-date {
-  margin: 3px 0 0;
-  font-size: 0.68rem;
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 500;
   color: #64748b;
+  font-variant-numeric: tabular-nums;
 }
 
 .al-pw-note-box {
   margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #fde68a;
-  font-size: 0.76rem;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  font-size: 0.77rem;
   font-style: italic;
   color: #334155;
+  line-height: 1.45;
+}
+
+.al-pw-notif-card--unread .al-pw-note-box {
+  background: #ffffff;
+  border-color: #c7d9f8;
 }
 
 .al-pw-note-muted {
   margin: 8px 0 0;
-  font-size: 0.76rem;
+  font-size: 0.77rem;
   color: var(--muted);
+  line-height: 1.45;
 }
 
 .al-pw-notif-foot {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(213, 222, 238, 0.7);
+  border-top: 1px solid rgba(213, 222, 238, 0.85);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2189,22 +2508,23 @@ const changePassword = async () => {
 .al-pw-link-btn {
   border: 0;
   background: none;
-  padding: 3px;
-  font-size: 0.72rem;
+  padding: 4px;
+  font-size: 0.74rem;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--brand);
   cursor: pointer;
+  border-radius: 8px;
 }
 
 .al-pw-link-btn:hover {
-  color: var(--brand);
+  text-decoration: underline;
 }
 
 .al-pw-resolved-box {
-  padding: 7px 10px;
-  border-radius: 10px;
+  padding: 7px 11px;
+  border-radius: 12px;
   background: #f0fdf4;
-  border: 1px solid #86efac;
+  border: 1px solid #bbf7d0;
   color: #15803d;
   font-size: 0.75rem;
   font-weight: 600;
@@ -2217,19 +2537,28 @@ const changePassword = async () => {
 .al-pw-resolved-box svg {
   width: 15px;
   height: 15px;
+  flex: none;
 }
 
-/* Candidate App Notification Card */
+/* Candidate App Notification Card — LandingPage .opt / .dev-list li style */
 .al-app-notif-card {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 11px 28px 11px 12px;
-  border-radius: 14px;
-  border: 1px solid;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1.5px solid;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.al-app-notif-card:focus-visible {
+  outline: 2.5px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .al-app-notif-card--read {
@@ -2238,31 +2567,39 @@ const changePassword = async () => {
 }
 
 .al-app-notif-card--read:hover {
-  background: #f8fafc;
+  background: #f8fbff;
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(29, 78, 216, 0.08);
 }
 
 .al-app-notif-card--unread {
   background: var(--soft);
-  border-color: #c7d9f8;
+  border-color: #93c5fd;
 }
 
 .al-app-notif-card--unread:hover {
-  background: #e0ecff;
+  background: #e4eeff;
+  border-color: var(--brand);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(29, 78, 216, 0.12);
 }
 
 .al-app-notif-avatar {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--brand);
   color: #ffffff;
   font-family: var(--head);
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 700;
   display: grid;
   place-items: center;
   overflow: hidden;
   flex: none;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(29, 78, 216, 0.18);
 }
 
 .al-app-notif-avatar img {
@@ -2288,6 +2625,7 @@ const changePassword = async () => {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1;
 }
 
 .al-unread-dot {
@@ -2300,7 +2638,8 @@ const changePassword = async () => {
 
 .al-app-notif-title {
   margin: 0;
-  font-size: 0.78rem;
+  font-family: var(--head);
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--fg);
   overflow: hidden;
@@ -2308,54 +2647,64 @@ const changePassword = async () => {
   white-space: nowrap;
 }
 
-.al-app-notif-badges {
-  display: flex;
+.al-status-badge {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
   flex: none;
 }
 
-.al-status-badge {
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 700;
+.al-status-badge svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
 }
 
-.al-status-badge--green { background: #dcfce7; color: #15803d; }
-.al-status-badge--red { background: #fee2e2; color: #b91c1c; }
-.al-status-badge--blue { background: #eef4ff; color: #1d4ed8; }
-
-.al-app-notif-date {
-  font-size: 0.68rem;
-  color: #64748b;
-}
+.al-status-badge--green { background: #dcfce7; border-color: #bbf7d0; color: #15803d; }
+.al-status-badge--red { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+.al-status-badge--blue { background: #eef4ff; border-color: #c7d9f8; color: #1d4ed8; }
+.al-status-badge--amber { background: #fef3c7; border-color: #fde68a; color: #92400e; }
 
 .al-app-notif-msg {
   margin: 3px 0 0;
-  font-size: 0.76rem;
+  font-size: 0.79rem;
   color: var(--muted);
   line-height: 1.4;
 }
 
 .al-app-pos {
   color: var(--brand);
+  font-weight: 600;
+}
+
+.al-app-notif-meta {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
 }
 
 .al-app-arrow {
-  position: absolute;
-  right: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 15px;
-  height: 15px;
-  color: var(--brand);
-  opacity: 0;
-  transition: opacity 0.15s ease;
+  width: 16px;
+  height: 16px;
+  color: #94a3b8;
+  flex: none;
+  transition: transform 0.16s ease, color 0.16s ease;
 }
 
 .al-app-notif-card:hover .al-app-arrow {
-  opacity: 1;
+  color: var(--brand);
+  transform: translateX(2px);
 }
 
 .al-main {

@@ -397,6 +397,10 @@ const handleApprove = async (candidate: Candidate) => {
     if (isPresident) {
       // Presidential candidate: fully approved → on ballot, party approved
       await candidateService.updateCandidateStatus(candidate.id, 'approved');
+      await Promise.allSettled([
+        candidateService.updateApplicationStatus(candidate.id, 'approved', props.userName || 'CeSA Admin'),
+        candidateService.updateApplicationStatusByStudentId(candidate.studentId, 'approved', props.userName || 'CeSA Admin'),
+      ]);
       try {
         const { partyService } = await import('../services/partyService');
         const party = await partyService.getPartyByCreator(candidate.studentId);
@@ -444,9 +448,14 @@ const handleApprove = async (candidate: Candidate) => {
       if (candidate.partyAffiliation === 'Independent' || !candidate.partyAffiliation) {
         // Independent candidate: fully approve them immediately
         await candidateService.updateCandidateStatus(candidate.id, 'approved');
-        await candidateService.updateApplicationStatus(
-          candidate.id, 'approved', props.userName || 'CeSA Admin'
-        );
+        await Promise.allSettled([
+          candidateService.updateApplicationStatus(
+            candidate.id, 'approved', props.userName || 'CeSA Admin'
+          ),
+          candidateService.updateApplicationStatusByStudentId(
+            candidate.studentId, 'approved', props.userName || 'CeSA Admin'
+          ),
+        ]);
         candidateDetailsCache.delete(candidate.studentId);
         const updatedCandidates = props.candidates.map(c =>
           c.id === candidate.id
@@ -484,9 +493,14 @@ const handleApprove = async (candidate: Candidate) => {
       } else {
         // Non-president, party member: only forward to party president
         // Update candidacy_application to 'approved' — no candidates table change needed
-        await candidateService.updateApplicationStatus(
-          candidate.id, 'approved', props.userName || 'CeSA Admin'
-        );
+        await Promise.allSettled([
+          candidateService.updateApplicationStatus(
+            candidate.id, 'approved', props.userName || 'CeSA Admin'
+          ),
+          candidateService.updateApplicationStatusByStudentId(
+            candidate.studentId, 'approved', props.userName || 'CeSA Admin'
+          ),
+        ]);
         candidateDetailsCache.delete(candidate.studentId);
         // Mark locally as forwarded
         forwardedToPresidentIds.value = new Set([...forwardedToPresidentIds.value, candidate.id]);

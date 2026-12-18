@@ -285,6 +285,11 @@ const handleApprove = async (app: ApprovalEntry) => {
       });
     }
 
+    await Promise.allSettled([
+      candidateService.updateApplicationStatus(app.id, 'approved', 'CeSA Admin'),
+      candidateService.updateApplicationStatusByStudentId(app.studentId, 'approved', 'CeSA Admin'),
+    ]);
+
     // If approving a President with a party, also approve their created party
     if (isPresident && !isIndependent && app.studentId) {
       try {
@@ -374,6 +379,11 @@ const handleSetPending = async (app: ApprovalEntry) => {
     if (existing) {
       await candidateService.updateCandidateStatus(existing.id, 'pending');
     }
+
+    await Promise.allSettled([
+      candidateService.updateApplicationStatus(app.id, 'submitted', ''),
+      candidateService.updateApplicationStatusByStudentId(app.studentId, 'submitted', ''),
+    ]);
 
     candidates.value = candidates.value.map(c =>
       c.id === app.id ? { ...c, candidateStatus: 'pending' } : c
