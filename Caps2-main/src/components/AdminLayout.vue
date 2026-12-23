@@ -1738,7 +1738,13 @@ const changePassword = async () => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 10px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 8px 10px;
+}
+
+.al-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .al-nav-list {
@@ -1747,20 +1753,22 @@ const changePassword = async () => {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1.5px;
 }
 
 .al-nav-section {
-  padding: 4px 10px;
+  padding: 2px 10px;
 }
 
 .al-nav-section--spaced {
-  margin-top: 10px;
+  margin-top: 6px;
 }
 
 .al-nav-header {
-  font-size: 0.66rem;
+  display: block;
+  font-size: 0.64rem;
   font-weight: 700;
+  line-height: 1.15;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #64748b;
@@ -1770,15 +1778,16 @@ const changePassword = async () => {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 12px;
+  gap: 9px;
+  padding: 6.5px 11px;
+  border-radius: 10px;
   border: 0;
   background: transparent;
   color: #334155;
   font-family: var(--body);
-  font-size: 0.86rem;
+  font-size: 0.83rem;
   font-weight: 600;
+  line-height: 1.2;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
@@ -1792,7 +1801,7 @@ const changePassword = async () => {
 .al-nav-btn--active {
   background: var(--brand);
   color: #ffffff;
-  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.24);
+  box-shadow: 0 5px 14px rgba(29, 78, 216, 0.24);
 }
 
 .al-nav-btn--active:hover {
@@ -1801,8 +1810,8 @@ const changePassword = async () => {
 }
 
 .al-nav-ico {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 
@@ -1814,7 +1823,7 @@ const changePassword = async () => {
 
 /* Sidebar Bottom Account Card */
 .al-account-wrap {
-  padding: 12px;
+  padding: 8px 10px;
   border-top: 1px solid var(--line);
   flex-shrink: 0;
   background: #ffffff;
@@ -1824,9 +1833,9 @@ const changePassword = async () => {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  border-radius: 14px;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 12px;
   background: var(--soft);
   border: 1px solid #c7d9f8;
   text-align: left;
@@ -1840,8 +1849,8 @@ const changePassword = async () => {
 }
 
 .al-account-avatar {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--brand);
   color: #ffffff;
@@ -1849,6 +1858,46 @@ const changePassword = async () => {
   place-items: center;
   overflow: hidden;
   flex: none;
+}
+
+/* Give slightly more breathing room on tall screens while keeping zero scroll on laptops */
+@media (min-height: 780px) {
+  .al-nav {
+    padding: 10px 10px;
+  }
+  .al-nav-list {
+    gap: 2.5px;
+  }
+  .al-nav-section--spaced {
+    margin-top: 9px;
+  }
+  .al-nav-btn {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+  .al-account-wrap {
+    padding: 10px 12px;
+  }
+}
+
+/* Extra-compact fallback on very short windows */
+@media (max-height: 600px) {
+  .al-nav {
+    padding: 6px 8px;
+  }
+  .al-nav-section--spaced {
+    margin-top: 4px;
+  }
+  .al-nav-btn {
+    padding: 5px 10px;
+    font-size: 0.8rem;
+  }
+  .al-account-wrap {
+    padding: 6px 8px;
+  }
+  .al-account-btn {
+    padding: 6px 8px;
+  }
 }
 
 .al-account-avatar img {
