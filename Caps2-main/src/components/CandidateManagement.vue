@@ -12,6 +12,7 @@ import { incidentService } from '../services/incidentService';
 import { recommendationService } from '../services/recommendationService';
 import { notificationService } from '../services/notificationService';
 import { emailService } from '../services/emailService';
+import { activityLogService } from '../services/activityLogService';
 import { supabase } from '../lib/supabase';
 
 interface ApprovalHistoryEntry {
@@ -416,6 +417,12 @@ const handleApprove = async (candidate: Candidate) => {
           : c
       );
       emit('update:candidates', updatedCandidates);
+      activityLogService.log(
+        props.userName || 'CeSA Admin',
+        props.userRole || 'admin',
+        'APPROVE_CANDIDATE',
+        `Approved presidential candidate ${candidate.fullName} (${candidate.partyAffiliation || 'Independent'}) for ${candidate.position}`
+      );
       showSuccessNotification('Presidential candidate approved! Their party is now active and on the ballot.');
 
       // Send approved result notification to the student
@@ -463,6 +470,12 @@ const handleApprove = async (candidate: Candidate) => {
             : c
         );
         emit('update:candidates', updatedCandidates);
+        activityLogService.log(
+          props.userName || 'CeSA Admin',
+          props.userRole || 'admin',
+          'APPROVE_CANDIDATE',
+          `Approved independent candidate ${candidate.fullName} for ${candidate.position}`
+        );
         showSuccessNotification('Independent candidate fully approved! They are now on the ballot.');
 
         // Send approved result notification to independent candidate
@@ -508,6 +521,12 @@ const handleApprove = async (candidate: Candidate) => {
           c.id === candidate.id ? { ...c } : c
         );
         emit('update:candidates', updatedCandidates);
+        activityLogService.log(
+          props.userName || 'CeSA Admin',
+          props.userRole || 'admin',
+          'APPROVE_CANDIDATE',
+          `Approved and forwarded candidate ${candidate.fullName} (${candidate.partyAffiliation || 'Party'}) for ${candidate.position} to party president`
+        );
         showSuccessNotification('Application forwarded to party president for final approval.');
 
         // Alert party president via in-app notification and email
@@ -643,6 +662,12 @@ const handleReject = async (candidate: Candidate) => {
     }
 
     emit('update:candidates', updatedCandidates);
+    activityLogService.log(
+      props.userName || 'CeSA Admin',
+      props.userRole || 'admin',
+      'REJECT_CANDIDATE',
+      `Rejected candidate ${candidate.fullName} for ${candidate.position}${reason ? ` — Reason: "${reason}"` : ''}${candidate.position === 'President' && candidate.partyAffiliation ? ` (party "${candidate.partyAffiliation}" removed)` : ''}`
+    );
     window.dispatchEvent(new Event('candidatesUpdated'));
     showRejectModal.value = null;
     rejectComment.value = '';
@@ -702,6 +727,14 @@ const handleDeleteCandidate = async (id: string) => {
     }
 
     await candidateService.deleteCandidate(id);
+    if (candidateToDelete) {
+      activityLogService.log(
+        props.userName || 'CeSA Admin',
+        props.userRole || 'admin',
+        'DELETE_CANDIDATE',
+        `Deleted candidate ${candidateToDelete.fullName} (${candidateToDelete.position}, ${candidateToDelete.partyAffiliation || 'Independent'})${candidateToDelete.position === 'President' && candidateToDelete.partyAffiliation ? ` and associated party "${candidateToDelete.partyAffiliation}"` : ''}`
+      );
+    }
     emit('update:candidates', updatedCandidates);
     window.dispatchEvent(new Event('candidatesUpdated'));
     showSuccessNotification(

@@ -9,7 +9,12 @@ import { electionService } from '../services/electionService';
 import { partyService } from '../services/partyService';
 import { notificationService } from '../services/notificationService';
 import { emailService } from '../services/emailService';
+import { activityLogService } from '../services/activityLogService';
 import { supabase } from '../lib/supabase';
+
+const props = withDefaults(defineProps<{ userName?: string }>(), {
+  userName: 'CeSA Admin',
+});
 
 // Extended type: candidacy_applications row + live candidate table status
 interface ApprovalEntry extends CandidacyApplication {
@@ -45,6 +50,13 @@ let intervalId: ReturnType<typeof setInterval>;
 const archiveElection = async () => {
   try {
     console.log('Auto-archiving election...');
+    // Automatically archive active audit logs before resetting election tables
+    await activityLogService.archiveActiveAuditLogsOnly(
+      crypto.randomUUID(),
+      ballotSetup.value.electionName || 'Auto-Archived Election',
+      '',
+      ballotSetup.value.votingStartDate || new Date().toISOString().split('T')[0]
+    );
     // Explicitly delete pending candidates first
     await supabase.from('candidates').delete().eq('status', 'pending');
     // Then clear all remaining election data
@@ -198,6 +210,12 @@ const handlePublishBallot = async () => {
   try {
     await electionService.setPublished(electionConfigId.value, true);
     ballotPublished.value = true;
+    activityLogService.log(
+      props.userName || 'CeSA Admin',
+      'admin',
+      'PUBLISH_BALLOT',
+      `Published official election ballot for "${ballotSetup.value.electionName}"`
+    );
 
     // Broadcast in-app notification to all students and faculty
     const notifTitle = 'Voting Is Now Live! 🗳️';
@@ -218,6 +236,12 @@ const handleUnpublishBallot = async () => {
   try {
     await electionService.setPublished(electionConfigId.value, false);
     ballotPublished.value = false;
+    activityLogService.log(
+      props.userName || 'CeSA Admin',
+      'admin',
+      'UNPUBLISH_BALLOT',
+      `Unpublished official election ballot for "${ballotSetup.value.electionName}"`
+    );
     alert('Ballot has been unpublished. Students will not see candidates until it is published again.');
   } catch (error) {
     console.error('Failed to unpublish ballot:', error);
@@ -305,6 +329,14 @@ const handleApprove = async (app: ApprovalEntry) => {
     // Reflect in local state
     candidates.value = candidates.value.map(c =>
       c.id === app.id ? { ...c, candidateStatus: nextStatus } : c
+    );
+    activityLogService.log(
+      props.userName || 'CeSA Admin',
+      'admin',
+      'APPROVE_CANDIDATE',
+      nextStatus === 'approved'
+        ? `Approved candidate ${app.fullName} (${app.partyAffiliation || 'Independent'}) for ${app.positionApplying}`
+        : `Approved and forwarded candidate ${app.fullName} (${app.partyAffiliation || 'Party'}) for ${app.positionApplying} to party president`
     );
 
     // If fully approved (e.g. Independent candidate), send approval email to candidate

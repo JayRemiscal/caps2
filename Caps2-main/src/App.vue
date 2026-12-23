@@ -719,7 +719,7 @@ const getNavigationItems = () => {
       { id: 'approval' as Module, label: 'Ballot Setup', icon: Users },
       { id: 'monitoring' as Module, label: 'Live Dashboard', icon: BarChart3 },
       { id: 'post-election' as Module, label: 'Results', icon: Trophy },
-      { id: 'activity-logs' as Module, label: 'Activity Logs', icon: ClipboardList },
+      { id: 'activity-logs' as Module, label: 'Audit Logs', icon: ClipboardList },
     ];
   } else {
     const baseItems = [
@@ -768,13 +768,20 @@ watch(userRole, (role) => {
   }
 }, { immediate: true });
 
+const pendingArchiveId = ref<string | null>(null);
+
 /** RBAC-guarded module switch — silently blocks unauthorized access */
-const setActiveModule = (module: Module | string) => {
+const setActiveModule = (module: Module | string, archiveId: string | null = null) => {
   if (!rbacService.canAccessModule(userRole.value, module as string)) {
     console.warn(`[RBAC] Role '${userRole.value}' cannot access module '${module}'`);
     return;
   }
+  pendingArchiveId.value = archiveId;
   activeModule.value = module as Module;
+};
+
+const handleAuditNavigate = (payload: { module: string; archiveId?: string }) => {
+  setActiveModule(payload.module, payload.archiveId ?? null);
 };
 
 const studentPageTitle = computed(() => {
@@ -894,7 +901,10 @@ const shouldShowMaintenance = computed(() => {
       
       <PositionManagement v-if="activeModule === 'positions' && rbacService.canAccessModule(userRole, 'positions')" :userRole="(userRole as any)" />
       
-      <ApprovalModule v-if="activeModule === 'approval' && rbacService.canAccessModule(userRole, 'approval')" />
+      <ApprovalModule
+        v-if="activeModule === 'approval' && rbacService.canAccessModule(userRole, 'approval')"
+        :userName="userName"
+      />
       
       <CandidateManagement 
         v-if="activeModule === 'candidate-management' && rbacService.canAccessModule(userRole, 'candidate-management')"
@@ -906,7 +916,13 @@ const shouldShowMaintenance = computed(() => {
       
       <MonitoringDashboard v-if="activeModule === 'monitoring' && rbacService.canAccessModule(userRole, 'monitoring')" />
       
-      <PostElectionModule v-if="activeModule === 'post-election' && rbacService.canAccessModule(userRole, 'post-election')" :userRole="userRole" />
+      <PostElectionModule
+        v-if="activeModule === 'post-election' && rbacService.canAccessModule(userRole, 'post-election')"
+        :userRole="userRole"
+        :userName="userName"
+        :initialArchiveId="pendingArchiveId"
+        @archiveOpened="pendingArchiveId = null"
+      />
       
       <SubAdminManagement 
         v-if="activeModule === 'sub-admin-management' && rbacService.canAccessModule(userRole, 'sub-admin-management')"
@@ -950,6 +966,7 @@ const shouldShowMaintenance = computed(() => {
 
       <ActivityLogs
         v-if="activeModule === 'activity-logs' && rbacService.canAccessModule(userRole, 'activity-logs')"
+        @navigate="handleAuditNavigate"
       />
     </AdminLayout>
   </div>

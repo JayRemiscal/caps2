@@ -243,10 +243,6 @@ const handleSave = async () => {
     savedVotingStart.value = parseLocalDateTime(config.value.votingStart);
 
     Promise.resolve().then(() => window.dispatchEvent(new CustomEvent('ballotSetupChanged')));
-    activityLogService.log(
-      props.adminEmail!, 'admin', 'CONFIGURE_ELECTION',
-      `Election settings saved: "${config.value.title}" — Candidacy: ${config.value.preElectionStart?.split('T')[0]}, Voting: ${config.value.votingStart?.split('T')[0]}`
-    );
 
     // Format human-friendly date ranges
     const formatRangeDate = (dStr?: string) => {
@@ -263,9 +259,17 @@ const handleSave = async () => {
     const preEnd = formatRangeDate(config.value.preElectionEnd);
     const voteStart = formatRangeDate(config.value.votingStart);
     const voteEnd = formatRangeDate(config.value.votingEnd);
+    const postStart = formatRangeDate(config.value.postElectionStart);
+    const postEnd = formatRangeDate(config.value.postElectionEnd);
 
     const candidacyDates = preStart && preEnd ? `${preStart} to ${preEnd}` : 'To be announced';
     const votingDates = voteStart && voteEnd ? `${voteStart} to ${voteEnd}` : 'To be announced';
+    const resultsDates = postStart ? (postEnd ? `${postStart} to ${postEnd}` : `Starts ${postStart}`) : 'Not set';
+
+    activityLogService.log(
+      props.adminName || props.adminEmail || 'CeSA Admin', 'admin', 'CONFIGURE_ELECTION',
+      `Configured election dates for "${config.value.title}" — Filing of Candidacy: ${candidacyDates}; Voting: ${votingDates}; Results: ${resultsDates}`
+    );
     const notifTitle = `Election Scheduled: ${config.value.title}`;
     const notifMessage = `The CeSA election "${config.value.title}" has been configured. Filing of Candidacy runs from ${candidacyDates}. Official Voting will open from ${votingDates}.`;
 
@@ -332,7 +336,7 @@ const handleForceCancel = async () => {
     window.dispatchEvent(new Event('studentsUpdated'));
     window.dispatchEvent(new Event('candidatesUpdated'));
     activityLogService.log(
-      props.adminEmail!, 'admin', 'CANCEL_ELECTION',
+      props.adminName || props.adminEmail || 'CeSA Admin', 'admin', 'CANCEL_ELECTION',
       `Force cancelled the active election and reset all election data`
     );
     alert('Election has been cancelled and reset successfully');

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import {
   Trophy,
   Download,
@@ -16,7 +16,8 @@ import {
   CheckCircle,
   Clock,
   Scale,
-  ArrowLeft
+  ArrowLeft,
+  ClipboardList
 } from 'lucide-vue-next';
 import mmaLogo from '../assets/logo.png';
 import ImageWithFallback from './common/ImageWithFallback.vue';
@@ -25,7 +26,7 @@ import { candidateService } from '../services/candidateService';
 import { studentService } from '../services/studentService';
 import { electionService, type ElectionConfig } from '../services/electionService';
 import { supabase } from '../lib/supabase';
-import { activityLogService } from '../services/activityLogService';
+import { activityLogService, normalizeAuditAction, type ActivityLog } from '../services/activityLogService';
 import { generateReportHTML, openReportBlob } from '../utils/reportGenerator';
 import Skeleton from './ui/skeleton.vue';
 import BaseModal from './common/BaseModal.vue';
@@ -58,13 +59,23 @@ interface ArchivedElection {
   invalidVotes: number;
   turnoutRate: string;
   results: ElectionResult[];
+  auditLogs: ActivityLog[];
 }
 
 interface Props {
   userRole: 'voter' | 'admin' | 'teacher' | 'principal' | 'registrar' | 'studentaffair' | null;
+  userName?: string;
+  initialArchiveId?: string | null;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+  userName: 'CeSA Admin',
+  initialArchiveId: null,
+});
+
+const emit = defineEmits<{
+  archiveOpened: [];
+}>();
 
 const currentAcademicYear = ref(getAcademicYear());
 
@@ -161,27 +172,58 @@ const handleStorageChange = async () => {
 
 const loadArchivedElections = async () => {
   try {
-    const { data, error } = await supabase
-      .from('election_archives')
-      .select('*')
-      .order('created_at', { ascending: false });
-    if (error) throw error;
-    archivedElections.value = (data ?? []).map(row => ({
-      id: row.id,
-      title: row.title,
-      date: row.date,
-      academicYear: row.academic_year ?? currentAcademicYear.value,
-      totalVotes: row.total_votes ?? 0,
-      validVotes: row.valid_votes ?? 0,
-      invalidVotes: row.invalid_votes ?? 0,
-      turnoutRate: row.turnout_rate ?? '0.0%',
-      results: row.results ?? [],
-    }));
+    const [archivesRes, fallbackLogsMap] = await Promise.all([
+      supabase
+        .from('election_archives')
+        .select('*')
+        .order('created_at', { ascending: false }),
+      activityLogService.getFallbackArchiveLogsMap(),
+    ]);
+    if (archivesRes.error) throw archivesRes.error;
+    archivedElections.value = (archivesRes.data ?? []).map(row => {
+      const nativeLogs = Array.isArray(row.audit_logs)
+        ? row.audit_logs.map((l: any) => ({
+            id: Number(l.id ?? 0),
+            actor: l.actor ?? 'CeSA Admin',
+            actorRole: l.actorRole ?? l.actor_role ?? 'admin',
+            action: normalizeAuditAction(l.action ?? 'CONFIGURE_ELECTION', l.description ?? ''),
+            description: l.description ?? '',
+            createdAt: l.createdAt ?? l.created_at ?? row.created_at ?? new Date().toISOString(),
+          }))
+        : [];
+      const fallbackLogs = fallbackLogsMap.get(String(row.id)) ?? [];
+      return {
+        id: row.id,
+        title: row.title,
+        date: row.date,
+        academicYear: row.academic_year ?? currentAcademicYear.value,
+        totalVotes: row.total_votes ?? 0,
+        validVotes: row.valid_votes ?? 0,
+        invalidVotes: row.invalid_votes ?? 0,
+        turnoutRate: row.turnout_rate ?? '0.0%',
+        results: row.results ?? [],
+        auditLogs: nativeLogs.length > 0 ? nativeLogs : fallbackLogs,
+      };
+    });
   } catch (error) {
     console.error('Failed to load archives:', error);
     archivedElections.value = [];
   }
 };
+
+const openInitialArchiveIfRequested = () => {
+  if (!props.initialArchiveId) return;
+  const match = archivedElections.value.find(a => a.id === props.initialArchiveId);
+  if (match) {
+    viewingArchive.value = match;
+    showArchive.value = true;
+    emit('archiveOpened');
+  }
+};
+
+watch(() => props.initialArchiveId, () => {
+  openInitialArchiveIfRequested();
+});
 
 onMounted(async () => {
   try {
@@ -192,6 +234,7 @@ onMounted(async () => {
       loadResults(),
       loadArchivedElections(),
     ]);
+    openInitialArchiveIfRequested();
   } finally {
     isLoading.value = false;
   }
@@ -227,9 +270,10 @@ const handlePublishResults = async () => {
     await electionService.setResultsPublished(electionConfigId.value, true);
     isResultsPublished.value = true;
     window.dispatchEvent(new Event('resultsPublicationChanged'));
+    const electionTitle = electionConfigData.value?.electionName || 'CeSA Election';
     activityLogService.log(
-      'CeSA Admin', 'admin', 'PUBLISH_RESULTS',
-      `Election results published — ${results.value.length} positions, ${totalVotes.value} total votes cast`
+      props.userName || 'CeSA Admin', 'admin', 'PUBLISH_RESULTS',
+      `Published official election results for "${electionTitle}" — ${results.value.length} positions, ${totalVotes.value} total votes cast`
     );
   } catch (error) {
     console.error('Failed to publish results:', error);
@@ -247,6 +291,11 @@ const handleUnpublishResults = async () => {
     await electionService.setResultsPublished(electionConfigId.value, false);
     isResultsPublished.value = false;
     window.dispatchEvent(new Event('resultsPublicationChanged'));
+    const electionTitle = electionConfigData.value?.electionName || 'CeSA Election';
+    activityLogService.log(
+      props.userName || 'CeSA Admin', 'admin', 'UNPUBLISH_RESULTS',
+      `Unpublished election results for "${electionTitle}"`
+    );
   } catch (error) {
     console.error('Failed to unpublish results:', error);
   }
@@ -264,8 +313,8 @@ const confirmResolveTie = async () => {
   try {
     await candidateService.resolveTieBreaker(candidateId);
     activityLogService.log(
-      'CeSA Admin', 'admin', 'PUBLISH_RESULTS',
-      `Resolved tie for ${position}: ${candidateName} declared as winner`
+      props.userName || 'CeSA Admin', 'admin', 'TIE_BREAKER',
+      `Resolved tie breaker for ${position}: declared ${candidateName} as official winner`
     );
     await loadResults();
     alert(`Tie resolved! ${candidateName} is now the official winner.`);
@@ -467,8 +516,9 @@ const handleArchiveElection = async () => {
       ? getAcademicYear(archiveRefDate, activeConfig.electionName)
       : currentAcademicYear.value;
 
-    // 1. Save archive to Supabase — generate UUID client-side (DB column has no default)
-    const { error: archiveError } = await supabase.from('election_archives').insert({
+    // 1. Save archive to Supabase together with the active election's audit logs,
+    //    and clear those active audit logs so the next election starts fresh.
+    const { archivedLogs } = await activityLogService.archiveElectionWithAuditLogs({
       id: crypto.randomUUID(),
       title: archiveTitleTrimmed,
       date: archiveDate,
@@ -479,10 +529,6 @@ const handleArchiveElection = async () => {
       turnout_rate: turnoutRate.value,
       results: results.value,
     });
-    if (archiveError) {
-      console.error('Archive insert error:', archiveError);
-      throw archiveError;
-    }
 
     // 2. Clear vote choices first (FK child of votes)
     const { error: e1 } = await supabase.from('vote_choices').delete().not('id', 'is', null);
@@ -542,10 +588,12 @@ const handleArchiveElection = async () => {
     turnoutRate.value = '0.0%';
 
     activityLogService.log(
-      'CeSA Admin', 'admin', 'ARCHIVE_ELECTION',
-      `Election archived: "${archiveTitleTrimmed}" — system reset and ready for a new election cycle`
+      props.userName || 'CeSA Admin', 'admin', 'ARCHIVE_ELECTION',
+      `Election archived: "${archiveTitleTrimmed}" with ${archivedLogs.length} audit log ${archivedLogs.length === 1 ? 'entry' : 'entries'} — system reset and ready for a new election cycle`
     );
-    alert('Election archived successfully! The system is ready for a new election cycle.');
+    alert(
+      `Election archived successfully! ${archivedLogs.length} audit log ${archivedLogs.length === 1 ? 'entry was' : 'entries were'} automatically archived with this election.`
+    );
   } catch (error: any) {
     console.error('Failed to archive election:', error);
     alert('Failed to archive election: ' + (error?.message ?? String(error)));
@@ -573,6 +621,41 @@ const archiveNotVoted = computed(() => {
 
 const sortedCandidates = (candidates: ElectionResult['candidates']) =>
   [...candidates].sort((a, b) => (a.isWinner === b.isWinner ? b.votes - a.votes : a.isWinner ? -1 : 1));
+
+const formatAuditActionLabel = (action: string): string => {
+  const labels: Record<string, string> = {
+    CONFIGURE_ELECTION: 'Election Schedule',
+    APPROVE_CANDIDATE: 'Approve Candidate',
+    REJECT_CANDIDATE: 'Reject Candidate',
+    DELETE_CANDIDATE: 'Delete Candidate',
+    TIE_BREAKER: 'Tie Breaker',
+    PUBLISH_BALLOT: 'Publish Ballot',
+    UNPUBLISH_BALLOT: 'Unpublish Ballot',
+    PUBLISH_RESULTS: 'Publish Results',
+    UNPUBLISH_RESULTS: 'Unpublish Results',
+  };
+  return labels[action] ?? action;
+};
+
+const formatAuditBadgeClass = (action: string): string => {
+  switch (action) {
+    case 'CONFIGURE_ELECTION': return 'pe-audit-pill--gold';
+    case 'APPROVE_CANDIDATE':  return 'pe-audit-pill--green';
+    case 'REJECT_CANDIDATE':
+    case 'DELETE_CANDIDATE':   return 'pe-audit-pill--red';
+    case 'TIE_BREAKER':        return 'pe-audit-pill--amber';
+    default:                   return 'pe-audit-pill--blue';
+  }
+};
+
+const formatAuditTimestamp = (iso: string): string => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', hour12: true,
+  });
+};
 </script>
 
 <template>
@@ -692,7 +775,7 @@ const sortedCandidates = (candidates: ElectionResult['candidates']) =>
               </dl>
 
               <p class="pe-archive-foot">
-                {{ archive.results.length }} positions · {{ archive.results.reduce((sum, r) => sum + r.candidates.length, 0) }} candidates
+                {{ archive.results.length }} positions · {{ archive.results.reduce((sum, r) => sum + r.candidates.length, 0) }} candidates<template v-if="props.userRole === 'admin'"> · {{ archive.auditLogs.length }} audit {{ archive.auditLogs.length === 1 ? 'log' : 'logs' }}</template>
               </p>
             </article>
           </div>
@@ -865,6 +948,39 @@ const sortedCandidates = (candidates: ElectionResult['candidates']) =>
               </div>
             </section>
           </div>
+
+          <!-- Archived Audit Trail (Admin only) -->
+          <section v-if="props.userRole === 'admin'" class="pe-card" aria-labelledby="pe-arch-audit-heading">
+            <header class="pe-card-head">
+              <div class="pe-head-left">
+                <span class="ico ico--blue ico--sm" aria-hidden="true"><ClipboardList /></span>
+                <div>
+                  <h2 id="pe-arch-audit-heading">Archived Election Audit Logs</h2>
+                  <p class="pe-sub">Administrative actions automatically preserved when this election was archived</p>
+                </div>
+              </div>
+              <span class="pe-badge pe-badge--blue">
+                {{ viewingArchive.auditLogs.length }} {{ viewingArchive.auditLogs.length === 1 ? 'entry' : 'entries' }}
+              </span>
+            </header>
+
+            <div v-if="viewingArchive.auditLogs.length === 0" class="pe-audit-empty">
+              No audit log entries were recorded for this archived election.
+            </div>
+
+            <div v-else class="pe-audit-list">
+              <div v-for="(entry, idx) in viewingArchive.auditLogs" :key="`${entry.id}-${idx}`" class="pe-audit-row">
+                <div class="pe-audit-row-top">
+                  <span :class="['pe-audit-pill', formatAuditBadgeClass(entry.action)]">
+                    {{ formatAuditActionLabel(entry.action) }}
+                  </span>
+                  <span class="pe-audit-time">{{ formatAuditTimestamp(entry.createdAt) }}</span>
+                </div>
+                <p class="pe-audit-desc">{{ entry.description }}</p>
+                <p class="pe-audit-actor">Performed by <strong>{{ entry.actor }}</strong></p>
+              </div>
+            </div>
+          </section>
         </template>
 
         <!-- ── CURRENT RESULTS VIEW ── -->
@@ -1249,7 +1365,7 @@ const sortedCandidates = (candidates: ElectionResult['candidates']) =>
                 <div>
                   <p class="pe-danger-title">Irreversible Action</p>
                   <p class="pe-danger-desc">
-                    Archiving will <strong>permanently reset</strong> all vote data, candidates, and election configuration. Current results will be saved to the archive before clearing. <strong>This cannot be undone.</strong>
+                    Archiving will <strong>permanently reset</strong> all vote data, candidates, election configuration, and active audit logs. Both official results and the election's audit trail will be automatically saved to the archive before clearing. <strong>This cannot be undone.</strong>
                   </p>
                 </div>
               </div>
@@ -1292,7 +1408,7 @@ const sortedCandidates = (candidates: ElectionResult['candidates']) =>
           <div class="pe-modal-warn pe-modal-warn--red">
             <AlertTriangle class="pe-modal-warn-ico" aria-hidden="true" />
             <p>
-              <strong>Warning:</strong> This will permanently clear all current vote data, candidates, and election config. Make sure you have reviewed and confirmed the results before archiving.
+              <strong>Warning:</strong> This will permanently clear all current vote data, candidates, election config, and active audit logs. Both the results and this election's audit logs will be automatically saved to the archive before clearing.
             </p>
           </div>
 
@@ -2726,5 +2842,97 @@ const sortedCandidates = (candidates: ElectionResult['candidates']) =>
 
 .pe-modal-btn--ghost:hover:not(:disabled) {
   background: #eef4ff;
+}
+
+.pe-badge--blue {
+  background: #eef4ff;
+  color: #1d4ed8;
+  border: 1px solid #d5deee;
+}
+
+.pe-audit-empty {
+  padding: 24px 20px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted, #475569);
+}
+
+.pe-audit-list {
+  padding: 14px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pe-audit-row {
+  padding: 12px 14px;
+  border: 1px solid #e2eaf6;
+  border-radius: 14px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pe-audit-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pe-audit-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pe-audit-pill--gold {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.pe-audit-pill--green {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.pe-audit-pill--red {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.pe-audit-pill--amber {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.pe-audit-pill--blue {
+  background: #eef4ff;
+  color: #1d4ed8;
+}
+
+.pe-audit-time {
+  font-size: 0.76rem;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.pe-audit-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #0f1b3d;
+  line-height: 1.45;
+}
+
+.pe-audit-actor {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #475569;
 }
 </style>

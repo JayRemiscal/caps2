@@ -741,6 +741,8 @@ const ALL_MENU_ITEMS = [
   { id: 'monitoring-header',        label: 'MONITORING', isHeader: true },
   { id: 'monitoring',               label: 'Live Dashboard',        icon: BarChart3 },
   { id: 'post-election',            label: 'Results',               icon: BarChart3 },
+  { id: 'oversight-header',         label: 'OVERSIGHT',  isHeader: true },
+  { id: 'activity-logs',            label: 'Audit Logs',            icon: ClipboardList },
 ];
 
 const menuItems = computed(() => {
@@ -845,8 +847,8 @@ const currentHeaderInfo = computed(() => {
       };
     case 'activity-logs':
       return {
-        title: 'Activity Logs',
-        subtitle: 'Admin action history — all major events are recorded here',
+        title: 'Audit Logs',
+        subtitle: 'Track election schedule updates, candidate decisions, tie breakers, publications, and archived trails',
         icon: ClipboardList
       };
     case 'approval':
